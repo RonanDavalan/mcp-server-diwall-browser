@@ -77,6 +77,7 @@ ERROR_CODES = frozenset(
         "confirmation_denied",
         "confirmation_expired",
         "confirmation_unavailable",
+        "upload_file_refused",
         "limit_reached",
         "journal_unavailable",
         "wait_timeout",
@@ -221,6 +222,7 @@ class ToolError(Exception):
         *,
         action_expected: str | None = None,
         extra_server: dict[str, Any] | None = None,
+        error_fields: dict[str, Any] | None = None,
     ) -> None:
         if code not in ERROR_CODES:
             raise ValueError(f"unknown error code: {code!r}")
@@ -229,6 +231,8 @@ class ToolError(Exception):
         self.message = message
         self.action_expected = action_expected
         self.extra_server = dict(extra_server or {})
+        # Champs ajoutés au bloc ``server.error`` lui-même, à côté du code et du message.
+        self.error_fields = dict(error_fields or {})
 
 
 @dataclass
@@ -390,6 +394,7 @@ async def _run(
         error: dict[str, Any] = {"code": exc.code, "message": exc.message}
         if exc.action_expected:
             error["action_expected"] = exc.action_expected
+        error.update(exc.error_fields)
         envelope = {
             "ok": False,
             "server": {

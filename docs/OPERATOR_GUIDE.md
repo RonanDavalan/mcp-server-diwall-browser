@@ -78,6 +78,7 @@ The trial lives under `$XDG_RUNTIME_DIR`, which is memory, and the assistant ref
             ├── journal/profile-origins.json       mode 600: the origin lists and the origin policy of the profile as the server last saw them
             ├── run/tabs.json                      mode 600: the tabs the server holds, for the next run to close
             ├── evidence/<YYYY-MM-DD>/<operation_id>/   captures taken around a locked action
+            ├── depot/                             mode 700: the files you put there for upload_file
             └── downloads/<operation_id>/          files that pages downloaded
 ```
 
@@ -95,7 +96,8 @@ The role of each component:
 - `kdialog` or `zenity` shows the confirmation window on the operator's screen.
 
 The server creates `journal/`, `evidence/` and `downloads/` itself, in mode 700, at its first
-write, and only while the encrypted directory is open.
+write, and only while the encrypted directory is open. It creates `depot/` in mode 700 as soon as it sees the
+encrypted directory open (`status` does it): you put there the files that `upload_file` may send (section 9).
 
 ## 1. What you need
 
@@ -105,7 +107,7 @@ write, and only while the encrypted directory is open.
   browser's default profile, which is one reason the server needs a dedicated profile (this
   behaviour was not measured by the project; the server refuses a default profile in any case).
   The tests ran on Chromium 141 in the project's environment and on Chrome 154 on the operator's
-  machine; the complete suite, 589 browser tests included, passed on Google Chrome 156.0.8078.47, and
+  machine; the complete suite, 632 browser tests included, passed on Google Chrome 156.0.8078.73, and
   the 536 browser tests of an earlier revision also passed on Chromium 155.0.8059.39 (Debian 13), each
   alone. Chromium 154 was not available there. Brave was not tried.
 - On a 64-bit ARM machine the same package and the same commands apply, with the browser of the distribution (`chromium` on Raspberry Pi OS, 155.0.8059.79 there). It was measured on a Raspberry Pi 4 Model B with 8 GB: installation, first launch, smoke test and the complete suite, of which 2694 tests passed and 1 was skipped (five of those tests are measurements of that machine that the repository does not hold). The processor of a Raspberry Pi 4 has no AES instructions, and `gocryptfs` says so when it creates a volume: it suggests its `-xchacha` option, which the setup assistant does not use. In a volume held in memory, writing 200 MiB ran at 61 MB/s with the defaults and at 116 MB/s with `-xchacha`, and reading it back at 75 and 153 MB/s.
@@ -132,7 +134,7 @@ iproute2:
 git:
   Candidate: 1:2.47.3-0+deb13u1
 chromium:
-  Candidate: 155.0.8059.79-1~deb13u1
+  Candidate: 156.0.8078.47-1~deb13u1
 ```
 
 The installation command, replayed in a clean Debian 13 container and in a clean Ubuntu 24.04 container:
@@ -208,11 +210,11 @@ local demo page. Neither touches your browser, your encrypted directory or your 
 .venv/bin/python scripts/smoke_test.py
 ```
 
-Output on the code of version 0.0.1, with Python 3.12.11 (589 of its tests
+Output on the code of this revision, with Python 3.12.11 (632 of its tests
 need a browser):
 
 ```
-2100 passed, 1 skipped, 589 deselected, 1 warning in 105.36s (0:01:45)
+2189 passed, 1 skipped, 632 deselected, 1 warning in 113.05s (0:01:53)
 ```
 
 The warning is an `IncompleteFieldDefinitionWarning` of `pydantic_settings`, a library the MCP SDK
@@ -243,19 +245,19 @@ differs ends with `<- not as expected`). The encrypted directory line reads `clo
 server a directory that is not mounted. `--save-image ~/observe.png` writes the image
 the model received.
 
-With a browser on your `PATH`, `.venv/bin/python -m pytest -q` also runs the 589 browser tests;
+With a browser on your `PATH`, `.venv/bin/python -m pytest -q` also runs the 632 browser tests;
 each starts the browser headless on a blank temporary profile. On the same day, with Google
-Chrome 156.0.8078.47 found on the `PATH`:
+Chrome 156.0.8078.73 found on the `PATH`:
 
 ```
-2689 passed, 1 skipped, 1 warning in 405.98s (0:06:45)
+2821 passed, 1 skipped, 1 warning in 445.54s (0:07:25)
 ```
 
 Then connect the server to your MCP client, as the next part describes.
 
 ### 2.1 Connecting an MCP client
 
-The server gives the model that receives its fourteen tools the hands of the operator in a browser
+The server gives the model that receives its fifteen tools the hands of the operator in a browser
 where the operator is signed in. The configuration of the client decides which model receives them,
 and with what else (a shell, the right to write files). The three configurations below are for
 OpenCode (version 2.0.29 was measured); the command that starts the server and its environment
@@ -310,17 +312,17 @@ for your answer. You switch to that agent when you want to browse, from any dire
 }
 ```
 
-What it gives the model: the fourteen tools only in the `navigateur` agent, and in that agent no
+What it gives the model: the fifteen tools only in the `navigateur` agent, and in that agent no
 shell and no file writing without your answer. Every other agent, in every project, sees no tool of
 the server.
 
 **One project only.** The declaration above, without the `tools` and `agent` blocks, in the
-`opencode.jsonc` of the one project where you browse. What it gives the model: the fourteen tools
+`opencode.jsonc` of the one project where you browse. What it gives the model: the fifteen tools
 to every agent that runs in that directory, with the permissions that agent already has (a shell
 included, if the global file allows it); nothing anywhere else.
 
 **Global, always on.** The declaration alone, in the global file. What it gives the model: the
-fourteen tools to every session of every project and every model, including a model that reads the
+fifteen tools to every session of every project and every model, including a model that reads the
 content of a repository that is not yours, with whatever shell and writing rights the global file
 grants. This is the least safe of the three; choose it knowing that.
 
@@ -466,7 +468,8 @@ cat > ~/.config/mcp-server-diwall-browser/profile.json <<EOF
     "profile_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome",
     "debug_port": 9222
   },
-  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 200, "max_pages_per_session": 50}
+  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200},
+  "upload_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/depot"
 }
 EOF
 chmod 600 ~/.config/mcp-server-diwall-browser/profile.json
@@ -504,13 +507,21 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `browser.debug_port`: the `--remote-debugging-port`, from 1024 to 65535 (default `9222`).
 - `limits.min_action_delay_ms`: the least time between two actions, from 0 to 60000 (default 250).
 - `limits.max_actions_per_session`: actions allowed to one server process, from 1 to 100000
-  (default 200).
+  (default 1000).
 - `limits.max_pages_per_session`: pages opened or navigated to by one server process, from 1 to
-  100000 (default 50).
+  100000 (default 200).
+- `upload_dir` (optional): the deposit of files that `upload_file` may send (section 9): an absolute
+  path inside the encrypted directory, links resolved; `<secrets_dir>/mcp-server-diwall-browser/depot`
+  when the key is missing. A path outside the volume, or one of the directories the server writes itself
+  (`credentials`, `journal`, `evidence`, `downloads`, `run`, `browser-profile`), is refused
+  (`profile_invalid`).
 
 The ceilings count an action when it starts, once the server is attached to the browser: a call
-refused before reaching the browser does not count against the ceilings. Restarting the server
-(the MCP client) starts the counts again.
+refused before reaching the browser does not count against the ceilings. They are circuit breakers
+against a loop, not a quota: at the minimal pace a loop meets 200 pages in under a minute, and a real
+task comes nowhere near them. A ceiling that is reached is a signal, not a lock: the refusal names the
+key to raise (section 11), and the next call goes on once you have raised it, with no restart of the
+server or of the client. Restarting the server (the MCP client) also starts the counts again.
 
 A key that is not in this list is refused, and a key that would configure the locked actions (such
 as `payment` or `deletion`) is refused with `redlist_in_profile`: only the code decides what is
@@ -793,7 +804,8 @@ To leave no secret in the shell history, never read the source file with `cat`, 
 | The addresses of the pages | Origin and path; values of sensitive parameters redacted; fragment redacted; never credentials in the address | Nobody: hard lock |
 | The titles and addresses of the browser's other tabs | Nothing | Nobody: hard lock |
 | Error and exception messages | The same exit point as everything else | Nobody: hard lock |
-| A file of the local disk | Nothing: no navigation to a local file, no upload | Nobody: hard lock |
+| A file you put in the deposit | The bytes of that file, to the site of the page, once, after you answer a window that names the file | You: you put the file there and you answer the window |
+| Any other file of the local disk | Nothing: no navigation to a local file, no path given to a page | Nobody: hard lock |
 | The audit journal and the evidence | Nothing: written locally, in the encrypted directory for what comes from an authenticated page | Nobody |
 | Any other emission to a third party | None exists | The operator: a new emission is an explicit choice |
 
@@ -1032,7 +1044,8 @@ the events of the main document only, not those of a frame. The tests are in
 - It opens no listening port. It connects only to the browser's debugging port on `127.0.0.1`.
 - It runs no script that the model or a page provides; the only scripts it sends to a page are
   the constant ones written in its code.
-- It uploads no file and opens no local file.
+- It sends a file only from your deposit (`upload_dir`), one file at a time, after you answer a window; it opens no
+  other local file and gives no path to a page.
 - It does not read or write the clipboard.
 - It does not show or read the tabs you opened yourself; it lists only the tabs it opened, the windows
   its pages opened, and the tabs an earlier run of it left open.
@@ -1043,7 +1056,7 @@ the events of the main document only, not those of a frame. The tests are in
   it writes that one origin in `allowed_origins`. No tool that the model calls changes the profile.
 
 What it does not stop: a model that has a shell under your account. The list of sites, the locked
-actions and the binding of credentials hold a model that has only the fourteen tools. A model with
+actions and the binding of credentials hold a model that has only the fifteen tools. A model with
 a shell can edit `profile.json` (an origin added to `allowed_origins` that way is read by `status` at its next call), start the server from a script of its own, and,
 with the encrypted directory open, read the credential files. A change of the three origin lists
 or of the origin policy leaves a line `profile_changed` in the journal and a notice in `status` (section 5), found after the
@@ -1118,6 +1131,49 @@ What to read before answering:
 - `Montants détectés`: amounts found on the page by a heuristic; it can miss or misread one.
 - `Catégories` and `Signaux`: why the server asks.
 
+### A send that the model declares
+
+When the model declares `intent_category: submit` on the last click, or the last Enter key, that sends something to a
+third party (an application, a message, a form), the server opens the same window, with `Catégories : envoi` and a
+sentence that says the model declared the send. It is not a locked action: no capture is taken before and after, and
+`gates.red_list` stays false in the journal. It adds a confirmation to the ones the server already asks and removes
+none: declared on a payment button, it keeps the payment category and says both. The model declares it, so a model
+that does not declare it is not stopped by it; for a site where you want a window on every change whatever the model
+declares, list its origin in `confirm_each_change` (section 5). You validate by a gesture, the button of the page that
+you press yourself or the window of the server; the model never asks you to type a phrase.
+
+### A file that leaves the machine
+
+`upload_file` puts one file of your deposit, the `depot/` directory of the encrypted directory (the `upload_dir`
+key, section 5), into a file field of a page. You put the files there yourself: no tool writes in it, the model never
+reads a file and never gets its path. `status` lists the names and sizes of the deposit under `upload`, fifty at
+most. Every call opens a window, on every origin, whatever the profile says:
+
+```
+Envoyer un fichier à un site
+Fichier : cv-example.pdf
+Taille : 123456 octets
+Empreinte SHA-256 : 0123456789ab
+Site : https://jobs.example.invalid
+Destination du formulaire : https://apply.example.invalid
+Ce fichier quitte la machine.
+```
+
+Read the name, the site and the destination of the form: an origin you do not expect is a reason to refuse. An answer
+covers one file, once. The server computes the digest when it builds the window and computes it again just before it
+hands the file to the browser: a file that changed in between is refused (`changed`).
+
+The server refuses, with no window and no byte sent: a name that is not a bare name of a file of the deposit, a link
+(or a file with several hard links), a file that is not a regular file, a file over 10485760 bytes (10 MB, a constant of
+the code), an empty file, a file that is not there, and a closed encrypted directory (section 11). The mark is a file
+field, or the visible button or label that opens the file chooser of the page. For the button or the label the
+server redirects the file chooser to itself, presses the control, answers the chooser with the file, and removes the
+redirection as soon as the call ends, whatever happens; a control that opens no file chooser has been pressed all the
+same, and the call is then refused (`unsupported_element`). The browser reads the file when the form is sent, not when
+the server hands it over (measured on Google Chrome 156.0.8078.73: a file that grew between the two reached the site
+with its new content); the deposit is in mode 700 and no tool writes in it, so neither the model nor a page can change a
+file between the window and the send. To replay the measures: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
+
 The windows were shown by the real `kdialog` and `zenity` in a virtual screen and answered by keystrokes
 (Enter, Escape and the arrow keys): Enter and Escape give the refusal. A person answered the window with each tool alone (a refusal, an acceptance and an expiry: `README.md`).
 The automated tests use fake programs in their place.
@@ -1164,7 +1220,7 @@ directory, which the server writes in full.
 or `valeur obligatoire absente du profil : browser ; …`. Write the operator profile (section 5); `status` shows `configured: false` and where to put it.
 
 `profile_invalid`: the operator profile cannot be used as written; the message says where. For
-example `le profil ~/.config/mcp-server-diwall-browser/profile.json est lisible par d'autres : corriger avec : chmod 600 ~/.config/mcp-server-diwall-browser/profile.json`,
+example `profil refusé : upload_dir doit se trouver dans le volume chiffré (secrets_dir), liens résolus`, `le profil ~/.config/mcp-server-diwall-browser/profile.json est lisible par d'autres : corriger avec : chmod 600 ~/.config/mcp-server-diwall-browser/profile.json`,
 `le répertoire du profil ~/.config/mcp-server-diwall-browser n'est pas privé : corriger avec : chmod 700 ~/.config/mcp-server-diwall-browser`,
 `le profil n'est pas un document JSON valide (clés en double comprises)`,
 `profil refusé : browser.debug_port (…)`, `profil refusé : allowed_origins[0] (…)`,
@@ -1262,6 +1318,13 @@ the server does not try again by itself, the model observes again.
 `la touche Entrée exige un repère (snapshot_id et mark)`,
 `aucune boîte de dialogue n'est ouverte dans cet onglet`. The model chooses another way.
 
+`upload_file_refused`: nothing was sent; `server.error.reason` says why. `outside_dir`: `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé`
+(a name with a separator or `..`); `link`: a link, or a file with several hard links; `not_regular`: a directory, a device, a pipe, a socket;
+`too_large`: over 10485760 bytes; `empty`; `not_found`; `changed`: the file changed after the window. Put the right file in the deposit
+(`depot/` of the encrypted directory, section 9), then ask the model again. An element that is neither a file field nor a control that opens the
+file chooser is refused with `unsupported_element`: `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`,
+and a control that opens none: `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`.
+
 `option_not_found`: `aucune option de cette liste ne porte ce texte ou cette valeur`. The model
 observes the list again.
 
@@ -1310,10 +1373,11 @@ Nobody answered within 90 seconds.
 (`action_expected`: `operator_installs_kdialog_or_zenity`). Install `kdialog` or `zenity`
 (`sudo apt install kdialog`), and give the server a display (section 9).
 
-`limit_reached`: `le plafond de la session est atteint (actions) : le serveur n'agit plus ; l'opérateur relance le serveur pour repartir, ou relève le plafond dans son profil`
-(or `(pages)`; `action_expected`: `operator_restarts_or_raises_limit`). Restart the MCP client, or
-raise `limits.max_actions_per_session` or `limits.max_pages_per_session`. A call refused before
-reaching the browser does not count against the ceilings.
+`limit_reached`: `le plafond d'actions de la session est atteint (1000 actions) : le serveur n'agit plus ; l'opérateur relève limits.max_actions_per_session dans son profil, ce qui agit à l'appel suivant, sans relancer le serveur ni le client`
+(or `le plafond de pages de la session est atteint (200 pages) … limits.max_pages_per_session`; `action_expected`: `operator_restarts_or_raises_limit`;
+`server.error.limit_key` holds the key). Raise that key in the profile: the next call goes on, with no restart of the
+server or of the client. Restarting the MCP client also starts the counts again. A call refused before reaching the
+browser does not count against the ceilings.
 
 `journal_unavailable`: `le journal d'audit ne peut pas être écrit : action refusée par précaution`.
 Check that the encrypted directory is open and that
@@ -1444,8 +1508,13 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - `local_model_origins` and the two declarations are shown in `status` and change nothing else.
 - `profile_encrypted` in `status` says where the declared profile lies, not where the browser
   keeps its data.
-- One server process allows 200 actions and 50 pages by default, with at least 250 ms between two
-  actions; a call refused before reaching the browser does not count.
+- One server process allows 1000 actions and 200 pages by default, with at least 250 ms between two
+  actions; a call refused before reaching the browser does not count. Raising a ceiling in the profile acts at the
+  next call.
+- `upload_file` sends one file per call, from the deposit only, up to 10485760 bytes, and a field for several files
+  takes several calls with one window each. It does not choose the field: the mark names the field or the control that
+  opens its file chooser, and a page that opens its file chooser by other means than a click on a button, a link or a
+  label is not reached. The browser reads the file when the form is sent.
 - A confirmation window waits 90 seconds, then counts as no answer.
 - `intent` is kept to 500 characters.
 - The version announced when a session opens is the MCP SDK's; `status` gives the server's.

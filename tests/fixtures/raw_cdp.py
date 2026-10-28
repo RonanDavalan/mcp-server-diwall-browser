@@ -10,6 +10,7 @@ Why this module exists:
 
 from __future__ import annotations
 
+import asyncio
 import itertools
 import json
 from types import TracebackType
@@ -29,6 +30,8 @@ class RawSession:
         self._ws: ClientConnection | None = None
         self._ids = itertools.count(1)
         self.session_id = ""
+        # Events that arrived while a call waited for its answer, in order.
+        self.events: list[dict[str, Any]] = []
 
     async def __aenter__(self) -> RawSession:
         self._ws = await connect(self._ws_url, proxy=None, max_size=2**26)
@@ -60,6 +63,24 @@ class RawSession:
         described = await self.call("DOM.describeNode", {"nodeId": found["nodeId"]})
         return described["node"]["backendNodeId"]
 
+    async def wait_event(self, method: str, timeout: float = 5.0) -> dict[str, Any] | None:
+        """The parameters of the next event of that name, from those already seen or from the wire; ``None`` on timeout."""
+        assert self._ws is not None
+        for index, event in enumerate(self.events):
+            if event.get("method") == method:
+                del self.events[index]
+                return event.get("params", {})
+        try:
+            async with asyncio.timeout(timeout):
+                while True:
+                    message = json.loads(await self._ws.recv())
+                    if message.get("method") == method:
+                        return message.get("params", {})
+                    if "id" not in message:
+                        self.events.append(message)
+        except TimeoutError:
+            return None
+
     async def _call(self, method: str, params: dict[str, Any] | None, session_id: str | None) -> dict[str, Any]:
         assert self._ws is not None
         message_id = next(self._ids)
@@ -69,6 +90,8 @@ class RawSession:
         await self._ws.send(json.dumps(message))
         while True:
             answer = json.loads(await self._ws.recv())
+            if "id" not in answer:
+                self.events.append(answer)
             if answer.get("id") == message_id:
                 if "error" in answer:
                     raise RawError(answer["error"].get("message", ""))

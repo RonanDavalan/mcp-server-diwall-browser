@@ -70,7 +70,7 @@ the operator guide (see **FILES**).
 
 # TOOLS
 
-The server offers fourteen tools to the model.
+The server offers fifteen tools to the model.
 
 **status**
 :   What is configured, open, attached and allowed, and what blocks. It works with nothing configured.
@@ -85,13 +85,16 @@ The server offers fourteen tools to the model.
 :   Return the image with numbered marks, the accessibility tree and the list of elements. The marks hold for that observation only.
 
 **click**, **fill**, **select_option**, **press_key**, **scroll**, **handle_dialog**
-:   Act on an element named by its mark. A sensitive field is filled only from a credential file (**fill** with *credential_ref*), never from a text, and a password enters only a sensitive field. A click, a key and a text are cancelled if the page changes the target at the last instant. Accepting a **confirm** or **prompt** dialog asks the operator for confirmation.
+:   Act on an element named by its mark. A sensitive field is filled only from a credential file (**fill** with *credential_ref*), never from a text, and a password enters only a sensitive field. A click, a key and a text are cancelled if the page changes the target at the last instant. Accepting a **confirm** or **prompt** dialog asks the operator for confirmation. The *intent_category* `submit`, declared on the last click or Enter that sends something to a third party, opens the confirmation window too.
 
 **wait**
 :   Wait for the load of the page, a text or an element.
 
 **save_evidence**
 :   Keep a capture in the encrypted directory.
+
+**upload_file**
+:   Put one file of the operator's deposit (`depot/` of the encrypted directory) into a file field of a page, after a confirmation window that names the file, its size, the start of its digest, the site and the destination of the form. The model never reads the file and never gets its path; one file per call, at most 10 MB.
 
 # SETUP ASSISTANT
 
@@ -167,14 +170,17 @@ holds no secret.
 :   `family` (`chrome`, `chromium` or `brave`), `profile_dir` (the `--user-data-dir` of the dedicated profile) and `debug_port` (from 1024 to 65535, 9222 by default).
 
 `limits`
-:   `min_action_delay_ms` (250 by default), `max_actions_per_session` (200) and `max_pages_per_session` (50).
+:   `min_action_delay_ms` (250 by default), `max_actions_per_session` (1000) and `max_pages_per_session` (200). A ceiling that is reached names the key to raise in `server.error.limit_key`; raising it acts at the next call.
+
+`upload_dir`
+:   The deposit of files that **upload_file** may send: an absolute path inside the encrypted directory, `depot/` of the server's directory by default (optional).
 
 A key that would configure the locked actions (payment, deletion) is refused: only the code
 decides what is locked. A complete example is in the operator guide.
 
 # CONFIRMATION
 
-Before a payment, an irreversible deletion or a change of secret, and before every change on an
+Before a payment, an irreversible deletion or a change of secret, before a send that the model declares (`submit`), before every file that **upload_file** sends, and before every change on an
 origin of `confirm_each_change`, the server opens a window titled "Confirmation du serveur MCP"
 with the answers "Refuser" (the default) and "Autoriser", by **kdialog** or **zenity**. The window waits 90
 seconds, then counts as no answer; one answer covers one action. It needs a display in the
@@ -249,7 +255,7 @@ Installation, the start of the server by an ordinary account and removal are val
 :   The operator profile.
 
 *secrets_dir*`/mcp-server-diwall-browser/`
-:   Written by the server in the open encrypted directory only: `credentials/`, `browser-profile/`, `journal/operations.jsonl`, `evidence/`, `downloads/` and `run/tabs.json`.
+:   Written by the server in the open encrypted directory only: `credentials/`, `browser-profile/`, `journal/operations.jsonl`, `evidence/`, `downloads/` and `run/tabs.json`. It creates `depot/` there too: you put in it the files that **upload_file** may send.
 
 # EXIT STATUS
 

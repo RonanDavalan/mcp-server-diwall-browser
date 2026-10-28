@@ -60,7 +60,7 @@ Bedienerhandbuch beschrieben (siehe **DATEIEN**).
 
 # WERKZEUGE
 
-Der Server bietet dem Modell vierzehn Werkzeuge.
+Der Server bietet dem Modell fünfzehn Werkzeuge.
 
 **status**
 :   Was konfiguriert, geöffnet, verbunden und erlaubt ist und was blockiert. Es funktioniert auch ohne jede Konfiguration.
@@ -75,13 +75,16 @@ Der Server bietet dem Modell vierzehn Werkzeuge.
 :   Das Bild mit nummerierten Markierungen, den Barrierefreiheitsbaum und die Liste der Elemente liefern. Die Markierungen gelten nur für diese Beobachtung.
 
 **click**, **fill**, **select_option**, **press_key**, **scroll**, **handle_dialog**
-:   Auf ein Element handeln, das durch seine Markierung bezeichnet ist. Ein sensibles Feld wird nur aus einer Zugangsdatendatei gefüllt (**fill** mit *credential_ref*), nie aus einem Text, und ein Passwort gelangt nur in ein sensibles Feld. Ein Klick, eine Taste und ein Text werden abgebrochen, wenn die Seite das Ziel im letzten Augenblick ändert. Das Annehmen eines **confirm**- oder **prompt**-Dialogs verlangt vom Bediener eine Bestätigung.
+:   Auf ein Element handeln, das durch seine Markierung bezeichnet ist. Ein sensibles Feld wird nur aus einer Zugangsdatendatei gefüllt (**fill** mit *credential_ref*), nie aus einem Text, und ein Passwort gelangt nur in ein sensibles Feld. Ein Klick, eine Taste und ein Text werden abgebrochen, wenn die Seite das Ziel im letzten Augenblick ändert. Das Annehmen eines **confirm**- oder **prompt**-Dialogs verlangt vom Bediener eine Bestätigung. Die *intent_category* `submit`, erklärt beim letzten Klick oder der letzten Eingabetaste, die etwas an einen Dritten sendet, öffnet ebenfalls das Bestätigungsfenster.
 
 **wait**
 :   Auf das Laden der Seite, einen Text oder ein Element warten.
 
 **save_evidence**
 :   Eine Aufnahme im verschlüsselten Verzeichnis aufbewahren.
+
+**upload_file**
+:   Eine Datei aus dem Depot des Bedieners (`depot/` des verschlüsselten Verzeichnisses) in ein Dateifeld einer Seite legen, nach einem Bestätigungsfenster, das die Datei, ihre Größe, den Anfang ihres Fingerabdrucks, die Website und das Ziel des Formulars nennt. Das Modell liest die Datei nie und erhält nie ihren Pfad; eine Datei pro Aufruf, höchstens 10 MB.
 
 # EINRICHTUNGSASSISTENT
 
@@ -141,7 +144,10 @@ Die Datei enthält kein Geheimnis.
 :   `family` (`chrome`, `chromium` oder `brave`), `profile_dir` (das `--user-data-dir` des eigenen Profils) und `debug_port` (von 1024 bis 65535, standardmäßig 9222).
 
 `limits`
-:   `min_action_delay_ms` (standardmäßig 250), `max_actions_per_session` (200) und `max_pages_per_session` (50).
+:   `min_action_delay_ms` (standardmäßig 250), `max_actions_per_session` (1000) und `max_pages_per_session` (200). Eine erreichte Obergrenze nennt den zu erhöhenden Schlüssel in `server.error.limit_key`; das Erhöhen wirkt beim nächsten Aufruf.
+
+`upload_dir`
+:   Das Depot der Dateien, die **upload_file** senden darf: ein absoluter Pfad innerhalb des verschlüsselten Verzeichnisses, standardmäßig `depot/` des Serververzeichnisses (optional).
 
 Ein Schlüssel, der die gesperrten Aktionen (Zahlung, Löschung) konfigurieren würde, wird
 zurückgewiesen: Nur der Code entscheidet, was gesperrt ist. Ein vollständiges Beispiel steht im
@@ -149,7 +155,7 @@ Bedienerhandbuch.
 
 # BESTÄTIGUNG
 
-Vor einer Zahlung, einer unwiderruflichen Löschung oder einer Änderung eines Geheimnisses und vor
+Vor einer Zahlung, einer unwiderruflichen Löschung oder einer Änderung eines Geheimnisses, vor einem Versand, den das Modell erklärt (`submit`), vor jeder Datei, die **upload_file** sendet, und vor
 jeder Änderung auf einem Ursprung aus `confirm_each_change` öffnet der Server mit **kdialog** oder
 **zenity** ein Fenster mit dem Titel „Confirmation du serveur MCP“ und den Antworten
 „Refuser“ (die Standardantwort) und „Autoriser“. Das Fenster wartet 90 Sekunden und zählt dann als nicht beantwortet;
@@ -228,7 +234,7 @@ Installation, Start des Servers durch ein gewöhnliches Konto und Entfernen sind
 :   Das Bedienerprofil.
 
 *secrets_dir*`/mcp-server-diwall-browser/`
-:   Vom Server nur im geöffneten verschlüsselten Verzeichnis geschrieben: `credentials/`, `browser-profile/`, `journal/operations.jsonl`, `evidence/`, `downloads/` und `run/tabs.json`.
+:   Vom Server nur im geöffneten verschlüsselten Verzeichnis geschrieben: `credentials/`, `browser-profile/`, `journal/operations.jsonl`, `evidence/`, `downloads/` und `run/tabs.json`. Er legt dort auch `depot/` an: Dort legen Sie die Dateien ab, die **upload_file** senden darf.
 
 # EXIT-STATUS
 

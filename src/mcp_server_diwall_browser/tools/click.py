@@ -27,7 +27,7 @@ class Arguments(ToolArguments):
     mark: int = Field(ge=1, description="The mark of the element, from that observation.")
     intent: str = intent_field()
     intent_category: Literal["read", "edit", "submit", "payment", "deletion", "secret_change"] | None = Field(
-        default=None, description="What the click does; payment, deletion and secret_change ask the operator. It never removes a confirmation."
+        default=None, description="What the click does; submit when it sends something to a third party, payment, deletion and secret_change ask the operator. It never removes a confirmation."
     )
 
 
@@ -38,7 +38,8 @@ async def run(
     """Click a marked element of an allowed site, after checking it is still the one observed.
 
     A payment, an irreversible deletion or a secret change waits for the operator's confirmation in a
-    window of the server; no parameter can approve it. The click lands on what is drawn at that point;
+    window of the server; no parameter can approve it. The last click that sends something to a third
+    party (an application, a message, a form) is declared with intent_category submit and opens the same window. The click lands on what is drawn at that point;
     if the page changed it at the instant of the press, the click is cancelled (element_obscured).
     A download the click starts goes to the encrypted directory; one that a page starts more than half a
     second after a load ends is refused, and the operator downloads it.

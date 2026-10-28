@@ -63,6 +63,7 @@ refusals that do not depend on the model's judgement.
 | `actions` | click, fill, select an option, keys, scroll, dialogs, through one pipeline |
 | `tab_state` | the file of the tabs the server holds, so that the next run can close those a stopped run left open |
 | `evidence` | captures and downloads written in the encrypted directory |
+| `upload` | the deposit of files that `upload_file` may send: its directory, its checks, its listing |
 | `guide` | the text the model reads when the session opens |
 | `server` | the factory of the server, its dependencies, the browser session, the journal of every call |
 | `tools/` | one file per tool, each through the exit point |
@@ -84,13 +85,14 @@ Tests check this, and that no tool bypasses the exit point.
   written in the code and from card fields. Heuristics and the model's `intent_category` can only
   add a lock; nothing removes one, and the operator profile cannot configure them.
 - Confirmation: a locked action waits for the operator's answer in a window the server opens.
+- Files: `upload_file` sends a file only from a deposit that the operator fills inside the encrypted directory, one file per call, after a window that names the file and the site; the model never reads the file and never gets its path.
 - Fail closed: an unreadable mount table, a mask that cannot be drawn or a journal that cannot be
   written ends in a refusal, never in a weaker check.
 
 ## Why a DevTools client written by hand, with a list of allowed methods
 
 With a general automation library, what the server can send to the browser is what the library can
-send. With its own client, it is a list of 27 methods in one module, and a test compares it with
+send. With its own client, it is a list of 29 methods in one module, and a test compares it with
 every method name in the code. Scripts are sent only from a table of constant texts; the arguments
 of a tool travel in the protocol's `arguments` field and are never formatted into a script.
 

@@ -8,8 +8,8 @@ An MCP server that gives a language model the eyes and hands of an operator in t
 browser, through the Chrome DevTools Protocol: the model sees the same screenshot and the same
 accessibility tree as the operator, and acts in the same authenticated session. It needs a
 Chromium-family browser that the operator starts with a dedicated profile and a debugging port
-bound to the loopback interface, and an encrypted directory (gocryptfs) for credentials, captures
-and downloads.
+bound to the loopback interface, and an encrypted directory (gocryptfs) for credentials, captures,
+downloads and the files the model may attach to a form.
 
 ## Before the first use
 
@@ -130,8 +130,8 @@ its value is withheld from the text the model receives (`redacted_fields` is 1).
 Tested:
 
 - The full suite, on Debian 13 with Python 3.12.11 and the dependencies of `requirements.lock`: without a
-  browser, 2100 tests pass, 1 is skipped (a test that runs as root only) and the 589 that need a browser are
-  deselected; with Google Chrome 156.0.8078.47 (headless, blank temporary profile), 2689 tests pass and 1 is
+  browser, 2189 tests pass, 1 is skipped (a test that runs as root only) and the 632 that need a browser are
+  deselected; with Google Chrome 156.0.8078.73 (headless, blank temporary profile), 2821 tests pass and 1 is
   skipped, with no expected failure.
 - Download tests: two failed at random, 7 and 8 times in 30 runs of each alone, because the server
   closed the download setting before the browser had chosen what to do with the download. After the

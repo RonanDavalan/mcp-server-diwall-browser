@@ -59,7 +59,7 @@ guía del operador (véase **ARCHIVOS**).
 
 # HERRAMIENTAS
 
-El servidor ofrece catorce herramientas al modelo.
+El servidor ofrece quince herramientas al modelo.
 
 **status**
 :   Lo que está configurado, abierto, conectado y permitido, y lo que bloquea. Funciona sin nada configurado.
@@ -74,13 +74,16 @@ El servidor ofrece catorce herramientas al modelo.
 :   Devolver la imagen con marcas numeradas, el árbol de accesibilidad y la lista de elementos. Las marcas solo valen para esa observación.
 
 **click**, **fill**, **select_option**, **press_key**, **scroll**, **handle_dialog**
-:   Actuar sobre un elemento designado por su marca. Un campo sensible solo se rellena desde un archivo de credenciales (**fill** con *credential_ref*), nunca desde un texto, y una contraseña solo entra en un campo sensible. Un clic, una tecla y un texto se anulan si la página cambia el objetivo en el último instante. Aceptar un diálogo **confirm** o **prompt** pide una confirmación al operador.
+:   Actuar sobre un elemento designado por su marca. Un campo sensible solo se rellena desde un archivo de credenciales (**fill** con *credential_ref*), nunca desde un texto, y una contraseña solo entra en un campo sensible. Un clic, una tecla y un texto se anulan si la página cambia el objetivo en el último instante. Aceptar un diálogo **confirm** o **prompt** pide una confirmación al operador. La *intent_category* `submit`, declarada en el último clic o la última tecla Intro que envía algo a un tercero, abre también la ventana de confirmación.
 
 **wait**
 :   Esperar la carga de la página, un texto o un elemento.
 
 **save_evidence**
 :   Guardar una captura en el directorio cifrado.
+
+**upload_file**
+:   Poner un archivo del depósito del operador (`depot/` del directorio cifrado) en un campo de archivo de una página, tras una ventana de confirmación que nombra el archivo, su tamaño, el comienzo de su huella, el sitio y el destino del formulario. El modelo nunca lee el archivo y nunca recibe su ruta; un archivo por llamada, 10 MB como máximo.
 
 # ASISTENTE DE INSTALACIÓN
 
@@ -140,14 +143,17 @@ archivo no contiene ningún secreto.
 :   `family` (`chrome`, `chromium` o `brave`), `profile_dir` (el `--user-data-dir` del perfil propio) y `debug_port` (de 1024 a 65535, 9222 por defecto).
 
 `limits`
-:   `min_action_delay_ms` (250 por defecto), `max_actions_per_session` (200) y `max_pages_per_session` (50).
+:   `min_action_delay_ms` (250 por defecto), `max_actions_per_session` (1000) y `max_pages_per_session` (200). Un tope alcanzado nombra la clave que hay que subir en `server.error.limit_key`; subirla actúa en la llamada siguiente.
+
+`upload_dir`
+:   El depósito de archivos que **upload_file** puede enviar: una ruta absoluta dentro del directorio cifrado, `depot/` del directorio del servidor por defecto (opcional).
 
 Una clave que configurase las acciones bloqueadas (pago, eliminación) se rechaza: solo el código
 decide qué está bloqueado. La guía del operador da un ejemplo completo.
 
 # CONFIRMACIÓN
 
-Antes de un pago, una eliminación irreversible o un cambio de secreto, y antes de cada cambio en un
+Antes de un pago, una eliminación irreversible o un cambio de secreto, antes de un envío que declara el modelo (`submit`), antes de cada archivo que envía **upload_file**, y antes de cada cambio en un
 origen de `confirm_each_change`, el servidor abre, mediante **kdialog** o **zenity**, una ventana
 titulada «Confirmation du serveur MCP» con las respuestas «Refuser» (la respuesta por defecto) y «Autoriser». La ventana espera
 90 segundos y después cuenta como falta de respuesta; una respuesta cubre una sola acción. Necesita
@@ -226,7 +232,7 @@ La instalación, el arranque del servidor por una cuenta ordinaria y la desinsta
 :   El perfil del operador.
 
 *secrets_dir*`/mcp-server-diwall-browser/`
-:   Lo que el servidor escribe, solo en el directorio cifrado abierto: `credentials/`, `browser-profile/`, `journal/operations.jsonl`, `evidence/`, `downloads/` y `run/tabs.json`.
+:   Lo que el servidor escribe, solo en el directorio cifrado abierto: `credentials/`, `browser-profile/`, `journal/operations.jsonl`, `evidence/`, `downloads/` y `run/tabs.json`. También crea allí `depot/`: usted deja en él los archivos que **upload_file** puede enviar.
 
 # CÓDIGO DE SALIDA
 

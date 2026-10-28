@@ -26,12 +26,14 @@ from .confirm import Channel, ConfirmationDecision, ConfirmRequest, find_amounts
 from .evidence import DownloadManager, EvidenceWriter
 from .gate import NOT_ARMED, GateDecision, Pacer, classify
 from .journal import Journal, JournalEntry
-from .mount import Volume
+from .mount import Volume, safe_name
 from .operator_profile import Profile
 from .origin import Origin, OriginError, form_target_origin, origin_allowed, origin_of_url
 from .origin_policy import OriginPolicy, origin_not_allowed
 from .output import ToolError, bounded_text, current_operation_id, new_operation_id
 from .perception import LIGHT_SNAPSHOT_PARAMS, NAME_LIMIT, Dom, ElementRef, Perception, Snapshot, name_hash
+from .upload import NAME_LIMIT as FILE_NAME_LIMIT
+from .upload import DepositFile, inspect_deposit_file, recheck
 
 FILL_INPUT_TYPES = frozenset({"", "text", "search", "email", "tel", "url", "number", "password"})
 # Touche -> (code, code de touche virtuelle Windows). Seules les touches qui déplacent ou valident :
@@ -60,6 +62,14 @@ SETTLE_LOAD_S = 10.0
 # le réglage soit refermé. Un téléchargement qui commence plus tard est refusé.
 SETTLE_DOWNLOAD_START_S = 0.5
 FORM_TEXT_LIMIT = 4000
+# Le sélecteur de fichiers s'ouvre dans le clic même : une page qui n'en a pas ouvert un dans ce délai n'en ouvre pas.
+FILE_CHOOSER_WAIT_S = 2.0
+# Les rôles qui font d'un élément un contrôle, pour le libellé intérieur d'un contrôle (``_interactive_alias``).
+INTERACTIVE_ROLES = frozenset({"button", "link", "tab", "menuitem", "option", "checkbox", "radio", "switch"})
+# Les rôles d'un contrôle que le geste peut presser pour ouvrir le sélecteur de fichiers d'une page.
+UPLOAD_CONTROL_ROLES = frozenset({"button", "link"})
+# Les gestes après lesquels l'onglet peut se trouver chez un autre site : le serveur dit alors où il est arrivé.
+ARRIVAL_TOOLS = frozenset({"click", "press_key"})
 
 _STALE_SNAPSHOT = "la page a changé depuis l'observation : observer à nouveau avant d'agir"
 _STALE_ELEMENT = "cet élément n'est plus celui de l'observation : observer à nouveau avant d'agir"
@@ -84,6 +94,10 @@ _PASSWORD_ONLY_IN_SENSITIVE = (
     "ce champ n'en est pas un, rien n'a été saisi"
 )
 _EDITABLE_NO_SECRET = "une zone éditable ne reçoit aucun identifiant : un secret n'entre que dans un champ de saisie"
+_NOT_UPLOAD_CONTROL = "cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé"
+_NO_FILE_CHOOSER = (
+    "ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu"
+)
 
 
 @dataclass(frozen=True)
@@ -136,6 +150,8 @@ class _Run:
     dialog_opened: bool = False
     # L'origine contrôlée contre les sites autorisés, pour la ligne de journal de l'appel.
     origin: str | None = None
+    # Le fichier d'un envoi, tel que la fenêtre l'a montré : nom sûr, taille, douze caractères d'empreinte, destination.
+    upload: dict[str, Any] | None = None
 
 
 _NAME = re.compile(r"[a-z][a-z0-9-]{0,31}")
@@ -149,6 +165,29 @@ def _touched(node: dict[str, Any] | None) -> dict[str, str | None]:
         "tag": None if pseudo else tag if isinstance(tag, str) and _NAME.fullmatch(tag) else "other",
         "pseudo": None if not pseudo else pseudo if isinstance(pseudo, str) and _NAME.fullmatch(pseudo) else "other",
     }
+
+
+def _interactive(node: Any) -> bool:
+    """Un nœud du document qui prend un clic pour lui : un lien, un bouton, un rôle de contrôle, ou un nœud que la page écoute."""
+    role = node.attributes.get("role")
+    return bool(
+        node.clickable
+        or node.tag == "button"
+        or (node.tag == "a" and "href" in node.attributes)
+        or role in INTERACTIVE_ROLES
+    )
+
+
+def _upload_fields(found: DepositFile, target: str | None) -> dict[str, Any]:
+    """Ce qu'un envoi de fichier dit de son fichier au résultat et au journal : jamais le chemin ni le contenu."""
+    fields: dict[str, Any] = {
+        "file_name": safe_name(found.name, FILE_NAME_LIMIT),
+        "file_size": found.size,
+        "file_digest": found.digest[:12],
+    }
+    if target is not None:
+        fields["target_origin"] = target
+    return fields
 
 
 class Actions:
@@ -186,7 +225,7 @@ class Actions:
         # Les quadrilatères et les événements de souris sont dans la vue, mais la recherche de nœud lit un point
         # du document : demandée à un point de la vue d'une page défilée, elle répond pour un autre endroit, ou pour aucun.
         scroll_x, scroll_y = await self._viewport(tab, strict=True)
-        await self._require_target_at(tab, backend, round(centre_x + scroll_x), round(centre_y + scroll_y))
+        backend = await self._pressed_node(tab, ref, round(centre_x + scroll_x), round(centre_y + scroll_y))
         await self._gesture(
             run, tab, [("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y, "button": "none", "clickCount": 0})]
         )
@@ -216,6 +255,55 @@ class Actions:
             )
         if not reached:
             raise ToolError("element_obscured", _PRESS_MISSED)
+
+    async def _pressed_node(self, tab: Tab, ref: ElementRef, x: int, y: int) -> int:
+        """Le nœud que la pression doit atteindre : la cible, ou, pour un libellé intérieur, le contrôle qui l'entoure.
+
+        Un contrôle dont le libellé ne prend pas le pointeur (``pointer-events: none``) rend le contrôle lui-même à la
+        recherche de nœud, et c'est lui qui exécute le geste de la page. Seul ce cas est accepté, jamais un autre nœud.
+        """
+        try:
+            await self._require_target_at(tab, ref.backend_node_id, x, y)
+        except ToolError:
+            alias = await self._interactive_alias(tab, ref, x, y)
+            if alias is None:
+                raise
+            return alias
+        return ref.backend_node_id
+
+    async def _interactive_alias(self, tab: Tab, ref: ElementRef, x: int, y: int) -> int | None:
+        """Le contrôle qui entoure un ``span`` repéré et que le navigateur rend à sa place, ou ``None``.
+
+        Il faut que la marque soit sur un ``span``, que le nœud rendu soit un vrai nœud (pas un pseudo-élément) et l'ancêtre
+        interactif le plus proche du ``span``, et qu'il porte le même nom accessible : c'est alors le contrôle que
+        l'opérateur voit. Un bandeau, une fenêtre modale, un pseudo-élément, un frère ou un contrôle de nom différent
+        restent refusés.
+        """
+        if ref.tag != "span":
+            return None
+        backend = ref.backend_node_id
+        hit = (await self._read(tab, "DOM.getNodeForLocation", {"x": x, "y": y, "includeUserAgentShadowDOM": False})).get("backendNodeId")
+        if not isinstance(hit, int) or hit == backend:
+            return None
+        node = await self._describe(tab, hit)
+        if node is None or node.get("pseudoType") or not await self._contains(tab, hit, backend):
+            return None
+        try:
+            dom = Dom(await self._read(tab, "DOMSnapshot.captureSnapshot", LIGHT_SNAPSHOT_PARAMS))
+        except ValueError:
+            return None
+        target = dom.by_backend.get(backend)
+        nearest = next((item for item in dom.ancestors(target) if _interactive(item)), None) if target is not None else None
+        if nearest is None or nearest.backend_id != hit:
+            return None
+        try:
+            tree = await self._read(tab, "Accessibility.getPartialAXTree", {"backendNodeId": hit, "fetchRelatives": False})
+        except CdpError:
+            return None
+        named = next((item for item in tree.get("nodes", ()) if item.get("backendDOMNodeId") == hit and not item.get("ignored")), None)
+        if named is None or name_hash(bounded_text((named.get("name") or {}).get("value"), NAME_LIMIT)) != ref.name_hash:
+            return None
+        return hit
 
     async def _press_reached(self, tab: Tab, backend: int) -> bool:
         """La pression a-t-elle atteint la cible ou l'un de ses descendants ? Une cible détachée ou illisible : non."""
@@ -356,6 +444,78 @@ class Actions:
         if _script_value(result) is not True:
             raise ToolError("option_not_found", "aucune option de cette liste ne porte ce texte ou cette valeur")
         return await self._finish(run, tab, mark=mark)
+
+    # --- téléverser ---------------------------------------------------------------------------
+
+    async def upload_file(self, tab_id: str, snapshot_id: str, mark: int, file: str, *, intent: str = "") -> ActionOutcome:
+        """Déposer un fichier du dépôt dans un champ de fichier, après l'accord de l'opérateur et pour cette seule fois.
+
+        Un champ de fichier reçoit le fichier directement. Un contrôle qui ouvre le sélecteur de fichiers de la page est
+        pressé avec le sélecteur détourné vers le serveur, qui répond avec le même fichier ; le détournement est posé
+        juste avant le geste et retiré juste après, quoi qu'il arrive.
+        """
+        context = self._context
+        run = self._start("upload_file", intent)
+        await context.pacer.before_action("upload_file")
+        tab, snapshot, ref = self._target(tab_id, snapshot_id, mark)
+        profile = context.profile()
+        verified = await self.verify_element(tab, snapshot, ref)
+        run.origin = await self._require_allowed(verified.frame)
+        direct = ref.tag == "input" and ref.input_type == "file"
+        if not direct and ref.role not in UPLOAD_CONTROL_ROLES:
+            raise ToolError("unsupported_element", _NOT_UPLOAD_CONTROL)
+        found = inspect_deposit_file(context.volume, profile.deposit_dir, file)
+        decision = classify(ref, action_kind="click", intent_category=None, snapshot=snapshot)
+        target, _amounts = await self._form_context(tab, verified.frame, ref)
+        run.upload = _upload_fields(found, target)
+        request = ConfirmRequest(
+            origin=verified.frame.origin.canonical if verified.frame.origin else "",
+            tool=run.tool,
+            gesture="upload_file",
+            element_role=verified.role,
+            element_name=verified.name,
+            form_target_origin=target,
+            amounts=(),
+            categories=decision.categories,
+            signals=decision.signals,
+            reason="upload",
+            file_name=found.name,
+            file_size=found.size,
+            file_digest=found.digest,
+        )
+        await self._ask(run, tab, request, red_list=decision.armed)
+        verified = await self.verify_element(tab, snapshot, ref)
+        # Le fichier est contrôlé de nouveau au dernier instant : l'accord vaut pour ce fichier-là.
+        delivered = await self._with_gate(run, _sync(lambda: recheck(context.volume, profile.deposit_dir, found)))
+        if direct:
+            await self._with_gate(run, context.registry.set_input_files(tab, ref.backend_node_id, str(delivered.path)))
+        else:
+            await self._with_gate(run, self._deposit_by_chooser(run, tab, ref, delivered))
+        outcome = await self._finish(run, tab, mark=mark)
+        outcome.server.update(run.upload or {})
+        return outcome
+
+    async def _deposit_by_chooser(self, run: _Run, tab: Tab, ref: ElementRef, found: DepositFile) -> None:
+        registry = self._context.registry
+        await registry.intercept_file_chooser(tab, True)
+        try:
+            waiter = registry.watch_file_chooser(tab, timeout=FILE_CHOOSER_WAIT_S)
+            try:
+                await self._click_at(run, tab, ref)
+                try:
+                    _method, params, _session = await waiter
+                except TimeoutError:
+                    raise ToolError("unsupported_element", _NO_FILE_CHOOSER) from None
+            finally:
+                waiter.cancel()
+            node = params.get("backendNodeId")
+            if not isinstance(node, int) or isinstance(node, bool):
+                raise ToolError("unsupported_element", _NO_FILE_CHOOSER)
+            await registry.set_input_files(tab, node, str(found.path))
+        finally:
+            # Une interception laissée en place privait la page de son sélecteur au geste suivant.
+            with contextlib.suppress(CdpError, ToolError):
+                await registry.intercept_file_chooser(tab, False)
 
     # --- touches ------------------------------------------------------------------------------
 
@@ -625,7 +785,7 @@ class Actions:
     ) -> None:
         """Journal, preuve et consentement de l'humain, quand la porte ou l'opérateur les demandent."""
         operator_setting = origin_allowed(verified.frame.origin, profile.confirm_each_change)
-        if not decision.armed and not operator_setting:
+        if not decision.armed and not decision.submits and not operator_setting:
             return
         target, amounts = await self._form_context(tab, verified.frame, ref)
         request = ConfirmRequest(
@@ -636,9 +796,9 @@ class Actions:
             element_name=verified.name,
             form_target_origin=target,
             amounts=amounts,
-            categories=decision.categories,
+            categories=(*decision.categories, "submit") if decision.submits else decision.categories,
             signals=decision.signals,
-            reason="armed" if decision.armed else "operator_setting",
+            reason="armed" if decision.armed else "declared_submit" if decision.submits else "operator_setting",
         )
         await self._ask(run, tab, request, red_list=decision.armed)
 
@@ -677,6 +837,10 @@ class Actions:
                 red_list=red_list,
                 confirmation="requested",
                 origin_policy=context.profile().origin_policy,
+                file_name=(run.upload or {}).get("file_name"),
+                file_size=(run.upload or {}).get("file_size"),
+                file_digest=(run.upload or {}).get("file_digest"),
+                target_origin=(run.upload or {}).get("target_origin"),
             )
         )
         if red_list:
@@ -712,10 +876,14 @@ class Actions:
         self, run: _Run, tab: Tab, *, mark: int | None, typed_marker: str | None = None, settle: bool = True
     ) -> ActionOutcome:
         context = self._context
+        origin_after: str | None = None
         if settle and not run.dialog_opened:
             started_a_load = await self._settle(run, tab)
             if started_a_load:
                 await context.downloads.wait_begin(context.settle_download_start_s)
+            if run.tool in ARRIVAL_TOOLS:
+                await context.registry.wait_adoptions(context.settle_start_s)
+                origin_after = await self._origin_after(run, tab)
         if run.gate["red_list"] and run.gate["confirmation"] == "granted":
             try:
                 png = await context.perception.capture_masked_png(tab)
@@ -735,7 +903,20 @@ class Actions:
             server["mark"] = mark
         if run.origin is not None:
             server["origin"] = run.origin
+        if origin_after is not None:
+            server["origin_before"] = run.origin
+            server["origin_after"] = origin_after
         return ActionOutcome(server=server, typed_marker=typed_marker, gate=dict(run.gate))
+
+    async def _origin_after(self, run: _Run, tab: Tab) -> str | None:
+        """L'origine où l'onglet se trouve après le geste, seulement si elle diffère de celle d'avant ; jamais un texte de la page."""
+        if run.origin is None:
+            return None
+        try:
+            label = origin_label(await self._context.registry.main_frame_info(tab, stop_on_dialog=True))
+        except (DialogBlocking, CdpError, ToolError):
+            return None
+        return label if label is not None and label != run.origin else None
 
     async def _settle(self, run: _Run, tab: Tab) -> bool:
         """Attendre un chargement que le geste a lancé, jamais un réseau calme ; dire si un chargement a commencé."""
@@ -757,6 +938,8 @@ class Actions:
             exc.extra_server.setdefault("gate", dict(run.gate))
             if run.origin is not None:
                 exc.extra_server.setdefault("origin", run.origin)
+            for key, value in (run.upload or {}).items():
+                exc.extra_server.setdefault(key, value)
             raise
 
     # --- appels au navigateur -----------------------------------------------------------------

@@ -169,7 +169,7 @@ async def test_the_process_speaks_only_the_protocol_opens_no_port_and_has_no_cor
             pid = child_running(MODULE)
             sockets = listening_sockets_of(pid)
             limit = core_limit(pid)
-    assert len(tools) == 14
+    assert len(tools) == 15
     envelope = json.loads(status.content[0].text)
     assert envelope["ok"] is True and envelope["server"]["configured"] is True
     assert envelope["server"]["browser"]["attached"] is True

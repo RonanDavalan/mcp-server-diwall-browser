@@ -29,6 +29,7 @@ ADD_LABEL = "Ajouter à la liste"
 TIMEOUT_S = 90.0
 HELP_TIMEOUT_S = 5.0
 NAME_LIMIT = 120
+DIGEST_SHOWN = 12
 MAX_AMOUNTS = 3
 
 GESTURES = {
@@ -37,9 +38,15 @@ GESTURES = {
     "dialog_accept": "acceptation de la boîte de dialogue",
     "fill": "saisie dans un champ",
     "select_option": "choix d'une option",
+    "upload_file": "envoi d'un fichier",
 }
-CATEGORY_LABELS = {"payment": "paiement", "deletion": "suppression irréversible", "secret_change": "changement de secret"}
-REASONS = frozenset({"armed", "operator_setting", "dialog_question"})
+CATEGORY_LABELS = {
+    "payment": "paiement",
+    "deletion": "suppression irréversible",
+    "secret_change": "changement de secret",
+    "submit": "envoi",
+}
+REASONS = frozenset({"armed", "operator_setting", "dialog_question", "declared_submit", "upload"})
 
 _NUMBER = r"\d+(?:[   .,']\d+)*"
 _CURRENCY = r"(?:[€$£]|\b(?:EUR|USD|GBP|CHF)\b)"
@@ -83,12 +90,18 @@ class ConfirmRequest:
     categories: tuple[str, ...]
     signals: tuple[str, ...]
     reason: str
+    # Le fichier d'un ``upload_file`` : son nom, sa taille et son empreinte SHA-256 entière, lus dans le dépôt.
+    file_name: str | None = None
+    file_size: int | None = None
+    file_digest: str | None = None
 
     def __post_init__(self) -> None:
         if self.gesture not in GESTURES:
             raise ValueError(f"unknown gesture: {self.gesture!r}")
         if self.reason not in REASONS:
             raise ValueError(f"unknown reason: {self.reason!r}")
+        if self.gesture == "upload_file" and (self.file_name is None or self.file_size is None or self.file_digest is None):
+            raise ValueError("an upload request names its file")
 
 
 def find_amounts(text: object, limit: int = MAX_AMOUNTS) -> tuple[str, ...]:
@@ -105,8 +118,26 @@ def find_amounts(text: object, limit: int = MAX_AMOUNTS) -> tuple[str, ...]:
     return tuple(found)
 
 
+def build_upload_text(request: ConfirmRequest) -> str:
+    """Le texte de la fenêtre d'un envoi de fichier : le fichier lu dans le dépôt, le site, la destination du formulaire."""
+    assert request.file_digest is not None
+    lines = [
+        "Envoyer un fichier à un site",
+        f"Fichier : {bounded_text(request.file_name, NAME_LIMIT)}",
+        f"Taille : {request.file_size} octets",
+        f"Empreinte SHA-256 : {request.file_digest[:DIGEST_SHOWN]}",
+        f"Site : {request.origin}",
+    ]
+    if request.form_target_origin:
+        lines.append(f"Destination du formulaire : {request.form_target_origin}")
+    lines.append("Ce fichier quitte la machine.")
+    return "\n".join(lines)
+
+
 def build_text(request: ConfirmRequest) -> str:
     """Le texte français de la fenêtre, construit d'après l'état lu dans le navigateur à cet instant."""
+    if request.gesture == "upload_file":
+        return build_upload_text(request)
     name = bounded_text(request.element_name, NAME_LIMIT)
     role = bounded_text(request.element_role, 40)
     lines = [
@@ -125,6 +156,8 @@ def build_text(request: ConfirmRequest) -> str:
         lines.append("Signaux : " + ", ".join(request.signals))
     if request.reason == "operator_setting":
         lines.append("Demandé par le réglage de l'opérateur pour cette origine (confirm_each_change).")
+    if request.reason == "declared_submit":
+        lines.append("Le modèle déclare que ce geste envoie quelque chose à un tiers : candidature, message ou formulaire.")
     if request.reason == "dialog_question":
         lines.append("La page pose une question par une boîte de dialogue : l'accepter lui répond oui, sans que la page dise ce que ce oui déclenche.")
     return "\n".join(lines)

@@ -40,9 +40,10 @@ OTHER = "https://other.example.test"
 SETUP = "mcp-server-diwall-browser-setup"
 SOCLE_TOOLS = [
     "status", "list_tabs", "open_tab", "navigate", "close_tab", "observe", "scroll",
-    "wait", "click", "fill", "select_option", "press_key", "handle_dialog", "save_evidence",
+    "wait", "click", "fill", "select_option", "press_key", "handle_dialog", "save_evidence", "upload_file",
 ]
-FORBIDDEN_WORDS = ("eval", "script", "cdp", "javascript", "upload", "clipboard")
+# Le téléversement a un outil, borné au dépôt de l'opérateur (``upload_file``) : seuls les autres mots restent interdits.
+FORBIDDEN_WORDS = ("eval", "script", "cdp", "javascript", "clipboard")
 CONTENT_READS = ("Accessibility.getFullAXTree", "DOMSnapshot.captureSnapshot", "Page.captureScreenshot")
 
 
@@ -181,7 +182,7 @@ def code_of(envelope: dict[str, Any]) -> str:
 # --- surface ----------------------------------------------------------------------------------------
 
 
-async def test_the_fourteen_tools_and_nothing_else(rig: Rig) -> None:
+async def test_the_fifteen_tools_and_nothing_else(rig: Rig) -> None:
     async with connected(rig) as client:
         tools = (await client.session.list_tools()).tools
     assert [tool.name for tool in tools] == SOCLE_TOOLS
@@ -205,9 +206,10 @@ async def test_the_parameters_are_those_of_the_operators_table(rig: Rig) -> None
         "click": {"tab_id", "snapshot_id", "mark", "intent", "intent_category"},
         "fill": {"tab_id", "snapshot_id", "mark", "text", "credential_ref", "intent"},
         "select_option": {"tab_id", "snapshot_id", "mark", "option", "intent"},
-        "press_key": {"tab_id", "key", "snapshot_id", "mark", "intent"},
+        "press_key": {"tab_id", "key", "snapshot_id", "mark", "intent", "intent_category"},
         "handle_dialog": {"tab_id", "accept"},
         "save_evidence": {"tab_id", "label"},
+        "upload_file": {"tab_id", "snapshot_id", "mark", "file", "intent"},
     }
     async with connected(rig) as client:
         tools = (await client.session.list_tools()).tools
@@ -644,7 +646,7 @@ async def test_status_says_the_sites_the_declarations_and_the_channel(rig: Rig) 
     assert server["confirmation_channel"] == "native"
     assert server["encrypted_directory"] == {"state": "mounted"}
     assert server["profile_encrypted"] is False and "profile_encrypted_note" in server
-    assert server["counters"]["max_actions"] == 200 and server["server_version"]
+    assert server["counters"]["max_actions"] == 1000 and server["server_version"]
     assert "secrets_dir" not in json.dumps(server) and str(rig.paths.mount_point) not in json.dumps(server)
 
 
@@ -774,6 +776,89 @@ async def test_navigate_moves_the_tab_and_makes_its_marks_stale(rig: Rig) -> Non
     assert moved["ok"] and moved["server"]["origin"] == ORIGIN and moved["server"]["loaded"] is True
     assert code_of(stale) == "snapshot_stale" and rig.gestures() == []
     assert code_of(scheme) == "forbidden_scheme"
+
+
+async def test_navigate_to_another_site_says_the_two_origins_and_to_the_same_site_or_from_a_blank_page_says_none(rig: Rig) -> None:
+    rig.write_profile(allowed_origins=[ORIGIN, OTHER])
+    async with connected(rig) as client:
+        tab = (await client.call("open_tab", intent="start"))["server"]["tab_id"]
+        first = await client.call("navigate", tab_id=tab, url=URL, intent="from a blank page")
+        same = await client.call("navigate", tab_id=tab, url=PAY_URL, intent="same site")
+        moved = await client.call("navigate", tab_id=tab, url=OTHER + "/offer", intent="partner site")
+    for result in (first, same):
+        assert result["ok"] and "origin_before" not in result["server"] and "origin_after" not in result["server"]
+    assert moved["server"]["origin"] == OTHER
+    assert moved["server"]["origin_before"] == ORIGIN and moved["server"]["origin_after"] == OTHER
+
+
+async def test_a_click_that_leaves_for_another_site_says_where_it_arrived_and_the_journal_keeps_it(rig: Rig) -> None:
+    rig.write_profile(allowed_origins=[ORIGIN, OTHER])
+    rig.browser.on_click = lambda target_id, hit: rig.browser.set_url(target_id, OTHER + "/offer")
+    async with connected(rig) as client:
+        tab, observed = await open_and_observe(client, URL)
+        clicked = await client.call("click", tab_id=tab, snapshot_id=observed["server"]["snapshot_id"], mark=mark_of(observed, "Envoyer"))
+    assert clicked["ok"]
+    assert clicked["server"]["origin_before"] == ORIGIN and clicked["server"]["origin_after"] == OTHER
+    last = [line for line in rig.journal_lines() if line.get("tool") == "click"][-1]
+    assert last["origin"] == ORIGIN and last["origin_after"] == OTHER
+
+
+async def test_a_click_that_stays_on_its_site_leaves_the_journal_without_an_arrival(rig: Rig) -> None:
+    async with connected(rig) as client:
+        tab, observed = await open_and_observe(client, URL)
+        clicked = await client.call("click", tab_id=tab, snapshot_id=observed["server"]["snapshot_id"], mark=mark_of(observed, "Envoyer"))
+    assert "origin_before" not in clicked["server"] and "origin_after" not in clicked["server"]
+    assert all("origin_after" not in line for line in rig.journal_lines())
+
+
+async def test_upload_file_takes_a_bare_name_and_never_a_path_or_a_content(rig: Rig) -> None:
+    async with connected(rig) as client:
+        tool = next(tool for tool in (await client.session.list_tools()).tools if tool.name == "upload_file")
+    properties = tool.inputSchema["properties"]
+    assert set(properties) == {"tab_id", "snapshot_id", "mark", "file", "intent"}
+    assert properties["file"]["maxLength"] == 255
+    assert not {"path", "content", "data", "files", "url"} & set(properties)
+    assert "never read the file" in (tool.description or "") and "path" in (tool.description or "")
+
+
+async def test_upload_file_refuses_a_name_outside_the_deposit_and_an_element_that_is_no_control_with_no_window(rig: Rig) -> None:
+    async with connected(rig) as client:
+        tab, observed = await open_and_observe(client, URL)
+        snapshot = observed["server"]["snapshot_id"]
+        outside = await client.call("upload_file", tab_id=tab, snapshot_id=snapshot, mark=mark_of(observed, "Envoyer"), file="../profile.json")
+        not_a_control = await client.call("upload_file", tab_id=tab, snapshot_id=snapshot, mark=mark_of(observed, "Pseudonyme"), file="cv.pdf")
+    assert code_of(outside) == "upload_file_refused" and outside["server"]["error"]["reason"] == "outside_dir"
+    assert code_of(not_a_control) == "unsupported_element"
+    assert rig.window.questions() == [] and rig.gestures() == []
+
+
+async def test_upload_file_on_a_closed_volume_says_so_and_sends_nothing(rig: Rig) -> None:
+    async with connected(rig) as client:
+        tab, observed = await open_and_observe(client, URL)
+        rig.close_volume()
+        refused = await client.call(
+            "upload_file", tab_id=tab, snapshot_id=observed["server"]["snapshot_id"], mark=mark_of(observed, "Envoyer"), file="cv.pdf"
+        )
+    assert refused["ok"] is False and code_of(refused).startswith("encrypted_dir_") or code_of(refused) == "mount_not_gocryptfs"
+    assert rig.window.questions() == [] and rig.gestures() == []
+
+
+async def test_status_lists_the_deposit_with_names_and_sizes_and_creates_it_private(rig: Rig) -> None:
+    async with connected(rig) as client:
+        empty = await client.call("status")
+        (rig.paths.project / "depot" / "cv.pdf").write_bytes(b"x" * 321)
+        listed = await client.call("status")
+    assert empty["server"]["upload"] == {"state": "ready", "max_bytes": 10485760, "files": [], "omitted": 0}
+    assert listed["server"]["upload"]["files"] == [{"name": "cv.pdf", "size": 321}]
+    assert str(rig.paths.mount_point) not in json.dumps(listed["server"]["upload"])
+    assert oct((rig.paths.project / "depot").stat().st_mode & 0o777) == "0o700"
+
+
+async def test_status_says_the_deposit_is_unreachable_while_the_volume_is_closed(rig: Rig) -> None:
+    rig.close_volume()
+    async with connected(rig) as client:
+        status = await client.call("status")
+    assert status["server"]["upload"]["state"] == "volume_closed" and status["server"]["upload"]["files"] == []
 
 
 async def test_save_evidence_gives_a_path_inside_the_volume_never_the_volume_itself(rig: Rig) -> None:

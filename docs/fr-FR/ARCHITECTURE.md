@@ -61,6 +61,7 @@ du jugement du modèle.
 | `actions` | clic, remplissage, choix d'une option, touches, défilement, boîtes de dialogue, par une seule chaîne de traitement |
 | `tab_state` | le fichier des onglets que le serveur tient, pour que l'exécution suivante puisse fermer ceux qu'une exécution arrêtée a laissés ouverts |
 | `evidence` | captures et téléchargements écrits dans le répertoire chiffré |
+| `upload` | le dépôt de fichiers que `upload_file` peut envoyer : son répertoire, ses contrôles, sa liste |
 | `guide` | le texte que lit le modèle à l'ouverture de la session |
 | `server` | la fabrique du serveur, ses dépendances, la session de navigateur, le journal de chaque appel |
 | `tools/` | un fichier par outil, chacun par le point de sortie |
@@ -83,13 +84,14 @@ tests vérifient cela, et qu'aucun outil ne contourne le point de sortie.
   vocabulaire écrit dans le code et à partir de champs de carte. Les heuristiques et l'`intent_category` du modèle ne
   peuvent qu'ajouter un verrou ; rien n'en retire, et le profil de l'opérateur ne peut pas les configurer.
 - Confirmation : une action verrouillée attend la réponse de l'opérateur dans une fenêtre que le serveur ouvre.
+- Fichiers : `upload_file` n'envoie un fichier que depuis un dépôt que l'opérateur remplit dans le répertoire chiffré, un fichier par appel, après une fenêtre qui nomme le fichier et le site ; le modèle ne lit jamais le fichier et ne reçoit jamais son chemin.
 - Échec fermé : une table des montages illisible, un masque qui ne peut pas être dessiné ou un journal qui ne peut pas être
   écrit aboutit à un refus, jamais à un contrôle plus faible.
 
 ## Pourquoi un client DevTools écrit à la main, avec une liste de méthodes autorisées
 
 Avec une bibliothèque d'automatisation générale, ce que le serveur peut envoyer au navigateur est ce que la bibliothèque
-peut envoyer. Avec son propre client, c'est une liste de 27 méthodes dans un seul module, et un test la compare à chaque nom
+peut envoyer. Avec son propre client, c'est une liste de 29 méthodes dans un seul module, et un test la compare à chaque nom
 de méthode du code. Les scripts ne sont envoyés qu'à partir d'une table de textes constants ; les arguments d'un outil
 voyagent dans le champ `arguments` du protocole et ne sont jamais formatés dans un script.
 

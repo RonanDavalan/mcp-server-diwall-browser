@@ -61,12 +61,12 @@ def test_valid_profile_is_loaded_with_typed_values_and_defaults(tmp_path: Path) 
     assert profile.declarations.client_does_not_auto_confirm is False
     assert profile.browser.family == "chromium"
     assert profile.browser.debug_port == 9222
-    assert (profile.limits.min_action_delay_ms, profile.limits.max_actions_per_session, profile.limits.max_pages_per_session) == (250, 200, 50)
+    assert (profile.limits.min_action_delay_ms, profile.limits.max_actions_per_session, profile.limits.max_pages_per_session) == (250, 1000, 200)
 
 
 def test_limits_have_defaults_without_any_file() -> None:
     limits = Limits()
-    assert (limits.min_action_delay_ms, limits.max_actions_per_session, limits.max_pages_per_session) == (250, 200, 50)
+    assert (limits.min_action_delay_ms, limits.max_actions_per_session, limits.max_pages_per_session) == (250, 1000, 200)
 
 
 def test_empty_allowed_origins_list_is_valid(tmp_path: Path) -> None:
@@ -511,3 +511,56 @@ def test_no_tool_of_the_mcp_surface_writes_the_profile() -> None:
     for path in sorted((root / "tools").glob("*.py")):
         text = path.read_text()
         assert not [primitive for primitive in primitives if primitive in text], path.name
+
+
+# --- the deposit of files for upload_file ---------------------------------------------------------------------
+
+
+def test_the_deposit_defaults_to_the_depot_directory_of_the_project_in_the_volume(tmp_path: Path) -> None:
+    write_profile(tmp_path)
+    assert load_profile(env_for(tmp_path)).upload_dir == Path("/srv/vaults/Main/mcp-server-diwall-browser/depot")
+
+
+def test_a_deposit_inside_the_volume_is_kept_as_written(tmp_path: Path) -> None:
+    write_profile(tmp_path, upload_dir="/srv/vaults/Main/mcp-server-diwall-browser/pieces")
+    assert load_profile(env_for(tmp_path)).upload_dir == Path("/srv/vaults/Main/mcp-server-diwall-browser/pieces")
+
+
+@pytest.mark.parametrize(
+    ("value", "reason"),
+    [
+        ("/srv/upload", "upload_dir_outside_volume"),
+        ("/srv/vaults/Main/../upload", "upload_dir_outside_volume"),
+        ("/srv/vaults/Main2/depot", "upload_dir_outside_volume"),
+        ("/srv/vaults/Main/mcp-server-diwall-browser/credentials", "upload_dir_reserved"),
+        ("/srv/vaults/Main/mcp-server-diwall-browser/downloads/abc", "upload_dir_reserved"),
+        ("/srv/vaults/Main/mcp-server-diwall-browser/journal", "upload_dir_reserved"),
+        ("/srv/vaults/Main/mcp-server-diwall-browser/evidence", "upload_dir_reserved"),
+        ("/srv/vaults/Main/mcp-server-diwall-browser/browser-profile", "upload_dir_reserved"),
+        ("/srv/vaults/Main/mcp-server-diwall-browser/run", "upload_dir_reserved"),
+    ],
+)
+def test_a_deposit_outside_the_volume_or_in_a_directory_of_the_server_is_refused(tmp_path: Path, value: str, reason: str) -> None:
+    error = load_error(tmp_path, upload_dir=value)
+    assert error.code == "profile_invalid" and error.extra_server["reason"] == reason
+    assert "upload_dir" in error.message
+
+
+@pytest.mark.parametrize("value", ["depot", "~/depot", "", "/srv/vaults/Main/\x00", 3])
+def test_a_deposit_that_is_not_an_absolute_path_is_refused(tmp_path: Path, value: Any) -> None:
+    error = load_error(tmp_path, upload_dir=value)
+    assert error.code == "profile_invalid" and "upload_dir" in error.message
+
+
+def test_a_deposit_that_leads_out_of_the_volume_by_a_link_is_refused(tmp_path: Path) -> None:
+    volume = tmp_path / "vol"
+    outside = tmp_path / "outside"
+    volume.mkdir()
+    outside.mkdir()
+    (volume / "pieces").symlink_to(outside)
+    error = load_error(tmp_path, secrets_dir=str(volume), upload_dir=str(volume / "pieces"))
+    assert error.code == "profile_invalid" and error.extra_server["reason"] == "upload_dir_outside_volume"
+
+
+def test_a_deposit_key_that_names_a_red_list_action_is_still_the_red_list_error(tmp_path: Path) -> None:
+    assert load_error(tmp_path, payment={"upload_dir": "/srv/vaults/Main/depot"}).code == "redlist_in_profile"

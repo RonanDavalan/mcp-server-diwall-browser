@@ -16,6 +16,7 @@ from ..operator_profile import ENV_VAR, standard_profile_path
 from ..origin import entry_listed
 from ..output import ToolError, ToolOutput, tool
 from ..server import ToolArguments, server_version
+from ..upload import describe_deposit
 
 if TYPE_CHECKING:
     from ..server import ToolContext
@@ -46,6 +47,7 @@ async def run(ctx: ToolContext) -> ToolOutput:
     When something blocks, next_command names the sub-command of the setup assistant that lifts it.
     It changes nothing in the browser; it attaches to the browser if it is not attached yet.
     It never shows the content of the profile beyond the sites, their settings and the operator's declarations.
+    upload lists the names and sizes of the files the operator put in the deposit that upload_file can send.
     """
     server: dict[str, Any] = {"server_version": server_version()}
     state = ctx.state
@@ -91,6 +93,7 @@ async def run(ctx: ToolContext) -> ToolOutput:
         server["browser"] = {"attached": True, "product": described["product"], "version": described["version"]}
         notices.extend(session.registry.drain_notices())
         notices.extend(session.downloads.drain_notices())
+    server["upload"] = describe_deposit(state.volume(profile), profile.deposit_dir)
     server["profile_encrypted"] = state.volume(profile).holds(profile.browser.profile_dir)
     server["profile_encrypted_note"] = PROFILE_ENCRYPTED_NOTE
 

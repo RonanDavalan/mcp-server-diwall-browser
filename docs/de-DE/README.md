@@ -8,8 +8,8 @@ Ein MCP-Server, der einem Sprachmodell die Augen und Hände eines Bedieners im e
 gibt, über das Chrome DevTools Protocol: Das Modell sieht denselben Screenshot und denselben
 Barrierefreiheitsbaum wie der Bediener und handelt in derselben angemeldeten Sitzung. Es braucht einen Browser
 der Chromium-Familie, den der Bediener mit einem eigenen Profil und einem an die Loopback-Schnittstelle
-gebundenen Debugging-Port startet, sowie ein verschlüsseltes Verzeichnis (gocryptfs) für Zugangsdaten, Aufnahmen
-und Downloads.
+gebundenen Debugging-Port startet, sowie ein verschlüsseltes Verzeichnis (gocryptfs) für Zugangsdaten, Aufnahmen,
+Downloads und die Dateien, die das Modell an ein Formular anhängen darf.
 
 ## Vor dem ersten Gebrauch
 
@@ -130,9 +130,9 @@ vorenthalten, den das Modell erhält (`redacted_fields` ist 1).
 Getestet:
 
 - Die vollständige Suite unter Debian 13 mit Python 3.12.11 und den Abhängigkeiten aus `requirements.lock`: ohne
-  Browser bestehen 2100 Tests, 1 wird übersprungen (ein Test, der nur als root läuft) und die 589, die einen
-  Browser brauchen, sind abgewählt; mit Google Chrome 156.0.8078.47 (ohne Oberfläche, leeres temporäres Profil)
-  bestehen 2689 Tests und 1 wird übersprungen, ohne erwarteten Fehlschlag.
+  Browser bestehen 2189 Tests, 1 wird übersprungen (ein Test, der nur als root läuft) und die 632, die einen
+  Browser brauchen, sind abgewählt; mit Google Chrome 156.0.8078.73 (ohne Oberfläche, leeres temporäres Profil)
+  bestehen 2821 Tests und 1 wird übersprungen, ohne erwarteten Fehlschlag.
 - Download-Tests: Zwei scheiterten zufällig, 7- und 8-mal in je 30 Einzelläufen, weil der Server die
   Download-Einstellung schloss, bevor der Browser entschieden hatte, was er mit dem Download tut. Nach der
   Änderung scheiterten sie 3- und 1-mal in je 130 Einzelläufen; die 3 waren ein Lesen, im Test selbst, einer

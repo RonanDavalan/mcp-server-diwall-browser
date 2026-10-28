@@ -706,7 +706,7 @@ def _mount_or_refuse(env: Environment, crypt: Path, mount: Path, out: TextIO, re
 
 def _create_project_directories(mount: Path) -> None:
     root = mount / PROJECT_DIR_NAME
-    for directory in (root, root / "credentials", root / "browser-profile"):
+    for directory in (root, root / "credentials", root / "browser-profile", root / "depot"):
         directory.mkdir(mode=0o700, exist_ok=True)
         os.chmod(directory, 0o700)
 

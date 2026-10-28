@@ -294,6 +294,30 @@ def test_signals_add_up() -> None:
     assert set(decision.signals) == {"vocabulary_deletion", "card_field_on_page", "card_field_in_form", "declared_category"}
 
 
+@pytest.mark.parametrize("action_kind", ["click", "enter_key"])
+def test_a_declared_submit_asks_without_arming(action_kind: str) -> None:
+    decision = classify(Ref("Envoyer"), action_kind=action_kind, intent_category="submit", snapshot=PLAIN_PAGE)
+    assert decision.submits is True and decision.armed is False and decision.categories == ()
+    assert decision.signals == ("declared_submit",)
+
+
+@pytest.mark.parametrize("category", ["read", "edit", None])
+def test_other_declarations_do_not_ask(category: str | None) -> None:
+    decision = classify(Ref("Envoyer"), action_kind="click", intent_category=category, snapshot=PLAIN_PAGE)
+    assert decision == NOT_ARMED and decision.submits is False
+
+
+def test_a_declared_submit_on_an_armed_action_keeps_the_armed_categories() -> None:
+    decision = classify(Ref("Payer maintenant"), action_kind="click", intent_category="submit", snapshot=PLAIN_PAGE)
+    assert decision.armed is True and decision.submits is True and decision.categories == ("payment",)
+    assert decision.signals == ("vocabulary_payment", "declared_submit")
+
+
+def test_a_dialog_is_never_asked_for_a_declared_submit() -> None:
+    decision = classify(None, action_kind="dialog_accept", intent_category="submit", snapshot=PLAIN_PAGE, dialog_message="Fermer ?", dialog_type="alert")
+    assert decision == NOT_ARMED
+
+
 @pytest.mark.parametrize(("kind", "asks"), [("confirm", True), ("prompt", True), ("alert", False), ("beforeunload", False)])
 def test_accepting_a_question_dialog_asks_the_operator_whatever_its_message_says(kind: str, asks: bool) -> None:
     decision = classify(None, action_kind="dialog_accept", intent_category=None, snapshot=PLAIN_PAGE, dialog_message="Continuer ?", dialog_type=kind)
@@ -353,30 +377,76 @@ def pacer(limits: Limits | None = None, time: FakeTime | None = None) -> tuple[P
     return Pacer(lambda: chosen, clock=fake.clock, sleep=fake.sleep), fake
 
 
-async def test_the_201st_action_is_refused_with_the_counters() -> None:
-    pace, _time = pacer()
-    for _ in range(200):
+async def test_the_1001st_action_is_refused_with_the_counters() -> None:
+    pace, _time = pacer(Limits(min_action_delay_ms=0))
+    for _ in range(1000):
         await pace.before_action("click")
     with pytest.raises(ToolError) as caught:
         await pace.before_action("click")
     assert caught.value.code == "limit_reached"
     assert caught.value.extra_server["counters"] == {
-        "actions": 200,
+        "actions": 1000,
         "pages": 0,
-        "max_actions": 200,
-        "max_pages": 50,
-        "min_action_delay_ms": 250,
+        "max_actions": 1000,
+        "max_pages": 200,
+        "min_action_delay_ms": 0,
     }
 
 
-async def test_the_51st_page_is_refused() -> None:
-    pace, _time = pacer()
-    for _ in range(50):
+async def test_the_201st_page_is_refused() -> None:
+    pace, _time = pacer(Limits(min_action_delay_ms=0))
+    for _ in range(200):
         await pace.before_action("navigate")
     with pytest.raises(ToolError) as caught:
         await pace.before_action("open_tab")
     assert caught.value.code == "limit_reached"
     await pace.before_action("click")
+
+
+async def test_the_pages_ceiling_is_met_before_the_actions_ceiling_on_a_loop_of_pages_only() -> None:
+    pace, _time = pacer(Limits(min_action_delay_ms=0))
+    with pytest.raises(ToolError) as caught:
+        for _ in range(1000):
+            await pace.before_action("navigate")
+    assert pace.counters()["actions"] == 200 and "pages" in caught.value.message
+
+
+@pytest.mark.parametrize(
+    ("kind", "key", "value", "word"),
+    [
+        ("click", "limits.max_actions_per_session", "1000", "actions"),
+        ("navigate", "limits.max_pages_per_session", "200", "pages"),
+    ],
+)
+async def test_the_refusal_names_the_ceiling_its_value_the_key_to_raise_and_that_raising_acts_at_the_next_call(
+    kind: str, key: str, value: str, word: str
+) -> None:
+    limits = Limits(min_action_delay_ms=0, max_actions_per_session=1000, max_pages_per_session=200)
+    pace, _time = pacer(limits)
+    with pytest.raises(ToolError) as caught:
+        for _ in range(1001):
+            await pace.before_action(kind)
+    error = caught.value
+    assert error.code == "limit_reached" and error.action_expected == "operator_restarts_or_raises_limit"
+    assert word in error.message and value in error.message and key in error.message
+    assert "appel suivant" in error.message and "sans relancer le serveur ni le client" in error.message
+    assert error.error_fields == {"limit_key": key}
+
+
+async def test_a_pacer_at_its_pages_ceiling_goes_on_when_the_profile_raises_the_value_without_being_recreated() -> None:
+    fake = FakeTime()
+    limits = {"value": Limits(max_pages_per_session=3, min_action_delay_ms=0)}
+    pace = Pacer(lambda: limits["value"], clock=fake.clock, sleep=fake.sleep)
+    for _ in range(3):
+        await pace.before_action("navigate")
+    with pytest.raises(ToolError) as caught:
+        await pace.before_action("navigate")
+    assert caught.value.error_fields == {"limit_key": "limits.max_pages_per_session"}
+    limits["value"] = Limits(max_pages_per_session=4, min_action_delay_ms=0)
+    await pace.before_action("navigate")
+    assert pace.counters()["pages"] == 4
+    with pytest.raises(ToolError):
+        await pace.before_action("navigate")
 
 
 async def test_two_actions_are_at_least_250_ms_apart() -> None:
@@ -412,4 +482,10 @@ async def test_reads_and_bookkeeping_never_count(kind: str) -> None:
 
 
 def test_defaults_hold_without_any_profile() -> None:
-    assert Pacer().counters() == {"actions": 0, "pages": 0, "max_actions": 200, "max_pages": 50, "min_action_delay_ms": 250}
+    assert Pacer().counters() == {"actions": 0, "pages": 0, "max_actions": 1000, "max_pages": 200, "min_action_delay_ms": 250}
+
+
+async def test_an_upload_counts_as_an_action_and_not_as_a_page() -> None:
+    pace, _time = pacer(Limits(min_action_delay_ms=0))
+    await pace.before_action("upload_file")
+    assert pace.counters()["actions"] == 1 and pace.counters()["pages"] == 0

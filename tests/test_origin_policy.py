@@ -97,6 +97,7 @@ def test_the_key_is_added_and_no_key_is_renamed() -> None:
         "browser",
         "limits",
         "origin_policy",
+        "upload_dir",
     }
 
 

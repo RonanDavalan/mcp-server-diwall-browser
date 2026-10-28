@@ -366,9 +366,10 @@ def test_create_makes_the_volume_then_the_profile_that_the_server_reads(poste: P
     assert poste.calls == [["gocryptfs", "-init", str(crypt)], ["gocryptfs", str(crypt), str(mount_dir)]]
     assert "clé maître" in out and out.index("clé maître") < out.index("mcp-server-diwall-browser-setup browser")
     project = mount_dir / PROJECT_DIR_NAME
-    for directory in (project, project / "credentials", project / "browser-profile"):
+    for directory in (project, project / "credentials", project / "browser-profile", project / "depot"):
         assert directory.is_dir() and (directory.stat().st_mode & 0o777) == 0o700, directory
     profile = load(poste)
+    assert profile.deposit_dir == project / "depot"
     assert (profile.secrets_dir, profile.secrets_crypt_dir) == (mount_dir, crypt)
     assert profile.allowed_origins == () and profile.confirm_each_change == () and profile.local_model_origins == ()
     assert profile.origin_policy == "strict" and json.loads(profile_path(poste).read_text())["origin_policy"] == "strict"

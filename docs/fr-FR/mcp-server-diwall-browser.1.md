@@ -60,7 +60,7 @@ guide de l'opérateur (voir **FICHIERS**).
 
 # OUTILS
 
-Le serveur offre quatorze outils au modèle.
+Le serveur offre quinze outils au modèle.
 
 **status**
 :   Ce qui est configuré, ouvert, rattaché et autorisé, et ce qui bloque. Il fonctionne sans rien de configuré.
@@ -75,13 +75,16 @@ Le serveur offre quatorze outils au modèle.
 :   Rendre l'image aux repères numérotés, l'arbre d'accessibilité et la liste des éléments. Les repères ne valent que pour cette observation.
 
 **click**, **fill**, **select_option**, **press_key**, **scroll**, **handle_dialog**
-:   Agir sur un élément désigné par son repère. Un champ sensible ne se remplit que depuis un fichier d'identifiants (**fill** avec *credential_ref*), jamais depuis un texte, et un mot de passe n'entre que dans un champ sensible. Un clic, une touche et un texte sont annulés si la page change la cible au dernier instant. Accepter une boîte de dialogue **confirm** ou **prompt** demande une confirmation à l'opérateur.
+:   Agir sur un élément désigné par son repère. Un champ sensible ne se remplit que depuis un fichier d'identifiants (**fill** avec *credential_ref*), jamais depuis un texte, et un mot de passe n'entre que dans un champ sensible. Un clic, une touche et un texte sont annulés si la page change la cible au dernier instant. Accepter une boîte de dialogue **confirm** ou **prompt** demande une confirmation à l'opérateur. L'*intent_category* `submit`, déclarée sur le dernier clic ou la dernière touche Entrée qui envoie quelque chose à un tiers, ouvre aussi la fenêtre de confirmation.
 
 **wait**
 :   Attendre le chargement de la page, un texte ou un élément.
 
 **save_evidence**
 :   Garder une capture dans le répertoire chiffré.
+
+**upload_file**
+:   Déposer un fichier du dépôt de l'opérateur (`depot/` du répertoire chiffré) dans un champ de fichier d'une page, après une fenêtre de confirmation qui nomme le fichier, sa taille, le début de son empreinte, le site et la destination du formulaire. Le modèle ne lit jamais le fichier et ne reçoit jamais son chemin ; un fichier par appel, 10 Mo au plus.
 
 # ASSISTANT D'INSTALLATION
 
@@ -142,14 +145,17 @@ aucun secret.
 :   `family` (`chrome`, `chromium` ou `brave`), `profile_dir` (le `--user-data-dir` du profil dédié) et `debug_port` (de 1024 à 65535, 9222 par défaut).
 
 `limits`
-:   `min_action_delay_ms` (250 par défaut), `max_actions_per_session` (200) et `max_pages_per_session` (50).
+:   `min_action_delay_ms` (250 par défaut), `max_actions_per_session` (1 000) et `max_pages_per_session` (200). Un plafond atteint nomme la clé à relever dans `server.error.limit_key` ; la relever agit à l'appel suivant.
+
+`upload_dir`
+:   Le dépôt de fichiers que **upload_file** peut envoyer : un chemin absolu dans le répertoire chiffré, `depot/` du dossier du serveur par défaut (facultatif).
 
 Une clé qui configurerait les actions verrouillées (paiement, suppression) est refusée : seul le
 code décide de ce qui est verrouillé. Le guide de l'opérateur donne un exemple complet.
 
 # CONFIRMATION
 
-Avant un paiement, une suppression irréversible ou un changement de secret, et avant chaque
+Avant un paiement, une suppression irréversible ou un changement de secret, avant un envoi que le modèle déclare (`submit`), avant chaque fichier qu'**upload_file** envoie, et avant chaque
 changement sur une origine de `confirm_each_change`, le serveur ouvre, par **kdialog** ou
 **zenity**, une fenêtre intitulée « Confirmation du serveur MCP » avec les réponses « Refuser » (la réponse par défaut) et
 « Autoriser ». La fenêtre attend 90 secondes, puis compte comme une absence de réponse ; une réponse
@@ -228,7 +234,7 @@ L'installation, le démarrage du serveur par un compte ordinaire et le retrait s
 :   Le profil de l'opérateur.
 
 *secrets_dir*`/mcp-server-diwall-browser/`
-:   Écrit par le serveur dans le seul répertoire chiffré ouvert : `credentials/`, `browser-profile/`, `journal/operations.jsonl`, `evidence/`, `downloads/` et `run/tabs.json`.
+:   Écrit par le serveur dans le seul répertoire chiffré ouvert : `credentials/`, `browser-profile/`, `journal/operations.jsonl`, `evidence/`, `downloads/` et `run/tabs.json`. Il y crée aussi `depot/` : vous y posez les fichiers que **upload_file** peut envoyer.
 
 # CODE DE SORTIE
 

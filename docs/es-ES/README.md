@@ -8,7 +8,7 @@ Un servidor MCP que da a un modelo de lenguaje los ojos y las manos de un operad
 operador, mediante el protocolo Chrome DevTools: el modelo ve la misma captura de pantalla y el mismo árbol de
 accesibilidad que el operador, y actúa en la misma sesión autenticada. Necesita un navegador de la familia
 Chromium que el operador inicia con un perfil dedicado y un puerto de depuración enlazado a la interfaz de
-bucle local, y un directorio cifrado (gocryptfs) para las credenciales, las capturas y las descargas.
+bucle local, y un directorio cifrado (gocryptfs) para las credenciales, las capturas, las descargas y los archivos que el modelo puede adjuntar a un formulario.
 
 ## Antes del primer uso
 
@@ -127,8 +127,8 @@ se retiene del texto que recibe el modelo (`redacted_fields` vale 1).
 Probado:
 
 - La batería completa, en Debian 13 con Python 3.12.11 y las dependencias de `requirements.lock`: sin navegador
-  pasan 2100 pruebas, 1 se omite (una prueba que solo se ejecuta como root) y las 589 que necesitan un navegador
-  quedan deseleccionadas; con Google Chrome 156.0.8078.47 (sin interfaz, perfil temporal vacío) pasan 2689
+  pasan 2189 pruebas, 1 se omite (una prueba que solo se ejecuta como root) y las 632 que necesitan un navegador
+  quedan deseleccionadas; con Google Chrome 156.0.8078.73 (sin interfaz, perfil temporal vacío) pasan 2821
   pruebas y 1 se omite, sin fallo esperado.
 - Pruebas de descarga: dos fallaban al azar, 7 y 8 veces en 30 ejecuciones de cada una por separado, porque el
   servidor cerraba el ajuste de descarga antes de que el navegador hubiera elegido qué hacer con la descarga.

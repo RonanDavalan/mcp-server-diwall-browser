@@ -66,6 +66,7 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `actions` | Klick, Ausfüllen, Auswahl einer Option, Tasten, Scrollen, Dialoge, über eine einzige Pipeline |
 | `tab_state` | die Datei der Tabs, die der Server hält, damit der nächste Lauf die schließen kann, die ein angehaltener Lauf offen ließ |
 | `evidence` | Aufnahmen und Downloads, ins verschlüsselte Verzeichnis geschrieben |
+| `upload` | das Depot der Dateien, die `upload_file` senden darf: sein Verzeichnis, seine Prüfungen, seine Liste |
 | `guide` | der Text, den das Modell beim Öffnen der Sitzung liest |
 | `server` | die Fabrik des Servers, seine Abhängigkeiten, die Browser-Sitzung, das Journal jedes Aufrufs |
 | `tools/` | eine Datei je Werkzeug, jedes über die Ausgabestelle |
@@ -90,6 +91,7 @@ auf. Tests prüfen das und dass kein Werkzeug die Ausgabestelle umgeht.
   Bedienerprofil kann sie nicht konfigurieren.
 - Bestätigung: Eine gesperrte Aktion wartet auf die Antwort des Bedieners in einem Fenster, das der
   Server öffnet.
+- Dateien: `upload_file` sendet eine Datei nur aus einem Depot, das der Bediener im verschlüsselten Verzeichnis füllt, eine Datei pro Aufruf, nach einem Fenster, das die Datei und die Website nennt; das Modell liest die Datei nie und erhält nie ihren Pfad.
 - Im Zweifel abgelehnt: Eine nicht lesbare Mount-Tabelle, eine Maske, die sich nicht zeichnen lässt,
   oder ein Journal, das sich nicht schreiben lässt, endet in einer Ablehnung, nie in einer schwächeren
   Prüfung.
@@ -97,7 +99,7 @@ auf. Tests prüfen das und dass kein Werkzeug die Ausgabestelle umgeht.
 ## Warum ein von Hand geschriebener DevTools-Client mit einer Liste erlaubter Methoden
 
 Mit einer allgemeinen Automatisierungsbibliothek ist das, was der Server an den Browser senden kann, das,
-was die Bibliothek senden kann. Mit einem eigenen Client ist es eine Liste von 27 Methoden in einem
+was die Bibliothek senden kann. Mit einem eigenen Client ist es eine Liste von 29 Methoden in einem
 Modul, und ein Test vergleicht sie mit jedem Methodennamen im Code. Skripte werden nur aus einer Tabelle
 konstanter Texte gesendet; die Argumente eines Werkzeugs reisen im Feld `arguments` des Protokolls und
 werden nie in ein Skript formatiert.

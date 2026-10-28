@@ -68,6 +68,14 @@ class JournalEntry:
     origin_policy: str = DEFAULT_ORIGIN_POLICY
     # Ce que le refus a rencontré (balise ou type de pseudo-élément) : du texte court, jamais le contenu de la page.
     touched: Mapping[str, str | None] | None = None
+    # L'origine où l'onglet est arrivé quand le geste l'a changée.
+    origin_after: str | None = None
+    # Le fichier d'un ``upload_file`` : nom réduit à des caractères sûrs, taille, douze premiers caractères de
+    # l'empreinte, origine où le formulaire envoie ; jamais le contenu.
+    file_name: str | None = None
+    file_size: int | None = None
+    file_digest: str | None = None
+    target_origin: str | None = None
 
 
 class Journal:
@@ -164,6 +172,14 @@ class Journal:
             "host": _text(socket.gethostname()),
             "user": _text(_user_name()),
         }
+        if entry.origin_after is not None:
+            record["origin_after"] = _origin_text(entry.origin_after)
+        if entry.file_name is not None:
+            record["file_name"] = _text(entry.file_name)
+            record["file_size"] = entry.file_size if isinstance(entry.file_size, int) and not isinstance(entry.file_size, bool) else 0
+            record["file_digest"] = _text(entry.file_digest or "")[:12]
+            if entry.target_origin is not None:
+                record["target_origin"] = _origin_text(entry.target_origin)
         if entry.touched:
             record["touched"] = _plain_text({key: value for key, value in entry.touched.items() if value is not None})
         return (json.dumps(record, ensure_ascii=True, separators=(",", ":")) + "\n").encode("ascii")

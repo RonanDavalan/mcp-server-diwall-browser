@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Espace personnel (structure d'essai)</title>
+<style>
+  body { margin: 0; font-family: sans-serif; }
+  header.sticky { position: sticky; top: 0; height: 56px; background: #003; color: #fff; z-index: 10; padding: 16px; box-sizing: border-box; }
+  main { padding: 16px; }
+  [role=tablist] { display: flex; gap: 8px; list-style: none; margin: 0 0 24px; padding: 0; }
+  [role=tab] { display: inline-block; position: relative; padding: 12px 20px; border: 1px solid #888; cursor: pointer; background: #eee; text-decoration: none; color: #000; }
+  [role=tab][aria-selected=true] { background: #cfc; }
+  .tab-wrap { position: relative; display: inline-block; border: 1px solid #888; background: #eee; width: 160px; height: 44px; }
+  .tab-wrap button { position: absolute; inset: 0; width: 100%; background: transparent; border: 0; }
+  .tab-wrap .label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  /* the own pseudo-element of the tab covers the tab */
+  a.own-after::after { content: ""; position: absolute; inset: 0; }
+  /* the pseudo-element of the item that holds the tab covers it */
+  li.holder { position: relative; }
+  li.holder::after { content: ""; position: absolute; inset: 0; }
+  /* the label does not take the pointer: the link around it does */
+  a.tab-link { display: inline-block; padding: 12px 20px; border: 1px solid #888; background: #eee; cursor: pointer; text-decoration: none; color: #000; }
+  a.tab-link span.passive { pointer-events: none; display: inline-block; padding: 0 10px; }
+  .spacer { height: 1400px; }
+  [role=tabpanel] { border: 1px solid #ccc; padding: 12px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<header class="sticky"><span>Bandeau collant</span></header>
+<main>
+  <ul role="tablist" id="list">
+    <li role="presentation"><a id="t-plain" role="tab" href="#p-plain" aria-selected="false" aria-controls="p-plain" tabindex="0"><span>Plain tab</span></a></li>
+    <li id="t-li" role="tab" aria-selected="false" aria-controls="p-li" tabindex="0"><span>Item tab</span></li>
+    <li role="presentation"><a id="t-own" class="own-after" role="tab" href="#p-own" aria-selected="false" aria-controls="p-own" tabindex="0"><span>Own pseudo tab</span></a></li>
+    <li role="presentation" class="holder"><a id="t-holder" role="tab" href="#p-holder" aria-selected="false" aria-controls="p-holder" tabindex="0"><span>Holder pseudo tab</span></a></li>
+    <li role="presentation"><a id="t-passive" class="tab-link" href="#p-passive"><span id="t-passive-mark" class="passive" role="tab" aria-selected="false" aria-controls="p-passive">Passive label tab</span></a></li>
+    <li role="presentation"><a id="t-renamed" class="tab-link" href="#p-renamed" aria-label="Autre nom"><span id="t-renamed-mark" class="passive" role="tab" aria-selected="false" aria-controls="p-renamed">Renamed label tab</span></a></li>
+    <li role="presentation"><div id="t-wrap" class="tab-wrap"><button id="t-wrap-mark" role="tab" type="button" aria-selected="false" aria-controls="p-wrap" aria-label="Sibling label tab"></button><span class="label">Sibling label tab</span></div></li>
+  </ul>
+  <div id="p-plain" role="tabpanel">Panel plain</div>
+  <div id="p-li" role="tabpanel">Panel item</div>
+  <div id="p-own" role="tabpanel">Panel own</div>
+  <div id="p-holder" role="tabpanel">Panel holder</div>
+  <div id="p-passive" role="tabpanel">Panel passive</div>
+  <div id="p-renamed" role="tabpanel">Panel renamed</div>
+  <div id="p-wrap" role="tabpanel">Panel wrap</div>
+  <p id="selected">none</p>
+  <div class="spacer"></div>
+</main>
+<script>
+  // Every control that selects a tab sets aria-selected on the element that carries role=tab and says which one in #selected.
+  function select(tab) {
+    document.querySelectorAll("[role=tab]").forEach(t => t.setAttribute("aria-selected", t === tab ? "true" : "false"));
+    document.getElementById("selected").textContent = tab.id || "unnamed";
+  }
+  for (const id of ["t-plain", "t-li", "t-own", "t-holder"]) {
+    document.getElementById(id).addEventListener("click", event => { event.preventDefault(); select(event.currentTarget); });
+  }
+  // The handler is on the link, the tab role is on the label inside it.
+  document.getElementById("t-passive").addEventListener("click", event => { event.preventDefault(); select(document.getElementById("t-passive-mark")); });
+  document.getElementById("t-renamed").addEventListener("click", event => { event.preventDefault(); select(document.getElementById("t-renamed-mark")); });
+  // The handler is on the wrapper, the tab role is on the button under the label.
+  document.getElementById("t-wrap").addEventListener("click", () => select(document.getElementById("t-wrap-mark")));
+</script>
+</body>
+</html>

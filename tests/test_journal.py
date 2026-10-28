@@ -207,3 +207,49 @@ def test_a_refusal_that_met_a_node_records_its_type_and_nothing_of_the_page(tmp_
     assert refused["touched"] == {"pseudo": "after"}
     assert refused["origin"] == "https://example.invalid"
     assert tuple(accepted) == FIELDS
+
+
+def test_a_line_carries_the_origin_after_only_when_the_entry_has_one(tmp_path: Path) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    journal = Journal(volume, client)
+    journal.write(JournalEntry(operation_id="a", tool="click", result="ok", mutating=True, origin="https://example.invalid/a?x=1"))
+    journal.write(
+        JournalEntry(
+            operation_id="b",
+            tool="click",
+            result="ok",
+            mutating=True,
+            origin="https://example.invalid",
+            origin_after="https://partner.invalid:8443/offer?token=abc#frag",
+        )
+    )
+    stayed, moved = read_lines(paths.project)
+    assert "origin_after" not in stayed
+    assert moved["origin"] == "https://example.invalid" and moved["origin_after"] == "https://partner.invalid:8443"
+
+
+def test_an_upload_line_carries_the_safe_name_the_size_the_short_digest_and_the_target_and_nothing_of_the_content(tmp_path: Path) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    journal = Journal(volume, client)
+    journal.write(
+        JournalEntry(
+            operation_id="u",
+            tool="upload_file",
+            result="requested",
+            mutating=True,
+            origin="https://example.invalid",
+            confirmation="requested",
+            file_name="cv_2026.pdf",
+            file_size=1234,
+            file_digest="0123456789abcdef" * 4,
+            target_origin="https://apply.invalid/send?id=7",
+        )
+    )
+    [line] = read_lines(paths.project)
+    assert (line["file_name"], line["file_size"], line["file_digest"], line["target_origin"]) == (
+        "cv_2026.pdf",
+        1234,
+        "0123456789ab",
+        "https://apply.invalid",
+    )
+    assert "0123456789abcdef" * 2 not in json.dumps(line)

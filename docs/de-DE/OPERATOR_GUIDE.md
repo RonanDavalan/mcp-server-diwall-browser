@@ -80,6 +80,7 @@ Der Versuch lebt unter `$XDG_RUNTIME_DIR`, das Arbeitsspeicher ist, und der Assi
             ├── journal/profile-origins.json       Modus 600: die Ursprungslisten und die Ursprungsrichtlinie des Profils, wie der Server sie zuletzt sah
             ├── run/tabs.json                      Modus 600: die Tabs, die der Server hält, damit der nächste Lauf sie schließt
             ├── evidence/<YYYY-MM-DD>/<operation_id>/   Aufnahmen rund um eine gesperrte Aktion
+                        ├── depot/                             Modus 700: die Dateien, die Sie dort für upload_file ablegen
             └── downloads/<operation_id>/          Dateien, die Seiten heruntergeladen haben
 ```
 
@@ -96,8 +97,7 @@ Die Rolle jeder Komponente:
   das nie.
 - `kdialog` oder `zenity` zeigt das Bestätigungsfenster auf dem Bildschirm des Bedieners.
 
-Der Server legt `journal/`, `evidence/` und `downloads/` selbst an, im Modus 700, bei seinem ersten
-Schreibzugriff und nur, solange das verschlüsselte Verzeichnis geöffnet ist.
+Der Server legt `journal/`, `evidence/` und `downloads/` selbst an, im Modus 700, bei seinem ersten Schreibzugriff und nur, solange das verschlüsselte Verzeichnis geöffnet ist. Er legt `depot/` im Modus 700 an, sobald er das verschlüsselte Verzeichnis geöffnet sieht (`status` tut es): Dort legen Sie die Dateien ab, die `upload_file` senden darf (Abschnitt 9).
 
 ## 1. Was Sie brauchen
 
@@ -107,8 +107,8 @@ Schreibzugriff und nur, solange das verschlüsselte Verzeichnis geöffnet ist.
   Standardprofil des Browsers, was ein Grund dafür ist, dass der Server ein eigenes Profil braucht
   (dieses Verhalten hat das Projekt nicht gemessen; der Server lehnt ein Standardprofil in jedem Fall
   ab). Die Tests liefen unter Chromium 141 in der Umgebung des Projekts und unter Chrome 154 auf dem
-  Rechner des Bedieners; die vollständige Suite, die 589 Browser-Tests eingeschlossen, bestand unter
-  Google Chrome 156.0.8078.47, und die 536 Browser-Tests einer früheren Revision bestanden ebenfalls
+  Rechner des Bedieners; die vollständige Suite, die 632 Browser-Tests eingeschlossen, bestand unter
+  Google Chrome 156.0.8078.73, und die 536 Browser-Tests einer früheren Revision bestanden ebenfalls
   unter Chromium 155.0.8059.39 (Debian 13), jeweils einzeln. Chromium 154 war dort nicht verfügbar.
   Brave wurde nicht ausprobiert.
 - Auf einer 64-Bit-ARM-Maschine gelten dasselbe Paket und dieselben Befehle, mit dem Browser der Distribution (`chromium` unter Raspberry Pi OS, dort 155.0.8059.79). Gemessen wurde auf einem Raspberry Pi 4 Model B mit 8 GB: Installation, erster Start, Smoke-Test und die vollständige Suite, von der 2694 Tests bestanden und 1 übersprungen wurde (fünf dieser Tests sind Messungen dieser Maschine, die das Repository nicht enthält). Der Prozessor eines Raspberry Pi 4 hat keine AES-Befehle, und `gocryptfs` sagt das beim Anlegen eines Volumes: Es schlägt seine Option `-xchacha` vor, die der Einrichtungsassistent nicht verwendet. In einem Volume im Arbeitsspeicher lief das Schreiben von 200 MiB mit den Standardeinstellungen mit 61 MB/s und mit `-xchacha` mit 116 MB/s, das Zurücklesen mit 75 und 153 MB/s.
@@ -135,7 +135,7 @@ iproute2:
 git:
   Candidate: 1:2.47.3-0+deb13u1
 chromium:
-  Candidate: 155.0.8059.79-1~deb13u1
+  Candidate: 156.0.8078.47-1~deb13u1
 ```
 
 Der Installationsbefehl, in einem sauberen Debian-13-Container und in einem sauberen Ubuntu-24.04-Container wiederholt:
@@ -208,11 +208,11 @@ Verzeichnis oder Ihr Bedienerprofil.
 .venv/bin/python scripts/smoke_test.py
 ```
 
-Ausgabe auf dem Code der Version 0.0.1, mit Python 3.12.11 (589 Tests brauchen
+Ausgabe auf dem Code dieser Revision, mit Python 3.12.11 (632 Tests brauchen
 einen Browser):
 
 ```
-2100 passed, 1 skipped, 589 deselected, 1 warning in 105.36s (0:01:45)
+2189 passed, 1 skipped, 632 deselected, 1 warning in 113.05s (0:01:53)
 ```
 
 Die Warnung ist eine `IncompleteFieldDefinitionWarning` von `pydantic_settings`, einer Bibliothek,
@@ -244,19 +244,19 @@ abweichende Zeile endet auf `<- not as expected`). Die Zeile des verschlüsselte
 absichtlich `closed_or_absent`: Der Smoke-Test gibt dem Server ein Verzeichnis, das nicht eingehängt
 ist. `--save-image ~/observe.png` schreibt das Bild, das das Modell erhalten hat.
 
-Mit einem Browser auf Ihrem `PATH` führt `.venv/bin/python -m pytest -q` auch die 589 Browser-Tests
+Mit einem Browser auf Ihrem `PATH` führt `.venv/bin/python -m pytest -q` auch die 632 Browser-Tests
 aus; jeder startet den Browser ohne Oberfläche auf einem leeren temporären Profil. Am selben Tag, mit Google
-Chrome 156.0.8078.47 auf dem `PATH`:
+Chrome 156.0.8078.73 auf dem `PATH`:
 
 ```
-2689 passed, 1 skipped, 1 warning in 405.98s (0:06:45)
+2821 passed, 1 skipped, 1 warning in 445.54s (0:07:25)
 ```
 
 Verbinden Sie den Server dann mit Ihrem MCP-Client, wie der nächste Teil beschreibt.
 
 ### 2.1 Einen MCP-Client anbinden
 
-Der Server gibt dem Modell, das seine vierzehn Werkzeuge erhält, die Hände des Bedieners in einem
+Der Server gibt dem Modell, das seine fünfzehn Werkzeuge erhält, die Hände des Bedieners in einem
 Browser, in dem der Bediener angemeldet ist. Die Konfiguration des Clients entscheidet, welches Modell
 sie erhält und womit sonst noch (einer Shell, dem Recht, Dateien zu schreiben). Die drei
 Konfigurationen unten sind für OpenCode (Version 2.0.29 wurde gemessen); der Befehl, der den Server
@@ -312,18 +312,18 @@ steuern lassen wollen, aus jedem Verzeichnis.
 }
 ```
 
-Was es dem Modell gibt: die vierzehn Werkzeuge nur im Agenten `navigateur`, und in diesem Agenten
+Was es dem Modell gibt: die fünfzehn Werkzeuge nur im Agenten `navigateur`, und in diesem Agenten
 keine Shell und kein Dateischreiben ohne Ihre Antwort. Jeder andere Agent sieht in jedem Projekt kein
 Werkzeug des Servers.
 
 **Nur ein Projekt.** Die obige Deklaration, ohne die Blöcke `tools` und `agent`, in der
 `opencode.jsonc` des einen Projekts, in dem Sie den Browser steuern lassen. Was es dem Modell gibt: die
-vierzehn Werkzeuge für jeden Agenten, der in diesem Verzeichnis läuft, mit den Berechtigungen, die
+fünfzehn Werkzeuge für jeden Agenten, der in diesem Verzeichnis läuft, mit den Berechtigungen, die
 dieser Agent bereits hat (eine Shell eingeschlossen, wenn die globale Datei sie erlaubt); sonst nirgends
 etwas.
 
 **Global, immer an.** Die Deklaration allein, in der globalen Datei. Was es dem Modell gibt: die
-vierzehn Werkzeuge in jeder Sitzung jedes Projekts und für jedes Modell, auch für ein Modell, das den
+fünfzehn Werkzeuge in jeder Sitzung jedes Projekts und für jedes Modell, auch für ein Modell, das den
 Inhalt eines Repositorys liest, das nicht Ihres ist, mit allen Shell- und Schreibrechten, die die
 globale Datei gewährt. Das ist die unsicherste der drei; wählen Sie sie im Wissen darum.
 
@@ -469,7 +469,8 @@ cat > ~/.config/mcp-server-diwall-browser/profile.json <<EOF
     "profile_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome",
     "debug_port": 9222
   },
-  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 200, "max_pages_per_session": 50}
+  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200},
+  "upload_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/depot"
 }
 EOF
 chmod 600 ~/.config/mcp-server-diwall-browser/profile.json
@@ -508,13 +509,16 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `limits.min_action_delay_ms`: die kürzeste Zeit zwischen zwei Aktionen, von 0 bis 60 000 (Standard
   250).
 - `limits.max_actions_per_session`: die einem Serverprozess erlaubten Aktionen, von 1 bis 100 000
-  (Standard 200).
+  (Standard 1000).
 - `limits.max_pages_per_session`: die Seiten, die ein Serverprozess öffnet oder zu denen er navigiert,
-  von 1 bis 100 000 (Standard 50).
+  von 1 bis 100 000 (Standard 200).
+- `upload_dir` (optional): das Depot der Dateien, die `upload_file` senden darf (Abschnitt 9): ein absoluter Pfad innerhalb des
+  verschlüsselten Verzeichnisses, Links aufgelöst; `<secrets_dir>/mcp-server-diwall-browser/depot`, wenn der Schlüssel fehlt. Ein
+  Pfad außerhalb des Volumes oder eines der Verzeichnisse, die der Server selbst schreibt (`credentials`, `journal`, `evidence`,
+  `downloads`, `run`, `browser-profile`), wird abgelehnt (`profile_invalid`).
 
 Die Obergrenzen zählen eine Aktion, wenn sie beginnt, sobald der Server mit dem Browser verbunden ist:
-Ein Aufruf, der abgelehnt wird, bevor er den Browser erreicht, zählt nicht gegen die Obergrenzen. Ein
-Neustart des Servers (des MCP-Clients) beginnt die Zählung von vorn.
+Ein Aufruf, der abgelehnt wird, bevor er den Browser erreicht, zählt nicht gegen die Obergrenzen. Sie sind Sicherungsschalter gegen eine Schleife, keine Quote: Im Mindesttakt erreicht eine Schleife 200 Seiten in weniger als einer Minute, und eine echte Aufgabe kommt keiner von beiden nahe. Eine erreichte Obergrenze ist ein Signal, keine Sperre: Die Ablehnung nennt den Schlüssel, den Sie erhöhen (Abschnitt 11), und der nächste Aufruf läuft weiter, sobald Sie ihn erhöht haben, ohne Neustart von Server oder Client. Ein Neustart des Servers (des MCP-Clients) beginnt die Zählung ebenfalls von vorn.
 
 Ein Schlüssel, der nicht in dieser Liste steht, wird abgelehnt, und ein Schlüssel, der die gesperrten
 Aktionen konfigurieren würde (wie `payment` oder `deletion`), wird mit `redlist_in_profile` abgelehnt:
@@ -804,7 +808,8 @@ oder `grep`.
 | Die Adressen der Seiten | Ursprung und Pfad; Werte sensibler Parameter geschwärzt; Fragment geschwärzt; nie Zugangsdaten in der Adresse | Niemand: harte Sperre |
 | Die Titel und Adressen der anderen Tabs des Browsers | Nichts | Niemand: harte Sperre |
 | Fehler- und Ausnahmemeldungen | Dieselbe Ausgabestelle wie alles andere | Niemand: harte Sperre |
-| Eine Datei der lokalen Platte | Nichts: keine Navigation zu einer lokalen Datei, kein Upload | Niemand: harte Sperre |
+| Eine Datei, die Sie im Depot abgelegt haben | Die Bytes dieser Datei, an die Website der Seite, einmal, nachdem Sie ein Fenster beantwortet haben, das die Datei nennt | Sie: Sie legen die Datei ab und beantworten das Fenster |
+| Jede andere Datei der lokalen Platte | Nichts: keine Navigation zu einer lokalen Datei, kein Pfad an eine Seite | Niemand: harte Sperre |
 | Das Prüfprotokoll und die Aufnahmen | Nichts: lokal geschrieben, im verschlüsselten Verzeichnis, was von einer angemeldeten Seite stammt | Niemand |
 | Jede andere Übermittlung an einen Dritten | Es gibt keine | Der Bediener: Eine neue Übermittlung ist eine ausdrückliche Wahl |
 
@@ -1057,7 +1062,7 @@ eines Frames. Die Tests stehen in `tests/test_click_swap_integration.py`.
   `127.0.0.1`.
 - Er führt kein Skript aus, das das Modell oder eine Seite liefert; die einzigen Skripte, die er an eine
   Seite sendet, sind die konstanten, die in seinem Code stehen.
-- Er lädt keine Datei hoch und öffnet keine lokale Datei.
+- Er sendet eine Datei nur aus Ihrem Depot (`upload_dir`), eine Datei auf einmal, nachdem Sie ein Fenster beantwortet haben; er öffnet keine andere lokale Datei und gibt einer Seite keinen Pfad.
 - Er liest und schreibt die Zwischenablage nicht.
 - Er zeigt oder liest die Tabs nicht, die Sie selbst geöffnet haben; er listet nur die Tabs, die er
   geöffnet hat, die Fenster, die seine Seiten geöffnet haben, und die Tabs, die ein früherer Lauf von
@@ -1069,7 +1074,7 @@ eines Frames. Die Tests stehen in `tests/test_click_swap_integration.py`.
   `allowed_origins`. Kein Werkzeug, das das Modell aufruft, ändert das Profil.
 
 Was er nicht aufhält: ein Modell, das eine Shell unter Ihrem Konto hat. Die Liste der Websites, die
-gesperrten Aktionen und die Bindung der Zugangsdaten halten ein Modell, das nur die vierzehn Werkzeuge
+gesperrten Aktionen und die Bindung der Zugangsdaten halten ein Modell, das nur die fünfzehn Werkzeuge
 hat. Ein Modell mit einer Shell kann `profile.json` bearbeiten (ein auf diese Weise zu `allowed_origins` hinzugefügter Ursprung wird von `status` beim nächsten
 Aufruf gelesen), den Server aus einem eigenen Skript starten und, bei geöffnetem verschlüsseltem Verzeichnis,
 die Zugangsdatendateien lesen. Eine Änderung der drei Ursprungslisten hinterlässt eine Zeile
@@ -1154,6 +1159,28 @@ Was Sie vor der Antwort lesen sollten:
   oder falsch lesen.
 - `Catégories` und `Signaux`: warum der Server fragt.
 
+### Ein Versand, den das Modell erklärt
+
+Erklärt das Modell `intent_category: submit` beim letzten Klick oder der letzten Eingabetaste, die etwas an einen Dritten sendet (eine Bewerbung, eine Nachricht, ein Formular), öffnet der Server dasselbe Fenster mit `Catégories : envoi` und einem Satz, der sagt, dass das Modell den Versand erklärt hat. Es ist keine gesperrte Aktion: Es wird keine Aufnahme davor und danach gemacht, und `gates.red_list` bleibt im Prüfprotokoll falsch. Sie fügt eine Bestätigung zu denen hinzu, die der Server ohnehin verlangt, und nimmt keine weg: Auf einer Zahlungsschaltfläche erklärt, behält sie die Kategorie Zahlung und nennt beide. Das Modell erklärt sie; ein Modell, das sie nicht erklärt, wird von ihr nicht aufgehalten. Für eine Website, auf der Sie bei jeder Änderung ein Fenster wollen, was auch immer das Modell erklärt, tragen Sie ihren Ursprung in `confirm_each_change` ein (Abschnitt 5). Sie bestätigen durch eine Geste, die Schaltfläche der Seite, die Sie selbst drücken, oder das Fenster des Servers; das Modell verlangt von Ihnen nie, einen Satz zu schreiben.
+
+### Eine Datei, die den Rechner verlässt
+
+`upload_file` legt eine Datei Ihres Depots, des Verzeichnisses `depot/` des verschlüsselten Verzeichnisses (der Schlüssel `upload_dir`, Abschnitt 5), in ein Dateifeld einer Seite. Die Dateien legen Sie selbst dort ab: Kein Werkzeug schreibt hinein, das Modell liest nie eine Datei und erhält nie ihren Pfad. `status` listet unter `upload` die Namen und Größen des Depots auf, höchstens fünfzig. Jeder Aufruf öffnet ein Fenster, für jeden Ursprung, was auch immer das Profil sagt:
+
+```
+Envoyer un fichier à un site
+Fichier : cv-example.pdf
+Taille : 123456 octets
+Empreinte SHA-256 : 0123456789ab
+Site : https://jobs.example.invalid
+Destination du formulaire : https://apply.example.invalid
+Ce fichier quitte la machine.
+```
+
+Lesen Sie den Namen, die Website und das Ziel des Formulars: Ein Ursprung, den Sie nicht erwarten, ist ein Grund zur Ablehnung. Eine Antwort gilt für eine Datei, einmal. Der Server berechnet den Fingerabdruck, wenn er das Fenster aufbaut, und berechnet ihn kurz vor der Übergabe der Datei an den Browser erneut: Eine Datei, die sich dazwischen geändert hat, wird abgelehnt (`changed`).
+
+Der Server lehnt ab, ohne Fenster und ohne dass ein Byte abgeht: einen Namen, der kein einfacher Name einer Datei des Depots ist, einen Link (oder eine Datei mit mehreren harten Links), eine Datei, die keine reguläre Datei ist, eine Datei von mehr als 10 485 760 Bytes (10 MB, eine Konstante des Codes), eine leere Datei, eine fehlende Datei und ein geschlossenes verschlüsseltes Verzeichnis (Abschnitt 11). Die Markierung ist ein Dateifeld oder die sichtbare Schaltfläche oder Beschriftung, die den Dateiauswahldialog der Seite öffnet. Bei der Schaltfläche oder der Beschriftung leitet der Server den Dateiauswahldialog auf sich um, drückt das Steuerelement, beantwortet den Dialog mit der Datei und hebt die Umleitung auf, sobald der Aufruf endet, was auch geschieht; ein Steuerelement, das keinen Dateiauswahldialog öffnet, wurde trotzdem gedrückt, und der Aufruf wird dann abgelehnt (`unsupported_element`). Der Browser liest die Datei, wenn das Formular gesendet wird, nicht wenn der Server sie ihm übergibt (gemessen auf Google Chrome 156.0.8078.73: Eine Datei, die dazwischen gewachsen war, kam mit ihrem neuen Inhalt bei der Website an); das Depot hat den Modus 700 und kein Werkzeug schreibt hinein, sodass weder das Modell noch eine Seite eine Datei zwischen Fenster und Versand ändern kann. Um die Messungen zu wiederholen: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
+
 Die echten `kdialog` und `zenity` haben die Fenster in einem virtuellen Bildschirm gezeigt, und Tastendrücke haben geantwortet (Eingabe, Escape und
 Pfeiltasten): Eingabe und Escape geben die Ablehnung. Eine Person hat das Fenster mit jedem der beiden Werkzeuge allein beantwortet (eine Ablehnung, eine Zustimmung und ein Ablauf: `README.md`). Die automatischen Tests verwenden an dessen
 Stelle Attrappenprogramme.
@@ -1201,7 +1228,8 @@ Home-Verzeichnis, das der Server vollständig ausschreibt.
 oder `valeur obligatoire absente du profil : browser ; …`. Schreiben Sie das Bedienerprofil (Abschnitt 5); `status` zeigt `configured: false` und wohin es gehört.
 
 `profile_invalid`: Das Bedienerprofil lässt sich nicht so verwenden, wie es geschrieben ist; die
-Meldung sagt, wo. Zum Beispiel `le profil ~/.config/mcp-server-diwall-browser/profile.json est lisible par d'autres : corriger avec : chmod 600 ~/.config/mcp-server-diwall-browser/profile.json`,
+Meldung sagt, wo. Zum Beispiel `profil refusé : upload_dir doit se trouver dans le volume chiffré (secrets_dir), liens résolus`,
+`le profil ~/.config/mcp-server-diwall-browser/profile.json est lisible par d'autres : corriger avec : chmod 600 ~/.config/mcp-server-diwall-browser/profile.json`,
 `le répertoire du profil ~/.config/mcp-server-diwall-browser n'est pas privé : corriger avec : chmod 700 ~/.config/mcp-server-diwall-browser`,
 `le profil n'est pas un document JSON valide (clés en double comprises)`,
 `profil refusé : browser.debug_port (…)`, `profil refusé : allowed_origins[0] (…)`,
@@ -1292,6 +1320,8 @@ Bewegung des Zeigers); der Server versucht es nicht von selbst erneut, das Model
 `la touche Entrée exige un repère (snapshot_id et mark)`,
 `aucune boîte de dialogue n'est ouverte dans cet onglet`. Das Modell wählt einen anderen Weg.
 
+`upload_file_refused`: Es wurde nichts gesendet; `server.error.reason` sagt warum. `outside_dir`: `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé` (ein Name mit einem Trennzeichen oder `..`); `link`: ein Link oder eine Datei mit mehreren harten Links; `not_regular`: ein Verzeichnis, ein Gerät, eine Pipe, ein Socket; `too_large`: mehr als 10 485 760 Bytes; `empty`; `not_found`; `changed`: Die Datei hat sich nach dem Fenster geändert. Legen Sie die richtige Datei im Depot ab (`depot/` des verschlüsselten Verzeichnisses, Abschnitt 9) und bitten Sie das Modell erneut. Ein Element, das weder ein Dateifeld noch ein Steuerelement ist, das den Dateiauswahldialog öffnet, wird mit `unsupported_element` abgelehnt: `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`, und ein Steuerelement, das keinen öffnet: `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`.
+
 `option_not_found`: `aucune option de cette liste ne porte ce texte ou cette valeur`. Das Modell
 beobachtet die Liste erneut.
 
@@ -1341,10 +1371,8 @@ Niemand antwortete innerhalb von 90 Sekunden.
 (`action_expected`: `operator_installs_kdialog_or_zenity`). Installieren Sie `kdialog` oder `zenity`
 (`sudo apt install kdialog`) und geben Sie dem Server eine Anzeige (Abschnitt 9).
 
-`limit_reached`: `le plafond de la session est atteint (actions) : le serveur n'agit plus ; l'opérateur relance le serveur pour repartir, ou relève le plafond dans son profil`
-(oder `(pages)`; `action_expected`: `operator_restarts_or_raises_limit`). Starten Sie den MCP-Client neu
-oder erhöhen Sie `limits.max_actions_per_session` oder `limits.max_pages_per_session`. Ein Aufruf, der
-abgelehnt wird, bevor er den Browser erreicht, zählt nicht gegen die Obergrenzen.
+`limit_reached`: `le plafond d'actions de la session est atteint (1000 actions) : le serveur n'agit plus ; l'opérateur relève limits.max_actions_per_session dans son profil, ce qui agit à l'appel suivant, sans relancer le serveur ni le client`
+(oder `le plafond de pages de la session est atteint (200 pages) … limits.max_pages_per_session`; `action_expected`: `operator_restarts_or_raises_limit`; `server.error.limit_key` trägt den Schlüssel). Erhöhen Sie diesen Schlüssel im Profil: Der nächste Aufruf läuft weiter, ohne Neustart von Server oder Client. Ein Neustart des MCP-Clients beginnt die Zählung ebenfalls von vorn. Ein Aufruf, der abgelehnt wird, bevor er den Browser erreicht, zählt nicht gegen die Obergrenzen.
 
 `journal_unavailable`: `le journal d'audit ne peut pas être écrit : action refusée par précaution`.
 Prüfen Sie, dass das verschlüsselte Verzeichnis geöffnet ist und dass
@@ -1459,8 +1487,8 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
 - `local_model_origins` und die beiden Erklärungen werden in `status` angezeigt und ändern sonst nichts.
 - `profile_encrypted` in `status` sagt, wo das deklarierte Profil liegt, nicht, wo der Browser seine
   Daten ablegt.
-- Ein Serverprozess erlaubt standardmäßig 200 Aktionen und 50 Seiten, mit mindestens 250 ms zwischen
-  zwei Aktionen; ein Aufruf, der abgelehnt wird, bevor er den Browser erreicht, zählt nicht.
+- Ein Serverprozess erlaubt standardmäßig 1000 Aktionen und 200 Seiten, mit mindestens 250 ms zwischen zwei Aktionen; ein Aufruf, der abgelehnt wird, bevor er den Browser erreicht, zählt nicht. Das Erhöhen einer Obergrenze im Profil wirkt beim nächsten Aufruf.
+- `upload_file` sendet eine Datei pro Aufruf, nur aus dem Depot, bis zu 10 485 760 Bytes, und ein Feld für mehrere Dateien verlangt mehrere Aufrufe mit je einem Fenster. Es wählt das Feld nicht: Die Markierung benennt das Feld oder das Steuerelement, das seinen Dateiauswahldialog öffnet, und eine Seite, die ihren Dateiauswahldialog anders als durch einen Klick auf eine Schaltfläche, einen Link oder eine Beschriftung öffnet, wird nicht erreicht. Der Browser liest die Datei, wenn das Formular gesendet wird.
 - Ein Bestätigungsfenster wartet 90 Sekunden und zählt dann als nicht beantwortet.
 - `intent` wird auf 500 Zeichen begrenzt.
 - Die beim Öffnen einer Sitzung angekündigte Version ist die des MCP-SDK; `status` gibt die des

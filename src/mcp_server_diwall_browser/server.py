@@ -46,7 +46,7 @@ from .tab_state import TabState
 SERVER_NAME = "mcp-server-diwall-browser"
 PACKAGE_NAME = "mcp-server-diwall-browser"
 
-# Les quatorze outils, dans l'ordre du tableau de l'opérateur, et si chacun change la page.
+# Les quinze outils, dans l'ordre du tableau de l'opérateur, et si chacun change la page.
 TOOLS: tuple[tuple[str, bool], ...] = (
     ("status", False),
     ("list_tabs", False),
@@ -62,6 +62,7 @@ TOOLS: tuple[tuple[str, bool], ...] = (
     ("press_key", True),
     ("handle_dialog", True),
     ("save_evidence", False),
+    ("upload_file", True),
 )
 
 _log = logging.getLogger(__name__)
@@ -225,6 +226,9 @@ class ServerState:
         confirmation = gate.get("confirmation")
         origin = server.get("origin")
         touched = server.get("touched") if isinstance(server.get("touched"), dict) else None
+        origin_after = server.get("origin_after")
+        file_name, file_size = server.get("file_name"), server.get("file_size")
+        file_digest, target_origin = server.get("file_digest"), server.get("target_origin")
         entry = JournalEntry(
             operation_id=str(server.get("operation_id", "")),
             tool=name,
@@ -236,6 +240,11 @@ class ServerState:
             confirmation=confirmation if confirmation in CONFIRMATION_STATES else "none",
             origin_policy=self._origin_policy_name(),
             touched=touched,
+            origin_after=origin_after if isinstance(origin_after, str) else None,
+            file_name=file_name if isinstance(file_name, str) else None,
+            file_size=file_size if isinstance(file_size, int) else None,
+            file_digest=file_digest if isinstance(file_digest, str) else None,
+            target_origin=target_origin if isinstance(target_origin, str) else None,
         )
         try:
             journal = self.journal(self.profile())
@@ -532,6 +541,7 @@ def tool_modules() -> dict[str, Any]:
         scroll,
         select_option,
         status,
+        upload_file,
         wait,
     )
 
@@ -550,6 +560,7 @@ def tool_modules() -> dict[str, Any]:
         "press_key": press_key,
         "handle_dialog": handle_dialog,
         "save_evidence": save_evidence,
+        "upload_file": upload_file,
     }
     return {name: modules[name] for name, _mutating in TOOLS}
 

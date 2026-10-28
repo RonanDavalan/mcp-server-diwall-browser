@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upload with a hidden field behind a button</title>
+</head>
+<body>
+<form id="form" method="post" action="/receive" enctype="multipart/form-data">
+  <input id="file" name="file" type="file" style="display: none">
+  <button id="pick" type="button" onclick="document.getElementById('file').click()">Choose a file</button>
+  <label id="styled" for="file2" role="button" tabindex="0">Styled picker</label>
+  <input id="file2" name="file2" type="file" style="display: none">
+  <button id="send" type="submit">Send application</button>
+</form>
+<button id="plain" type="button" onclick="document.getElementById('log').textContent = 'plain clicked'">Plain button</button>
+<p id="log">nothing</p>
+<p id="count">0 files</p>
+<script>
+  const input = document.getElementById("file");
+  input.addEventListener("change", () => {
+    document.getElementById("count").textContent = input.files.length + " files";
+  });
+</script>
+</body>
+</html>

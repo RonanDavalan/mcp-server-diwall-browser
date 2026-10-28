@@ -139,12 +139,14 @@ class GateSnapshot(Protocol):
 
 @dataclass(frozen=True)
 class GateDecision:
-    """``armed`` : une catégorie de la liste rouge, donc une preuve et un humain. ``asks`` : un humain sans preuve."""
+    """``armed`` : une catégorie de la liste rouge, donc une preuve et un humain. ``asks`` : un humain sans preuve,
+    parce que la page pose une question. ``submits`` : un humain sans preuve, parce que le modèle déclare un envoi."""
 
     armed: bool
     categories: tuple[str, ...]
     signals: tuple[str, ...]
     asks: bool = False
+    submits: bool = False
 
 
 NOT_ARMED = GateDecision(armed=False, categories=(), signals=())
@@ -164,7 +166,8 @@ def classify(
     ``action_kind`` est le geste : ``click``, ``enter_key`` (Entrée sur un élément repéré) ou
     ``dialog_accept`` (``dialog_type`` : ``confirm`` et ``prompt`` demandent un humain, quel que soit le message) ;
     tout autre geste n'est jamais évalué. La catégorie déclarée par le modèle peut
-    armer la porte, jamais la désarmer : chaque signal ne fait qu'ajouter.
+    armer la porte, jamais la désarmer : chaque signal ne fait qu'ajouter. ``submit`` demande un humain sans armer
+    la porte : l'envoi n'est pas dans la liste rouge.
     """
     if action_kind not in EVALUATED_GESTURES:
         return NOT_ARMED
@@ -197,22 +200,29 @@ def classify(
             add("payment", "card_field_in_form")
     if intent_category in CATEGORIES:
         add(intent_category, "declared_category")
+    submits = intent_category == "submit" and action_kind != "dialog_accept"
+    if submits:
+        add_signal("declared_submit")
     ordered = tuple(category for category in CATEGORIES if category in categories)
     asks = action_kind == "dialog_accept" and dialog_type in QUESTION_DIALOGS
     if asks:
         add_signal("dialog_question")
-    return GateDecision(armed=bool(ordered), categories=ordered, signals=tuple(signals), asks=asks)
+    return GateDecision(armed=bool(ordered), categories=ordered, signals=tuple(signals), asks=asks, submits=submits)
 
 
 # --- Rythme et plafonds -------------------------------------------------------------------
 
-ACTION_KINDS = frozenset({"open_tab", "navigate", "scroll", "click", "fill", "select_option", "press_key", "handle_dialog"})
+ACTION_KINDS = frozenset(
+    {"open_tab", "navigate", "scroll", "click", "fill", "select_option", "press_key", "handle_dialog", "upload_file"}
+)
 PAGE_KINDS = frozenset({"open_tab", "navigate"})
 
 _LIMIT_MESSAGE = (
-    "le plafond de la session est atteint ({what}) : le serveur n'agit plus ; "
-    "l'opérateur relance le serveur pour repartir, ou relève le plafond dans son profil"
+    "le plafond {what} de la session est atteint ({value}) : le serveur n'agit plus ; "
+    "l'opérateur relève {key} dans son profil, ce qui agit à l'appel suivant, sans relancer le serveur ni le client"
 )
+_LIMIT_KEYS = {"actions": "limits.max_actions_per_session", "pages": "limits.max_pages_per_session"}
+_LIMIT_NAMES = {"actions": "d'actions", "pages": "de pages"}
 
 
 class Pacer:
@@ -268,9 +278,12 @@ class Pacer:
         }
 
     def _refusal(self, limits: Limits, what: str) -> ToolError:
+        value = limits.max_actions_per_session if what == "actions" else limits.max_pages_per_session
+        key = _LIMIT_KEYS[what]
         return ToolError(
             "limit_reached",
-            _LIMIT_MESSAGE.format(what=what),
+            _LIMIT_MESSAGE.format(what=_LIMIT_NAMES[what], value=f"{value} {what}", key=key),
             action_expected="operator_restarts_or_raises_limit",
             extra_server={"counters": self._counters(limits)},
+            error_fields={"limit_key": key},
         )

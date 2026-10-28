@@ -31,6 +31,10 @@ ORIGIN_POLICIES = ("strict", "discovery", "open")
 DEFAULT_ORIGIN_POLICY = "strict"
 MAX_PROFILE_BYTES = 256 * 1024
 MAX_PATH_LENGTH = 4096
+DEPOSIT_DIR_NAME = "depot"
+# Les répertoires que le serveur écrit lui-même : un fichier de l'un d'eux ne doit jamais pouvoir partir par ``upload_file``
+# (les identifiants, le journal, les preuves, les téléchargements de pages, le profil du navigateur).
+SERVER_DIR_NAMES = ("credentials", "journal", "evidence", "downloads", "run", "browser-profile")
 REDLIST_KEYS = frozenset(
     {"payment", "deletion", "delete", "secret_rotation", "rotate_secret", "red_list", "redlist"}
 )
@@ -68,8 +72,8 @@ class BrowserSettings(_Strict):
 
 class Limits(_Strict):
     min_action_delay_ms: StrictInt = Field(default=250, ge=0, le=60000)
-    max_actions_per_session: StrictInt = Field(default=200, ge=1, le=100000)
-    max_pages_per_session: StrictInt = Field(default=50, ge=1, le=100000)
+    max_actions_per_session: StrictInt = Field(default=1000, ge=1, le=100000)
+    max_pages_per_session: StrictInt = Field(default=200, ge=1, le=100000)
 
 
 class _ProfileModel(_Strict):
@@ -83,6 +87,7 @@ class _ProfileModel(_Strict):
     browser: BrowserSettings
     limits: Limits = Field(default_factory=Limits)
     origin_policy: Literal["strict", "discovery", "open"] = DEFAULT_ORIGIN_POLICY
+    upload_dir: StrictStr | None = None
 
     @field_validator("schema_version")
     @classmethod
@@ -91,7 +96,7 @@ class _ProfileModel(_Strict):
             raise ValueError("unsupported_schema_version")
         return value
 
-    @field_validator("secrets_dir", "secrets_crypt_dir")
+    @field_validator("secrets_dir", "secrets_crypt_dir", "upload_dir")
     @classmethod
     def _paths(cls, value: str | None) -> str | None:
         return None if value is None else _absolute_path(value)
@@ -110,6 +115,12 @@ class Profile:
     browser: BrowserSettings
     limits: Limits
     origin_policy: str = DEFAULT_ORIGIN_POLICY
+    upload_dir: Path | None = None
+
+    @property
+    def deposit_dir(self) -> Path:
+        """Le dépôt de fichiers de ``upload_file`` : la clé du profil, ou le dossier ``depot`` du projet dans le volume."""
+        return self.upload_dir if self.upload_dir is not None else self.secrets_dir / PROFILE_DIR_NAME / DEPOSIT_DIR_NAME
 
 
 @dataclass(frozen=True)
@@ -300,7 +311,21 @@ def _validate(data: Any, path: Path, standard: Path) -> Profile:
         browser=model.browser,
         limits=model.limits,
         origin_policy=model.origin_policy,
+        upload_dir=_deposit(Path(model.secrets_dir), model.upload_dir),
     )
+
+
+def _deposit(secrets_dir: Path, value: str | None) -> Path:
+    """Le dépôt de fichiers, liens résolus : sous le volume, hors des répertoires que le serveur écrit lui-même."""
+    root = Path(os.path.realpath(secrets_dir))
+    real = root / PROFILE_DIR_NAME / DEPOSIT_DIR_NAME if value is None else Path(os.path.realpath(value))
+    if real != root and root not in real.parents:
+        _invalid("profil refusé : upload_dir doit se trouver dans le volume chiffré (secrets_dir), liens résolus", "upload_dir_outside_volume")
+    for name in SERVER_DIR_NAMES:
+        reserved = root / PROFILE_DIR_NAME / name
+        if real == reserved or reserved in real.parents:
+            _invalid(f"profil refusé : upload_dir ne peut pas être le répertoire « {name} » du serveur ni l'un de ses sous-répertoires", "upload_dir_reserved")
+    return real
 
 
 def _origins[T](texts: list[str], key: str, parse: Callable[[str], T]) -> tuple[T, ...]:

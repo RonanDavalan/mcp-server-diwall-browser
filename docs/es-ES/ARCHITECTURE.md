@@ -63,6 +63,7 @@ rechazos que no dependen del criterio del modelo.
 | `actions` | clic, relleno, selección de una opción, teclas, desplazamiento, diálogos, por una sola canalización |
 | `tab_state` | el archivo de las pestañas que tiene el servidor, para que la siguiente ejecución pueda cerrar las que una ejecución detenida dejó abiertas |
 | `evidence` | capturas y descargas escritas en el directorio cifrado |
+| `upload` | el depósito de archivos que `upload_file` puede enviar: su directorio, sus comprobaciones, su lista |
 | `guide` | el texto que lee el modelo cuando se abre la sesión |
 | `server` | la fábrica del servidor, sus dependencias, la sesión del navegador, el diario de cada llamada |
 | `tools/` | un archivo por herramienta, cada una por el punto de salida |
@@ -84,13 +85,14 @@ Las pruebas lo comprueban, y también que ninguna herramienta evita el punto de 
   escrito en el código y de campos de tarjeta. Las heurísticas y la `intent_category` del modelo solo pueden
   añadir un bloqueo; nada quita uno, y el perfil del operador no puede configurarlos.
 - Confirmación: una acción bloqueada espera la respuesta del operador en una ventana que abre el servidor.
+- Archivos: `upload_file` solo envía un archivo desde un depósito que el operador llena dentro del directorio cifrado, un archivo por llamada, tras una ventana que nombra el archivo y el sitio; el modelo nunca lee el archivo y nunca recibe su ruta.
 - Fallo cerrado: una tabla de montajes ilegible, una máscara que no se puede dibujar o un diario que no se puede
   escribir acaban en un rechazo, nunca en una comprobación más débil.
 
 ## Por qué un cliente de DevTools escrito a mano, con una lista de métodos permitidos
 
 Con una biblioteca de automatización general, lo que el servidor puede enviar al navegador es lo que la biblioteca puede
-enviar. Con un cliente propio, es una lista de 27 métodos en un módulo, y una prueba la compara con
+enviar. Con un cliente propio, es una lista de 29 métodos en un módulo, y una prueba la compara con
 cada nombre de método del código. Los scripts se envían solo desde una tabla de textos constantes; los argumentos
 de una herramienta viajan en el campo `arguments` del protocolo y nunca se formatean dentro de un script.
 

@@ -344,6 +344,30 @@ class Volume:
                 raise ToolError(PATH_REFUSED, _DIR_MODE_MESSAGE, extra_server={"mount_reason": "dir_not_private"})
         return path
 
+    def ensure_directory(self, path: str | os.PathLike[str]) -> Path:
+        """Un répertoire que l'opérateur a désigné dans le volume, créé en mode 700 s'il manque, ou un refus.
+
+        Refusé : un volume qui n'est pas monté, un chemin hors du volume, un chemin dont un niveau est un lien, un
+        répertoire qui n'est pas privé (mode 700, propriétaire du serveur).
+        """
+        self.require_mounted()
+        target = Path(path)
+        if not self.holds(target):
+            raise ToolError(PATH_REFUSED, _OUTSIDE_MESSAGE, extra_server={"mount_reason": "path_outside_volume"})
+        missing = []
+        probe = target
+        while not os.path.lexists(probe):
+            missing.append(probe)
+            probe = probe.parent
+        for level in reversed(missing):
+            os.mkdir(level, 0o700)
+        if Path(self._checker.realpath_fn(os.fspath(target))) != target:
+            raise ToolError(PATH_REFUSED, _LINK_MESSAGE, extra_server={"mount_reason": "symlink"})
+        info = os.lstat(target)
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != self.euid or stat.S_IMODE(info.st_mode) != 0o700:
+            raise ToolError(PATH_REFUSED, _DIR_MODE_MESSAGE, extra_server={"mount_reason": "dir_not_private"})
+        return target
+
     def open_append(self, *parts: str) -> int:
         """Ouvrir un fichier du volume en ajout ; l'appelant ferme le descripteur."""
         path = self._resolve_exact(self.require_mounted(), parts)

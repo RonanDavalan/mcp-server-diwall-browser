@@ -69,6 +69,80 @@ def test_an_operator_setting_is_said() -> None:
     assert "Catégories" not in text and "Montants" not in text and "Cible du formulaire" not in text
 
 
+def test_a_declared_submit_is_said_as_a_send() -> None:
+    text = build_text(request(reason="declared_submit", categories=("submit",), signals=("declared_submit",), amounts=(), form_target_origin="https://jobs.example.test"))
+    assert "Catégories : envoi" in text
+    assert "Signaux : declared_submit" in text
+    assert "Cible du formulaire : https://jobs.example.test" in text
+    assert "envoie quelque chose à un tiers" in text
+    assert "réglage de l'opérateur" not in text
+
+
+def test_a_payment_and_a_send_are_both_said() -> None:
+    assert "Catégories : paiement, envoi" in build_text(request(categories=("payment", "submit")))
+
+
+def test_the_labels_and_the_reasons_cover_the_send() -> None:
+    from mcp_server_diwall_browser.confirm import CATEGORY_LABELS, REASONS
+
+    assert CATEGORY_LABELS["submit"] == "envoi"
+    assert REASONS == {"armed", "operator_setting", "dialog_question", "declared_submit", "upload"}
+
+
+def upload_request(**overrides: Any) -> ConfirmRequest:
+    values: dict[str, Any] = {
+        "origin": "https://jobs.example.test",
+        "tool": "upload_file",
+        "gesture": "upload_file",
+        "element_role": "button",
+        "element_name": "Résumé",
+        "form_target_origin": "https://apply.example.test",
+        "amounts": (),
+        "categories": (),
+        "signals": (),
+        "reason": "upload",
+        "file_name": "cv.pdf",
+        "file_size": 123456,
+        "file_digest": "0123456789abcdef" * 4,
+    }
+    values.update(overrides)
+    return ConfirmRequest(**values)
+
+
+def test_the_upload_window_says_the_file_the_size_the_short_digest_the_site_and_that_it_leaves() -> None:
+    assert build_text(upload_request()).splitlines() == [
+        "Envoyer un fichier à un site",
+        "Fichier : cv.pdf",
+        "Taille : 123456 octets",
+        "Empreinte SHA-256 : 0123456789ab",
+        "Site : https://jobs.example.test",
+        "Destination du formulaire : https://apply.example.test",
+        "Ce fichier quitte la machine.",
+    ]
+
+
+def test_the_upload_window_has_no_destination_line_without_a_form_and_cleans_the_name() -> None:
+    text = build_text(upload_request(form_target_origin=None, file_name="cv\u202e\x00" + "x" * 300 + ".pdf"))
+    assert "Destination du formulaire" not in text
+    line = next(line for line in text.splitlines() if line.startswith("Fichier :"))
+    assert "\u202e" not in line and "\x00" not in line and len(line) <= len("Fichier : ") + 120
+
+
+def test_an_upload_request_needs_its_file_fields() -> None:
+    with pytest.raises(ValueError):
+        upload_request(file_name=None)
+    with pytest.raises(ValueError):
+        upload_request(file_digest=None)
+    with pytest.raises(ValueError):
+        upload_request(file_size=None)
+
+
+def test_the_upload_reason_and_gesture_are_known() -> None:
+    from mcp_server_diwall_browser.confirm import GESTURES, REASONS
+
+    assert "upload" in REASONS and GESTURES["upload_file"]
+
+
 def test_the_page_text_is_cleaned_and_bounded() -> None:
     text = build_text(request(element_name="Pay‮\x00" + "x" * 300))
     line = next(line for line in text.splitlines() if line.startswith("Texte tiré de la page"))

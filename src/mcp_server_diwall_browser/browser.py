@@ -22,11 +22,12 @@ import re
 import secrets
 import socket
 import sys
+import time
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from .cdp import DEFAULT_TIMEOUT_S, CdpConnection, CdpError
+from .cdp import DEFAULT_TIMEOUT_S, CdpConnection, CdpError, EventWaiter
 from .operator_profile import environment_dirs
 from .origin import Origin, OriginError, is_blank, origin_of_url, split_host_port, split_url
 from .output import ToolError
@@ -40,6 +41,7 @@ MAX_PROC_NET_BYTES = 32 * 1024 * 1024
 DEFAULT_NAVIGATION_TIMEOUT_S = 15.0
 MAX_NAVIGATION_TIMEOUT_S = 60.0
 BLANK = "about:blank"
+WINDOW_ORIGIN_WAIT_S = 1.0
 
 # Répertoire de données utilisateur par défaut de chaque famille, sous le répertoire de configuration.
 # Depuis Chrome 136, le port de débogage y est ignoré.
@@ -514,6 +516,7 @@ class TabRegistry:
         self._previous: dict[str, PreviousTab] = {}
         self._previous_read = False
         self._adopting: set[str] = set()
+        self._adoptions_in_flight = 0
         self._notices: list[str] = []
         connection.add_event_handler(self._on_event)
 
@@ -763,6 +766,21 @@ class TabRegistry:
         """Un appel sur un onglet possédé qui abandonne dès qu'une boîte de dialogue bloque la page."""
         return await self._until_dialog(tab, lambda: self._tab_call(tab, method, params, timeout=timeout), timeout)
 
+    def watch_file_chooser(self, tab: Tab, *, timeout: float) -> EventWaiter:
+        """Écouter l'ouverture d'un sélecteur de fichiers dans l'onglet ; à créer avant le geste qui l'ouvre."""
+        session_id = tab.session_id
+        return self._connection.wait_event(
+            lambda method, params, session: session == session_id and method == "Page.fileChooserOpened", timeout=timeout
+        )
+
+    async def intercept_file_chooser(self, tab: Tab, enabled: bool) -> None:
+        """Détourner le sélecteur de fichiers vers le serveur (``enabled``) ou le rendre à la page."""
+        await self._tab_call(tab, "Page.setInterceptFileChooserDialog", {"enabled": enabled})
+
+    async def set_input_files(self, tab: Tab, backend_node_id: int, path: str) -> None:
+        """Poser un seul fichier sur un champ de fichier ; le navigateur le lit quand le formulaire part."""
+        await self.read(tab, "DOM.setFileInputFiles", {"files": [path], "backendNodeId": backend_node_id})
+
     async def run_script(
         self,
         tab: Tab,
@@ -971,6 +989,7 @@ class TabRegistry:
         if target_id in self._adopting or self._tab_by_target(target_id) is not None:
             return None
         self._adopting.add(target_id)
+        self._adoptions_in_flight += 1
         return self._adopt(target_id, opener.tab_id)
 
     def _on_target_gone(self, target_id: object) -> None:
@@ -983,7 +1002,33 @@ class TabRegistry:
         elif isinstance(target_id, str):
             self._adopting.discard(target_id)
 
+    async def wait_adoptions(self, timeout_s: float) -> None:
+        """Attendre que les fenêtres ouvertes par une page soient adoptées et nommées, au plus ``timeout_s``."""
+        deadline = time.monotonic() + timeout_s
+        while self._adoptions_in_flight and time.monotonic() < deadline:
+            await asyncio.sleep(0.05)
+
     async def _adopt(self, target_id: str, opener_tab_id: str) -> None:
+        try:
+            await self._adopt_window(target_id, opener_tab_id)
+        finally:
+            self._adoptions_in_flight -= 1
+
+    async def _window_origin(self, tab: Tab) -> str | None:
+        """L'origine que la fenêtre adoptée charge, quand elle l'a prise dans la seconde qui suit ; sinon ``None``."""
+        deadline = time.monotonic() + WINDOW_ORIGIN_WAIT_S
+        while True:
+            try:
+                label = origin_label(await self.main_frame_info(tab))
+            except (CdpError, ToolError):
+                return None
+            if label is not None and label != BLANK:
+                return label
+            if time.monotonic() >= deadline:
+                return None
+            await asyncio.sleep(0.05)
+
+    async def _adopt_window(self, target_id: str, opener_tab_id: str) -> None:
         try:
             session_id = await self._connection.attach(target_id)
         except (CdpError, ToolError) as exc:
@@ -1000,9 +1045,11 @@ class TabRegistry:
             self._forget(tab)
             _log.debug("a window opened by an owned tab could not be prepared (%s)", type(exc).__name__)
             return
+        origin = await self._window_origin(tab)
+        where = f", sur {origin}" if origin is not None else " (son origine n'est pas encore chargée : list_tabs la donnera)"
         self._notices.append(
             f"une fenêtre a été ouverte par la page de l'onglet {opener_tab_id} : "
-            f"le serveur l'a adoptée comme onglet {tab.tab_id}"
+            f"le serveur l'a adoptée comme onglet {tab.tab_id}{where}"
         )
 
 

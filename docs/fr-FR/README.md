@@ -8,8 +8,8 @@ Un serveur MCP qui donne à un modèle de langage les yeux et les mains d'un op�
 même de l'opérateur, par le protocole Chrome DevTools : le modèle voit la même capture d'écran et le
 même arbre d'accessibilité que l'opérateur, et agit dans la même session authentifiée. Il lui faut un
 navigateur de la famille Chromium que l'opérateur démarre avec un profil dédié et un port de débogage lié
-à l'interface de bouclage, ainsi qu'un répertoire chiffré (gocryptfs) pour les identifiants, les captures
-et les téléchargements.
+à l'interface de bouclage, ainsi qu'un répertoire chiffré (gocryptfs) pour les identifiants, les captures,
+les téléchargements et les fichiers que le modèle peut joindre à un formulaire.
 
 ## Avant le premier usage
 
@@ -129,8 +129,8 @@ rectangle plein, et sa valeur est retenue dans le texte que reçoit le modèle (
 Testé :
 
 - La suite complète, sous Debian 13 avec Python 3.12.11 et les dépendances de `requirements.lock` : sans
-  navigateur, 2100 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 589 qui exigent un
-  navigateur sont désélectionnés ; avec Google Chrome 156.0.8078.47 (sans interface, profil temporaire vierge),
+  navigateur, 2189 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 632 qui exigent un
+  navigateur sont désélectionnés ; avec Google Chrome 156.0.8078.73 (sans interface, profil temporaire vierge),
   2 602 tests passent et 1 est ignoré, sans échec attendu.
 - Tests de téléchargement : deux échouaient au hasard, 7 et 8 fois sur 30 exécutions de chacun seul, parce
   que le serveur refermait le réglage de téléchargement avant que le navigateur ait choisi quoi faire du

@@ -418,6 +418,66 @@ async def test_send_on_a_comment_form_asks_nothing(bench: Bench) -> None:
     assert bench.journal_lines() == [] and bench.evidence_files() == []
 
 
+async def test_a_click_declared_as_a_send_asks_the_operator_without_the_red_list(bench: Bench) -> None:
+    tab, snapshot = await bench.show(neutral_page())
+    outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"), intent_category="submit")
+    [question] = bench.channel.texts
+    assert "Catégories : envoi" in question and "declared_submit" in question
+    assert outcome.gate == {"red_list": False, "confirmation": "granted"}
+    assert len(bench.browser.clicks) == 1
+    assert bench.evidence_files() == []
+    [requested] = bench.journal_lines()
+    assert requested["result"] == "requested" and requested["gates"]["red_list"] is False
+    assert requested["gates"]["confirmation"] == "requested"
+
+
+async def test_a_send_the_operator_refuses_is_not_clicked(bench: Bench) -> None:
+    tab, snapshot = await bench.show(neutral_page())
+    bench.channel.decision = ConfirmationDecision.DENIED
+    error = await refused(
+        "confirmation_denied",
+        bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"), intent_category="submit"),
+    )
+    assert error.extra_server["gate"] == {"red_list": False, "confirmation": "denied"}
+    assert bench.browser.clicks == [] and bench.evidence_files() == []
+
+
+@pytest.mark.parametrize("category", ["read", "edit", None])
+async def test_the_same_click_declared_otherwise_asks_nothing(bench: Bench, category: str | None) -> None:
+    tab, snapshot = await bench.show(neutral_page())
+    outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"), intent_category=category)
+    assert bench.channel.texts == [] and outcome.gate == {"red_list": False, "confirmation": "none"}
+
+
+async def test_a_send_declared_on_a_payment_keeps_the_payment_category(bench: Bench) -> None:
+    tab, snapshot = await bench.show(payment_page())
+    outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Payer maintenant"), intent_category="submit")
+    [question] = bench.channel.texts
+    assert "Catégories : paiement, envoi" in question
+    assert outcome.gate == {"red_list": True, "confirmation": "granted"}
+    assert len(bench.evidence_files()) == 2
+
+
+async def test_enter_declared_as_a_send_asks_the_operator_and_denied_sends_no_key(bench: Bench) -> None:
+    tab, snapshot = await bench.show(neutral_page())
+    bench.channel.decision = ConfirmationDecision.DENIED
+    await refused(
+        "confirmation_denied",
+        bench.actions.press_key(
+            tab.tab_id, "Enter", snapshot_id=snapshot.snapshot_id, mark=mark_of(snapshot, "Pseudonyme"), intent_category="submit"
+        ),
+    )
+    [question] = bench.channel.texts
+    assert "geste : touche Entrée" in question and "Catégories : envoi" in question
+    assert bench.browser.keys == []
+    bench.channel.decision = ConfirmationDecision.GRANTED
+    tab, snapshot = await bench.show(neutral_page())
+    outcome = await bench.actions.press_key(
+        tab.tab_id, "Enter", snapshot_id=snapshot.snapshot_id, mark=mark_of(snapshot, "Pseudonyme"), intent_category="submit"
+    )
+    assert outcome.gate == {"red_list": False, "confirmation": "granted"} and len(bench.browser.keys) == 2
+
+
 async def test_a_session_of_reading_and_filling_asks_nothing(bench: Bench) -> None:
     tab, snapshot = await bench.show(neutral_page())
     await bench.actions.fill(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Pseudonyme"), text="alice")
@@ -613,15 +673,16 @@ async def test_scrolling_and_other_keys_never_ask_even_under_the_operator_settin
 # --- plafonds ---------------------------------------------------------------------------------------
 
 
-async def test_the_201st_action_is_refused_with_the_counters(bench: Bench) -> None:
+async def test_the_1001st_action_is_refused_with_the_counters(bench: Bench) -> None:
     tab, _snapshot = await bench.show(neutral_page())
-    for _ in range(200):
+    for _ in range(1000):
         await bench.actions.scroll(tab.tab_id, dy=1)
     error = await refused("limit_reached", bench.actions.scroll(tab.tab_id, dy=1))
-    assert error.extra_server["counters"]["actions"] == 200
-    assert error.extra_server["counters"]["max_actions"] == 200
+    assert error.extra_server["counters"]["actions"] == 1000
+    assert error.extra_server["counters"]["max_actions"] == 1000
+    assert error.error_fields == {"limit_key": "limits.max_actions_per_session"}
     wheel_events = [params for _, params in bench.browser.mouse if params["type"] == "mouseWheel"]
-    assert len(wheel_events) == 200
+    assert len(wheel_events) == 1000
 
 
 async def test_two_actions_are_spaced_by_the_minimal_delay(bench: Bench) -> None:

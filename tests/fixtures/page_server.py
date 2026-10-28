@@ -7,9 +7,12 @@ Why this module exists:
 
 from __future__ import annotations
 
+import email.policy
 import functools
+import hashlib
 import threading
 import time
+from email.parser import BytesParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import TracebackType
@@ -28,7 +31,39 @@ LATE_FILE_BODY = b"late file\n"
 LATE_FILE_DELAY_S = 0.2
 
 
+RECEIVE = "/receive"
+
+
+def _received_file(content_type: str, body: bytes) -> tuple[str, bytes] | None:
+    """The first file part of a multipart form: its name and its bytes; ``None`` when the form carried no file."""
+    message = BytesParser(policy=email.policy.HTTP).parsebytes(b"Content-Type: " + content_type.encode() + b"\r\n\r\n" + body)
+    for part in message.iter_parts():
+        name = part.get_filename()
+        if name:
+            return name, part.get_payload(decode=True) or b""
+    return None
+
+
 class _QuietHandler(SimpleHTTPRequestHandler):
+    def do_POST(self) -> None:  # noqa: N802 - name fixed by the base class
+        """Receive a multipart form and answer a page that says what file arrived; the server keeps what it received."""
+        length = int(self.headers.get("Content-Length", "0"))
+        body = self.rfile.read(length)
+        file = _received_file(self.headers.get("Content-Type", ""), body) if self.path == RECEIVE else None
+        received = getattr(self.server, "received", None)
+        if received is not None:
+            received.append(file)
+        if file is None:
+            text = "no file"
+        else:
+            text = f"file {file[0]} {len(file[1])} bytes {hashlib.sha256(file[1]).hexdigest()}"
+        page = f'<!doctype html><meta charset="utf-8"><title>Received</title><p id="received">{text}</p>'.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(page)))
+        self.end_headers()
+        self.wfile.write(page)
+
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 - signature of the base class
         pass
 
@@ -70,6 +105,8 @@ class PageServer:
     def start(self) -> PageServer:
         handler = functools.partial(_QuietHandler, directory=str(self._directory))
         self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        # What the forms posted to /receive, one entry per post: the (name, bytes) of the file, or ``None``.
+        self._httpd.received = []  # type: ignore[attr-defined]
         self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
         self._thread.start()
         return self
@@ -85,6 +122,11 @@ class PageServer:
     def port(self) -> int:
         assert self._httpd is not None
         return self._httpd.server_address[1]
+
+    @property
+    def received(self) -> list[tuple[str, bytes] | None]:
+        assert self._httpd is not None
+        return self._httpd.received  # type: ignore[attr-defined,no-any-return]
 
     @property
     def origin(self) -> str:

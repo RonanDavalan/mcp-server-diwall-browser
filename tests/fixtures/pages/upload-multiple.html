@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upload with a field for several files</title>
+</head>
+<body>
+<input id="file" type="file" multiple>
+<button id="read" type="button">Read the file</button>
+<p id="count">0 files</p>
+<p id="content">not read</p>
+<script>
+  const input = document.getElementById("file");
+  input.addEventListener("change", () => {
+    document.getElementById("count").textContent = input.files.length + " files";
+  });
+  document.getElementById("read").addEventListener("click", async () => {
+    try {
+      const text = await input.files[0].text();
+      document.getElementById("content").textContent = "read " + text.length;
+    } catch (error) {
+      document.getElementById("content").textContent = "error " + error.name;
+    }
+  });
+</script>
+</body>
+</html>

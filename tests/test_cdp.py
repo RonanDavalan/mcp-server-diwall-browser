@@ -235,6 +235,8 @@ EXPECTED_METHODS = frozenset(
         "DOM.getContentQuads",
         "DOM.scrollIntoViewIfNeeded",
         "DOM.focus",
+        "DOM.setFileInputFiles",
+        "Page.setInterceptFileChooserDialog",
         "Input.dispatchMouseEvent",
         "Input.dispatchKeyEvent",
         "Input.insertText",
@@ -250,7 +252,7 @@ def list_is_exactly_the_expected_one(allowed: frozenset[str]) -> bool:
 
 def test_the_list_of_allowed_methods_is_exactly_the_one_the_code_needs() -> None:
     assert list_is_exactly_the_expected_one(ALLOWED_METHODS)
-    assert len(ALLOWED_METHODS) == 27
+    assert len(ALLOWED_METHODS) == 29
 
 
 @pytest.mark.parametrize("extra", ["Target.activateTarget", "DOM.getDocument", "DOM.getBoxModel", "Target.getTargets"])
@@ -260,6 +262,12 @@ def test_list_check_catches_one_more_method(extra: str) -> None:
 
 def test_list_check_catches_one_method_less() -> None:
     assert not list_is_exactly_the_expected_one(ALLOWED_METHODS - {"Inspector.enable"})
+
+
+def test_the_two_methods_of_the_upload_are_in_the_list_and_the_wide_file_methods_are_not() -> None:
+    assert {"DOM.setFileInputFiles", "Page.setInterceptFileChooserDialog"} <= ALLOWED_METHODS
+    for method in ("Page.setDownloadBehavior", "Page.fileChooserOpened", "DOM.setFileInputFilesAny", "Browser.setPermission"):
+        assert method not in ALLOWED_METHODS
 
 
 def test_the_list_is_frozen_and_does_not_hold_the_dangerous_methods() -> None:

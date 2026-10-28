@@ -66,6 +66,10 @@ ALLOWED_METHODS = frozenset(
         "DOM.scrollIntoViewIfNeeded",
         "Input.dispatchMouseEvent",
         "Browser.setDownloadBehavior",
+        # Téléversement : le fichier du dépôt posé sur un champ de fichier (``upload_file``), et l'interception du
+        # sélecteur de fichiers que le geste ouvre, posée juste avant le geste et retirée juste après.
+        "DOM.setFileInputFiles",
+        "Page.setInterceptFileChooserDialog",
         # Scripts de page : seulement par call_internal, depuis INTERNAL_SCRIPTS.
         "Runtime.evaluate",
         "Runtime.callFunctionOn",

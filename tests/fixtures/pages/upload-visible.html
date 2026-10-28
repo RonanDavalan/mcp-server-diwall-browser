@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upload with a visible field</title>
+</head>
+<body>
+<form id="form" method="post" action="/receive" enctype="multipart/form-data">
+  <label>Résumé <input id="file" name="file" type="file"></label>
+  <button id="send" type="submit">Send application</button>
+</form>
+<p id="count">0 files</p>
+<script>
+  const input = document.getElementById("file");
+  input.addEventListener("change", () => {
+    document.getElementById("count").textContent = input.files.length + " files";
+  });
+</script>
+</body>
+</html>
