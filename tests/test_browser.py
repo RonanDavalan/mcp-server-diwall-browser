@@ -40,7 +40,10 @@ TCP6_HEADER = (
     "  sl  local_address                         remote_address                        st tx_queue "
     "rx_queue tr tm->when retrnsmt   uid  timeout inode"
 )
-TAIL = "00000000:00000000 00:00000000 00000000  1000        0 41562 1 0000000000000000 100 0 0 10 0"
+OWN_UID = os.geteuid()
+OTHER_UID = OWN_UID + 1
+TAIL_FORMAT = "00000000:00000000 00:00000000 00000000  {uid}        0 41562 1 0000000000000000 100 0 0 10 0"
+TAIL = TAIL_FORMAT.format(uid=OWN_UID)
 
 V4_LOOPBACK = "0100007F"
 V4_ANY = "00000000"
@@ -50,16 +53,16 @@ V6_MAPPED_LOOPBACK = "0000000000000000FFFF00000100007F"
 V6_ANY = "0" * 32
 
 
-def tcp_line(slot: int, address: str, port: int, state: str = "0A", remote: str | None = None) -> str:
-    remote = remote or "0" * len(address)
-    return f"{slot:4d}: {address}:{port:04X} {remote}:0000 {state} {TAIL}"
+def tcp_line(slot: int, address: str, port: int, state: str = "0A", uid: int = OWN_UID) -> str:
+    remote = "0" * len(address)
+    return f"{slot:4d}: {address}:{port:04X} {remote}:0000 {state} {TAIL_FORMAT.format(uid=uid)}"
 
 
-def tcp_table(*entries: tuple[str, int] | tuple[str, int, str]) -> str:
+def tcp_table(*entries: tuple[str, int] | tuple[str, int, str] | tuple[str, int, str, int]) -> str:
     return "\n".join([TCP_HEADER] + [tcp_line(i, *entry) for i, entry in enumerate(entries)]) + "\n"
 
 
-def tcp6_table(*entries: tuple[str, int] | tuple[str, int, str]) -> str:
+def tcp6_table(*entries: tuple[str, int] | tuple[str, int, str] | tuple[str, int, str, int]) -> str:
     return "\n".join([TCP6_HEADER] + [tcp_line(i, *entry) for i, entry in enumerate(entries)]) + "\n"
 
 
@@ -72,9 +75,9 @@ EMPTY_TCP6 = tcp6_table()
 def test_parse_reads_address_port_and_state_of_ipv4_sockets() -> None:
     listeners = parse_proc_net_tcp(tcp_table((V4_LOOPBACK, 9222), (V4_ANY, 9222), (V4_DOC, 443, "01")), ipv6=False)
     assert listeners == [
-        Listener(ipaddress.IPv4Address("127.0.0.1"), 9222, "LISTEN"),
-        Listener(ipaddress.IPv4Address("0.0.0.0"), 9222, "LISTEN"),
-        Listener(ipaddress.IPv4Address("203.0.113.5"), 443, "ESTABLISHED"),
+        Listener(ipaddress.IPv4Address("127.0.0.1"), 9222, "LISTEN", OWN_UID),
+        Listener(ipaddress.IPv4Address("0.0.0.0"), 9222, "LISTEN", OWN_UID),
+        Listener(ipaddress.IPv4Address("203.0.113.5"), 443, "ESTABLISHED", OWN_UID),
     ]
 
 
@@ -91,7 +94,7 @@ def test_parse_reads_ipv6_sockets() -> None:
 
 def test_parse_reads_the_line_given_as_example() -> None:
     [entry] = parse_proc_net_tcp(f"{TCP_HEADER}\n   0: 0100007F:2406 00000000:0000 0A {TAIL}\n", ipv6=False)
-    assert entry == Listener(ipaddress.IPv4Address("127.0.0.1"), 9222, "LISTEN")
+    assert entry == Listener(ipaddress.IPv4Address("127.0.0.1"), 9222, "LISTEN", OWN_UID)
 
 
 @pytest.mark.parametrize(
@@ -167,6 +170,76 @@ LOOPBACK_CASES = [
 @pytest.mark.parametrize(("case", "tcp_text", "tcp6_text", "expected"), LOOPBACK_CASES, ids=[c[0] for c in LOOPBACK_CASES])
 def test_loopback_verification_table(case: str, tcp_text: str | None, tcp6_text: str | None, expected: str) -> None:
     assert loopback_verdict(verify_loopback_listening, 9222, tcp_text, tcp6_text) == expected
+
+
+def listener_owner_verdict(tcp_text: str, tcp6_text: str) -> str:
+    return loopback_verdict(
+        lambda port, *, tcp_text, tcp6_text: verify_loopback_listening(
+            port, tcp_text=tcp_text, tcp6_text=tcp6_text, server_uid=OWN_UID
+        ),
+        9222,
+        tcp_text,
+        tcp6_text,
+    )
+
+
+OWNER_CASES = [
+    ("listener of the server's account", tcp_table((V4_LOOPBACK, 9222, "0A", OWN_UID)), EMPTY_TCP6, "accepted"),
+    ("listener of another account", tcp_table((V4_LOOPBACK, 9222, "0A", OTHER_UID)), EMPTY_TCP6, "debug_endpoint_other_account"),
+    ("listener of root", tcp_table((V4_LOOPBACK, 9222, "0A", 0)), EMPTY_TCP6, "debug_endpoint_other_account"),
+    ("IPv6 listener of another account", EMPTY_TCP, tcp6_table((V6_LOOPBACK, 9222, "0A", OTHER_UID)), "debug_endpoint_other_account"),
+    (
+        "own IPv4 listener and IPv6 listener of another account",
+        tcp_table((V4_LOOPBACK, 9222, "0A", OWN_UID)),
+        tcp6_table((V6_LOOPBACK, 9222, "0A", OTHER_UID)),
+        "debug_endpoint_other_account",
+    ),
+    (
+        "listener of another account on another port",
+        tcp_table((V4_LOOPBACK, 9222, "0A", OWN_UID), (V4_LOOPBACK, 9223, "0A", OTHER_UID)),
+        EMPTY_TCP6,
+        "accepted",
+    ),
+    (
+        "connection of another account to the listener of the server's account",
+        tcp_table((V4_LOOPBACK, 9222, "0A", OWN_UID), (V4_LOOPBACK, 9222, "01", OTHER_UID)),
+        EMPTY_TCP6,
+        "accepted",
+    ),
+    ("listener of another account on 0.0.0.0", tcp_table((V4_ANY, 9222, "0A", OTHER_UID)), EMPTY_TCP6, "debug_endpoint_not_loopback"),
+]
+
+
+@pytest.mark.parametrize(("case", "tcp_text", "tcp6_text", "expected"), OWNER_CASES, ids=[c[0] for c in OWNER_CASES])
+def test_the_listener_must_belong_to_the_server_account(case: str, tcp_text: str, tcp6_text: str, expected: str) -> None:
+    assert listener_owner_verdict(tcp_text, tcp6_text) == expected
+
+
+def test_the_refusal_names_the_account_that_holds_the_port() -> None:
+    with pytest.raises(ToolError) as refused:
+        verify_loopback_listening(
+            9222, tcp_text=tcp_table((V4_LOOPBACK, 9222, "0A", 0)), tcp6_text=EMPTY_TCP6, server_uid=OWN_UID
+        )
+    assert refused.value.code == "debug_endpoint_other_account"
+    assert "root" in refused.value.message
+    assert str(OWN_UID) in refused.value.message
+
+
+def test_the_server_account_is_the_effective_user_by_default() -> None:
+    assert loopback_verdict(verify_loopback_listening, 9222, tcp_table((V4_LOOPBACK, 9222, "0A", OWN_UID)), EMPTY_TCP6) == "accepted"
+    assert (
+        loopback_verdict(verify_loopback_listening, 9222, tcp_table((V4_LOOPBACK, 9222, "0A", OTHER_UID)), EMPTY_TCP6)
+        == "debug_endpoint_other_account"
+    )
+
+
+def test_a_table_line_without_owner_is_malformed() -> None:
+    with pytest.raises(ProcNetError):
+        parse_proc_net_tcp(f"{TCP_HEADER}\n   0: 0100007F:2406 00000000:0000 0A 00000000:00000000 00:00000000 00000000\n", ipv6=False)
+    with pytest.raises(ProcNetError):
+        parse_proc_net_tcp(
+            f"{TCP_HEADER}\n   0: 0100007F:2406 00000000:0000 0A 00000000:00000000 00:00000000 00000000  x 0 1\n", ipv6=False
+        )
 
 
 def naive_verify(port: int, *, tcp_text: str | None, tcp6_text: str | None) -> None:

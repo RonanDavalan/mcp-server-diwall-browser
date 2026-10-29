@@ -719,16 +719,17 @@ def test_transport_check_catches_a_second_way_to_the_browser(tmp_path: Path, sou
 
 # --- aucun interrupteur ne désactive un contrôle : aucune lecture d'environnement hors de son module, aucune option, aucun indicateur ---
 
-ENVIRONMENT_MODULES = {"operator_profile.py", "confirm.py", SETUP_MODULE}
+ISOLATION_MODULE = "isolation.py"
+ENVIRONMENT_MODULES = {"operator_profile.py", "confirm.py", SETUP_MODULE, ISOLATION_MODULE}
 # Les commandes qu'un opérateur lance à la main, hors du processus du serveur (aucun module du serveur ne les importe) :
 # l'import d'identifiants a une ligne de commande de quatre options et écrit une ligne de résultat par fichier ;
-# l'assistant d'installation a cinq sous-options et ne lit de l'environnement que les noms de ENVIRONMENT_NAMES.
+# l'assistant d'installation a six sous-commandes, dont l'essai des voies d'isolation, et ne lit de l'environnement que les noms de ENVIRONMENT_NAMES.
 OPERATOR_COMMAND = "credential_import.py"
 OPERATOR_COMMAND_OPTIONS = frozenset({"--source", "--name", "--origin", "--source-dir"})
 OPERATOR_COMMANDS = {
     OPERATOR_COMMAND: OPERATOR_COMMAND_OPTIONS,
     # Les trois dernières sont les options du navigateur dédié, que l'assistant lance et dont il reconnaît les processus.
-    SETUP_MODULE: frozenset({"--json", "--temporary", "--crypt-dir", "--mount-dir", "--browser", "--user-data-dir=", "--remote-debugging-port=", "--type="}),
+    SETUP_MODULE: frozenset({"--json", "--temporary", "--crypt-dir", "--mount-dir", "--browser", "--port", "--user-data-dir=", "--remote-debugging-port=", "--type="}),
 }
 _ENVIRONMENT_RE = re.compile(r"\bos\.environ\b|\bgetenv\b|\bputenv\b")
 _COMMAND_LINE_RE = re.compile(r"\bsys\.argv\b|\bargparse\b|\boptparse\b|\bgetopt\b|\bclick\.option\b")
@@ -1357,7 +1358,9 @@ def test_devtools_check_catches_a_method_out_of_the_list(tmp_path: Path, module:
 
 # --- la fabrique ne prend ses dépendances que de son appelant ---------------------------------------
 
-ENVIRONMENT_NAMES = frozenset({"HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "MCP_DIWALL_BROWSER_PROFILE", "ENV_VAR", "WAYLAND_DISPLAY", "DISPLAY"})
+ENVIRONMENT_NAMES = frozenset(
+    {"HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "MCP_DIWALL_BROWSER_PROFILE", "ENV_VAR", "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "SUDO_USER"}
+)
 
 
 def environment_names_read(package: Path) -> set[str]:

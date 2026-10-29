@@ -15,6 +15,7 @@ import argparse
 import contextlib
 import json
 import os
+import re
 import secrets
 import shutil
 import signal
@@ -27,7 +28,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn, TextIO
 
-from . import hardening, operator_profile
+from . import hardening, isolation, operator_profile
+from .browser import ProcNetError, account_name, parse_proc_net_tcp, read_proc_net_tcp
 from .operator_profile import ENV_VAR
 from .mount import (
     GOCRYPTFS_TYPE,
@@ -67,8 +69,9 @@ DEVICE_MAPPER_LABEL = "device-mapper (LUKS)"
 PLASMA_VAULT_DIR = (".local", "share", "plasma-vault")
 MEMORY_TYPES = ("tmpfs", "ramfs")
 USAGE = (
-    f"usage : {SETUP_COMMAND} {{check,create,open,browser,close}}\n"
+    f"usage : {SETUP_COMMAND} {{check,isolation,create,open,browser,close}}\n"
     "  check [--json]\n"
+    "  isolation [COMPTE_DU_SERVEUR] [--port PORT] [--json]\n"
     "  create [--temporary | --crypt-dir CHEMIN --mount-dir CHEMIN] [--browser chrome|chromium|brave]\n"
     "  open | browser | close"
 )
@@ -103,9 +106,11 @@ class Environment:
     run_interactive: Callable[[Sequence[str]], int]
     spawn_detached: Callable[[Sequence[str]], int]
     port_listening: Callable[[int], bool]
+    port_foreign_holders: Callable[[int], list[int]]
     find_browser_pids: Callable[[str], list[int]]
     stop_processes: Callable[[list[int], float], bool]
     mount_checker: MountChecker
+    isolation_host: isolation.Host
 
 
 def _run_interactive(argv: Sequence[str]) -> int:
@@ -134,6 +139,22 @@ def _port_listening(port: int) -> bool:
         return False
 
 
+def _port_foreign_holders(port: int, euid: int | None = None) -> list[int]:
+    """Les comptes autres que ``euid`` dont une socket écoute sur ``port``.
+
+    Une table illisible ne dit rien ici : le serveur, qui refuse alors de s'attacher, est le garde ; cette liste ne sert qu'à ne pas annoncer « tout est en place » à tort.
+    """
+    owner = os.geteuid() if euid is None else euid
+    tcp_text, tcp6_text = read_proc_net_tcp()
+    try:
+        if tcp_text is None or tcp6_text is None:
+            return []
+        entries = parse_proc_net_tcp(tcp_text, ipv6=False) + parse_proc_net_tcp(tcp6_text, ipv6=True)
+    except ProcNetError:
+        return []
+    return sorted({entry.uid for entry in entries if entry.port == port and entry.state == "LISTEN" and entry.uid != owner})
+
+
 def _is_crypt_device(source: str) -> bool:
     """Dit si un périphérique de ``/dev/mapper`` est un volume chiffré (dm-crypt, donc LUKS)."""
     try:
@@ -144,18 +165,32 @@ def _is_crypt_device(source: str) -> bool:
     return uuid.startswith("CRYPT-")
 
 
-def _find_browser_pids(profile_dir: str, euid: int | None = None) -> list[int]:
+def _command_line_arguments(raw: bytes) -> list[str]:
+    """Les arguments d'un processus d'après ``/proc/<pid>/cmdline``.
+
+    Chrome et Chromium réécrivent leur titre de processus : leur ligne de commande tient alors en un seul bloc, sans octet nul, les arguments
+    séparés par des espaces. Un bloc unique se coupe devant chaque `` --`` : un chemin qui contient une espace reste entier.
+    """
+    arguments = raw.decode("utf-8", "replace").split("\0")
+    if arguments and arguments[-1] == "":
+        arguments.pop()
+    if len(arguments) == 1:
+        return re.split(r"\s(?=--)", arguments[0].strip())
+    return arguments
+
+
+def _find_browser_pids(profile_dir: str, euid: int | None = None, *, proc_dir: str = "/proc") -> list[int]:
     """Les processus principaux du navigateur lancés sur ``profile_dir`` : ceux qui n'ont pas d'option ``--type=``."""
     wanted = f"--user-data-dir={os.path.normpath(profile_dir)}"
     owner = os.geteuid() if euid is None else euid
     found = []
-    for entry in Path("/proc").iterdir():
+    for entry in Path(proc_dir).iterdir():
         if not entry.name.isdigit():
             continue
         try:
             if entry.stat().st_uid != owner:
                 continue
-            arguments = (entry / "cmdline").read_bytes().decode("utf-8", "replace").split("\0")
+            arguments = _command_line_arguments((entry / "cmdline").read_bytes())
         except OSError:
             continue
         normalised = [f"--user-data-dir={os.path.normpath(a.partition('=')[2])}" if a.startswith("--user-data-dir=") else a for a in arguments]
@@ -210,9 +245,11 @@ def production_environment() -> Environment:
         run_interactive=_run_interactive,
         spawn_detached=_spawn_detached,
         port_listening=_port_listening,
+        port_foreign_holders=lambda port: _port_foreign_holders(port, euid),
         find_browser_pids=lambda profile_dir: _find_browser_pids(profile_dir, euid),
         stop_processes=_stop_processes,
         mount_checker=MountChecker(),
+        isolation_host=isolation.production_host(os.environ),
     )
 
 
@@ -400,6 +437,7 @@ def build_report(env: Environment) -> dict[str, Any]:
             "installed": _browser_names(env),
             "port": port,
             "listening": env.port_listening(port),
+            "held_by_other_account": [{"uid": uid, "name": account_name(uid)} for uid in env.port_foreign_holders(port)],
         },
         "swap": {
             "present": _swap_present(env),
@@ -440,6 +478,12 @@ def _next_step(
     assert volume is not None
     code, mount_state = volume["error_code"], volume["state"]
     if mount_state == MountState.MOUNTED.value and code is None:
+        holders = report["browser"]["held_by_other_account"]
+        if holders:
+            return {
+                "command": None,
+                "why": f"le port {report['browser']['port']} est tenu par un autre compte ({_holders_text(holders)}), pas par le vôtre : le serveur ne s'y attache pas ; arrêtez ce processus, puis `{SETUP_COMMAND} browser`",
+            }
         if report["browser"]["listening"]:
             return {"command": None, "why": "tout est en place : le volume est ouvert et le navigateur répond ; redémarrez le client MCP si le serveur vient d'y être ajouté"}
         return {"command": f"{SETUP_COMMAND} browser", "why": "le volume est ouvert : cette commande lance le navigateur sur son profil ; vous y ouvrez vous-même vos sessions"}
@@ -469,6 +513,10 @@ def _next_step(
     return {"command": None, "why": "la table des montages ne se lit pas : rien n'est tenté par précaution"}
 
 
+def _holders_text(holders: list[dict[str, Any]]) -> str:
+    return ", ".join(f"« {holder['name']} », uid {holder['uid']}" for holder in holders)
+
+
 def render_report(report: dict[str, Any]) -> str:
     lines = ["Premier lancement : état du poste", ""]
     for row in report["mechanisms"]:
@@ -488,9 +536,12 @@ def render_report(report: dict[str, Any]) -> str:
     if report["volume"] is not None:
         lines.append(f"- répertoire chiffré du profil : {report['volume']['state']}")
     browser = report["browser"]
+    port_state = "répond" if browser["listening"] else "ne répond pas"
+    if browser["held_by_other_account"]:
+        port_state += f", tenu par un autre compte ({_holders_text(browser['held_by_other_account'])})"
     lines.append(
         f"- navigateurs : {', '.join(browser['installed']) or 'aucun de la famille Chromium trouvé (guide, section 1)'} ; "
-        f"port {browser['port']} {'répond' if browser['listening'] else 'ne répond pas'}"
+        f"port {browser['port']} {port_state}"
     )
     swap = report["swap"]
     lines.append(f"- espace d'échange : présent ; {swap['note']}" if swap["present"] else "- espace d'échange : absent")
@@ -824,6 +875,13 @@ def _browser(env: Environment, out: TextIO) -> None:
             f"le volume n'est pas ouvert (état {verdict.state.value}) : le navigateur garde ses sessions dans le volume et ne se lance pas hors de lui ; "
             f"`{SETUP_COMMAND} {'open' if verdict.state is MountState.CLOSED else 'check'}`",
         )
+    holders = [{"uid": uid, "name": account_name(uid)} for uid in env.port_foreign_holders(profile.browser.debug_port)]
+    if holders:
+        raise Refused(
+            "port_held_by_other_account",
+            f"le port {profile.browser.debug_port} est tenu par un autre compte ({_holders_text(holders)}) : le serveur ne s'attache pas au navigateur d'un autre compte ; "
+            "arrêtez ce processus, puis relancez `browser`",
+        )
     if env.port_listening(profile.browser.debug_port):
         out.write(f"Un navigateur répond déjà sur le port {profile.browser.debug_port} : il n'est pas relancé.\n")
         return
@@ -867,6 +925,13 @@ def _close(env: Environment, out: TextIO) -> None:
         out.write("Séance temporaire détruite : plus de volume en mémoire vive.\n")
 
 
+def _isolation(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
+    report = isolation.probe(env.isolation_host, options.account, options.port)
+    if report is None:
+        raise Refused("account_unknown", f"le compte « {options.account} » n'existe pas sur ce poste : nommez le compte sous lequel tourne le serveur")
+    out.write((json.dumps(report.as_dict(), ensure_ascii=False) if options.json else isolation.render(report)) + "\n")
+
+
 def _check(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
     report = build_report(env)
     out.write((json.dumps(report, ensure_ascii=False) if options.json else render_report(report)) + "\n")
@@ -891,6 +956,10 @@ def _parser() -> argparse.ArgumentParser:
     create.add_argument("--crypt-dir")
     create.add_argument("--mount-dir")
     create.add_argument("--browser", choices=[family for family, _names in BROWSER_FAMILIES])
+    probe = commands.add_parser("isolation", add_help=False, allow_abbrev=False)
+    probe.add_argument("account", nargs="?")
+    probe.add_argument("--port", type=int, default=isolation.DEFAULT_DEBUG_PORT)
+    probe.add_argument("--json", action="store_true")
     for name in ("open", "browser", "close"):
         commands.add_parser(name, add_help=False, allow_abbrev=False)
     return parser
@@ -902,6 +971,8 @@ def _options(argv: Sequence[str]) -> argparse.Namespace:
     if options.command is None:
         options = _parser().parse_args(["check"])
     if options.command == "create" and options.temporary and (options.crypt_dir or options.mount_dir):
+        raise UsageError
+    if options.command == "isolation" and not 1 <= options.port <= 65535:
         raise UsageError
     return options
 
@@ -916,6 +987,8 @@ def run(argv: Sequence[str], env: Environment, stdout: TextIO, stderr: TextIO) -
     try:
         if options.command == "check":
             _check(options, env, stdout)
+        elif options.command == "isolation":
+            _isolation(options, env, stdout)
         elif options.command == "create":
             _create(options, env, stdout)
         elif options.command == "open":

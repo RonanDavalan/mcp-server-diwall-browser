@@ -50,6 +50,7 @@ ERROR_CODES = frozenset(
         "redlist_in_profile",
         "profile_dir_is_default",
         "debug_endpoint_not_loopback",
+        "debug_endpoint_other_account",
         "debug_endpoint_undetermined",
         "browser_unreachable",
         "encrypted_dir_closed",

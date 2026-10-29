@@ -15,7 +15,7 @@ import pytest
 from conftest import ROOT_LINE, mountinfo_line
 
 from mcp_server_diwall_browser import mount as mount_module
-from mcp_server_diwall_browser import operator_profile, setup
+from mcp_server_diwall_browser import isolation, operator_profile, setup
 from mcp_server_diwall_browser.mount import PROJECT_DIR_NAME, MountChecker, MountState
 
 SESSION_DIR = "mcp-server-diwall-browser-session"
@@ -42,6 +42,7 @@ class Poste:
     events: list[str] = field(default_factory=list)
     spawned: list[list[str]] = field(default_factory=list)
     listening: set[int] = field(default_factory=set)
+    foreign_holders: dict[int, list[int]] = field(default_factory=dict)
     browsers: dict[int, list[str]] = field(default_factory=dict)
     refuse_mount: bool = False
     busy: bool = False
@@ -91,9 +92,11 @@ class Poste:
             run_interactive=self.run_interactive,
             spawn_detached=self.spawn_detached,
             port_listening=lambda port: port in self.listening,
+            port_foreign_holders=lambda port: list(self.foreign_holders.get(port, [])),
             find_browser_pids=self.find_browser_pids,
             stop_processes=self.stop_processes,
             mount_checker=MountChecker(mountinfo_path=str(self.mountinfo), euid=self.euid, stat_fn=self.stat),
+            isolation_host=isolation.production_host(os.environ),
         )
         values.update(overrides)
         return setup.Environment(**values)
@@ -554,6 +557,40 @@ def test_the_browser_that_already_answers_is_not_started_twice(poste: Poste) -> 
     assert code == 0 and "déjà" in out and poste.spawned == []
 
 
+def test_the_browser_is_not_taken_for_ours_when_another_account_holds_the_port(poste: Poste) -> None:
+    mounted_profile(poste)
+    poste.listening.add(9222)
+    poste.foreign_holders[9222] = [poste.euid + 1]
+    code, out, err = play(poste, "browser")
+    assert code == 1 and "port_held_by_other_account" in err and "déjà" not in out
+    assert str(poste.euid + 1) in err and poste.spawned == []
+
+
+def test_check_does_not_say_all_is_in_place_when_another_account_holds_the_port(poste: Poste) -> None:
+    mounted_profile(poste)
+    poste.listening.add(9222)
+    assert report_of(poste)["next_step"]["why"].startswith("tout est en place")
+    poste.foreign_holders[9222] = [poste.euid + 1]
+    report = report_of(poste)
+    assert report["browser"]["held_by_other_account"] == [{"uid": poste.euid + 1, "name": f"uid {poste.euid + 1}"}]
+    assert report["next_step"]["command"] is None and "tout est en place" not in report["next_step"]["why"]
+    assert "autre compte" in report["next_step"]["why"]
+    code, out, _err = play(poste, "check")
+    assert "tenu par un autre compte" in out
+
+
+def test_the_real_holder_probe_finds_no_foreign_account_for_our_own_listener() -> None:
+    import socket
+
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        port = server.getsockname()[1]
+        assert setup._port_foreign_holders(port) == []
+        assert setup._port_foreign_holders(port, euid=os.geteuid() + 1) == [os.geteuid()]
+    assert setup._port_foreign_holders(port) == []
+
+
 def test_the_browser_needs_a_browser_and_a_screen(poste: Poste) -> None:
     mounted_profile(poste)
     del poste.programs["google-chrome"]
@@ -675,6 +712,42 @@ def test_the_real_browser_finder_and_stopper_work_on_real_processes(tmp_path: Pa
         for process in (main, child, other):
             process.kill()
             process.wait()
+
+
+def fake_proc(root: Path, processes: dict[int, bytes]) -> str:
+    for pid, command_line in processes.items():
+        (root / str(pid)).mkdir()
+        (root / str(pid) / "cmdline").write_bytes(command_line)
+    return str(root)
+
+
+def test_the_finder_reads_a_command_line_the_browser_rewrote_as_one_string(tmp_path: Path) -> None:
+    # Chromium et Chrome réécrivent leur titre de processus : ni octet nul, les arguments séparés par des espaces.
+    profile = str(tmp_path / "profile")
+    spaced = str(tmp_path / "mon profil")
+    proc = fake_proc(
+        tmp_path / "proc-title",
+        {
+            11: f"/usr/lib/chromium/chromium --enable-gpu-rasterization --user-data-dir={profile} --remote-debugging-port=9222".encode(),
+            12: f"/usr/lib/chromium/chromium --type=zygote --user-data-dir={profile}".encode(),
+            13: f"/usr/lib/chromium/chromium --user-data-dir={tmp_path / 'other'} --remote-debugging-port=9222".encode(),
+            14: f"/usr/lib/chromium/chromium --user-data-dir={spaced} --remote-debugging-port=9222".encode(),
+            15: f"/usr/lib/chromium/chromium --user-data-dir={profile}-copy --remote-debugging-port=9222".encode(),
+        },
+    ) if (tmp_path / "proc-title").mkdir() is None else ""
+    assert setup._find_browser_pids(profile, os.geteuid(), proc_dir=proc) == [11]
+    assert setup._find_browser_pids(profile + "/", os.geteuid(), proc_dir=proc) == [11]
+    assert setup._find_browser_pids(spaced, os.geteuid(), proc_dir=proc) == [14]
+
+
+def test_the_finder_still_reads_a_command_line_made_of_separate_arguments(tmp_path: Path) -> None:
+    profile = str(tmp_path / "profile")
+    (tmp_path / "proc-args").mkdir()
+    proc = fake_proc(
+        tmp_path / "proc-args",
+        {21: b"\0".join([b"chromium", f"--user-data-dir={profile}".encode(), b"--remote-debugging-port=9222"]) + b"\0"},
+    )
+    assert setup._find_browser_pids(profile, os.geteuid(), proc_dir=proc) == [21]
 
 
 def test_the_real_detached_start_gives_the_browser_a_session_of_its_own() -> None:

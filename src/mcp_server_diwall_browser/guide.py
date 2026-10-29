@@ -78,6 +78,7 @@ Error codes:
 - redlist_in_profile: the profile tries to configure the locked actions, which only the code decides.
 - profile_dir_is_default: the browser runs on its default profile; a dedicated one is required.
 - debug_endpoint_not_loopback: the debugging port is reachable from outside this machine.
+- debug_endpoint_other_account: another account than the server's holds the debugging port; the server does not attach.
 - debug_endpoint_undetermined: whether the debugging port is local could not be established.
 - browser_unreachable: no browser answers on the debugging port of the profile.
 - encrypted_dir_closed: the encrypted directory is closed; the operator opens it, then you retry.

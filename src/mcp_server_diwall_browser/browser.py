@@ -18,6 +18,7 @@ import ipaddress
 import json
 import logging
 import os
+import pwd
 import re
 import secrets
 import socket
@@ -73,6 +74,7 @@ _SLOT_RE = re.compile(r"[0-9]+:")
 _IPV4_ENDPOINT_RE = re.compile(r"([0-9A-Fa-f]{8}):([0-9A-Fa-f]{4})")
 _IPV6_ENDPOINT_RE = re.compile(r"([0-9A-Fa-f]{32}):([0-9A-Fa-f]{4})")
 _STATE_RE = re.compile(r"[0-9A-Fa-f]{2}")
+_UID_RE = re.compile(r"[0-9]{1,10}")
 _NET_ERROR_RE = re.compile(r"[A-Za-z0-9_.:\-]{1,100}")
 _LOOPBACK_V4 = ipaddress.IPv4Network("127.0.0.0/8")
 _LOOPBACK_V6 = ipaddress.IPv6Address("::1")
@@ -86,6 +88,11 @@ _NOT_LOOPBACK_MESSAGE = (
     "le port de débogage du navigateur est joignable hors de la boucle locale : quiconque l'atteint "
     "prend le contrôle du navigateur ; l'opérateur doit relancer le navigateur sans "
     "--remote-debugging-address"
+)
+_OTHER_ACCOUNT_MESSAGE = (
+    "le port de débogage {port} est tenu par {holders}, pas par le compte du serveur « {server} » (uid {server_uid}) : "
+    "le serveur ne s'attache jamais au navigateur d'un autre compte, qui recevrait ce qu'il y tape ; "
+    "l'opérateur arrête ce processus, puis lance le navigateur dédié sous le compte du serveur"
 )
 _UNDETERMINED_MESSAGE = (
     "le serveur ne peut pas vérifier que le port de débogage n'écoute qu'en boucle locale : refus par précaution"
@@ -119,11 +126,12 @@ class ProcNetError(ValueError):
 
 @dataclass(frozen=True)
 class Listener:
-    """Une socket d'une table de /proc/net : son adresse locale, son port et son état."""
+    """Une socket d'une table de /proc/net : son adresse locale, son port, son état et le compte qui la possède."""
 
     address: ipaddress.IPv4Address | ipaddress.IPv6Address
     port: int
     state: str
+    uid: int
 
 
 def parse_proc_net_tcp(text: str, *, ipv6: bool) -> list[Listener]:
@@ -143,10 +151,15 @@ def parse_proc_net_tcp(text: str, *, ipv6: bool) -> list[Listener]:
     listeners = []
     for number, line in enumerate(lines[1:], start=2):
         fields = line.split()
-        if len(fields) < 4 or not _SLOT_RE.fullmatch(fields[0]):
+        if len(fields) < 8 or not _SLOT_RE.fullmatch(fields[0]):
             raise ProcNetError(f"line {number}: wrong fields")
         local = endpoint_re.fullmatch(fields[1])
-        if local is None or endpoint_re.fullmatch(fields[2]) is None or not _STATE_RE.fullmatch(fields[3]):
+        if (
+            local is None
+            or endpoint_re.fullmatch(fields[2]) is None
+            or not _STATE_RE.fullmatch(fields[3])
+            or not _UID_RE.fullmatch(fields[7])
+        ):
             raise ProcNetError(f"line {number}: wrong fields")
         state = fields[3].upper()
         listeners.append(
@@ -154,6 +167,7 @@ def parse_proc_net_tcp(text: str, *, ipv6: bool) -> list[Listener]:
                 address=_decode_address(local.group(1), ipv6=ipv6),
                 port=int(local.group(2), 16),
                 state=TCP_STATES.get(state, state),
+                uid=int(fields[7]),
             )
         )
     return listeners
@@ -178,10 +192,21 @@ def is_loopback(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     return mapped is not None and mapped in _LOOPBACK_V4
 
 
-def verify_loopback_listening(port: int, *, tcp_text: str | None, tcp6_text: str | None) -> None:
-    """Refuser sauf si toute socket qui écoute sur ``port`` est liée à la boucle locale.
+def account_name(uid: int) -> str:
+    """Le nom du compte de ``uid`` ; ``uid <n>`` quand le système ne le connaît pas."""
+    try:
+        return pwd.getpwuid(uid).pw_name
+    except KeyError:
+        return f"uid {uid}"
 
-    ``None`` représente une table qui n'a pas pu être lue.
+
+def verify_loopback_listening(
+    port: int, *, tcp_text: str | None, tcp6_text: str | None, server_uid: int | None = None
+) -> None:
+    """Refuser sauf si toute socket qui écoute sur ``port`` est liée à la boucle locale et au compte du serveur.
+
+    ``None`` représente une table qui n'a pas pu être lue. ``server_uid`` vaut l'uid effectif du processus :
+    un écouteur d'un autre compte, ouvert avant le navigateur, recevrait ce que le serveur tape.
     """
     try:
         if tcp_text is None or tcp6_text is None:
@@ -194,6 +219,16 @@ def verify_loopback_listening(port: int, *, tcp_text: str | None, tcp6_text: str
         raise ToolError("browser_unreachable", _UNREACHABLE_MESSAGE)
     if not all(is_loopback(entry.address) for entry in bound):
         raise ToolError("debug_endpoint_not_loopback", _NOT_LOOPBACK_MESSAGE)
+    own_uid = os.geteuid() if server_uid is None else server_uid
+    foreign = sorted({entry.uid for entry in bound if entry.uid != own_uid})
+    if foreign:
+        holders = ", ".join(f"le compte « {account_name(uid)} » (uid {uid})" for uid in foreign)
+        raise ToolError(
+            "debug_endpoint_other_account",
+            _OTHER_ACCOUNT_MESSAGE.format(
+                port=port, holders=holders, server=account_name(own_uid), server_uid=own_uid
+            ),
+        )
 
 
 def kernel_supports_ipv6() -> bool:
