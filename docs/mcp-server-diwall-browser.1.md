@@ -16,6 +16,8 @@ mcp-server-diwall-browser - MCP server that gives a language model the eyes and 
 
 **mcp-server-diwall-browser-setup** [**check** [**\--json**]]
 
+**mcp-server-diwall-browser-setup** **isolation** [*ACCOUNT*] [**\--port** *PORT*] [**\--json**]
+
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *DIR* **\--mount-dir** *DIR*] [**\--browser** *FAMILY*]
 
 **mcp-server-diwall-browser-setup** {**open** | **browser** | **close**}
@@ -55,7 +57,7 @@ The browser must run on a profile of its own, never on the usual profile of the 
     google-chrome --user-data-dir=DIR --remote-debugging-port=9222
 
 The server refuses a default profile (`profile_dir_is_default`) and a debugging port that is
-reachable beyond the loopback interface (`debug_endpoint_not_loopback`). Credentials, captures,
+reachable beyond the loopback interface (`debug_endpoint_not_loopback`) or held by another account than its own (`debug_endpoint_other_account`). Credentials, captures,
 downloads and the audit journal are kept in an encrypted directory (gocryptfs) that the
 operator opens; while it is closed, the server writes nothing.
 
@@ -110,6 +112,14 @@ in English. With no sub-command it runs **check**.
     mounted volumes of another kind (LUKS, eCryptfs, EncFS, CryFS), which the server does not support, the operator
     profile and the state of its volume, the browsers found, the swap area, present or absent (its encryption is not determined), the
     terminal and the screen, and ends on the next command. **\--json** prints the same report on one line.
+
+**isolation** [*ACCOUNT*] [**\--port** *PORT*] [**\--json**]
+:   Run from the account of the model, read-only: tries the ten routes by which a model reaches a secret (encrypted
+    directory, browser profile, debugging port, a listener in place of the browser, server profile and unit, journal,
+    confirmation window, memory, keyboard and startup files, administration) and says for each `fermée par le noyau`,
+    `fermée par le serveur`, `ouverte`, `non mesurable d'ici` or `sans objet`, then the level reached. *ACCOUNT* is the
+    account the server runs under (`diwall-mcp` if it exists, else the current account). It writes nothing, asks for no
+    password, starts no **sudo**.
 
 **create** [**\--temporary**]
 :   Makes a volume, the directories of the server in mode 700 and the operator profile, written only once the volume

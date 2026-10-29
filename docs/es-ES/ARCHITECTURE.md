@@ -50,6 +50,7 @@ rechazos que no dependen del criterio del modelo.
 | `credentials` | lectura de los archivos de credenciales, resolución de uno para un origen exacto, y el esquema que otro código puede pedir |
 | `credential_import` | un comando del operador, fuera del servidor: convierte un archivo de credenciales antiguo, o un directorio de ellos, al esquema, sin mostrar ningún valor |
 | `setup` | un programa del operador, fuera del servidor e importado por ninguno de sus módulos: lee la máquina, crea o abre el volumen gocryptfs, escribe el perfil del operador, inicia el navegador sobre su perfil y cierra ambos; la terminal pasa a gocryptfs, que es el único que lee la contraseña |
+| `isolation` | una parte del programa del operador `setup`, fuera del servidor: prueba desde la cuenta del modelo, de solo lectura, las diez vías hacia un secreto y da el nivel alcanzado |
 | `journal` | el diario de auditoría, una línea JSON por llamada |
 | `operator_profile` | lectura del perfil del operador; junto con `confirm`, los únicos módulos del servidor que leen el entorno |
 | `origin_policy` | el único lugar que decide si un origen se lee y se actúa en él: la lista, la política `strict`, `discovery` u `open`, la ventana de un origen que la lista no contiene, lo que una sesión admitió o rechazó |

@@ -48,6 +48,7 @@ du jugement du modèle.
 | `credentials` | lecture des fichiers d'identifiants, résolution de l'un d'eux pour une origine exacte, et le schéma que le reste du code peut interroger |
 | `credential_import` | une commande de l'opérateur, hors du serveur : convertit un ancien fichier d'identifiants, ou un répertoire de tels fichiers, vers le schéma, sans montrer aucune valeur |
 | `setup` | un programme de l'opérateur, hors du serveur et importé par aucun de ses modules : lit la machine, crée ou ouvre le volume gocryptfs, écrit le profil de l'opérateur, lance le navigateur sur son profil et ferme les deux ; le terminal va à gocryptfs, qui seul lit le mot de passe |
+| `isolation` | une partie du programme de l'opérateur `setup`, hors du serveur : essaie depuis le compte du modèle, en lecture seule, les dix voies vers un secret et donne le niveau atteint |
 | `journal` | le journal d'audit, une ligne JSON par appel |
 | `operator_profile` | lecture du profil de l'opérateur ; avec `confirm`, les seuls modules du serveur qui lisent l'environnement |
 | `origin_policy` | l'unique endroit qui décide si une origine est lue et agie : la liste, la politique `strict`, `discovery` ou `open`, la fenêtre d'une origine que la liste ne contient pas, ce qu'une séance a admis ou refusé |

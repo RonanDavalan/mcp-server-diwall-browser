@@ -51,6 +51,7 @@ refusals that do not depend on the model's judgement.
 | `credentials` | reading credential files, resolving one for an exact origin, and the schema other code may ask |
 | `credential_import` | an operator command, outside the server: converts an old credential file, or a directory of them, to the schema, showing no value |
 | `setup` | an operator program, outside the server and imported by none of its modules: reads the machine, creates or opens the gocryptfs volume, writes the operator profile, starts the browser on its profile and closes both; the terminal goes to gocryptfs, which alone reads the password |
+| `isolation` | part of the operator program `setup`, outside the server: tries from the account of the model, read-only, the ten routes to a secret and gives the level reached |
 | `journal` | the audit journal, one JSON line per call |
 | `operator_profile` | reading the operator profile; with `confirm`, the only modules of the server that read the environment |
 | `profile_watch` | the trace of a change of the origin lists or of the origin policy of the profile: the comparison, the origins last seen, the notice |

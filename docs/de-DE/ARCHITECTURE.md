@@ -53,6 +53,7 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `credentials` | Lesen von Zugangsdatendateien, Auflösen einer für einen genauen Ursprung und das Schema, das anderer Code erfragen darf |
 | `credential_import` | ein Bedienerbefehl, außerhalb des Servers: wandelt eine alte Zugangsdatendatei oder ein Verzeichnis davon in das Schema um, ohne einen Wert zu zeigen |
 | `setup` | ein Bedienerprogramm, außerhalb des Servers und von keinem seiner Module importiert: liest den Rechner, legt das gocryptfs-Volume an oder öffnet es, schreibt das Bedienerprofil, startet den Browser auf seinem Profil und schließt beides; das Terminal geht an gocryptfs, das allein das Passwort liest |
+| `isolation` | ein Teil des Bedienerprogramms `setup`, außerhalb des Servers: versucht vom Konto des Modells aus, nur lesend, die zehn Wege zu einem Geheimnis und gibt die erreichte Stufe an |
 | `journal` | das Prüfprotokoll, eine JSON-Zeile je Aufruf |
 | `operator_profile` | Lesen des Bedienerprofils; zusammen mit `confirm` die einzigen Module des Servers, die die Umgebung lesen |
 | `origin_policy` | die eine Stelle, die entscheidet, ob ein Ursprung gelesen wird und darauf gehandelt wird: die Liste, die Richtlinie `strict`, `discovery` oder `open`, das Fenster für einen Ursprung, den die Liste nicht enthält, was eine Sitzung zugelassen oder abgelehnt hat |

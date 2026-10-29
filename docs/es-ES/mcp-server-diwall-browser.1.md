@@ -16,6 +16,8 @@ mcp-server-diwall-browser - servidor MCP que da a un modelo de lenguaje los ojos
 
 **mcp-server-diwall-browser-setup** [**check** [**\--json**]]
 
+**mcp-server-diwall-browser-setup** **isolation** [*CUENTA*] [**\--port** *PUERTO*] [**\--json**]
+
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *DIRECTORIO* **\--mount-dir** *DIRECTORIO*] [**\--browser** *FAMILIA*]
 
 **mcp-server-diwall-browser-setup** {**open** | **browser** | **close**}
@@ -46,7 +48,7 @@ El navegador debe funcionar con un perfil propio, nunca con el perfil habitual d
     google-chrome --user-data-dir=DIRECTORIO --remote-debugging-port=9222
 
 El servidor rechaza un perfil predeterminado (`profile_dir_is_default`) y un puerto de depuración
-accesible más allá del bucle local (`debug_endpoint_not_loopback`). Las credenciales, las capturas,
+accesible más allá del bucle local (`debug_endpoint_not_loopback`) o que tiene una cuenta distinta de la suya (`debug_endpoint_other_account`). Las credenciales, las capturas,
 las descargas y el diario de auditoría se guardan en un directorio cifrado (gocryptfs) que abre el
 operador; mientras está cerrado, el servidor no escribe nada.
 
@@ -91,6 +93,9 @@ El servidor ofrece quince herramientas al modelo.
 
 **check** [**\--json**]
 :   Lee la máquina y no cambia nada; no necesita ni terminal ni contraseña. Informa del mecanismo (**gocryptfs** en Linux), de **fusermount3**, de `/dev/fuse`, del comando de instalación del gestor de paquetes (`apt`, `dnf`, `zypper` o `pacman`) cuando algo falta, de los volúmenes **gocryptfs** cerrados que encuentra en los lugares habituales, de los volúmenes montados de otro tipo (LUKS, eCryptfs, EncFS, CryFS), que el servidor no admite, del perfil del operador y del estado de su volumen, de los navegadores encontrados, del área de intercambio, presente o ausente (su cifrado no está determinado), de la terminal y de la pantalla, y termina con el siguiente comando. **\--json** imprime el mismo informe en una línea.
+
+**isolation** [*CUENTA*] [**\--port** *PUERTO*] [**\--json**]
+:   Lanzado desde la cuenta del modelo, de solo lectura: prueba las diez vías por las que un modelo alcanza un secreto (directorio cifrado, perfil del navegador, puerto de depuración, un oyente en lugar del navegador, perfil y unidad del servidor, diario, ventana de confirmación, memoria, teclado y archivos de arranque, administración) y dice para cada una `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` o `sans objet`, luego el nivel alcanzado. *CUENTA* es la cuenta bajo la que corre el servidor (`diwall-mcp` si existe, si no la cuenta actual). No escribe nada, no pide ninguna contraseña, no lanza ningún **sudo**.
 
 **create** [**\--temporary**]
 :   Crea un volumen, los directorios del servidor en modo 700 y el perfil del operador, escrito solo una vez visto el volumen montado, sin ningún sitio permitido. **\--temporary** crea el volumen bajo `$XDG_RUNTIME_DIR`, que debe ser memoria, y rechaza en otro caso. Sin ella el volumen es `~/Vaults/Main.enc`, abierto en `~/Vaults/Main`.

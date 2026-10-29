@@ -16,6 +16,8 @@ mcp-server-diwall-browser - serveur MCP qui donne à un modèle de langage les y
 
 **mcp-server-diwall-browser-setup** [**check** [**\--json**]]
 
+**mcp-server-diwall-browser-setup** **isolation** [*COMPTE*] [**\--port** *PORT*] [**\--json**]
+
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *RÉPERTOIRE* **\--mount-dir** *RÉPERTOIRE*] [**\--browser** *FAMILLE*]
 
 **mcp-server-diwall-browser-setup** {**open** | **browser** | **close**}
@@ -47,7 +49,7 @@ Le navigateur doit tourner sur un profil à lui, jamais sur le profil habituel d
     google-chrome --user-data-dir=RÉPERTOIRE --remote-debugging-port=9222
 
 Le serveur refuse un profil par défaut (`profile_dir_is_default`) et un port de débogage joignable
-au-delà de la boucle locale (`debug_endpoint_not_loopback`). Les identifiants, les captures, les
+au-delà de la boucle locale (`debug_endpoint_not_loopback`) ou tenu par un autre compte que le sien (`debug_endpoint_other_account`). Les identifiants, les captures, les
 téléchargements et le journal d'audit sont gardés dans un répertoire chiffré (gocryptfs) que
 l'opérateur ouvre ; tant qu'il est fermé, le serveur n'écrit rien.
 
@@ -92,6 +94,9 @@ Le serveur offre quinze outils au modèle.
 
 **check** [**\--json**]
 :   Lit la machine et ne change rien ; il n'a besoin ni de terminal ni de mot de passe. Rapporte le mécanisme (**gocryptfs** sous Linux), **fusermount3**, `/dev/fuse`, la commande d'installation du gestionnaire de paquets (`apt`, `dnf`, `zypper` ou `pacman`) quand quelque chose manque, les volumes **gocryptfs** fermés trouvés aux endroits habituels, les volumes montés d'un autre genre (LUKS, eCryptfs, EncFS, CryFS), que le serveur ne prend pas en charge, le profil de l'opérateur et l'état de son volume, les navigateurs trouvés, l'espace d'échange, présent ou absent (son chiffrement n'est pas déterminé), le terminal et l'écran, et se termine sur la commande suivante. **\--json** affiche le même rapport sur une ligne.
+
+**isolation** [*COMPTE*] [**\--port** *PORT*] [**\--json**]
+:   Lancée depuis le compte du modèle, en lecture seule : essaie les dix voies par lesquelles un modèle atteint un secret (répertoire chiffré, profil du navigateur, port de débogage, écouteur à la place du navigateur, profil et unité du serveur, journal, fenêtre de confirmation, mémoire, clavier et fichiers de démarrage, administration) et dit pour chacune `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` ou `sans objet`, puis le niveau atteint. *COMPTE* est le compte sous lequel tourne le serveur (`diwall-mcp` s'il existe, sinon le compte courant). Elle n'écrit rien, ne demande aucun mot de passe, ne lance aucun **sudo**.
 
 **create** [**\--temporary**]
 :   Fait un volume, les répertoires du serveur en mode 700 et le profil de l'opérateur, écrit seulement une fois le volume vu monté, sans aucun site autorisé. **\--temporary** fait le volume sous `$XDG_RUNTIME_DIR`, qui doit être de la mémoire, et refuse sinon. Sans elle le volume est `~/Vaults/Main.enc`, ouvert dans `~/Vaults/Main`.

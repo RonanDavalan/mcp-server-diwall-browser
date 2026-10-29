@@ -16,6 +16,8 @@ mcp-server-diwall-browser - MCP-Server, der einem Sprachmodell die Augen und Hä
 
 **mcp-server-diwall-browser-setup** [**check** [**\--json**]]
 
+**mcp-server-diwall-browser-setup** **isolation** [*KONTO*] [**\--port** *PORT*] [**\--json**]
+
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *VERZEICHNIS* **\--mount-dir** *VERZEICHNIS*] [**\--browser** *FAMILIE*]
 
 **mcp-server-diwall-browser-setup** {**open** | **browser** | **close**}
@@ -47,7 +49,7 @@ Der Browser muss auf einem eigenen Profil laufen, nie auf dem gewohnten Profil d
     google-chrome --user-data-dir=VERZEICHNIS --remote-debugging-port=9222
 
 Der Server weist ein Standardprofil (`profile_dir_is_default`) und einen Debugging-Port zurück, der
-über die Loopback-Schnittstelle hinaus erreichbar ist (`debug_endpoint_not_loopback`). Zugangsdaten,
+über die Loopback-Schnittstelle hinaus erreichbar ist (`debug_endpoint_not_loopback`) oder von einem anderen Konto als seinem eigenen gehalten wird (`debug_endpoint_other_account`). Zugangsdaten,
 Aufnahmen, Downloads und das Prüfprotokoll liegen in einem verschlüsselten Verzeichnis
 (gocryptfs), das der Bediener öffnet; solange es geschlossen ist, schreibt der Server nichts.
 
@@ -92,6 +94,9 @@ Der Server bietet dem Modell fünfzehn Werkzeuge.
 
 **check** [**\--json**]
 :   Liest den Rechner und ändert nichts; er braucht weder ein Terminal noch ein Passwort. Berichtet den Mechanismus (**gocryptfs** unter Linux), **fusermount3**, `/dev/fuse`, den Installationsbefehl der Paketverwaltung (`apt`, `dnf`, `zypper` oder `pacman`), wenn etwas fehlt, die geschlossenen **gocryptfs**-Volumes an den üblichen Orten, die eingehängten Volumes anderer Art (LUKS, eCryptfs, EncFS, CryFS), die der Server nicht unterstützt, das Bedienerprofil und den Zustand seines Volumes, die gefundenen Browser, den Auslagerungsspeicher, vorhanden oder nicht vorhanden (seine Verschlüsselung ist nicht bestimmt), das Terminal und den Bildschirm, und endet mit dem nächsten Befehl. **\--json** gibt denselben Bericht in einer Zeile aus.
+
+**isolation** [*KONTO*] [**\--port** *PORT*] [**\--json**]
+:   Vom Konto des Modells aus gestartet, nur lesend: versucht die zehn Wege, auf denen ein Modell ein Geheimnis erreicht (verschlüsseltes Verzeichnis, Browserprofil, Debugging-Port, ein Lauscher anstelle des Browsers, Profil und Unit des Servers, Journal, Bestätigungsfenster, Speicher, Tastatur und Startdateien, Administration), und sagt für jeden `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` oder `sans objet`, dann die erreichte Stufe. *KONTO* ist das Konto, unter dem der Server läuft (`diwall-mcp`, wenn es existiert, sonst das aktuelle Konto). Er schreibt nichts, fragt kein Passwort ab, startet kein **sudo**.
 
 **create** [**\--temporary**]
 :   Legt ein Volume an, die Verzeichnisse des Servers im Modus 700 und das Bedienerprofil, geschrieben erst, nachdem das Volume eingehängt gesehen wurde, ohne erlaubte Website. **\--temporary** legt das Volume unter `$XDG_RUNTIME_DIR` an, das Arbeitsspeicher sein muss, und lehnt sonst ab. Ohne sie ist das Volume `~/Vaults/Main.enc`, geöffnet unter `~/Vaults/Main`.

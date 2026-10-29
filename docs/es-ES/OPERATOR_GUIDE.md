@@ -43,10 +43,13 @@ Prochaine étape : `mcp-server-diwall-browser-setup create --temporary`
 
 El informe dice si `gocryptfs`, `fusermount3` y `/dev/fuse` están y, cuando algo falta, el comando de instalación del gestor de paquetes que encontró (`sudo apt install gocryptfs fuse3` con `apt`; `dnf`, `zypper` y `pacman` en las otras familias); los volúmenes `gocryptfs` cerrados que encuentra en los lugares habituales (`~/Vaults*`, la carpeta de Plasma Vault); los volúmenes montados de otro tipo (LUKS, eCryptfs, EncFS, CryFS), que el servidor no admite porque exige un montaje `gocryptfs`: el camino es un volumen `gocryptfs` al lado; si el perfil del operador existe y en qué estado está su volumen; los navegadores de la familia Chromium que encontró; si hay o no un área de intercambio (swap) (su línea figura siempre en el informe); si se ejecuta en una terminal y si tiene pantalla. `mcp-server-diwall-browser-setup check --json` imprime el mismo informe en una línea de JSON: un modelo que tiene un shell lo ejecuta y le dice lo que dice.
 
+`isolation` es el comando que se lanza desde la cuenta bajo la que trabaja el modelo, no desde la cuenta del servidor. `ACCOUNT` es la cuenta bajo la que corre el servidor (`diwall-mcp` si existe, si no la cuenta que lanza el comando); `--port` nombra el puerto de depuración (9222 por defecto) y `--json` imprime una línea de JSON. No escribe nada, no pide ninguna contraseña, no lanza ningún `sudo` y no lee ningún contenido del servidor: un listado o un `stat` basta para decir que una puerta está abierta. Para cada vía dice `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` o `sans objet`, luego el nivel de la vía más abierta: `intransigeant`, `normal` o `inconscient (déconseillé)`. Una vía que no puede medir no cuenta como cerrada. Dos límites: una regla de `sudoers` que solo lee root no es visible desde la cuenta del modelo, y el rechazo de la vía 4 se prueba sobre el servidor instalado con una tabla simulada, no sobre un oyente real.
+
 Los demás comandos actúan. Cada uno pide una terminal, porque la contraseña no tiene otro lugar donde teclearse: el asistente pasa la terminal a `gocryptfs`, que pide él mismo la contraseña, y el asistente no la lee, no la guarda ni la transmite. Sin terminal, rechazan con `no_terminal`.
 
 | Comando | Lo que hace |
 |---|---|
+| `mcp-server-diwall-browser-setup isolation [ACCOUNT]` | Lanzado desde la cuenta del modelo, de solo lectura: prueba las diez vías por las que un modelo alcanza un secreto y dice cuáles están cerradas, luego el nivel alcanzado. |
 | `mcp-server-diwall-browser-setup create --temporary` | Un ensayo, sobre un volumen temporal guardado en memoria. |
 | `mcp-server-diwall-browser-setup create` | Un volumen duradero, `~/Vaults/Main.enc` abierto en `~/Vaults/Main`, y el perfil del operador. |
 | `mcp-server-diwall-browser-setup open` | Abre el volumen del perfil. |
@@ -210,7 +213,7 @@ Salida sobre el código de esta revisión, con Python 3.12.11 (632 pruebas
 necesitan un navegador):
 
 ```
-2189 passed, 1 skipped, 632 deselected, 1 warning in 113.05s (0:01:53)
+2268 passed, 1 skipped, 632 deselected, 1 warning in 112.27s (0:01:52)
 ```
 
 La advertencia es una `IncompleteFieldDefinitionWarning` de `pydantic_settings`, una biblioteca que
@@ -246,7 +249,7 @@ cada una inicia el navegador sin interfaz con un perfil temporal vacío. El mism
 Chrome 156.0.8078.73 en el `PATH`:
 
 ```
-2821 passed, 1 skipped, 1 warning in 445.54s (0:07:25)
+2900 passed, 1 skipped, 1 warning in 436.29s (0:07:16)
 ```
 
 Después conecte el servidor a su cliente MCP, como describe la parte siguiente.
@@ -371,7 +374,7 @@ LISTEN 0      10         127.0.0.1:9222      0.0.0.0:*
 ```
 
 El servidor hace la misma comprobación, en
-`/proc/net/tcp` y `/proc/net/tcp6`, cada vez que se conecta.
+`/proc/net/tcp` y `/proc/net/tcp6`, cada vez que se conecta. Comprueba también que la cuenta que tiene el puerto es la suya: un oyente abierto por otra cuenta antes que el navegador recibiría lo que el servidor teclea, de modo que el servidor rechaza (`debug_endpoint_other_account`).
 
 Inicie sesión una vez en cada uno de sus sitios en este navegador, como lo haría en su navegador
 habitual. El servidor trabaja en estas sesiones autenticadas; escribe una contraseña solo desde un archivo de credenciales (sección
@@ -1179,6 +1182,9 @@ Use el perfil dedicado de la sección 3, en `browser.profile_dir` y en la línea
 `debug_endpoint_not_loopback`: `le port de débogage du navigateur est joignable hors de la boucle locale : quiconque l'atteint prend le contrôle du navigateur ; l'opérateur doit relancer le navigateur sans --remote-debugging-address`.
 Cierre el navegador, vuelva a iniciarlo con el comando de la sección 3 y compruebe con
 `ss -ltn "sport = :9222"`.
+
+`debug_endpoint_other_account`: `le port de débogage 9222 est tenu par le compte « agent » (uid 1001), pas par le compte du serveur « diwall-mcp » (uid 1000) : le serveur ne s'attache jamais au navigateur d'un autre compte, qui recevrait ce qu'il y tape ; l'opérateur arrête ce processus, puis lance le navigateur dédié sous le compte du serveur`.
+Detenga el proceso que nombra el mensaje (`ss -ltnp "sport = :9222"`) y luego lance el navegador dedicado bajo la cuenta del servidor con `mcp-server-diwall-browser-setup browser`; el asistente rechaza con `port_held_by_other_account` mientras el puerto esté ocupado.
 
 `debug_endpoint_undetermined`: `le serveur ne peut pas vérifier que le port de débogage n'écoute qu'en boucle locale : refus par précaution`.
 El servidor no pudo leer `/proc/net/tcp`, ni `/proc/net/tcp6` en un sistema con IPv6; compruebe que
