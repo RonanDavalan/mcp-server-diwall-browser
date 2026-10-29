@@ -290,6 +290,7 @@ festgehalten, wie sie tatsächlich ausgeübt wurden; die vollständige Liste ste
 - **DeepSeek V4.1 Flash 1017 (DeepSeek, über OpenCode)**: das 3D-Emblem „das Glas-D“, in Blender am Arbeitsplatz gezeichnet, in zwei Pupillenvarianten (eine runde Pupille und ein Mauszeiger); es ist das Auge der Szene, die die erste Version illustriert.
 - **Gemini (Google)**: Architekturberater und Synthetisierer; gab dem Projekt seinen Namen, **Diwall**, „Deich“ auf Bretonisch.
 - **gemini-3.5-flash (Google, über OpenCode)**: hat die Anbindung über einen eigenen Agenten getestet: Die Werkzeuge erreichen nur diesen Agenten, und seine Shell fragt, bevor sie etwas ausführt.
+- **deepseek-v4.1-flash-free (DeepSeek, über OpenCode)**: hat den Server von einem eigenen Konto aus benutzt, ohne Administratorrechte und ohne Zugriff auf den Bildschirm: Es hat sich auf einer lokalen Seite mit Zugangsdaten angemeldet, die der Server eingegeben hat, und eine Testzahlung dem Bestätigungsfenster überlassen, das abgelaufen ist.
 - **Space Bunny Free (opencode)**: das Logo des Projekts, das D mit dem runden Auge, verwendet auf der Website, in ihren Icons und auf dem Titelblatt der Handbücher; Beschneiden von Dateien zu Beginn des Projekts.
 
 Lizenz: MIT, siehe [LICENSE](../../LICENSE).

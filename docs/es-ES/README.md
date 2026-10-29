@@ -281,6 +281,7 @@ tal como se desempeñaron realmente; la lista completa está en [CONTRIBUTORS.md
 - **DeepSeek V4.1 Flash 1017 (DeepSeek, mediante OpenCode)**: el emblema en 3D «la D de cristal», dibujado en Blender en el equipo de trabajo, en dos variantes de pupila (una pupila redonda y un puntero); es el ojo de la escena que ilustra la primera versión.
 - **Gemini (Google)**: asesor de arquitectura y sintetizador; dio al proyecto su nombre, **Diwall**, «dique» en bretón.
 - **gemini-3.5-flash (Google, mediante OpenCode)**: probó la conexión mediante un agente dedicado: las herramientas solo llegan a ese agente, y su shell pregunta antes de ejecutar.
+- **deepseek-v4.1-flash-free (DeepSeek, mediante OpenCode)**: usó el servidor desde una cuenta propia, sin administración ni acceso a la pantalla: inició sesión en una página local con credenciales que escribió el servidor, y dejó un pago de prueba a la ventana de confirmación, que expiró.
 - **Space Bunny Free (opencode)**: el logotipo del proyecto, la D de ojo redondo, usado en el sitio web, en sus iconos y en la portada de los manuales; poda de archivos al comienzo del proyecto.
 
 Licencia: MIT, véase [LICENSE](../../LICENSE).
