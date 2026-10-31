@@ -2387,7 +2387,7 @@ list of delivered files for the four families), and the Spanish README and manua
   The real-data check of the repository refused the private addresses and `.local` names of the tests until they were written from parts.
 - Not measured. A person answering the new form of the windows on a real screen; `kdialog` under Wayland with the Plasma theme.
 
-## Independent audit of v0.0.1: eight corrections
+## Independent audit of the first published version: eight corrections
 
 - What. An audit of the tag by two models of other families gave six confirmed findings; the search for the sisters of each
   gave two more. All eight are corrected, each by a test seen to fail first.
@@ -2444,7 +2444,7 @@ list of delivered files for the four families), and the Spanish README and manua
 
 - `docs/ISOLATION_LEVELS.md` (English) and `docs/fr-FR/ISOLATION_LEVELS.md`: the three levels (reckless, normal, uncompromising), the ten routes with who closes each, the commands to set up each level, the report of `mcp-server-diwall-browser-setup isolation` at each level, the commands to go back, and what no level promises.
 - Measured. Every command of the guide was played block by block on a Debian 13 workstation from a clean state, then undone: 20 blocks, 93 lines of command, every exit code 0, and the workstation back to its recorded state. The French guide has the same 40 code blocks as the English one (`parite_guides.py`, 0 gap).
-- Not measured. A Wayland session. The package of the `v0.0.1` tag has no `isolation` subcommand (it comes with the version that follows), so the guide holds from that version.
+- Not measured. A Wayland session. The package of the first published version has no `isolation` subcommand (it comes with the version that follows), so the guide holds from that version.
 
 ## 2026-10-31 — The guide of the isolation levels in four languages, and the links to it
 
