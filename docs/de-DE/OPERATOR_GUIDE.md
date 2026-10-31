@@ -113,7 +113,7 @@ Der Server legt `journal/`, `evidence/` und `downloads/` selbst an, im Modus 700
   (dieses Verhalten hat das Projekt nicht gemessen; der Server lehnt ein Standardprofil in jedem Fall
   ab). Die Tests liefen unter Chromium 141 in der Umgebung des Projekts und unter Chrome 154 auf dem
   Rechner des Bedieners; die vollständige Suite, die 632 Browser-Tests eingeschlossen, bestand unter
-  Google Chrome 156.0.8078.73, und die 536 Browser-Tests einer früheren Revision bestanden ebenfalls
+  Google Chrome 156.0.8078.79, und die 536 Browser-Tests einer früheren Revision bestanden ebenfalls
   unter Chromium 155.0.8059.39 (Debian 13), jeweils einzeln. Chromium 154 war dort nicht verfügbar.
   Brave wurde nicht ausprobiert.
 - Auf einer 64-Bit-ARM-Maschine gelten dasselbe Paket und dieselben Befehle, mit dem Browser der Distribution (`chromium` unter Raspberry Pi OS, dort 155.0.8059.79). Gemessen wurde auf einem Raspberry Pi 4 Model B mit 8 GB: Installation, erster Start, Smoke-Test und die vollständige Suite, von der 2694 Tests bestanden und 1 übersprungen wurde (fünf dieser Tests sind Messungen dieser Maschine, die das Repository nicht enthält). Der Prozessor eines Raspberry Pi 4 hat keine AES-Befehle, und `gocryptfs` sagt das beim Anlegen eines Volumes: Es schlägt seine Option `-xchacha` vor, die der Einrichtungsassistent nicht verwendet. In einem Volume im Arbeitsspeicher lief das Schreiben von 200 MiB mit den Standardeinstellungen mit 61 MB/s und mit `-xchacha` mit 116 MB/s, das Zurücklesen mit 75 und 153 MB/s.
@@ -167,7 +167,7 @@ Verwenden Sie außerhalb von KDE `zenity` anstelle von `kdialog`, wenn Sie das v
 ## 2. Installation
 
 **Aus einem Paket.** Unter Debian, Ubuntu, Fedora, openSUSE Leap und Arch Linux ersetzt ein natives
-Paket den Klon, die virtuelle Umgebung und die Installation unten (unter Debian 13 und Ubuntu 24.04 lautet der Installationsbefehl `sudo apt install ./mcp-server-diwall-browser_0.0.1-1_all.deb`, im Ordner ausgeführt, der die Datei enthält; die Befehle der anderen Distributionen stehen in der `README.md`). Es installiert den Server unter `/usr/lib/mcp-server-diwall-browser` mit einer
+Paket den Klon, die virtuelle Umgebung und die Installation unten (unter Debian 13 und Ubuntu 24.04 lautet der Installationsbefehl `sudo apt install ./mcp-server-diwall-browser_0.0.2-1_all.deb`, im Ordner ausgeführt, der die Datei enthält; die Befehle der anderen Distributionen stehen in der `README.md`). Es installiert den Server unter `/usr/lib/mcp-server-diwall-browser` mit einer
 eigenen virtuellen Umgebung und legt drei Befehle in den `PATH`: `mcp-server-diwall-browser`, den Server, `mcp-server-diwall-browser-credential-import`, den Befehl aus Abschnitt 6, und `mcp-server-diwall-browser-setup`, den Befehl des ersten Starts. In den
 Verbindungsblöcken der `README.md` und von Abschnitt 2.1 lautet der Befehl dann
 `mcp-server-diwall-browser`, ohne Argument; in Abschnitt 6 tritt
@@ -217,7 +217,7 @@ Ausgabe auf dem Code dieser Revision, mit Python 3.12.11 (632 Tests brauchen
 einen Browser):
 
 ```
-2268 passed, 1 skipped, 632 deselected, 1 warning in 112.27s (0:01:52)
+2268 passed, 1 skipped, 632 deselected, 1 warning in 109.12s (0:01:49)
 ```
 
 Die Warnung ist eine `IncompleteFieldDefinitionWarning` von `pydantic_settings`, einer Bibliothek,
@@ -225,9 +225,9 @@ die das MCP-SDK verwendet; jeder Test besteht damit. Der übersprungene Test än
 einer Datei, wofür root nötig ist (`tests/test_credentials.py`).
 
 ```
-browser executable: google-chrome (Chrome/155.0.8059.84)
-server                        0.0.1, configured: True
-browser                       Chrome/155.0.8059.84, attached: True
+browser executable: google-chrome (Chrome/156.0.8078.79)
+server                        0.0.2, configured: True
+browser                       Chrome/156.0.8078.79, attached: True
 encrypted directory           closed_or_absent (encrypted_dir_undetermined), action expected: operator_opens_directory
 tab origin                    http://127.0.0.1:38565
 marks                         4
@@ -251,10 +251,10 @@ ist. `--save-image ~/observe.png` schreibt das Bild, das das Modell erhalten hat
 
 Mit einem Browser auf Ihrem `PATH` führt `.venv/bin/python -m pytest -q` auch die 632 Browser-Tests
 aus; jeder startet den Browser ohne Oberfläche auf einem leeren temporären Profil. Am selben Tag, mit Google
-Chrome 156.0.8078.73 auf dem `PATH`:
+Chrome 156.0.8078.79 auf dem `PATH`:
 
 ```
-2900 passed, 1 skipped, 1 warning in 436.29s (0:07:16)
+2900 passed, 1 skipped, 1 warning in 446.88s (0:07:26)
 ```
 
 Verbinden Sie den Server dann mit Ihrem MCP-Client, wie der nächste Teil beschreibt.
@@ -1184,7 +1184,7 @@ Ce fichier quitte la machine.
 
 Lesen Sie den Namen, die Website und das Ziel des Formulars: Ein Ursprung, den Sie nicht erwarten, ist ein Grund zur Ablehnung. Eine Antwort gilt für eine Datei, einmal. Der Server berechnet den Fingerabdruck, wenn er das Fenster aufbaut, und berechnet ihn kurz vor der Übergabe der Datei an den Browser erneut: Eine Datei, die sich dazwischen geändert hat, wird abgelehnt (`changed`).
 
-Der Server lehnt ab, ohne Fenster und ohne dass ein Byte abgeht: einen Namen, der kein einfacher Name einer Datei des Depots ist, einen Link (oder eine Datei mit mehreren harten Links), eine Datei, die keine reguläre Datei ist, eine Datei von mehr als 10 485 760 Bytes (10 MB, eine Konstante des Codes), eine leere Datei, eine fehlende Datei und ein geschlossenes verschlüsseltes Verzeichnis (Abschnitt 11). Die Markierung ist ein Dateifeld oder die sichtbare Schaltfläche oder Beschriftung, die den Dateiauswahldialog der Seite öffnet. Bei der Schaltfläche oder der Beschriftung leitet der Server den Dateiauswahldialog auf sich um, drückt das Steuerelement, beantwortet den Dialog mit der Datei und hebt die Umleitung auf, sobald der Aufruf endet, was auch geschieht; ein Steuerelement, das keinen Dateiauswahldialog öffnet, wurde trotzdem gedrückt, und der Aufruf wird dann abgelehnt (`unsupported_element`). Der Browser liest die Datei, wenn das Formular gesendet wird, nicht wenn der Server sie ihm übergibt (gemessen auf Google Chrome 156.0.8078.73: Eine Datei, die dazwischen gewachsen war, kam mit ihrem neuen Inhalt bei der Website an); das Depot hat den Modus 700 und kein Werkzeug schreibt hinein, sodass weder das Modell noch eine Seite eine Datei zwischen Fenster und Versand ändern kann. Um die Messungen zu wiederholen: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
+Der Server lehnt ab, ohne Fenster und ohne dass ein Byte abgeht: einen Namen, der kein einfacher Name einer Datei des Depots ist, einen Link (oder eine Datei mit mehreren harten Links), eine Datei, die keine reguläre Datei ist, eine Datei von mehr als 10 485 760 Bytes (10 MB, eine Konstante des Codes), eine leere Datei, eine fehlende Datei und ein geschlossenes verschlüsseltes Verzeichnis (Abschnitt 11). Die Markierung ist ein Dateifeld oder die sichtbare Schaltfläche oder Beschriftung, die den Dateiauswahldialog der Seite öffnet. Bei der Schaltfläche oder der Beschriftung leitet der Server den Dateiauswahldialog auf sich um, drückt das Steuerelement, beantwortet den Dialog mit der Datei und hebt die Umleitung auf, sobald der Aufruf endet, was auch geschieht; ein Steuerelement, das keinen Dateiauswahldialog öffnet, wurde trotzdem gedrückt, und der Aufruf wird dann abgelehnt (`unsupported_element`). Der Browser liest die Datei, wenn das Formular gesendet wird, nicht wenn der Server sie ihm übergibt (gemessen auf Google Chrome 156.0.8078.79: Eine Datei, die dazwischen gewachsen war, kam mit ihrem neuen Inhalt bei der Website an); das Depot hat den Modus 700 und kein Werkzeug schreibt hinein, sodass weder das Modell noch eine Seite eine Datei zwischen Fenster und Versand ändern kann. Um die Messungen zu wiederholen: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
 
 Die echten `kdialog` und `zenity` haben die Fenster in einem virtuellen Bildschirm gezeigt, und Tastendrücke haben geantwortet (Eingabe, Escape und
 Pfeiltasten): Eingabe und Escape geben die Ablehnung. Eine Person hat das Fenster mit jedem der beiden Werkzeuge allein beantwortet (eine Ablehnung, eine Zustimmung und ein Ablauf: `README.md`). Die automatischen Tests verwenden an dessen
@@ -1221,7 +1221,7 @@ Dieses Projekt kennt Ihr Sicherungswerkzeug nicht: Prüfen Sie den Ausschluss in
 Um die Version des Servers zu erfahren, rufen Sie `status` auf und lesen Sie `server_version`. Die
 Version, die der Server beim Öffnen einer Sitzung ankündigt, ist die des MCP-SDK (`1.25.0`), nicht die
 des Servers: In der Sitzung dieses Projekts gemessen, lautete die Ankündigung
-`mcp-server-diwall-browser 1.25.0`, während `status` `0.0.1` sagte.
+`mcp-server-diwall-browser 1.25.0`, während `status` `0.0.2` sagte.
 
 Jede Ablehnung hat einen Code und eine Meldung für den Bediener, auf Französisch, in `server.error`. Ist
 `action_expected` gesetzt, ist der nächste Schritt Ihrer oder der dieses Werkzeugs. Die Meldungen unten

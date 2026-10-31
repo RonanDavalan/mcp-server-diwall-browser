@@ -112,7 +112,7 @@ El servidor crea él mismo `journal/`, `evidence/` y `downloads/`, en modo 700, 
   necesita un perfil dedicado (el proyecto no midió este comportamiento; el servidor rechaza un perfil
   predeterminado en cualquier caso). Las pruebas se ejecutaron en Chromium 141 en el entorno del
   proyecto y en Chrome 154 en la máquina del operador; la batería completa, con las 632 pruebas de
-  navegador incluidas, pasó en Google Chrome 156.0.8078.73, y las 536 pruebas de navegador de una
+  navegador incluidas, pasó en Google Chrome 156.0.8078.79, y las 536 pruebas de navegador de una
   revisión anterior también pasaron en Chromium 155.0.8059.39 (Debian 13), cada una por separado.
   Chromium 154 no estaba disponible allí. No se probó Brave.
 - En un equipo ARM de 64 bits se aplican el mismo paquete y los mismos comandos, con el navegador de la distribución (`chromium` en Raspberry Pi OS, 155.0.8059.79 allí). Se midió en una Raspberry Pi 4 Model B de 8 GB: la instalación, el primer arranque, la prueba de humo y la batería completa, de la que pasaron 2694 pruebas y 1 se omitió (cinco de esas pruebas son mediciones de ese equipo que el repositorio no contiene). El procesador de una Raspberry Pi 4 no tiene instrucciones AES, y `gocryptfs` lo dice al crear un volumen: sugiere su opción `-xchacha`, que el asistente de instalación no usa. En un volumen mantenido en memoria, la escritura de 200 MiB se hizo a 61 MB/s con los valores por defecto y a 116 MB/s con `-xchacha`, y la lectura a 75 y 153 MB/s.
@@ -166,7 +166,7 @@ Use `zenity` en lugar de `kdialog` fuera de KDE si lo prefiere.
 ## 2. Instalación
 
 **Desde un paquete.** En Debian, Ubuntu, Fedora, openSUSE Leap y Arch Linux, un paquete nativo sustituye
-al clon, al entorno virtual y a la instalación de más abajo (en Debian 13 y Ubuntu 24.04, el comando de instalación es `sudo apt install ./mcp-server-diwall-browser_0.0.1-1_all.deb`, ejecutado desde la carpeta que contiene el archivo; los comandos de las demás distribuciones están en el `README.md`).
+al clon, al entorno virtual y a la instalación de más abajo (en Debian 13 y Ubuntu 24.04, el comando de instalación es `sudo apt install ./mcp-server-diwall-browser_0.0.2-1_all.deb`, ejecutado desde la carpeta que contiene el archivo; los comandos de las demás distribuciones están en el `README.md`).
 Instala el servidor en `/usr/lib/mcp-server-diwall-browser` con un entorno virtual propio,
 y pone tres comandos en el `PATH`: `mcp-server-diwall-browser`, el servidor, `mcp-server-diwall-browser-credential-import`, el comando de la sección 6, y `mcp-server-diwall-browser-setup`, el comando del primer arranque. En los bloques de conexión del
 `README.md` y de la sección 2.1, el comando es entonces `mcp-server-diwall-browser`, sin argumento; en
@@ -215,7 +215,7 @@ Salida sobre el código de esta revisión, con Python 3.12.11 (632 pruebas
 necesitan un navegador):
 
 ```
-2268 passed, 1 skipped, 632 deselected, 1 warning in 112.27s (0:01:52)
+2268 passed, 1 skipped, 632 deselected, 1 warning in 109.12s (0:01:49)
 ```
 
 La advertencia es una `IncompleteFieldDefinitionWarning` de `pydantic_settings`, una biblioteca que
@@ -223,9 +223,9 @@ usa el SDK de MCP; todas las pruebas pasan con ella. La prueba omitida cambia el
 lo que exige ser root (`tests/test_credentials.py`).
 
 ```
-browser executable: google-chrome (Chrome/155.0.8059.84)
-server                        0.0.1, configured: True
-browser                       Chrome/155.0.8059.84, attached: True
+browser executable: google-chrome (Chrome/156.0.8078.79)
+server                        0.0.2, configured: True
+browser                       Chrome/156.0.8078.79, attached: True
 encrypted directory           closed_or_absent (encrypted_dir_undetermined), action expected: operator_opens_directory
 tab origin                    http://127.0.0.1:38565
 marks                         4
@@ -248,10 +248,10 @@ que recibió el modelo.
 
 Con un navegador en su `PATH`, `.venv/bin/python -m pytest -q` ejecuta también las 632 pruebas de navegador;
 cada una inicia el navegador sin interfaz con un perfil temporal vacío. El mismo día, con Google
-Chrome 156.0.8078.73 en el `PATH`:
+Chrome 156.0.8078.79 en el `PATH`:
 
 ```
-2900 passed, 1 skipped, 1 warning in 436.29s (0:07:16)
+2900 passed, 1 skipped, 1 warning in 446.88s (0:07:26)
 ```
 
 Después conecte el servidor a su cliente MCP, como describe la parte siguiente.
@@ -1120,7 +1120,7 @@ Ce fichier quitte la machine.
 
 Lea el nombre, el sitio y el destino del formulario: un origen que no espera es una razón para rechazar. Una respuesta vale para un archivo, una vez. El servidor calcula la huella al construir la ventana y la calcula de nuevo justo antes de entregar el archivo al navegador: un archivo que cambió entretanto se rechaza (`changed`).
 
-El servidor rechaza, sin ventana y sin que salga un byte: un nombre que no es un nombre simple de un archivo del depósito, un enlace (o un archivo con varios enlaces duros), un archivo que no es un archivo ordinario, un archivo de más de 10 485 760 bytes (10 MB, una constante del código), un archivo vacío, un archivo ausente y un directorio cifrado cerrado (sección 11). La marca es un campo de archivo, o el botón o la etiqueta visible que abre el selector de archivos de la página. Para el botón o la etiqueta, el servidor desvía hacia sí el selector de archivos, pulsa el control, responde al selector con el archivo y retira el desvío en cuanto termina la llamada, pase lo que pase; un control que no abre ningún selector se ha pulsado de todos modos, y la llamada se rechaza entonces (`unsupported_element`). El navegador lee el archivo cuando se envía el formulario, no cuando el servidor se lo entrega (medido en Google Chrome 156.0.8078.73: un archivo que había crecido entre los dos llegó al sitio con su nuevo contenido); el depósito está en modo 700 y ninguna herramienta escribe en él, así que ni el modelo ni una página pueden cambiar un archivo entre la ventana y el envío. Para repetir las mediciones: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
+El servidor rechaza, sin ventana y sin que salga un byte: un nombre que no es un nombre simple de un archivo del depósito, un enlace (o un archivo con varios enlaces duros), un archivo que no es un archivo ordinario, un archivo de más de 10 485 760 bytes (10 MB, una constante del código), un archivo vacío, un archivo ausente y un directorio cifrado cerrado (sección 11). La marca es un campo de archivo, o el botón o la etiqueta visible que abre el selector de archivos de la página. Para el botón o la etiqueta, el servidor desvía hacia sí el selector de archivos, pulsa el control, responde al selector con el archivo y retira el desvío en cuanto termina la llamada, pase lo que pase; un control que no abre ningún selector se ha pulsado de todos modos, y la llamada se rechaza entonces (`unsupported_element`). El navegador lee el archivo cuando se envía el formulario, no cuando el servidor se lo entrega (medido en Google Chrome 156.0.8078.79: un archivo que había crecido entre los dos llegó al sitio con su nuevo contenido); el depósito está en modo 700 y ninguna herramienta escribe en él, así que ni el modelo ni una página pueden cambiar un archivo entre la ventana y el envío. Para repetir las mediciones: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
 
 Los `kdialog` y `zenity` reales mostraron las ventanas en una pantalla virtual, y pulsaciones de teclas las respondieron (Intro, Escape y las flechas):
 Intro y Escape dan el rechazo. Una persona respondió a la ventana con cada una de las dos herramientas sola (un rechazo, una aceptación y una caducidad: `README.md`). Las pruebas automáticas usan programas simulados en su lugar.
@@ -1155,7 +1155,7 @@ Este proyecto no conoce su herramienta de copia: compruebe la exclusión en su c
 Para conocer la versión del servidor, llame a `status` y lea `server_version`. La versión que el servidor
 anuncia cuando se abre una sesión es la del SDK de MCP (`1.25.0`), no la del servidor: medido en
 la sesión de este proyecto, el anuncio leía `mcp-server-diwall-browser 1.25.0` mientras `status` decía
-`0.0.1`.
+`0.0.2`.
 
 Cada rechazo tiene un código y un mensaje para el operador, en francés, en `server.error`. Cuando
 `action_expected` está definido, el paso siguiente es suyo o de esa herramienta. Los mensajes de abajo son los del

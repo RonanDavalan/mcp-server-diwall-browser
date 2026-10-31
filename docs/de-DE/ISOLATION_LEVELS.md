@@ -64,7 +64,7 @@ sudo apt install ./mcp-server-diwall-browser_*_all.deb socat nftables x11-xserve
 ```
 
 ```text
-Note, selecting 'mcp-server-diwall-browser' instead of './mcp-server-diwall-browser_0.0.1-1_all.deb'
+Note, selecting 'mcp-server-diwall-browser' instead of './mcp-server-diwall-browser_0.0.2-1_all.deb'
 socat is already the newest version (1.8.0.3-1+deb13u1).
 nftables is already the newest version (1.1.3-1).
 x11-xserver-utils is already the newest version (7.7+11).
@@ -76,7 +76,7 @@ Summary:
   Download size: 0 B / 318 kB
   Space needed: 755 kB / 268 GB available
 Continue? [Y/n] y
-Setting up mcp-server-diwall-browser (0.0.1-1) ...
+Setting up mcp-server-diwall-browser (0.0.2-1) ...
 mcp-server-diwall-browser installed.
 ```
 
@@ -488,9 +488,9 @@ Summary:
   Upgrading: 0, Installing: 0, Removing: 1, Not Upgrading: 0
   Freed space: 755 kB
 Continue? [Y/n] y
-Removing mcp-server-diwall-browser (0.0.1-1) ...
+Removing mcp-server-diwall-browser (0.0.2-1) ...
 mcp-server-diwall-browser removed. Your operator profile and your encrypted directory were not touched.
-Purging configuration files for mcp-server-diwall-browser (0.0.1-1) ...
+Purging configuration files for mcp-server-diwall-browser (0.0.2-1) ...
 mcp-server-diwall-browser removed. Your operator profile and your encrypted directory were not touched.
 ```
 

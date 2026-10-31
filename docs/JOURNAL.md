@@ -2455,3 +2455,8 @@ list of delivered files for the four families), and the Spanish README and manua
 - Credit. DeepSeek (an online chat) is credited in the README and its translations and in `CONTRIBUTORS.md` for three ideas of the isolation levels.
 - The architecture schema said 14 tools where the server has fifteen (`src/mcp_server_diwall_browser/tools/`): corrected in the four languages.
 - The four manual pages list the guide to the isolation levels among the installed files.
+
+## 2026-10-31 — Version 0.0.2
+
+- Version. `pyproject.toml` and `__version__` read 0.0.2; the packages, the changelog, the install commands of the README, of the manual pages and of the guides, and the test counts of the operator guide follow. The module count of the architecture page of the site is 27 (the table of `docs/ARCHITECTURE.md`).
+- Control. Without a browser: 2268 passed, 1 skipped, 632 deselected, in 109.12s. With Google Chrome 156.0.8078.79: 2900 passed, 1 skipped, in 446.88s. The smoke test reads `server 0.0.2` and `result: conforming` with Chrome 156.0.8078.79.

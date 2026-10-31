@@ -112,7 +112,7 @@ encrypted directory open (`status` does it): you put there the files that `uploa
   browser's default profile, which is one reason the server needs a dedicated profile (this
   behaviour was not measured by the project; the server refuses a default profile in any case).
   The tests ran on Chromium 141 in the project's environment and on Chrome 154 on the operator's
-  machine; the complete suite, 632 browser tests included, passed on Google Chrome 156.0.8078.73, and
+  machine; the complete suite, 632 browser tests included, passed on Google Chrome 156.0.8078.79, and
   the 536 browser tests of an earlier revision also passed on Chromium 155.0.8059.39 (Debian 13), each
   alone. Chromium 154 was not available there. Brave was not tried.
 - On a 64-bit ARM machine the same package and the same commands apply, with the browser of the distribution (`chromium` on Raspberry Pi OS, 155.0.8059.79 there). It was measured on a Raspberry Pi 4 Model B with 8 GB: installation, first launch, smoke test and the complete suite, of which 2694 tests passed and 1 was skipped (five of those tests are measurements of that machine that the repository does not hold). The processor of a Raspberry Pi 4 has no AES instructions, and `gocryptfs` says so when it creates a volume: it suggests its `-xchacha` option, which the setup assistant does not use. In a volume held in memory, writing 200 MiB ran at 61 MB/s with the defaults and at 116 MB/s with `-xchacha`, and reading it back at 75 and 153 MB/s.
@@ -166,7 +166,7 @@ Use `zenity` in place of `kdialog` outside KDE if you prefer.
 ## 2. Installation
 
 **From a package.** On Debian, Ubuntu, Fedora, openSUSE Leap and Arch Linux, a native package replaces the
-clone, the virtual environment and the installation below (on Debian 13 and Ubuntu 24.04 the install command is `sudo apt install ./mcp-server-diwall-browser_0.0.1-1_all.deb`, run from the folder that holds the file; the other distributions' commands are in the `README.md`).
+clone, the virtual environment and the installation below (on Debian 13 and Ubuntu 24.04 the install command is `sudo apt install ./mcp-server-diwall-browser_0.0.2-1_all.deb`, run from the folder that holds the file; the other distributions' commands are in the `README.md`).
 It installs the server under `/usr/lib/mcp-server-diwall-browser` with a virtual environment of its own,
 and puts three commands on the `PATH`: `mcp-server-diwall-browser`, the server,
 `mcp-server-diwall-browser-credential-import`, the command of section 6, and
@@ -219,7 +219,7 @@ Output on the code of this revision, with Python 3.12.11 (632 of its tests
 need a browser):
 
 ```
-2268 passed, 1 skipped, 632 deselected, 1 warning in 112.27s (0:01:52)
+2268 passed, 1 skipped, 632 deselected, 1 warning in 109.12s (0:01:49)
 ```
 
 The warning is an `IncompleteFieldDefinitionWarning` of `pydantic_settings`, a library the MCP SDK
@@ -227,9 +227,9 @@ uses; every test passes with it. The skipped test changes the owner of a file, w
 (`tests/test_credentials.py`).
 
 ```
-browser executable: google-chrome (Chrome/155.0.8059.84)
-server                        0.0.1, configured: True
-browser                       Chrome/155.0.8059.84, attached: True
+browser executable: google-chrome (Chrome/156.0.8078.79)
+server                        0.0.2, configured: True
+browser                       Chrome/156.0.8078.79, attached: True
 encrypted directory           closed_or_absent (encrypted_dir_undetermined), action expected: operator_opens_directory
 tab origin                    http://127.0.0.1:38565
 marks                         4
@@ -252,10 +252,10 @@ the model received.
 
 With a browser on your `PATH`, `.venv/bin/python -m pytest -q` also runs the 632 browser tests;
 each starts the browser headless on a blank temporary profile. On the same day, with Google
-Chrome 156.0.8078.73 found on the `PATH`:
+Chrome 156.0.8078.79 found on the `PATH`:
 
 ```
-2900 passed, 1 skipped, 1 warning in 436.29s (0:07:16)
+2900 passed, 1 skipped, 1 warning in 446.88s (0:07:26)
 ```
 
 Then connect the server to your MCP client, as the next part describes.
@@ -1175,7 +1175,7 @@ field, or the visible button or label that opens the file chooser of the page. F
 server redirects the file chooser to itself, presses the control, answers the chooser with the file, and removes the
 redirection as soon as the call ends, whatever happens; a control that opens no file chooser has been pressed all the
 same, and the call is then refused (`unsupported_element`). The browser reads the file when the form is sent, not when
-the server hands it over (measured on Google Chrome 156.0.8078.73: a file that grew between the two reached the site
+the server hands it over (measured on Google Chrome 156.0.8078.79: a file that grew between the two reached the site
 with its new content); the deposit is in mode 700 and no tool writes in it, so neither the model nor a page can change a
 file between the window and the send. To replay the measures: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
 
@@ -1213,7 +1213,7 @@ This project does not know your backup tool: check the exclusion in its configur
 To know the server's version, call `status` and read `server_version`. The version that the server
 announces when a session opens is the one of the MCP SDK (`1.25.0`), not the server's: measured in
 this project's session, the announcement read `mcp-server-diwall-browser 1.25.0` while `status` said
-`0.0.1`.
+`0.0.2`.
 
 Every refusal has a code and a message for the operator, in French, in `server.error`. When
 `action_expected` is set, the next step is yours or that tool's. The messages below are the ones of

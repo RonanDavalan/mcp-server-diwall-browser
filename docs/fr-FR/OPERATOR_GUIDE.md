@@ -109,7 +109,7 @@ que le répertoire chiffré est ouvert. Il crée `depot/` en mode 700 dès qu'il
   navigateur, ce qui est une des raisons pour lesquelles le serveur exige un profil dédié (le projet n'a pas mesuré ce
   comportement ; le serveur refuse de toute façon un profil par défaut). Les tests ont tourné sous Chromium 141 dans
   l'environnement du projet et sous Chrome 154 sur la machine de l'opérateur ; la suite complète, dont 632 tests de
-  navigateur, a passé sous Google Chrome 156.0.8078.73, et les 536 tests de navigateur d'une révision antérieure ont aussi
+  navigateur, a passé sous Google Chrome 156.0.8078.79, et les 536 tests de navigateur d'une révision antérieure ont aussi
   passé sous Chromium 155.0.8059.39 (Debian 13), chacun seul. Chromium 154 n'y était pas disponible. Brave n'a pas été
   essayé.
 - Sur une machine ARM 64 bits, le même paquet et les mêmes commandes s'appliquent, avec le navigateur de la distribution (`chromium` sous Raspberry Pi OS, 155.0.8059.79 sur ce poste). Cela a été mesuré sur un Raspberry Pi 4 Model B de 8 Go : l'installation, le premier lancement, le test de fumée et la suite complète, dont 2 694 tests ont réussi et 1 a été ignoré (cinq de ces tests sont des mesures de ce poste que le dépôt ne contient pas). Le processeur d'un Raspberry Pi 4 n'a pas d'instructions AES, et `gocryptfs` le dit quand il crée un volume : il suggère son option `-xchacha`, que l'assistant d'installation n'emploie pas . Dans un volume tenu en mémoire vive, l'écriture de 200 Mio a couru à 61 Mo/s avec les réglages par défaut et à 116 Mo/s avec `-xchacha`, et la relecture à 75 et 153 Mo/s.
@@ -163,7 +163,7 @@ Hors de KDE, utilisez `zenity` à la place de `kdialog` si vous préférez.
 ## 2. Installation
 
 **Depuis un paquet.** Sous Debian, Ubuntu, Fedora, openSUSE Leap et Arch Linux, un paquet natif remplace le clone,
-l'environnement virtuel et l'installation décrits plus bas (sous Debian 13 et Ubuntu 24.04, la commande d'installation est `sudo apt install ./mcp-server-diwall-browser_0.0.1-1_all.deb`, lancée depuis le dossier qui contient le fichier ; les autres distributions sont dans le `README.md`). Il
+l'environnement virtuel et l'installation décrits plus bas (sous Debian 13 et Ubuntu 24.04, la commande d'installation est `sudo apt install ./mcp-server-diwall-browser_0.0.2-1_all.deb`, lancée depuis le dossier qui contient le fichier ; les autres distributions sont dans le `README.md`). Il
 installe le serveur sous `/usr/lib/mcp-server-diwall-browser` avec un environnement virtuel à lui, et place trois commandes dans le `PATH` : `mcp-server-diwall-browser`, le serveur, `mcp-server-diwall-browser-credential-import`, la commande de la section 6, et `mcp-server-diwall-browser-setup`, la commande du premier lancement. Dans les blocs de connexion du `README.md` et de la section 2.1, la commande est alors
 `mcp-server-diwall-browser`, sans argument ; dans la section 6, `mcp-server-diwall-browser-credential-import` prend la
 place de `.venv/bin/python -m mcp_server_diwall_browser.credential_import`, et la commande d'installation prend la place de `.venv/bin/python -m mcp_server_diwall_browser.setup`. Le paquet termine son installation en affichant la première commande à taper. Les tests et le test de fumée appartiennent
@@ -210,7 +210,7 @@ Sortie sur le code de cette révision, avec Python 3.12.11 (632 tests exigent un
 navigateur) :
 
 ```
-2268 passed, 1 skipped, 632 deselected, 1 warning in 112.27s (0:01:52)
+2268 passed, 1 skipped, 632 deselected, 1 warning in 109.12s (0:01:49)
 ```
 
 L'avertissement est un `IncompleteFieldDefinitionWarning` de `pydantic_settings`, une bibliothèque que le SDK MCP
@@ -218,9 +218,9 @@ emploie ; tous les tests passent malgré lui. Le test ignoré change le propri
 (`tests/test_credentials.py`).
 
 ```
-browser executable: google-chrome (Chrome/155.0.8059.84)
-server                        0.0.1, configured: True
-browser                       Chrome/155.0.8059.84, attached: True
+browser executable: google-chrome (Chrome/156.0.8078.79)
+server                        0.0.2, configured: True
+browser                       Chrome/156.0.8078.79, attached: True
 encrypted directory           closed_or_absent (encrypted_dir_undetermined), action expected: operator_opens_directory
 tab origin                    http://127.0.0.1:38565
 marks                         4
@@ -242,10 +242,10 @@ répertoire qui n'est pas monté. `--save-image ~/observe.png` écrit l'image qu
 
 Avec un navigateur dans votre `PATH`, `.venv/bin/python -m pytest -q` lance aussi les 632 tests de navigateur ; chacun
 démarre le navigateur sans interface sur un profil temporaire vierge. Le même jour, avec Google Chrome
-156.0.8078.73 trouvé dans le `PATH` :
+156.0.8078.79 trouvé dans le `PATH` :
 
 ```
-2900 passed, 1 skipped, 1 warning in 436.29s (0:07:16)
+2900 passed, 1 skipped, 1 warning in 446.88s (0:07:26)
 ```
 
 Branchez ensuite le serveur à votre client MCP, comme le décrit la partie suivante.
@@ -1082,7 +1082,7 @@ Ce fichier quitte la machine.
 
 Lisez le nom, le site et la destination du formulaire : une origine que vous n'attendez pas est une raison de refuser. Une réponse vaut pour un fichier, une fois. Le serveur calcule l'empreinte quand il construit la fenêtre et la calcule de nouveau juste avant de remettre le fichier au navigateur : un fichier qui a changé entre-temps est refusé (`changed`).
 
-Le serveur refuse, sans fenêtre et sans qu'un octet parte : un nom qui n'est pas un nom simple d'un fichier du dépôt, un lien (ou un fichier à plusieurs liens physiques), un fichier qui n'est pas un fichier ordinaire, un fichier de plus de 10 485 760 octets (10 Mo, une constante du code), un fichier vide, un fichier absent, et un répertoire chiffré fermé (section 11). Le repère est un champ de fichier, ou le bouton ou l'étiquette visible qui ouvre le sélecteur de fichiers de la page. Pour le bouton ou l'étiquette, le serveur détourne vers lui le sélecteur de fichiers, presse le contrôle, répond au sélecteur avec le fichier, et retire le détournement dès que l'appel finit, quoi qu'il arrive ; un contrôle qui n'ouvre aucun sélecteur a quand même été pressé, et l'appel est alors refusé (`unsupported_element`). Le navigateur lit le fichier quand le formulaire part, non quand le serveur le lui remet (mesuré sur Google Chrome 156.0.8078.73 : un fichier qui avait grossi entre les deux est arrivé au site avec son nouveau contenu) ; le dépôt est en mode 700 et aucun outil n'y écrit, donc ni le modèle ni une page ne peut changer un fichier entre la fenêtre et l'envoi. Pour rejouer les mesures : `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
+Le serveur refuse, sans fenêtre et sans qu'un octet parte : un nom qui n'est pas un nom simple d'un fichier du dépôt, un lien (ou un fichier à plusieurs liens physiques), un fichier qui n'est pas un fichier ordinaire, un fichier de plus de 10 485 760 octets (10 Mo, une constante du code), un fichier vide, un fichier absent, et un répertoire chiffré fermé (section 11). Le repère est un champ de fichier, ou le bouton ou l'étiquette visible qui ouvre le sélecteur de fichiers de la page. Pour le bouton ou l'étiquette, le serveur détourne vers lui le sélecteur de fichiers, presse le contrôle, répond au sélecteur avec le fichier, et retire le détournement dès que l'appel finit, quoi qu'il arrive ; un contrôle qui n'ouvre aucun sélecteur a quand même été pressé, et l'appel est alors refusé (`unsupported_element`). Le navigateur lit le fichier quand le formulaire part, non quand le serveur le lui remet (mesuré sur Google Chrome 156.0.8078.79 : un fichier qui avait grossi entre les deux est arrivé au site avec son nouveau contenu) ; le dépôt est en mode 700 et aucun outil n'y écrit, donc ni le modèle ni une page ne peut changer un fichier entre la fenêtre et l'envoi. Pour rejouer les mesures : `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
 
 Les vrais `kdialog` et `zenity` ont montré les fenêtres dans un écran virtuel, et des frappes y ont répondu (Entrée, Échap et les flèches) :
 Entrée et Échap donnent le refus. Une personne a répondu à la fenêtre avec chacun des deux outils seul (un refus, un accord et une expiration : `README.md`). Les tests automatiques emploient de faux programmes à sa place.
@@ -1113,7 +1113,7 @@ Ce projet ne connaît pas votre outil de sauvegarde : vérifiez l'exclusion dan
 
 Pour connaître la version du serveur, appelez `status` et lisez `server_version`. La version que le serveur annonce à
 l'ouverture d'une session est celle du SDK MCP (`1.25.0`), pas celle du serveur : mesuré dans la session de ce projet,
-l'annonce lisait `mcp-server-diwall-browser 1.25.0` alors que `status` disait `0.0.1`.
+l'annonce lisait `mcp-server-diwall-browser 1.25.0` alors que `status` disait `0.0.2`.
 
 Chaque refus a un code et un message pour l'opérateur, en français, dans `server.error`. Quand `action_expected` est
 renseigné, l'étape suivante est la vôtre ou celle de cet outil. Les messages ci-dessous sont ceux du code, avec les valeurs
