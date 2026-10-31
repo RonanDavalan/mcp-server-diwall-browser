@@ -7,7 +7,7 @@ Pourquoi le serveur est construit comme il l'est. Comment l'installer et le lanc
 
 ```
 modèle de langage, par son client MCP        lit, décide, explique à l'opérateur
-        │  MCP sur l'entrée et la sortie standard : 14 outils
+        │  MCP sur l'entrée et la sortie standard : 15 outils
 mcp-server-diwall-browser                    yeux et mains : observe, agit, refuse
         │  Chrome DevTools Protocol, 127.0.0.1 seulement
 le navigateur de l'opérateur                 profil dédié, sessions authentifiées

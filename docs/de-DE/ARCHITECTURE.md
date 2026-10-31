@@ -7,7 +7,7 @@ Warum der Server so gebaut ist, wie er gebaut ist. Wie man ihn installiert und b
 
 ```
 das Sprachmodell, über seinen MCP-Client     liest, entscheidet, erklärt es dem Bediener
-        │  MCP über Standardeingabe und Standardausgabe: 14 Werkzeuge
+        │  MCP über Standardeingabe und Standardausgabe: 15 Werkzeuge
 mcp-server-diwall-browser                    Augen und Hände: beobachtet, handelt, lehnt ab
         │  Chrome DevTools Protocol, nur auf 127.0.0.1
 der Browser des Bedieners                    eigenes Profil, angemeldete Sitzungen

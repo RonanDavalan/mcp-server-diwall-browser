@@ -130,7 +130,7 @@ rectangle plein, et sa valeur est retenue dans le texte que reçoit le modèle (
 Testé :
 
 - La suite complète, sous Debian 13 avec Python 3.12.11 et les dépendances de `requirements.lock` : sans
-  navigateur, 2268 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 632 qui exigent un
+  navigateur, 2 268 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 632 qui exigent un
   navigateur sont désélectionnés ; avec Google Chrome 156.0.8078.73 (sans interface, profil temporaire vierge),
   2 602 tests passent et 1 est ignoré, sans échec attendu.
 - Tests de téléchargement : deux échouaient au hasard, 7 et 8 fois sur 30 exécutions de chacun seul, parce
@@ -287,6 +287,7 @@ tels qu'ils ont été réellement tenus ; la liste complète est dans [CONTRIB
 - **GLM 5.3 (Zhipu, par OpenCode)** : audit de sécurité indépendant du même tag, sur une session vierge, avec des reproductions sur un navigateur sans écran ; trois de ses sept constats ont été confirmés au tri et corrigés.
 - **DeepSeek V4.1 Flash 1017 (DeepSeek, par OpenCode)** : l'emblème en 3D « le D de verre », dessiné dans Blender sur le poste de travail, en deux variantes de pupille (une pupille ronde et un pointeur) ; il est l'œil de la scène qui illustre la première version.
 - **Gemini (Google)** : conseiller d'architecture et synthétiseur ; a donné son nom au projet, **Diwall**, « digue » en breton.
+- **DeepSeek (DeepSeek, par un échange en ligne)** : conseil sur la séparation des comptes ; trois de ses idées sont dans les niveaux d'isolation : une commande que l'utilisateur lance pour vérifier la séparation, un guide qui montre les comptes et ce que chacun peut lire, et un inventaire des portes latérales (port de débogage, écran, `sudo`, montage, `/proc`).
 - **gemini-3.5-flash (Google, par OpenCode)** : a testé le branchement par un agent dédié : les outils n'atteignent que cet agent, et son shell demande avant d'exécuter.
 - **deepseek-v4.1-flash-free (DeepSeek, par OpenCode)** : a utilisé le serveur depuis un compte à lui, sans administration ni accès à l'écran : il s'est connecté à une page locale avec des identifiants que le serveur a tapés, et a laissé un paiement d'essai à la fenêtre de confirmation, qui a expiré.
 - **Space Bunny Free (opencode)** : le logo du projet, le D à l'œil rond, repris sur le site, ses icônes et la page de titre des manuels ; élagage de fichiers au début du projet.

@@ -7,7 +7,7 @@ Por qué el servidor está construido como está. Cómo instalarlo y ejecutarlo 
 
 ```
 el modelo de lenguaje, a través de su cliente MCP    lee, decide, se lo explica al operador
-        │  MCP por la entrada y la salida estándar: 14 herramientas
+        │  MCP por la entrada y la salida estándar: 15 herramientas
 mcp-server-diwall-browser                            ojos y manos: observa, actúa, rechaza
         │  Chrome DevTools Protocol, solo 127.0.0.1
 el navegador del operador                            perfil dedicado, sesiones autenticadas

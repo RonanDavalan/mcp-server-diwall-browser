@@ -7,7 +7,7 @@ Why the server is built the way it is. How to install and run it is in
 
 ```
 language model, through its MCP client       reads, decides, explains to the operator
-        │  MCP over standard input and output: 14 tools
+        │  MCP over standard input and output: 15 tools
 mcp-server-diwall-browser                    eyes and hands: observes, acts, refuses
         │  Chrome DevTools Protocol, 127.0.0.1 only
 the operator's browser                       dedicated profile, authenticated sessions
