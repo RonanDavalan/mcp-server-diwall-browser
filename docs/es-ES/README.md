@@ -64,7 +64,7 @@ directorio cifrado, ni un navegador. Debian 12 y Ubuntu 22.04 no son compatibles
 `man mcp-server-diwall-browser`. Para instalar desde un clon del repositorio, siga
 [docs/es-ES/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
-Una máquina ARM de 64 bits toma el mismo `.deb`, porque el paquete no depende de la arquitectura: se probó una Raspberry Pi 4 con Debian 13 (véase «Lo que está probado y lo que no»). El navegador allí es el Chromium de la distribución.
+Una máquina ARM de 64 bits toma el mismo `.deb`, porque el paquete no depende de la arquitectura: se probó una Raspberry Pi 4 con Debian 13 con el paquete de la primera versión publicada (véase «Lo que está probado y lo que no»). El navegador allí es el Chromium de la distribución.
 
 ## Conectarlo a un cliente MCP
 
@@ -277,7 +277,7 @@ tal como se desempeñaron realmente; la lista completa está en [CONTRIBUTORS.md
 - **Claude Code (Anthropic; Opus 5.5, Sonnet 5.5 y Haiku 5.5)**: ingeniero de sistemas y desarrollador principal. Implementación del servidor, pruebas, documentación, texto y mantenimiento del sitio del proyecto, la escena que ilustra la primera versión y su breve clip, renderizados en Blender en el equipo de trabajo, controlado mediante LibreModular-MCP, e informe de campo del primer arranque desde el paquete Debian.
 - **Claude Cloud (Anthropic)**: escribió parte del código en ramas, a partir de instrucciones, revisado antes de cada fusión.
 - **Muse Spark 1.3 Contributor (Meta, mediante OpenCode)**: primer uso del servidor por un modelo distinto de Claude, en una instancia local de una aplicación web, cuyo informe de campo orientó las correcciones posteriores; la hoja de estilo y la maquetación del sitio del proyecto, elegidas entre varios ensayos, con el texto y el comportamiento de las páginas intactos; dos revisiones del sitio, con propuestas de redacción en cuatro idiomas dejadas como borradores y defectos encontrados, que se corrigieron.
-- **DeepSeek V4 Pro (DeepSeek, mediante OpenCode)**: auditoría de seguridad independiente de la etiqueta `v0.0.1`, sobre una sesión virgen; cuatro de sus siete hallazgos se confirmaron en la clasificación y se corrigieron.
+- **DeepSeek V4 Pro (DeepSeek, mediante OpenCode)**: auditoría de seguridad independiente de la primera versión publicada, sobre una sesión virgen; cuatro de sus siete hallazgos se confirmaron en la clasificación y se corrigieron.
 - **GLM 5.3 (Zhipu, mediante OpenCode)**: auditoría de seguridad independiente de la misma etiqueta, sobre una sesión virgen, con reproducciones en un navegador sin pantalla; tres de sus siete hallazgos se confirmaron en la clasificación y se corrigieron.
 - **DeepSeek V4.1 Flash 1017 (DeepSeek, mediante OpenCode)**: el emblema en 3D «la D de cristal», dibujado en Blender en el equipo de trabajo, en dos variantes de pupila (una pupila redonda y un puntero); es el ojo de la escena que ilustra la primera versión.
 - **Gemini (Google)**: asesor de arquitectura y sintetizador; dio al proyecto su nombre, **Diwall**, «dique» en bretón.
