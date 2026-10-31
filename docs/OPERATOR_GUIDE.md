@@ -59,9 +59,11 @@ The trial lives under `$XDG_RUNTIME_DIR`, which is memory, and the assistant ref
 
 `create` asks for the password twice, to confirm it, and once more to open the new volume. For a durable volume, `gocryptfs` then prints a master key, once, on your terminal: write it on paper or keep it in a password manager, never in a file of this disk; it is the only recovery if you lose the password. `--crypt-dir` and `--mount-dir`, absolute paths, choose other places. When `--crypt-dir` names a volume that already exists (copied from another machine, or made by Plasma Vault), `create` does not initialise it: it opens it with your password and writes the profile. It writes the profile only after it has seen the volume mounted, with no site allowed: add your sites to `allowed_origins` (section 5) before the model works on them. It never replaces the profile of a volume you can open, or that it cannot read; it replaces only the volume paths of a profile whose volume no longer exists (a finished trial) or is not a `gocryptfs` volume, and keeps your sites.
 
-`browser` starts the browser only when the volume is open, detached from the terminal so that it outlives it, with `--user-data-dir` on the profile of the volume and `--remote-debugging-port` on the port of the operator profile. Sign in to your sites yourself in that browser: a session is yours to open. `close` stops the browser first, because it writes in the volume, waits for it to end, and unmounts with `fusermount3 -u`, never with `-z`.
+`browser` starts the browser only when the volume is open, detached from the terminal so that it outlives it, with `--user-data-dir` on the profile of the volume and `--remote-debugging-port` on the port of the operator profile. Sign in to your sites yourself in that browser: a session is yours to open. `close` stops the browser first, because it writes in the volume, waits for it to end, and unmounts with `fusermount3 -u`, never with `-z`. On a new profile, Google Chrome opens a window titled "Google Chrome and ChromeOS Additional Terms of Service" at its first start and keeps the debugging port closed until you accept it there yourself, so the server cannot attach; Chromium 156 from Debian 13 showed no such window.
 
 `status`, called by the model, says what blocks and gives, in `next_command`, the sub-command that lifts it: under `encrypted_directory` when the directory blocks, under `browser` when the browser does not answer, and at the top of `server` when there is no profile. When you add the server to an MCP client, restart the client: a session that was already open does not see the new server.
+
+The workstation that this section gives is the reckless level (not recommended): the model and the encrypted directory share your account. [Isolation levels](ISOLATION_LEVELS.md) shows how to move the encrypted directory, the browser and the server to a second account and the model to a third, with every command played and the report of `isolation` at each level.
 
 ## The final layout
 
@@ -1501,7 +1503,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - A client that gives the model a shell lifts the guard of the profile: the model can edit the
   operator profile, `origin_policy` included, and read credential files of the open encrypted directory. The
   server does not stop it; it only writes `profile_changed` after the change of an origin list or of the
-  policy (section 5), which that same shell can erase from the journal. Use the dedicated agent of section 2.1.
+  policy (section 5), which that same shell can erase from the journal. Use the dedicated agent of section 2.1, and put the model under an account of its own so that its shell reaches neither the profile nor the encrypted directory ([isolation levels](ISOLATION_LEVELS.md)).
 - The window of the `discovery` policy needs `kdialog` or `zenity` and a display; the client's own confirmation is not
   used for it, because it cannot offer three named answers with the refusal as the default. Under `open`, a public
   name that resolves to a private address is not detected, and the provider of a hosted model receives every page

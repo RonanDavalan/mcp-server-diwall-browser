@@ -2445,3 +2445,10 @@ list of delivered files for the four families), and the Spanish README and manua
 - `docs/ISOLATION_LEVELS.md` (English) and `docs/fr-FR/ISOLATION_LEVELS.md`: the three levels (reckless, normal, uncompromising), the ten routes with who closes each, the commands to set up each level, the report of `mcp-server-diwall-browser-setup isolation` at each level, the commands to go back, and what no level promises.
 - Measured. Every command of the guide was played block by block on a Debian 13 workstation from a clean state, then undone: 20 blocks, 93 lines of command, every exit code 0, and the workstation back to its recorded state. The French guide has the same 40 code blocks as the English one (`parite_guides.py`, 0 gap).
 - Not measured. A Wayland session. The package of the `v0.0.1` tag has no `isolation` subcommand (it comes with the version that follows), so the guide holds from that version.
+
+## 2026-10-31 — The guide of the isolation levels in four languages, and the links to it
+
+- `docs/de-DE/ISOLATION_LEVELS.md` and `docs/es-ES/ISOLATION_LEVELS.md`: translations from the English guide; the 40 code blocks are the same in the four languages (`parite_guides.py`, 0 gap).
+- First launch of the operator guide: a paragraph that names the workstation it gives (the reckless level, not recommended) and links to the guide of the levels; a sentence on the window of additional terms of service that Google Chrome opens on a new profile and that keeps the debugging port closed until it is accepted (Chromium 156 from Debian 13 showed none). The known limit "A client that gives the model a shell" links to the guide as well. All in the four languages. The four READMEs link to the guide.
+- The packages ship the four guides of the levels beside the operator guides, so that the links of the installed guides resolve (`debian/mcp-server-diwall-browser.install`, `controles-communs.sh`).
+- Not measured. The text of the Chrome window was read on a French interface (capture of the first launch on Google Chrome 156.0.8078.73); its English title is the one Google gives it, not read on screen.

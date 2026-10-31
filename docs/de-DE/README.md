@@ -114,7 +114,8 @@ Befehls `claude mcp add` wurde mit `claude mcp add --help` geprüft und dann vom
 
 Alles, was davor liegt (Installieren, den Browser starten, das verschlüsselte Verzeichnis öffnen, das
 Bedienerprofil schreiben), steht in [docs/de-DE/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md). Wie es funktioniert und
-warum, steht in [docs/de-DE/ARCHITECTURE.md](ARCHITECTURE.md).
+warum, steht in [docs/de-DE/ARCHITECTURE.md](ARCHITECTURE.md). Um das Modell durch getrennte Konten vom
+verschlüsselten Verzeichnis fernzuhalten, folgen Sie [docs/de-DE/ISOLATION_LEVELS.md](ISOLATION_LEVELS.md).
 
 ## Was das Modell sieht
 

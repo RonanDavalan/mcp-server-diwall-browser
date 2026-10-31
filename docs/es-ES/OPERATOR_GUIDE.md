@@ -60,9 +60,11 @@ El ensayo vive bajo `$XDG_RUNTIME_DIR`, que es memoria, y el asistente se niega 
 
 `create` pide la contraseña dos veces, para confirmarla, y una más para abrir el volumen nuevo. En un volumen duradero, `gocryptfs` imprime después una clave maestra, una sola vez, en su terminal: anótela en papel o guárdela en un gestor de contraseñas, nunca en un archivo de este disco; es el único recurso si pierde la contraseña. `--crypt-dir` y `--mount-dir`, rutas absolutas, eligen otros lugares. Cuando `--crypt-dir` designa un volumen que ya existe (copiado de otra máquina, o creado por Plasma Vault), `create` no lo inicializa: lo abre con su contraseña y escribe el perfil. Solo escribe el perfil después de haber visto el volumen montado, sin ningún sitio permitido: añada sus sitios a `allowed_origins` (sección 5) antes de que el modelo trabaje en ellos. Nunca sustituye el perfil de un volumen que usted puede abrir, o que no puede leer; solo sustituye las rutas del volumen de un perfil cuyo volumen ya no existe (un ensayo terminado) o no es un volumen `gocryptfs`, y conserva sus sitios.
 
-`browser` solo inicia el navegador cuando el volumen está abierto, desligado de la terminal para que le sobreviva, con `--user-data-dir` sobre el perfil del volumen y `--remote-debugging-port` sobre el puerto del perfil del operador. Inicie usted mismo sesión en sus sitios en ese navegador: una sesión la abre usted. `close` detiene primero el navegador, porque escribe en el volumen, espera a que termine y después desmonta con `fusermount3 -u`, nunca con `-z`.
+`browser` solo inicia el navegador cuando el volumen está abierto, desligado de la terminal para que le sobreviva, con `--user-data-dir` sobre el perfil del volumen y `--remote-debugging-port` sobre el puerto del perfil del operador. Inicie usted mismo sesión en sus sitios en ese navegador: una sesión la abre usted. `close` detiene primero el navegador, porque escribe en el volumen, espera a que termine y después desmonta con `fusermount3 -u`, nunca con `-z`. Con un perfil nuevo, Google Chrome abre en su primer arranque una ventana con las condiciones de servicio adicionales de Google Chrome y ChromeOS y mantiene cerrado el puerto de depuración hasta que usted las acepte allí mismo, de modo que el servidor no puede conectarse; Chromium 156 de Debian 13 no mostró ninguna ventana de ese tipo.
 
 `status`, llamado por el modelo, dice qué bloquea y da, en `next_command`, el subcomando que lo levanta: bajo `encrypted_directory` cuando bloquea el directorio, bajo `browser` cuando el navegador no responde, y al principio de `server` cuando no hay perfil. Cuando añada el servidor a un cliente MCP, reinicie el cliente: una sesión ya abierta no ve el servidor nuevo.
+
+El equipo que da esta sección es el nivel imprudente (desaconsejado): el modelo y el directorio cifrado comparten su cuenta. [Niveles de aislamiento](ISOLATION_LEVELS.md) muestra cómo trasladar el directorio cifrado, el navegador y el servidor a una segunda cuenta y el modelo a una tercera, con cada comando ejecutado y el informe de `isolation` en cada nivel.
 
 ## La disposición final
 
@@ -1408,7 +1410,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 - Un cliente que da un shell al modelo levanta la protección del perfil: el modelo puede editar el
   perfil del operador, `origin_policy` incluida, y leer los archivos de credenciales del directorio cifrado abierto. El servidor no
   lo impide; solo escribe `profile_changed` tras el cambio de una lista de orígenes o de la política (sección 5), que
-  ese mismo shell puede borrar del diario. Use el agente dedicado de la sección 2.1.
+  ese mismo shell puede borrar del diario. Use el agente dedicado de la sección 2.1 y ponga el modelo bajo una cuenta propia para que su shell no alcance ni el perfil ni el directorio cifrado ([niveles de aislamiento](ISOLATION_LEVELS.md)).
 - La ventana de la política `discovery` exige `kdialog` o `zenity` y una pantalla; la confirmación propia del cliente no sirve para ella, porque no puede
   ofrecer tres respuestas con nombre y el rechazo por defecto. Con `open`, un nombre público que resuelve a una dirección privada no se detecta, y el
   proveedor de un modelo alojado recibe cada página que el modelo lee.

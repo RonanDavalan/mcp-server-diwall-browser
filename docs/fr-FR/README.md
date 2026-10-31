@@ -113,7 +113,8 @@ deux blocs : `python -m mcp_server_diwall_browser` avec `MCP_DIWALL_BROWSER_PRO
 
 Tout ce qui précède (installer, démarrer le navigateur, ouvrir le répertoire chiffré, écrire le profil
 d'opérateur) est dans [docs/fr-FR/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md). Le fonctionnement et ses raisons sont
-dans [docs/fr-FR/ARCHITECTURE.md](ARCHITECTURE.md).
+dans [docs/fr-FR/ARCHITECTURE.md](ARCHITECTURE.md). Pour tenir le modèle loin du répertoire chiffré par des
+comptes séparés, suivez [docs/fr-FR/ISOLATION_LEVELS.md](ISOLATION_LEVELS.md).
 
 ## Ce que le modèle voit
 
