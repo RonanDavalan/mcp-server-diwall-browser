@@ -244,7 +244,7 @@ class NativeDialogChannel:
                 stdin=asyncio.subprocess.DEVNULL,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.DEVNULL,
-                env=dict(self._environ),
+                env=self._window_environment(name),
             )
         except OSError:
             return _Ended("unavailable")
@@ -257,6 +257,13 @@ class NativeDialogChannel:
             await _kill(process)
             raise
         return _ended(name, process.returncode, (output or b"").decode("utf-8", errors="replace"), choices)
+
+    def _window_environment(self, name: str) -> dict[str, str]:
+        """L'environnement de la fenêtre. Le rendu par défaut de zenity échoue à s'attacher à la mémoire partagée de l'écran quand
+        le serveur tourne sous un autre compte que celui de la session : la fenêtre existe pour l'écran et reste invisible."""
+        if name == "zenity":
+            return {"GSK_RENDERER": "cairo", **self._environ}
+        return dict(self._environ)
 
     async def _command(
         self, name: str, path: str, text: str, choices: tuple[tuple[str, str], ...] = CONFIRM_CHOICES

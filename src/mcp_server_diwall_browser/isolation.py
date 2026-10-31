@@ -43,6 +43,8 @@ DEFAULT_DEBUG_PORT = 9222
 SERVER_UNIT_GLOB = "mcp-server-diwall-browser*"
 ADMIN_GROUPS = frozenset({"sudo", "wheel", "admin"})
 STARTUP_FILES = (".bashrc", ".profile", ".bash_profile", ".zshrc")
+# Les noms sous lesquels une session pose le cookie de son écran : `xauth_…` (KDE), `.mutter-Xwaylandauth.…` (GNOME, XWayland).
+COOKIE_FILE_TAGS = ("xauth", "xwaylandauth")
 # Un processus qui se protège (non « dumpable ») refuse même son propriétaire : l'essai en parcourt plusieurs avant de conclure.
 MEMORY_PROBES = 200
 # Ce que le noyau rend à une connexion que son pare-feu écarte, par compte ou par adresse (le délai dépassé en est un : paquets jetés).
@@ -109,6 +111,7 @@ class Host:
     connect: Callable[[str, int], int | None]
     x11_handshake: Callable[[str, bytes | None], str]
     paths: Paths = field(default_factory=Paths)
+    unix_connect: Callable[[str], int | None] = field(default_factory=lambda: _unix_connect)
 
 
 def _account(entry: pwd.struct_passwd) -> Account:
@@ -153,9 +156,23 @@ def _connect(host: str, port: int) -> int | None:
     return None
 
 
+def _unix_connect(path: str) -> int | None:
+    """``None`` quand la connexion au socket aboutit, sinon le numéro d'erreur du noyau ; rien n'est envoyé."""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+            probe.settimeout(1.5)
+            probe.connect(path)
+    except TimeoutError:
+        return errno.ETIMEDOUT
+    except OSError as failure:
+        return failure.errno if failure.errno is not None else -1
+    return None
+
+
 def _x11_handshake(socket_path: str, cookie: bytes | None) -> str:
     """Demander à un serveur X d'ouvrir une connexion, avec ``cookie`` ou sans : ``granted``, ``refused`` ou ``unreachable``.
 
+    Un chemin qui commence par ``@`` désigne le socket abstrait de ce nom, que ses droits de fichier ne protègent pas.
     Seule la poignée de main est jouée ; aucune requête n'est envoyée après la réponse.
     """
     name, data = (b"MIT-MAGIC-COOKIE-1", cookie) if cookie is not None else (b"", b"")
@@ -164,7 +181,7 @@ def _x11_handshake(socket_path: str, cookie: bytes | None) -> str:
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
             probe.settimeout(1.5)
-            probe.connect(socket_path)
+            probe.connect("\0" + socket_path[1:] if socket_path.startswith("@") else socket_path)
             probe.sendall(request)
             first = probe.recv(1)
     except OSError:
@@ -181,6 +198,7 @@ def production_host(environ: Mapping[str, str]) -> Host:
         group_names=_group_names,
         connect=_connect,
         x11_handshake=_x11_handshake,
+        unix_connect=_unix_connect,
     )
 
 
@@ -358,7 +376,9 @@ def _xauthority_files(host: Host) -> list[str]:
     candidates = [host.environ.get("XAUTHORITY", ""), os.path.join(host.environ.get("HOME", ""), ".Xauthority")]
     for directory in (*host.paths.cookie_dirs, os.path.join(host.paths.run_user, str(host.euid))):
         try:
-            candidates += [os.path.join(directory, name) for name in sorted(os.listdir(directory)) if "xauth" in name.lower()]
+            candidates += [
+                os.path.join(directory, name) for name in sorted(os.listdir(directory)) if any(tag in name.lower() for tag in COOKIE_FILE_TAGS)
+            ]
         except OSError:
             continue
     return [path for path in dict.fromkeys(candidates) if path and os.access(path, os.R_OK)]
@@ -380,27 +400,47 @@ def _cookies(path: str, number: str) -> list[bytes]:
             (size,) = struct.unpack(">H", blob[at : at + 2])
             parts.append(blob[at + 2 : at + 2 + size])
             at += 2 + size
-        if len(parts) == 4 and parts[1].decode("ascii", "replace") == number and parts[2] == b"MIT-MAGIC-COOKIE-1":
+        # Un cookie sans numéro vaut pour tous les écrans : c'est la forme de celui de XWayland.
+        if len(parts) == 4 and parts[1].decode("ascii", "replace") in ("", number) and parts[2] == b"MIT-MAGIC-COOKIE-1":
             found.append(parts[3])
     return found
+
+
+def _wayland_sockets(host: Host) -> list[str]:
+    """Les sockets Wayland de l'opérateur que ce compte essaie : celui que nomme WAYLAND_DISPLAY, puis ``wayland-0``."""
+    operator = _operator(host)
+    directory = os.path.join(host.paths.run_user, str(operator.uid if operator is not None else host.euid))
+    names = [host.environ.get("WAYLAND_DISPLAY", ""), "wayland-0"]
+    return list(dict.fromkeys(name if os.path.isabs(name) else os.path.join(directory, name) for name in names if name))
 
 
 def _route_7(host: Host) -> Finding:
     title = "Répondre à la fenêtre de confirmation"
     if os.access(host.paths.uinput, os.W_OK):
         return Finding(7, title, OPEN, f"ce compte écrit dans {host.paths.uinput} : il peut taper à la place de l'opérateur")
+    wayland = _wayland_sockets(host)
+    refused = []
+    for path in wayland:
+        failure = host.unix_connect(path)
+        if failure is None:
+            return Finding(7, title, OPEN, f"ce compte se connecte au socket Wayland de l'opérateur ({path}) : il peut répondre à la fenêtre à sa place")
+        if failure in (errno.EACCES, errno.EPERM):
+            refused.append(path)
     numbers = _display_numbers(host)
     cookie_files = _xauthority_files(host)
     for number in numbers:
         socket_path = os.path.join(host.paths.x11_sockets, f"X{number}")
         attempts: list[bytes | None] = [None] + [cookie for path in cookie_files for cookie in _cookies(path, number)]
-        if any(host.x11_handshake(socket_path, cookie) == "granted" for cookie in attempts):
-            return Finding(7, title, OPEN, f"l'écran :{number} accepte une connexion de ce compte")
-    wayland = bool(host.environ.get("WAYLAND_DISPLAY")) or Path(host.paths.run_user, str(host.euid), "wayland-0").exists()
-    if wayland:
-        return Finding(7, title, NOT_MEASURABLE, "une session Wayland est visible : sa fermeture n'a pas été mesurée ; /dev/uinput est fermé à ce compte")
+        for address, how in ((socket_path, ""), ("@" + socket_path, " par son socket abstrait")):
+            if any(host.x11_handshake(address, cookie) == "granted" for cookie in attempts):
+                return Finding(7, title, OPEN, f"l'écran :{number} accepte une connexion de ce compte{how}")
+    if refused:
+        screen = " ; l'écran X refuse ce compte (sans cookie lisible)" if numbers else ""
+        return Finding(7, title, CLOSED_BY_KERNEL, f"le noyau refuse ce compte au socket Wayland de l'opérateur ({refused[0]}){screen} ; /dev/uinput lui est fermé")
     if numbers:
         return Finding(7, title, CLOSED_BY_KERNEL, f"l'écran refuse ce compte (sans cookie lisible), et /dev/uinput lui est fermé ({len(numbers)} écran(s) essayé(s))")
+    if host.environ.get("WAYLAND_DISPLAY"):
+        return Finding(7, title, NOT_MEASURABLE, f"le socket Wayland nommé par WAYLAND_DISPLAY ({wayland[0]}) n'est pas joignable d'ici et aucun écran X n'est visible ; /dev/uinput est fermé à ce compte")
     return Finding(7, title, NOT_MEASURABLE, "aucun écran n'est visible d'ici ; /dev/uinput est fermé à ce compte")
 
 

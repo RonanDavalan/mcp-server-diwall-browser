@@ -319,9 +319,55 @@ def test_a_writable_uinput_opens_route_7(poste: Poste) -> None:
     assert finding(probe(poste), 7).verdict == OPEN
 
 
-def test_a_wayland_session_is_not_judged(poste: Poste) -> None:
-    poste.environ["WAYLAND_DISPLAY"] = "wayland-0"
-    assert finding(probe(poste), 7).verdict == NOT_MEASURABLE
+def wayland_socket(poste: Poste, name: str = "wayland-0") -> str:
+    directory = poste.tmp / "run-user" / str(poste.operator.uid)
+    directory.mkdir(exist_ok=True)
+    (directory / name).write_text("")
+    return str(directory / name)
+
+
+def test_a_wayland_socket_that_accepts_the_account_opens_route_7(poste: Poste) -> None:
+    path = wayland_socket(poste)
+    report = probe(poste, unix_connect=lambda target: None if target == path else errno.ENOENT)
+    assert finding(report, 7).verdict == OPEN
+    assert path in finding(report, 7).detail
+
+
+def test_a_wayland_socket_the_kernel_refuses_closes_route_7(poste: Poste) -> None:
+    path = wayland_socket(poste)
+    report = probe(poste, unix_connect=lambda target: errno.EACCES if target == path else errno.ENOENT)
+    assert finding(report, 7).verdict == CLOSED_BY_KERNEL
+    assert path in finding(report, 7).detail
+
+
+def test_the_wayland_socket_named_by_the_environment_is_tried(poste: Poste) -> None:
+    path = wayland_socket(poste, "wayland-7")
+    poste.environ["WAYLAND_DISPLAY"] = "wayland-7"
+    report = probe(poste, unix_connect=lambda target: None if target == path else errno.ENOENT)
+    assert finding(report, 7).verdict == OPEN
+
+
+def test_a_wayland_session_whose_socket_is_not_found_is_not_measurable_and_says_why(poste: Poste) -> None:
+    poste.environ["WAYLAND_DISPLAY"] = "wayland-7"
+    report = probe(poste, unix_connect=lambda target: errno.ENOENT)
+    assert finding(report, 7).verdict == NOT_MEASURABLE
+    assert "wayland-7" in finding(report, 7).detail
+
+
+def test_a_cookie_that_names_no_screen_is_tried_on_every_screen(poste: Poste) -> None:
+    x_socket(poste, 1)
+    cookies = poste.tmp / "cookies"
+    cookies.mkdir()
+    xauthority(cookies / ".mutter-Xwaylandauth.ABC", "", b"0123456789abcdef")
+    poste.paths = Paths(**{**poste.paths.__dict__, "cookie_dirs": (str(cookies),)})
+    poste.display = lambda path, cookie: "granted" if cookie == b"0123456789abcdef" else "refused"
+    assert finding(probe(poste), 7).verdict == OPEN
+
+
+def test_a_screen_open_to_the_account_only_by_its_abstract_socket_opens_route_7(poste: Poste) -> None:
+    path = x_socket(poste, 1)
+    poste.display = lambda target, cookie: "granted" if target == "@" + path and cookie is None else "unreachable"
+    assert finding(probe(poste), 7).verdict == OPEN
 
 
 def test_no_screen_visible_is_not_measurable(poste: Poste) -> None:

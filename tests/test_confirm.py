@@ -187,7 +187,7 @@ if arguments and arguments[0] in ("--help", "--help-question"):
     sys.stdout.write({help_text!r})
     sys.exit(0)
 with open({record!r}, "a") as handle:
-    handle.write(json.dumps({{"pid": os.getpid(), "args": arguments}}) + "\\n")
+    handle.write(json.dumps({{"pid": os.getpid(), "args": arguments, "renderer": os.environ.get("GSK_RENDERER")}}) + "\\n")
 time.sleep({sleep})
 sys.stdout.write({output!r})
 sys.exit({code})
@@ -238,6 +238,24 @@ async def test_zenity_exit_zero_grants_and_one_denies(tools: FakeTools) -> None:
     assert await channel(tools).ask("text") is ConfirmationDecision.GRANTED
     tools.install("zenity", code=1)
     assert await channel(tools).ask("text") is ConfirmationDecision.DENIED
+
+
+async def test_zenity_draws_with_the_cairo_renderer_so_that_its_window_shows_under_another_account(tools: FakeTools) -> None:
+    tools.install("zenity", code=0)
+    await channel(tools).ask("text")
+    assert {call["renderer"] for call in tools.calls()} == {"cairo"}
+
+
+async def test_the_renderer_the_operator_chose_is_kept_for_zenity(tools: FakeTools) -> None:
+    tools.install("zenity", code=0)
+    await channel(tools, environ={**DISPLAY, "GSK_RENDERER": "gl"}).ask("text")
+    assert {call["renderer"] for call in tools.calls()} == {"gl"}
+
+
+async def test_kdialog_gets_no_renderer_variable(tools: FakeTools) -> None:
+    tools.install("kdialog", code=0, output="grant\n")
+    await channel(tools).ask("text")
+    assert {call["renderer"] for call in tools.calls()} == {None}
 
 
 @pytest.mark.parametrize(
