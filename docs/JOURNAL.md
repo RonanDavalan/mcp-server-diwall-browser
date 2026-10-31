@@ -2439,3 +2439,9 @@ list of delivered files for the four families), and the Spanish README and manua
 - `setup close` finds the main process of a Chromium whose command line was rewritten as one string (no null byte): the search of the previous version returned nothing on a real Chromium 156, the new one returns the process.
 - Control. Without a browser: 2268 passed, 1 skipped, 632 deselected (2189 before). With Google Chrome 156.0.8078.73: 2900 passed, 1 skipped (2821 before).
 - Not measured. The refusal of the port tried with a live listener of another account is measured by the replay on the two-account machine, not by `isolation`, which uses a simulated table; the first `click` refused on a fresh browser profile is not explained.
+
+## 2026-10-31 — The guide of the isolation levels
+
+- `docs/ISOLATION_LEVELS.md` (English) and `docs/fr-FR/ISOLATION_LEVELS.md`: the three levels (reckless, normal, uncompromising), the ten routes with who closes each, the commands to set up each level, the report of `mcp-server-diwall-browser-setup isolation` at each level, the commands to go back, and what no level promises.
+- Measured. Every command of the guide was played block by block on a Debian 13 workstation from a clean state, then undone: 20 blocks, 93 lines of command, every exit code 0, and the workstation back to its recorded state. The French guide has the same 40 code blocks as the English one (`parite_guides.py`, 0 gap).
+- Not measured. A Wayland session. The package of the `v0.0.1` tag has no `isolation` subcommand (it comes with the version that follows), so the guide holds from that version.
