@@ -235,9 +235,6 @@ L'installation, le démarrage du serveur par un compte ordinaire et le retrait s
 `/usr/share/doc/mcp-server-diwall-browser/OPERATOR_GUIDE.md`
 :   Le même guide, en anglais, langue de la source.
 
-`/usr/share/doc/mcp-server-diwall-browser/fr/ISOLATION_LEVELS.md`
-:   Le guide des niveaux d'isolation : les comptes qui tiennent le modèle loin du répertoire chiffré, commande par commande ; son texte anglais est `/usr/share/doc/mcp-server-diwall-browser/ISOLATION_LEVELS.md`.
-
 `~/.config/mcp-server-diwall-browser/profile.json`
 :   Le profil de l'opérateur.
 

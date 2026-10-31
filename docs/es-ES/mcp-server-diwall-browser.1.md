@@ -233,9 +233,6 @@ La instalación, el arranque del servidor por una cuenta ordinaria y la desinsta
 `/usr/share/doc/mcp-server-diwall-browser/OPERATOR_GUIDE.md`
 :   La misma guía en inglés, el idioma de la fuente.
 
-`/usr/share/doc/mcp-server-diwall-browser/es/ISOLATION_LEVELS.md`
-:   La guía de los niveles de aislamiento: las cuentas que mantienen al modelo lejos del directorio cifrado, comando por comando; su texto en inglés es `/usr/share/doc/mcp-server-diwall-browser/ISOLATION_LEVELS.md`.
-
 `~/.config/mcp-server-diwall-browser/profile.json`
 :   El perfil del operador.
 

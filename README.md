@@ -114,8 +114,7 @@ these two blocks do:
 
 Everything that comes before (installing, starting the browser, opening the encrypted directory,
 writing the operator profile) is in [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md). How it works
-and why is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). To keep the model away from the
-encrypted directory with accounts of their own, follow [docs/ISOLATION_LEVELS.md](docs/ISOLATION_LEVELS.md).
+and why is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## What the model sees
 

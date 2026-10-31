@@ -65,7 +65,7 @@ Der Versuch lebt unter `$XDG_RUNTIME_DIR`, das Arbeitsspeicher ist, und der Assi
 
 `status`, vom Modell aufgerufen, sagt, was blockiert, und gibt in `next_command` den Unterbefehl an, der es löst: unter `encrypted_directory`, wenn das Verzeichnis blockiert, unter `browser`, wenn der Browser nicht antwortet, und oben in `server`, wenn es kein Profil gibt. Wenn Sie den Server zu einem MCP-Client hinzufügen, starten Sie den Client neu: Eine bereits offene Sitzung sieht den neuen Server nicht.
 
-Der Rechner, den dieser Abschnitt ergibt, ist die leichtsinnige Stufe (nicht empfohlen): Das Modell und das verschlüsselte Verzeichnis teilen sich Ihr Konto. [Isolationsstufen](ISOLATION_LEVELS.md) zeigt, wie Sie das verschlüsselte Verzeichnis, den Browser und den Server auf ein zweites Konto und das Modell auf ein drittes verlegen, mit jedem ausgeführten Befehl und dem Bericht von `isolation` auf jeder Stufe.
+Der Rechner, den dieser Abschnitt ergibt, ist die leichtsinnige Stufe (nicht empfohlen): Das Modell und das verschlüsselte Verzeichnis teilen sich Ihr Konto. Die Seite [Die Sicherheitsstufe wählen](https://mcp-diwall.davalan.fr/de/anleitungen/sicherheitsstufe-waehlen/) auf der Projektseite stellt die drei Stufen und die Schritte jeder Stufe dar.
 
 ## Die endgültige Struktur
 
@@ -1487,7 +1487,7 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
   Bedienerprofil, `origin_policy` eingeschlossen, bearbeiten und Zugangsdatendateien des geöffneten verschlüsselten Verzeichnisses
   lesen. Der Server hält es nicht auf; er schreibt nur `profile_changed` nach der Änderung einer
   Ursprungsliste oder der Richtlinie (Abschnitt 5), was dieselbe Shell aus dem Journal löschen kann. Verwenden Sie den
-  eigenen Agenten aus Abschnitt 2.1 und stellen Sie das Modell unter ein eigenes Konto, damit seine Shell weder das Profil noch das verschlüsselte Verzeichnis erreicht ([Isolationsstufen](ISOLATION_LEVELS.md)).
+  eigenen Agenten aus Abschnitt 2.1 und stellen Sie das Modell unter ein eigenes Konto, damit seine Shell weder das Profil noch das verschlüsselte Verzeichnis erreicht ([Die Sicherheitsstufe wählen](https://mcp-diwall.davalan.fr/de/anleitungen/sicherheitsstufe-waehlen/)).
 - Das Fenster der Richtlinie `discovery` braucht `kdialog` oder `zenity` und eine Anzeige; die eigene Bestätigung des Clients dient dafür nicht, weil
   sie nicht drei benannte Antworten mit der Ablehnung als Standard bieten kann. Mit `open` wird ein öffentlicher Name, der auf eine private Adresse
   auflöst, nicht erkannt, und der Anbieter eines gehosteten Modells erhält jede Seite, die das Modell liest.

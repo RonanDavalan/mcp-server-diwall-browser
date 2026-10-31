@@ -2460,3 +2460,9 @@ list of delivered files for the four families), and the Spanish README and manua
 
 - Version. `pyproject.toml` and `__version__` read 0.0.2; the packages, the changelog, the install commands of the README, of the manual pages and of the guides, and the test counts of the operator guide follow. The module count of the architecture page of the site is 27 (the table of `docs/ARCHITECTURE.md`).
 - Control. Without a browser: 2268 passed, 1 skipped, 632 deselected, in 109.12s. With Google Chrome 156.0.8078.79: 2900 passed, 1 skipped, in 446.88s. The smoke test reads `server 0.0.2` and `result: conforming` with Chrome 156.0.8078.79.
+
+## 2026-10-31 — The isolation levels move to the project site
+
+- `docs/ISOLATION_LEVELS.md` and its three translations are removed: the text, with the outputs measured on a Debian 13 workstation, now lives on the project site (page "Choose your level", four languages). The four READMEs, the four manual pages and the packages no longer mention the guide.
+- The operator guide keeps one sentence at the first launch and one in the known limit of a client that gives the model a shell, each with the absolute address of the page of the site, in the four languages.
+- Kept: the window of additional terms of service of Google Chrome, the fifteen tools in the architecture schema, the credit of DeepSeek.

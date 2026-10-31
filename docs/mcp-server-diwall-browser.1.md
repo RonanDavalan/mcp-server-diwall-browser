@@ -261,9 +261,6 @@ Installation, the start of the server by an ordinary account and removal are val
 `/usr/share/doc/mcp-server-diwall-browser/OPERATOR_GUIDE.md`
 :   The operator guide: installation, browser, encrypted directory, profile, credentials and refusal codes.
 
-`/usr/share/doc/mcp-server-diwall-browser/ISOLATION_LEVELS.md`
-:   The guide to the isolation levels: the accounts that keep the model away from the encrypted directory, command by command.
-
 `~/.config/mcp-server-diwall-browser/profile.json`
 :   The operator profile.
 

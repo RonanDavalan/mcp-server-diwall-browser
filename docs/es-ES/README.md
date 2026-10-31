@@ -111,8 +111,7 @@ servidor conectado. Las pruebas inician el servidor exactamente como estos dos b
 
 Todo lo anterior (instalar, iniciar el navegador, abrir el directorio cifrado, escribir el perfil de operador)
 está en [docs/es-ES/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md). Cómo funciona y por qué está en
-[docs/es-ES/ARCHITECTURE.md](ARCHITECTURE.md). Para mantener al modelo lejos del directorio cifrado mediante
-cuentas separadas, siga [docs/es-ES/ISOLATION_LEVELS.md](ISOLATION_LEVELS.md).
+[docs/es-ES/ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Lo que ve el modelo
 

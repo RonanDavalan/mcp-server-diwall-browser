@@ -63,7 +63,7 @@ L'essai vit sous `$XDG_RUNTIME_DIR`, qui est de la mémoire, et l'assistant refu
 
 `status`, appelé par le modèle, dit ce qui bloque et donne, dans `next_command`, la sous-commande qui le lève : sous `encrypted_directory` quand le répertoire bloque, sous `browser` quand le navigateur ne répond pas, et en tête de `server` quand il n'y a pas de profil. Quand vous ajoutez le serveur à un client MCP, redémarrez le client : une session déjà ouverte ne voit pas le nouveau serveur.
 
-Le poste que cette section donne est le niveau inconscient (déconseillé) : le modèle et le répertoire chiffré partagent votre compte. [Niveaux d'isolation](ISOLATION_LEVELS.md) montre comment déplacer le répertoire chiffré, le navigateur et le serveur vers un second compte et le modèle vers un troisième, chaque commande jouée et le rapport d'`isolation` donné à chaque niveau.
+Le poste que cette section donne est le niveau inconscient (déconseillé) : le modèle et le répertoire chiffré partagent votre compte. La page [Choisir son niveau de sérieux](https://mcp-diwall.davalan.fr/fr/guides/choisir-son-niveau/) du site du projet expose les trois niveaux et les étapes de chacun.
 
 ## La disposition finale
 
@@ -1360,7 +1360,7 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 - Un client qui donne un shell au modèle lève la garde du profil : le modèle peut modifier le profil de l'opérateur, `origin_policy` comprise, et lire
   les fichiers d'identifiants du répertoire chiffré ouvert. Le serveur ne l'en empêche pas ; il écrit seulement
   `profile_changed` après le changement d'une liste d'origines ou de la politique (section 5), que ce même shell peut effacer du journal.
-  Employez l'agent dédié de la section 2.1, et mettez le modèle sous un compte à lui pour que son shell n'atteigne ni le profil ni le répertoire chiffré ([niveaux d'isolation](ISOLATION_LEVELS.md)).
+  Employez l'agent dédié de la section 2.1, et mettez le modèle sous un compte à lui pour que son shell n'atteigne ni le profil ni le répertoire chiffré ([choisir son niveau de sérieux](https://mcp-diwall.davalan.fr/fr/guides/choisir-son-niveau/)).
 - La fenêtre de la politique `discovery` exige `kdialog` ou `zenity` et un affichage ; la confirmation propre du client n'y sert pas, parce
   qu'elle ne peut pas offrir trois réponses nommées avec le refus par défaut. Avec `open`, un nom public qui résout vers une adresse privée
   n'est pas détecté, et le fournisseur d'un modèle hébergé reçoit chaque page que le modèle lit.
