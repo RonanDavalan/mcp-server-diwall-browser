@@ -2454,3 +2454,4 @@ list of delivered files for the four families), and the Spanish README and manua
 - Not measured. The text of the Chrome window was read on a French interface (capture of the first launch on Google Chrome 156.0.8078.73); its English title is the one Google gives it, not read on screen.
 - Credit. DeepSeek (an online chat) is credited in the README and its translations and in `CONTRIBUTORS.md` for three ideas of the isolation levels.
 - The architecture schema said 14 tools where the server has fifteen (`src/mcp_server_diwall_browser/tools/`): corrected in the four languages.
+- The four manual pages list the guide to the isolation levels among the installed files.

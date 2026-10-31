@@ -235,6 +235,9 @@ Installation, Start des Servers durch ein gewöhnliches Konto und Entfernen sind
 `/usr/share/doc/mcp-server-diwall-browser/OPERATOR_GUIDE.md`
 :   Dasselbe Handbuch auf Englisch, der Sprache der Quelle.
 
+`/usr/share/doc/mcp-server-diwall-browser/de/ISOLATION_LEVELS.md`
+:   Die Anleitung zu den Isolationsstufen: die Konten, die das Modell vom verschlüsselten Verzeichnis fernhalten, Befehl für Befehl; ihr englischer Text ist `/usr/share/doc/mcp-server-diwall-browser/ISOLATION_LEVELS.md`.
+
 `~/.config/mcp-server-diwall-browser/profile.json`
 :   Das Bedienerprofil.
 
