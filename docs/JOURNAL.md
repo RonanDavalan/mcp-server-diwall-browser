@@ -1058,8 +1058,8 @@ Measured:
 - Read in the source of the MCP SDK 1.25.0: its client starts a server with `HOME`, `LOGNAME`,
   `PATH`, `SHELL`, `TERM` and `USER` only. The native window needs `DISPLAY` or `WAYLAND_DISPLAY`,
   so a connection made that way needs one of them in its environment block.
-- The server announces `mcp-server-diwall-browser 1.25.0` when a session opens; `status` says
-  `0.0.1`.
+- The server announces `mcp-server-diwall-browser 1.25.0` when a session opens; `status` names
+  the version then current.
 
 Remaining:
 
