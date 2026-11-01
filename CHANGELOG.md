@@ -4,13 +4,13 @@ Generated from the changelog of the packages. Do not edit by hand.
 
 ## 0.0.2 — 31 Oct 2026 14:00:00 +0100
 
-- New subcommand mcp-server-diwall-browser-setup isolation: read-only, run from the account of the model, it tries ten routes from that account to a secret or an action, reports a verdict for each and the isolation level reached.
+- New subcommand mcp-server-diwall-browser-setup isolation: read-only, run from the account of the model, it tries ten routes from that account to a secret or an action, reports a verdict for each and the isolation level reached. Under a Wayland session it also tries the Wayland socket of the operator's session.
 - The server refuses to attach to a debugging port held by another account, and says so with the code debug_endpoint_other_account. The setup commands browser and check no longer take any answer on the port for the browser.
 - mcp-server-diwall-browser-setup close finds the main process of a Chromium whose command line was rewritten as one string.
-- A guide to the isolation levels (reckless, normal, uncompromising), in English, French, German and Spanish, installed beside the operator guide.
 - Fifteenth tool, upload_file: it sends files from a deposit directory of the encrypted volume, with a confirmation window on every call. A click can declare a send with the category submit, which asks for a confirmation; after a click, a key press or a navigation the server reports the origin the tab is on when it changed.
 - Ceilings of 1000 actions and 200 pages per session. The guide the model reads when a session opens has seventeen rules.
 - The operator guide describes the window of additional terms of service that Google Chrome opens on a new profile.
+- The zenity confirmation window starts with the Cairo renderer, so that it shows when the server runs under another account than the session.
 
 ## 0.0.1 — 18 Oct 2026 16:00:00 +0200
 

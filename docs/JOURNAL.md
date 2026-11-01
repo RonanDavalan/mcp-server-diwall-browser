@@ -2466,3 +2466,12 @@ list of delivered files for the four families), and the Spanish README and manua
 - `docs/ISOLATION_LEVELS.md` and its three translations are removed: the text, with the outputs measured on a Debian 13 workstation, now lives on the project site (page "Choose your level", four languages). The four READMEs, the four manual pages and the packages no longer mention the guide.
 - The operator guide keeps one sentence at the first launch and one in the known limit of a client that gives the model a shell, each with the absolute address of the page of the site, in the four languages.
 - Kept: the window of additional terms of service of Google Chrome, the fifteen tools in the architecture schema, the credit of DeepSeek.
+
+## 2026-11-01 — Route 7 under a Wayland session, `zenity` window under another account
+
+- `isolation`, route 7. The route also tries the Wayland socket of the operator's session (the one `WAYLAND_DISPLAY` names, then `wayland-0`): open when the connection succeeds, closed by the kernel when the kernel refuses it, not measurable with its reason otherwise. Two defects of the X11 side under XWayland are fixed: the cookie of XWayland carries no display number and was never tried, and its socket file is mode 775 and was not opened by the model account while its abstract socket accepts (an `xhost` rule opened to that account passed for closed).
+- Confirmation. A `zenity` window of a server that runs under another account than the session stayed invisible with the default GTK 4 renderer (`Failed to attach to x11 shm`): `zenity` starts with `GSK_RENDERER=cairo`, unless the operator set another renderer.
+- Measured on a Debian 13 workstation under GNOME 48.7 on Wayland: from the operator's account route 7 is open (the account connects to the Wayland socket), from the model account it is closed by the kernel, and with an `xhost` rule opened to that account it is open through the abstract socket of XWayland. Six tests failed before the fix.
+- Control. Without a browser: 2276 passed, 1 skipped, 632 deselected, in 108.89s. With Google Chrome 156.0.8078.79: 2908 passed, 1 skipped, in 441.15s.
+- Not measured. A KDE Plasma session on Wayland; keystrokes typed by a person into a native Wayland window.
+

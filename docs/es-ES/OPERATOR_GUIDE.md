@@ -215,7 +215,7 @@ Salida sobre el código de esta revisión, con Python 3.12.11 (632 pruebas
 necesitan un navegador):
 
 ```
-2268 passed, 1 skipped, 632 deselected, 1 warning in 109.12s (0:01:49)
+2276 passed, 1 skipped, 632 deselected, 1 warning in 108.89s (0:01:48)
 ```
 
 La advertencia es una `IncompleteFieldDefinitionWarning` de `pydantic_settings`, una biblioteca que
@@ -251,7 +251,7 @@ cada una inicia el navegador sin interfaz con un perfil temporal vacío. El mism
 Chrome 156.0.8078.79 en el `PATH`:
 
 ```
-2900 passed, 1 skipped, 1 warning in 446.88s (0:07:26)
+2908 passed, 1 skipped, 1 warning in 441.15s (0:07:21)
 ```
 
 Después conecte el servidor a su cliente MCP, como describe la parte siguiente.

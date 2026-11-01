@@ -130,8 +130,8 @@ its value is withheld from the text the model receives (`redacted_fields` is 1).
 Tested:
 
 - The full suite, on Debian 13 with Python 3.12.11 and the dependencies of `requirements.lock`: without a
-  browser, 2268 tests pass, 1 is skipped (a test that runs as root only) and the 632 that need a browser are
-  deselected; with Google Chrome 156.0.8078.73 (headless, blank temporary profile), 2900 tests pass and 1 is
+  browser, 2276 tests pass, 1 is skipped (a test that runs as root only) and the 632 that need a browser are
+  deselected; with Google Chrome 156.0.8078.79 (headless, blank temporary profile), 2908 tests pass and 1 is
   skipped, with no expected failure.
 - Download tests: two failed at random, 7 and 8 times in 30 runs of each alone, because the server
   closed the download setting before the browser had chosen what to do with the download. After the

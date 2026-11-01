@@ -219,7 +219,7 @@ Output on the code of this revision, with Python 3.12.11 (632 of its tests
 need a browser):
 
 ```
-2268 passed, 1 skipped, 632 deselected, 1 warning in 109.12s (0:01:49)
+2276 passed, 1 skipped, 632 deselected, 1 warning in 108.89s (0:01:48)
 ```
 
 The warning is an `IncompleteFieldDefinitionWarning` of `pydantic_settings`, a library the MCP SDK
@@ -255,7 +255,7 @@ each starts the browser headless on a blank temporary profile. On the same day, 
 Chrome 156.0.8078.79 found on the `PATH`:
 
 ```
-2900 passed, 1 skipped, 1 warning in 446.88s (0:07:26)
+2908 passed, 1 skipped, 1 warning in 441.15s (0:07:21)
 ```
 
 Then connect the server to your MCP client, as the next part describes.

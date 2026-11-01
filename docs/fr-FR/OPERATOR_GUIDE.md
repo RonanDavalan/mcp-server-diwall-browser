@@ -210,7 +210,7 @@ Sortie sur le code de cette révision, avec Python 3.12.11 (632 tests exigent un
 navigateur) :
 
 ```
-2268 passed, 1 skipped, 632 deselected, 1 warning in 109.12s (0:01:49)
+2276 passed, 1 skipped, 632 deselected, 1 warning in 108.89s (0:01:48)
 ```
 
 L'avertissement est un `IncompleteFieldDefinitionWarning` de `pydantic_settings`, une bibliothèque que le SDK MCP
@@ -245,7 +245,7 @@ démarre le navigateur sans interface sur un profil temporaire vierge. Le même 
 156.0.8078.79 trouvé dans le `PATH` :
 
 ```
-2900 passed, 1 skipped, 1 warning in 446.88s (0:07:26)
+2908 passed, 1 skipped, 1 warning in 441.15s (0:07:21)
 ```
 
 Branchez ensuite le serveur à votre client MCP, comme le décrit la partie suivante.
