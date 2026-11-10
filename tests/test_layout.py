@@ -118,7 +118,9 @@ ALLOWED_HOSTS = {"example.invalid", "example.test", "localhost", "127.0.0.1", "[
 # The addresses of the project itself, which the documentation gives to the reader: any other path on the same hosts is judged as a host.
 OWN_ADDRESSES = ("https://github.com/RonanDavalan/mcp-server-diwall-browser", "https://mcp-diwall.davalan.fr",
                  # The README plays its clip from a video uploaded to GitHub: the forge serves it under this prefix, and nowhere else.
-                 "https://github.com/user-attachments/assets/")
+                 "https://github.com/user-attachments/assets/",
+                 # The README and CONTRIBUTORS.md link to the sister project, LibreModular-MCP, by its site and its repository.
+                 "https://libremodular.davalan.fr", "https://github.com/RonanDavalan/LibreModular-MCP")
 # The one address of a third party the guide gives in full: the browser's package on Ubuntu, which the distribution does not ship. Only this exact file is let through, never its host.
 PUBLIC_DOWNLOADS = ("https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb",)
 RESERVED_SUFFIXES = (".test", ".invalid")

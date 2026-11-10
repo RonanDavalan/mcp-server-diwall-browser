@@ -15,6 +15,7 @@ import pytest
 from conftest import ROOT_LINE, mountinfo_line
 
 from mcp_server_diwall_browser import mount as mount_module
+from mcp_server_diwall_browser.browser import account_name
 from mcp_server_diwall_browser import isolation, operator_profile, setup
 from mcp_server_diwall_browser.mount import PROJECT_DIR_NAME, MountChecker, MountState
 
@@ -572,7 +573,7 @@ def test_check_does_not_say_all_is_in_place_when_another_account_holds_the_port(
     assert report_of(poste)["next_step"]["why"].startswith("tout est en place")
     poste.foreign_holders[9222] = [poste.euid + 1]
     report = report_of(poste)
-    assert report["browser"]["held_by_other_account"] == [{"uid": poste.euid + 1, "name": f"uid {poste.euid + 1}"}]
+    assert report["browser"]["held_by_other_account"] == [{"uid": poste.euid + 1, "name": account_name(poste.euid + 1)}]
     assert report["next_step"]["command"] is None and "tout est en place" not in report["next_step"]["why"]
     assert "autre compte" in report["next_step"]["why"]
     code, out, _err = play(poste, "check")
