@@ -1136,6 +1136,14 @@ What to read before answering:
 - `Montants détectés`: amounts found on the page by a heuristic; it can miss or misread one.
 - `Catégories` and `Signaux`: why the server asks.
 
+### What asks for a window on a page with a card field
+
+A page that holds a card field or a bank identifier (a card number, a security code, an IBAN, a BIC) locks the gestures that can send something, and only those. A click on a button, a link, a menu item or an element that reacts to a click asks for the window (`card_field_on_page`), and so does the Enter key in a field of a form, which can send it. Setting a value asks for nothing: a click on a radio button, a checkbox, a switch, an option, a list, a text field, a slider or a tab leaves the window closed. The send of a form that holds a card field asks in every case (`card_field_in_form`).
+
+A link that leads to another page (an `http` or `https` address, or a relative one) does not open the window for its payment words alone, `Déclarer et payer` for example: the result and the journal note `vocabulary_payment_link`. The window still opens for the same word on a button, for a link inside a form that holds a card field, for a deletion or a change of secret written on a link, and for the category the model declares.
+
+A field whose name holds `bic` next to a word of amount (`Montant BIC prestations`, the industrial and commercial profits) is an ordinary field, which the model fills. `BIC`, `Code BIC`, `IBAN` and a field whose autocompletion is a card number stay sensitive: their value is withheld from the model, the element carries `masked: true`, and the observation says that the field is masked.
+
 ### A send that the model declares
 
 When the model declares `intent_category: submit` on the last click, or the last Enter key, that sends something to a
@@ -1484,12 +1492,15 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   pixels it paints, so an element under a transparent part of the box is flagged covered; and at
   most 100 fixed or sticky nodes of a page are examined.
 - The text inside frames is never read; frames are masked in the image.
-- Fields the server deems sensitive are masked in the image and their values withheld; a field it
-  does not recognise as sensitive is shown.
+- Fields the server deems sensitive are masked in the image and their values withheld; the element of
+  such a field carries `masked: true` and the observation adds a notice, so that the model checks the value on
+  the summary of the page or asks you. A field it does not recognise as sensitive is shown.
 - The detection of payments, deletions and changes of secret relies on words and on card fields;
   measured on 100 common button labels, it missed none and locked 2 that a careful reader would
   not (`Effacer le formulaire`, `Supprimer le filtre`). It also locks `Finaliser l'achat`,
-  `Valider mon panier`, `Reset your password` and `Regenerate API key`. A label that says the same
+  `Valider mon panier`, `Reset your password` and `Regenerate API key`. A link to another page that
+  holds a payment word and nothing else opens no window, so a site where a link pays without another gesture is
+  not stopped. A label that says the same
   thing in other words is not locked: the guard is a list of words, not a reading of the page. The
   letters of the Cyrillic and Greek alphabets that look like a Latin letter are read as that letter,
   in a label and in the name of a field alike; other tricks of spelling (a digit for a letter, spaces

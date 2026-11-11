@@ -1100,6 +1100,14 @@ Lo que hay que leer antes de responder:
 - `Montants détectés`: importes que una heurística encontró en la página; puede dejar escapar uno o leerlo mal.
 - `Catégories` y `Signaux`: por qué pregunta el servidor.
 
+### Qué abre la ventana en una página con campo de tarjeta
+
+Una página que contiene un campo de tarjeta o un identificador bancario (un número de tarjeta, un código de seguridad, un IBAN, un BIC) bloquea los gestos que pueden enviar algo, y solo esos. Un clic en un botón, un enlace, un elemento de menú o un elemento que reacciona al clic abre la ventana (`card_field_on_page`), y también la tecla Intro en un campo de un formulario, que puede enviarlo. Ajustar un valor no abre nada: un clic en un botón de opción, una casilla, un interruptor, una opción, una lista, un campo de texto, un deslizador o una pestaña deja la ventana cerrada. El envío de un formulario que contiene un campo de tarjeta abre la ventana en todos los casos (`card_field_in_form`).
+
+Un enlace que lleva a otra página (una dirección `http` o `https`, o relativa) no abre la ventana solo por sus palabras de pago, `Déclarer et payer` por ejemplo: el resultado y el diario anotan `vocabulary_payment_link`. La ventana se abre igualmente para la misma palabra en un botón, para un enlace dentro de un formulario que contiene un campo de tarjeta, para una eliminación o un cambio de secreto escritos en un enlace y para la categoría que declara el modelo.
+
+Un campo cuyo nombre contiene `bic` junto a una palabra de importe (`Montant BIC prestations`, los beneficios industriales y comerciales) es un campo ordinario, que el modelo rellena. `BIC`, `Code BIC`, `IBAN` y un campo cuyo autocompletado es un número de tarjeta siguen siendo sensibles: su valor se retiene, el elemento lleva `masked: true` y la observación dice que el campo está enmascarado.
+
 ### Un envío que declara el modelo
 
 Cuando el modelo declara `intent_category: submit` en el último clic, o la última tecla Intro, que envía algo a un tercero (una candidatura, un mensaje, un formulario), el servidor abre la misma ventana, con `Catégories : envoi` y una frase que dice que el modelo declaró el envío. No es una acción bloqueada: no se toma ninguna captura antes ni después, y `gates.red_list` sigue en falso en el diario. Añade una confirmación a las que el servidor ya pide y no quita ninguna: declarada sobre un botón de pago, conserva la categoría de pago y dice las dos. La declara el modelo: un modelo que no la declara no se detiene por ella; para un sitio donde quiere una ventana en cada cambio declare lo que declare el modelo, ponga su origen en `confirm_each_change` (sección 5). Usted valida con un gesto, el botón de la página que pulsa usted mismo o la ventana del servidor; el modelo nunca le pide que escriba una frase.
@@ -1392,12 +1400,14 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
   píxeles que pinta, así que un elemento bajo una parte transparente del cuadro se señala como cubierto; y como
   máximo se examinan 100 nodos fijos o pegajosos de una página.
 - El texto dentro de los marcos nunca se lee; los marcos se enmascaran en la imagen.
-- Los campos que el servidor considera sensibles se enmascaran en la imagen y sus valores se retienen; un campo que
-  no reconoce como sensible se muestra.
+- Los campos que el servidor considera sensibles se enmascaran en la imagen y sus valores se retienen; el elemento de un campo así
+  lleva `masked: true` y la observación añade un aviso, para que el modelo compruebe el valor en el resumen de la página o se lo
+  pregunte a usted. Un campo que no reconoce como sensible se muestra.
 - La detección de los pagos, las eliminaciones y los cambios de secreto se basa en palabras y en campos de tarjeta;
   medida sobre 100 etiquetas de botón comunes, no dejó escapar ninguna y bloqueó 2 que un lector atento no
   bloquearía (`Effacer le formulaire`, `Supprimer le filtre`). Bloquea también `Finaliser l'achat`,
-  `Valider mon panier`, `Reset your password` y `Regenerate API key`. Una etiqueta que dice lo mismo
+  `Valider mon panier`, `Reset your password` y `Regenerate API key`. Un enlace a otra página que solo
+  contiene una palabra de pago no abre ninguna ventana: un sitio donde un enlace paga sin otro gesto no se detiene. Una etiqueta que dice lo mismo
   con otras palabras no se bloquea: la compuerta es una lista de palabras, no una lectura de la página. Las letras de los
   alfabetos cirílico y griego que se parecen a una letra latina se leen como esa letra, en una etiqueta y en el nombre de un
   campo por igual; otros trucos de escritura (una cifra en lugar de una letra, espacios dentro de una palabra) no.

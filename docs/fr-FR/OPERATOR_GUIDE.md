@@ -1062,6 +1062,14 @@ Ce qu'il faut lire avant de répondre :
 - `Montants détectés` : les montants trouvés sur la page par une heuristique ; elle peut en manquer un ou le mal lire.
 - `Catégories` et `Signaux` : pourquoi le serveur demande.
 
+### Ce qui ouvre la fenêtre sur une page à champ de carte
+
+Une page qui porte un champ de carte ou un identifiant bancaire (un numéro de carte, un code de sécurité, un IBAN, un BIC) verrouille les gestes qui peuvent envoyer quelque chose, et ceux-là seulement. Un clic sur un bouton, un lien, un élément de menu ou un élément qui réagit au clic ouvre la fenêtre (`card_field_on_page`), de même que la touche Entrée dans un champ d'un formulaire, qui peut l'envoyer. Régler une valeur n'en ouvre aucune : un clic sur un bouton radio, une case à cocher, un interrupteur, une option, une liste, un champ de texte, un curseur ou un onglet laisse la fenêtre fermée. L'envoi d'un formulaire qui porte un champ de carte ouvre la fenêtre dans tous les cas (`card_field_in_form`).
+
+Un lien qui mène à une autre page (une adresse `http` ou `https`, ou relative) n'ouvre pas la fenêtre pour ses seuls mots de paiement, `Déclarer et payer` par exemple : le résultat et le journal notent `vocabulary_payment_link`. La fenêtre s'ouvre toujours pour le même mot sur un bouton, pour un lien placé dans un formulaire qui porte un champ de carte, pour une suppression ou un changement de secret écrits sur un lien, et pour la catégorie que le modèle déclare.
+
+Un champ dont le nom contient `bic` à côté d'un mot de montant (`Montant BIC prestations`, les bénéfices industriels et commerciaux) est un champ ordinaire, que le modèle remplit. `BIC`, `Code BIC`, `IBAN` et un champ dont l'autocomplétion est un numéro de carte restent sensibles : leur valeur est retenue, l'élément porte `masked: true` et l'observation dit que le champ est masqué.
+
 ### Un envoi que le modèle déclare
 
 Quand le modèle déclare `intent_category: submit` sur le dernier clic, ou la dernière touche Entrée, qui envoie quelque chose à un tiers (une candidature, un message, un formulaire), le serveur ouvre la même fenêtre, avec `Catégories : envoi` et une phrase qui dit que le modèle a déclaré l'envoi. Ce n'est pas une action verrouillée : aucune capture n'est prise avant et après, et `gates.red_list` reste faux au journal. Elle ajoute une confirmation à celles que le serveur demande déjà et n'en retire aucune : déclarée sur un bouton de paiement, elle garde la catégorie de paiement et dit les deux. C'est le modèle qui la déclare : un modèle qui ne la déclare pas n'est pas arrêté par elle ; pour un site où vous voulez une fenêtre à chaque changement quoi que le modèle déclare, listez son origine dans `confirm_each_change` (section 5). Vous validez par un geste, le bouton de la page que vous pressez vous-même ou la fenêtre du serveur ; le modèle ne vous demande jamais d'écrire une phrase.
@@ -1343,12 +1351,14 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
   peint, si bien qu'un élément sous une partie transparente de la boîte est signalé couvert ; et au plus 100 nœuds fixes ou
   collants d'une page sont examinés.
 - Le texte à l'intérieur des cadres n'est jamais lu ; les cadres sont masqués dans l'image.
-- Les champs que le serveur juge sensibles sont masqués dans l'image et leurs valeurs retenues ; un champ qu'il ne reconnaît
-  pas comme sensible est montré.
+- Les champs que le serveur juge sensibles sont masqués dans l'image et leurs valeurs retenues ; l'élément d'un tel champ
+  porte `masked: true` et l'observation ajoute une notice, pour que le modèle vérifie la valeur sur le récapitulatif de la
+  page ou vous la demande. Un champ qu'il ne reconnaît pas comme sensible est montré.
 - La détection des paiements, des suppressions et des changements de secret repose sur des mots et sur des champs de carte ;
   mesurée sur 100 libellés de boutons courants, elle n'en a manqué aucun et en a verrouillé 2 qu'un lecteur attentif
   n'aurait pas verrouillés (`Effacer le formulaire`, `Supprimer le filtre`). Elle verrouille aussi `Finaliser l'achat`,
-  `Valider mon panier`, `Reset your password` et `Regenerate API key`. Un libellé qui dit la même chose avec d'autres mots
+  `Valider mon panier`, `Reset your password` et `Regenerate API key`. Un lien vers une autre page qui ne
+  porte qu'un mot de paiement n'ouvre aucune fenêtre : un site où un lien paie sans autre geste n'est pas arrêté. Un libellé qui dit la même chose avec d'autres mots
   n'est pas verrouillé : le garde-fou est une liste de mots, pas une lecture de la page. Les lettres des alphabets cyrillique
   et grec qui ressemblent à une lettre latine sont lues comme cette lettre, dans un libellé comme dans le nom d'un champ ;
   les autres ruses d'écriture (un chiffre à la place d'une lettre, des espaces au milieu d'un mot) ne le sont pas.

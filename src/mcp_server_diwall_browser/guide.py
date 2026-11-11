@@ -126,7 +126,8 @@ Limits:
 - fill writes into an input, a textarea or an editable zone (a textbox the page makes editable, as the editors of social sites are); the lines of a text are separated by line breaks, never by the Enter key, so nothing is sent; an editable zone refuses credential_ref and a textbox that is not editable is refused with unsupported_element.
 - A textarea or an editable zone is read up to 4000 characters, any other field up to 120; the paragraphs of an editable zone are read joined by a space.
 - Text inside frames is never read; frames are masked in the image.
-- Fields the server deems sensitive are masked in the image and their values withheld.
+- Fields the server deems sensitive are masked in the image and their values withheld; their element carries masked true and the observation says so in a notice: check the value on the summary of the page or ask the operator.
+- On a page with a card field, a click, an Enter key or a send that can send something asks the operator; setting a radio button, a checkbox, an option, a list or a text field asks nothing, and a link to another page asks nothing for its payment words alone (the signal vocabulary_payment_link is noted); the same word on a button, a deletion or a secret change on a link, and a declared category still ask.
 - Tabs the server did not open are never listed nor read.
 - A tab with previous_session true comes from an earlier run of the server: close_tab closes it, and every other tool refuses it with tab_not_owned; its address is never given, only its origin.
 - intent is kept to 500 characters.

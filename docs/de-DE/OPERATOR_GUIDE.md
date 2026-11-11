@@ -1164,6 +1164,14 @@ Was Sie vor der Antwort lesen sollten:
   oder falsch lesen.
 - `Catégories` und `Signaux`: warum der Server fragt.
 
+### Was auf einer Seite mit Kartenfeld das Fenster öffnet
+
+Eine Seite mit einem Kartenfeld oder einer Bankkennung (Kartennummer, Sicherheitscode, IBAN, BIC) sperrt die Gesten, die etwas absenden können, und nur diese. Ein Klick auf einen Button, einen Link, einen Menüeintrag oder ein Element, das auf Klicks reagiert, öffnet das Fenster (`card_field_on_page`); ebenso die Eingabetaste in einem Feld eines Formulars, die es absenden kann. Einen Wert einzustellen öffnet nichts: Ein Klick auf einen Radiobutton, ein Kontrollkästchen, einen Schalter, eine Option, eine Liste, ein Textfeld, einen Schieberegler oder einen Tab lässt das Fenster geschlossen. Das Absenden eines Formulars mit Kartenfeld öffnet das Fenster in jedem Fall (`card_field_in_form`).
+
+Ein Link, der zu einer anderen Seite führt (eine `http`- oder `https`-Adresse oder eine relative), öffnet das Fenster nicht allein wegen seiner Zahlungswörter, zum Beispiel `Déclarer et payer`: Das Ergebnis und das Journal vermerken `vocabulary_payment_link`. Das Fenster öffnet sich weiterhin für dasselbe Wort auf einem Button, für einen Link innerhalb eines Formulars mit Kartenfeld, für eine Löschung oder eine Änderung eines Geheimnisses, die auf einem Link steht, und für die Kategorie, die das Modell erklärt.
+
+Ein Feld, dessen Name `bic` neben einem Betragswort enthält (`Montant BIC prestations`, die gewerblichen Gewinne), ist ein gewöhnliches Feld, das das Modell ausfüllt. `BIC`, `Code BIC`, `IBAN` und ein Feld, dessen Autovervollständigung eine Kartennummer ist, bleiben sensibel: Ihr Wert wird zurückgehalten, das Element trägt `masked: true`, und die Beobachtung sagt, dass das Feld verdeckt ist.
+
 ### Ein Versand, den das Modell erklärt
 
 Erklärt das Modell `intent_category: submit` beim letzten Klick oder der letzten Eingabetaste, die etwas an einen Dritten sendet (eine Bewerbung, eine Nachricht, ein Formular), öffnet der Server dasselbe Fenster mit `Catégories : envoi` und einem Satz, der sagt, dass das Modell den Versand erklärt hat. Es ist keine gesperrte Aktion: Es wird keine Aufnahme davor und danach gemacht, und `gates.red_list` bleibt im Prüfprotokoll falsch. Sie fügt eine Bestätigung zu denen hinzu, die der Server ohnehin verlangt, und nimmt keine weg: Auf einer Zahlungsschaltfläche erklärt, behält sie die Kategorie Zahlung und nennt beide. Das Modell erklärt sie; ein Modell, das sie nicht erklärt, wird von ihr nicht aufgehalten. Für eine Website, auf der Sie bei jeder Änderung ein Fenster wollen, was auch immer das Modell erklärt, tragen Sie ihren Ursprung in `confirm_each_change` ein (Abschnitt 5). Sie bestätigen durch eine Geste, die Schaltfläche der Seite, die Sie selbst drücken, oder das Fenster des Servers; das Modell verlangt von Ihnen nie, einen Satz zu schreiben.
@@ -1467,13 +1475,15 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
   sodass ein Element unter einem transparenten Teil des Rahmens als verdeckt markiert wird; und es
   werden höchstens 100 feste oder klebende Knoten einer Seite untersucht.
 - Der Text in Frames wird nie gelesen; Frames werden im Bild verdeckt.
-- Felder, die der Server für sensibel hält, werden im Bild verdeckt und ihre Werte zurückgehalten; ein
-  Feld, das er nicht als sensibel erkennt, wird gezeigt.
+- Felder, die der Server für sensibel hält, werden im Bild verdeckt und ihre Werte zurückgehalten; das Element eines
+  solchen Feldes trägt `masked: true`, und die Beobachtung fügt einen Hinweis hinzu, damit das Modell den Wert in der Zusammenfassung der
+  Seite prüft oder Sie fragt. Ein Feld, das er nicht als sensibel erkennt, wird gezeigt.
 - Die Erkennung von Zahlungen, Löschungen und Änderungen eines Geheimnisses stützt sich auf Wörter und
   auf Kartenfelder; an 100 gängigen Beschriftungen von Buttons gemessen, übersah sie keine und sperrte
   2, die ein sorgfältiger Leser nicht sperren würde (`Effacer le formulaire`, `Supprimer le filtre`).
   Sie sperrt auch `Finaliser l'achat`, `Valider mon panier`, `Reset your password` und
-  `Regenerate API key`. Eine Beschriftung, die dasselbe mit anderen Worten sagt, wird nicht gesperrt:
+  `Regenerate API key`. Ein Link auf eine andere Seite, der nur ein Zahlungswort
+  trägt, öffnet kein Fenster: Eine Seite, auf der ein Link ohne weitere Geste bezahlt, wird nicht angehalten. Eine Beschriftung, die dasselbe mit anderen Worten sagt, wird nicht gesperrt:
   Der Schutz ist eine Liste von Wörtern, kein Lesen der Seite. Die Buchstaben des kyrillischen und des griechischen Alphabets,
   die einem lateinischen Buchstaben gleichen, werden als dieser Buchstabe gelesen, in einer Beschriftung wie im Namen eines
   Feldes; andere Schreibtricks (eine Ziffer statt eines Buchstabens, Leerzeichen mitten im Wort) werden es nicht.

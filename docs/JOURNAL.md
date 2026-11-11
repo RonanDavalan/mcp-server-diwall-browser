@@ -2475,3 +2475,11 @@ list of delivered files for the four families), and the Spanish README and manua
 - Control. Without a browser: 2276 passed, 1 skipped, 632 deselected, in 108.89s. With Google Chrome 156.0.8078.79: 2908 passed, 1 skipped, in 441.15s.
 - Not measured. A KDE Plasma session on Wayland; keystrokes typed by a person into a native Wayland window.
 
+
+## 2026-11-11 — The gate asks only for what can send, an amount is not a secret
+
+- Card field on the page. The signal `card_field_on_page` arms a click or an Enter key on a button, a link, a menu item or a clickable element without a control role, and any gesture that may send a form; a click on a radio button, a checkbox, a switch, an option, a list, a text field, a slider or a tab no longer arms it. `card_field_in_form`, the vocabulary and the declared category are unchanged. Measured on a local form with a field named "Code BIC": ten windows to fill it and send it before, seven after, of which none for the filling and one for the send (the other six are the three buttons that open a dialog, the link to a PDF, the "Confirmer" button outside the form and the file upload).
+- Payment link. A link with an `http`, `https` or relative address, outside a form that holds a card field and not a send, no longer arms the gate for its payment words alone; the result and the journal note `vocabulary_payment_link`. The same word on a button, a deletion or a secret change on a link, and a declared category still arm it.
+- Amount. `bic` next to an amount word (`montant`, `amount`, `somme`, `total`, `prix`, `price`, `chiffre`, `revenu`, `revenue`, `recette`, `tarif`) is no longer a bank identifier: "Montant BIC prestations" is filled. `BIC`, `Code BIC`, `IBAN` and `autocomplete="cc-number"` stay sensitive.
+- Masked field. The element of a sensitive field carries `masked: true` and the observation adds a notice that the value is not readable and can be checked on the summary of the page or asked of the operator.
+- The gate receives the role and the address of the element from the perception; the decision stays in `gate.classify`. The operator guide (sections 9 and 12, four languages) and the model's guide say it.
