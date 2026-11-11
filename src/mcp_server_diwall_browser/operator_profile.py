@@ -17,9 +17,9 @@ import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal, NoReturn
+from typing import Annotated, Any, Literal, NoReturn
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, StringConstraints, ValidationError, field_validator
 
 from .origin import Origin, OriginEntry, OriginError, parse_origin, parse_origin_pattern
 from .output import ToolError
@@ -35,6 +35,10 @@ DEPOSIT_DIR_NAME = "depot"
 # Les répertoires que le serveur écrit lui-même : un fichier de l'un d'eux ne doit jamais pouvoir partir par ``upload_file``
 # (les identifiants, le journal, les preuves, les téléchargements de pages, le profil du navigateur).
 SERVER_DIR_NAMES = ("credentials", "journal", "evidence", "downloads", "run", "browser-profile")
+MAX_WAIT_S = 86400
+MAX_NOTIFY_ARGUMENTS = 16
+# Au-delà, une chaîne de liens est refusée : le noyau n'en suit pas davantage (ELOOP).
+MAX_LINK_HOPS = 40
 REDLIST_KEYS = frozenset(
     {"payment", "deletion", "delete", "secret_rotation", "rotate_secret", "red_list", "redlist"}
 )
@@ -76,6 +80,35 @@ class Limits(_Strict):
     max_pages_per_session: StrictInt = Field(default=200, ge=1, le=100000)
 
 
+class Permissions(_Strict):
+    """Ce que l'opérateur règle de la fenêtre : son attente (0, sans échéance) et l'alerte lancée à son ouverture."""
+
+    wait_s: StrictInt = Field(default=0, ge=0, le=MAX_WAIT_S)
+    notify_command: tuple[StrictStr, ...] = ()
+
+    @field_validator("notify_command", mode="before")
+    @classmethod
+    def _list(cls, value: Any) -> Any:
+        # Le JSON n'a pas de n-uplet : la liste écrite par l'opérateur en devient un, rien d'autre.
+        if not isinstance(value, list):
+            raise ValueError("notify_command_not_a_list")
+        return tuple(value)
+
+    @field_validator("notify_command")
+    @classmethod
+    def _command(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if not value or len(value) > MAX_NOTIFY_ARGUMENTS:
+            raise ValueError("notify_command_length")
+        for argument in value:
+            if len(argument) > MAX_PATH_LENGTH or "\x00" in argument:
+                raise ValueError("notify_command_argument")
+        _absolute_path(value[0])
+        return value
+
+
+Label = Annotated[str, StringConstraints(strict=True, pattern=r"^[a-z0-9-]{1,24}$")]
+
+
 class _ProfileModel(_Strict):
     schema_version: StrictInt
     secrets_dir: StrictStr
@@ -88,6 +121,15 @@ class _ProfileModel(_Strict):
     limits: Limits = Field(default_factory=Limits)
     origin_policy: Literal["strict", "discovery", "open"] = DEFAULT_ORIGIN_POLICY
     upload_dir: StrictStr | None = None
+    label: Label | None = None
+    permissions: Permissions = Field(default_factory=Permissions)
+
+    @field_validator("label", mode="before")
+    @classmethod
+    def _label_written(cls, value: Any) -> Any:
+        if value is None:
+            raise ValueError("label_null")
+        return value
 
     @field_validator("schema_version")
     @classmethod
@@ -116,6 +158,8 @@ class Profile:
     limits: Limits
     origin_policy: str = DEFAULT_ORIGIN_POLICY
     upload_dir: Path | None = None
+    label: str | None = None
+    permissions: Permissions = Permissions()
 
     @property
     def deposit_dir(self) -> Path:
@@ -166,9 +210,10 @@ def load_profile(environ: Mapping[str, str] | None = None, *, euid: int | None =
         path = Path(designated)
     else:
         path = standard
-    data = _read_json(path, standard, os.geteuid() if euid is None else euid)
+    owner = os.geteuid() if euid is None else euid
+    data = _read_json(path, standard, owner)
     _reject_redlist_keys(data)
-    return _validate(data, path, standard)
+    return _validate(data, path, standard, owner)
 
 
 def add_allowed_origin(profile: Profile, origin: Origin, *, euid: int | None = None) -> None:
@@ -292,13 +337,21 @@ def _reject_redlist_keys(data: Any) -> None:
             stack.extend(item)
 
 
-def _validate(data: Any, path: Path, standard: Path) -> Profile:
+def _validate(data: Any, path: Path, standard: Path, euid: int | None = None) -> Profile:
     if not isinstance(data, dict):
         _invalid("le profil doit être un objet JSON", "not_object")
     try:
         model = _ProfileModel.model_validate(data)
     except ValidationError as exc:
         _raise_from_validation(exc, standard)
+    if model.permissions.notify_command:
+        problem = _safe_program(Path(model.permissions.notify_command[0]), os.geteuid() if euid is None else euid)
+        if problem is not None:
+            _invalid(
+                "profil refusé : permissions.notify_command[0] doit être un programme existant, à vous ou au système, "
+                "que ni le groupe ni les autres ne peuvent modifier, dans un répertoire qu'eux non plus ne peuvent modifier",
+                problem,
+            )
     return Profile(
         source=path,
         schema_version=model.schema_version,
@@ -312,7 +365,38 @@ def _validate(data: Any, path: Path, standard: Path) -> Profile:
         limits=model.limits,
         origin_policy=model.origin_policy,
         upload_dir=_deposit(Path(model.secrets_dir), model.upload_dir),
+        label=model.label,
+        permissions=model.permissions,
     )
+
+
+def _safe_program(program: Path, euid: int) -> str | None:
+    """``None`` quand le programme d'alerte ne peut être remplacé que par le compte du serveur ou par le système.
+
+    Le programme est lancé à chaque fenêtre avec l'environnement du serveur : un fichier, ou un répertoire, que le groupe
+    ou les autres peuvent écrire laisserait un autre compte décider de ce qui tourne sous celui du serveur.
+    """
+    # Chaque lien de la chaîne se remplace par quiconque écrit son répertoire : chaque maillon est vérifié chez lui.
+    current = program
+    try:
+        for _ in range(MAX_LINK_HOPS):
+            parent = os.stat(current.parent)
+            if parent.st_uid not in (euid, 0) or parent.st_mode & 0o022:
+                return "notify_command_unsafe"
+            if not stat.S_ISLNK(os.lstat(current).st_mode):
+                break
+            target = Path(os.readlink(current))
+            current = target if target.is_absolute() else current.parent / target
+        else:
+            return "notify_command_unsafe"
+        info = os.stat(current)
+    except OSError:
+        return "notify_command_unsafe"
+    if not stat.S_ISREG(info.st_mode) or not info.st_mode & stat.S_IXUSR:
+        return "notify_command_unsafe"
+    if info.st_uid not in (euid, 0) or info.st_mode & 0o022:
+        return "notify_command_unsafe"
+    return None
 
 
 def _deposit(secrets_dir: Path, value: str | None) -> Path:

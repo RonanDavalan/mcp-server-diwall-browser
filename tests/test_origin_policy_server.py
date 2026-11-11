@@ -23,7 +23,7 @@ from test_server import (
 )
 from test_server import rig as rig  # noqa: PLC0414 - the fixture of the in-memory server, shared as it is
 
-from mcp_server_diwall_browser.confirm import ADD_LABEL, DENY_LABEL, SESSION_LABEL
+from mcp_server_diwall_browser.confirm import ADD_LABEL, ORIGIN_DENY_LABEL, SESSION_LABEL
 
 PUBLIC = "https://public.example.test"
 PUBLIC_PAGE = PUBLIC + "/page"
@@ -134,10 +134,10 @@ async def test_discovery_opens_the_window_with_the_origin_only_and_refuses_by_de
     [question] = rig.window.questions()
     assert f"Origine : {OTHER}" in question
     assert MODEL_WORDS not in question and "/page" not in question
-    for label in (DENY_LABEL, SESSION_LABEL, ADD_LABEL):
+    for label in (ORIGIN_DENY_LABEL, SESSION_LABEL, ADD_LABEL):
         assert label in question
     [arguments] = rig.window.asked()
-    assert arguments[arguments.index("--radiolist") + 2 : arguments.index("--radiolist") + 5] == ["refuse", DENY_LABEL, "on"]
+    assert arguments[arguments.index("--radiolist") + 2 : arguments.index("--radiolist") + 5] == ["refuse", ORIGIN_DENY_LABEL, "on"]
 
 
 async def test_this_session_reads_the_page_and_rewrites_nothing(rig: Rig) -> None:
@@ -258,7 +258,7 @@ async def test_a_payment_on_an_unknown_origin_always_asks_its_own_window(rig: Ri
         )
     assert paid["ok"] and paid["server"]["gate"] == {"red_list": True, "confirmation": "granted"}
     questions = rig.window.questions()
-    assert all('button "Payer maintenant"' in question for question in questions[-2:])
+    assert all("bouton « Payer maintenant »" in question for question in questions[-2:])
     assert (len(questions) == 3) is (policy == "discovery")
 
 

@@ -61,13 +61,16 @@ async def test_a_visible_field_receives_the_file_of_the_deposit_after_an_allow_a
     digest = hashlib.sha256(CONTENT).hexdigest()
     [window] = rig.channel.texts
     assert window.splitlines() == [
-        "Envoyer un fichier à un site",
+        "Fichier qui quitte la machine — bouton « Résumé »",
+        f"Site : {rig.pages.origin}",
+        "Pourquoi cette fenêtre : le modèle veut envoyer ce fichier de votre dépôt à ce site",
         "Fichier : cv.pdf",
         f"Taille : {len(CONTENT)} octets",
         f"Empreinte SHA-256 : {digest[:12]}",
-        f"Site : {rig.pages.origin}",
         f"Destination du formulaire : {rig.pages.origin}",
         "Ce fichier quitte la machine.",
+        "Raison donnée par le modèle (non vérifiée) : « attach »",
+        "Outil : upload_file — geste : envoi d'un fichier",
     ]
     assert outcome.server["file_name"] == "cv.pdf" and outcome.server["file_size"] == len(CONTENT)
     assert outcome.server["file_digest"] == digest[:12] and outcome.server["target_origin"] == rig.pages.origin

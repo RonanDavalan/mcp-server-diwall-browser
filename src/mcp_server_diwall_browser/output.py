@@ -76,6 +76,7 @@ ERROR_CODES = frozenset(
         "credential_invalid",
         "redlist_refused",
         "confirmation_denied",
+        "confirmation_cancelled",
         "confirmation_expired",
         "confirmation_unavailable",
         "upload_file_refused",

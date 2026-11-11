@@ -11,6 +11,8 @@ Pourquoi ce module existe :
 from __future__ import annotations
 
 import asyncio
+import contextvars
+import datetime
 import enum
 import os
 import re
@@ -21,14 +23,20 @@ from typing import Any, Protocol
 
 from .output import ToolError, bounded_text
 
-WINDOW_TITLE = "Confirmation du serveur MCP"
-GRANT_LABEL = "Autoriser"
-DENY_LABEL = "Refuser"
+TITLE_PREFIX = "Diwall MCP"
+CANCEL_LABEL = "Annuler (je décide plus tard)"
+DENY_LABEL = "Refuser ce geste"
+GRANT_LABEL = "Autoriser ce geste"
+SESSION_GRANT_LABEL = "Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur"
+ORIGIN_DENY_LABEL = "Refuser"
 SESSION_LABEL = "Cette séance"
 ADD_LABEL = "Ajouter à la liste"
-TIMEOUT_S = 90.0
+ORIGIN_TITLE = "Site hors de votre liste"
 HELP_TIMEOUT_S = 5.0
+ALERT_TIMEOUT_S = 5.0
+PROGRESS_INTERVAL_S = 10.0
 NAME_LIMIT = 120
+REASON_LIMIT = 200
 DIGEST_SHOWN = 12
 MAX_AMOUNTS = 3
 
@@ -40,22 +48,58 @@ GESTURES = {
     "select_option": "choix d'une option",
     "upload_file": "envoi d'un fichier",
 }
-CATEGORY_LABELS = {
-    "payment": "paiement",
-    "deletion": "suppression irréversible",
-    "secret_change": "changement de secret",
-    "submit": "envoi",
+# Les catégories d'une fenêtre, dans l'ordre où la première ligne les choisit : la plus lourde d'abord.
+CATEGORY_TITLES = {
+    "payment": "Paiement",
+    "deletion": "Suppression irréversible",
+    "secret_change": "Changement de secret",
+    "submit": "Envoi à un tiers",
+    "dialog": "Question de la page",
+    "upload": "Fichier qui quitte la machine",
+    "edit": "Modification (réglage du site)",
+}
+ROLE_LABELS = {
+    "button": "bouton",
+    "link": "lien",
+    "menuitem": "élément de menu",
+    "menuitemcheckbox": "élément de menu",
+    "menuitemradio": "élément de menu",
+    "tab": "onglet",
+    "checkbox": "case à cocher",
+    "radio": "bouton radio",
+    "switch": "interrupteur",
+    "textbox": "champ",
+    "searchbox": "champ de recherche",
+    "combobox": "liste",
+    "listbox": "liste",
+    "option": "option",
+    "slider": "curseur",
+    "spinbutton": "champ numérique",
 }
 REASONS = frozenset({"armed", "operator_setting", "dialog_question", "declared_submit", "upload"})
+_WHY = {
+    "payment": "ce geste ressemble à un paiement : il peut ne pas se défaire",
+    "deletion": "ce geste ressemble à une suppression : elle peut ne pas se défaire",
+    "secret_change": "ce geste ressemble à un changement de secret : il peut ne pas se défaire",
+    "submit": "le modèle déclare que ce geste envoie quelque chose à un tiers",
+    "dialog": (
+        "la page pose une question par une boîte de dialogue : l'accepter lui répond oui, sans qu'elle dise ce que ce oui "
+        "déclenche"
+    ),
+    "upload": "le modèle veut envoyer ce fichier de votre dépôt à ce site",
+    "edit": "votre profil demande une confirmation pour chaque modification sur ce site (confirm_each_change)",
+}
 
-_NUMBER = r"\d+(?:[   .,']\d+)*"
+_NUMBER = r"\d+(?:[   .,']\d+)*"
 _CURRENCY = r"(?:[€$£]|\b(?:EUR|USD|GBP|CHF)\b)"
 _AMOUNT_RE = re.compile(rf"{_CURRENCY}\s?{_NUMBER}|{_NUMBER}\s?{_CURRENCY}")
 
 
 class ConfirmationDecision(enum.Enum):
     GRANTED = "granted"
+    GRANTED_SESSION = "granted_session"
     DENIED = "denied"
+    CANCELLED = "cancelled"
     EXPIRED = "expired"
     UNAVAILABLE = "unavailable"
 
@@ -70,15 +114,41 @@ class OriginAnswer(enum.Enum):
     UNAVAILABLE = "unavailable"
 
 
-# Les réponses d'une fenêtre : le repère que la fenêtre rend et son étiquette. La première est le refus, réponse par
-# défaut et réponse de la fenêtre fermée ; la dernière est celle que zenity place sur le bouton « valider ».
-CONFIRM_CHOICES = (("deny", DENY_LABEL), ("grant", GRANT_LABEL))
-ORIGIN_CHOICES = (("refuse", DENY_LABEL), ("session", SESSION_LABEL), ("add", ADD_LABEL))
+@dataclass(frozen=True)
+class Choices:
+    """Les réponses d'une fenêtre, dans l'ordre où elle les montre. La première est la réponse par défaut, celle
+    d'Entrée, d'Échap et de la fenêtre fermée ; ``ok`` est celle que zenity place sur son bouton « valider »."""
+
+    entries: tuple[tuple[str, str], ...]
+    ok: str
+
+    @property
+    def default(self) -> str:
+        return self.entries[0][0]
+
+    def label(self, tag: str) -> str:
+        return dict(self.entries)[tag]
+
+    @property
+    def extras(self) -> tuple[tuple[str, str], ...]:
+        return tuple(entry for entry in self.entries[1:] if entry[0] != self.ok)
+
+
+def confirm_choices(*, offer_session: bool = False) -> Choices:
+    """Annuler par défaut, puis refuser, puis autoriser ; l'accord de séance seulement quand le réglage l'offre."""
+    entries = [("cancel", CANCEL_LABEL), ("deny", DENY_LABEL), ("grant", GRANT_LABEL)]
+    if offer_session:
+        entries.append(("grant_session", SESSION_GRANT_LABEL))
+    return Choices(tuple(entries), ok="grant")
+
+
+ORIGIN_CHOICES = Choices((("refuse", ORIGIN_DENY_LABEL), ("session", SESSION_LABEL), ("add", ADD_LABEL)), ok="add")
 
 
 @dataclass(frozen=True)
 class ConfirmRequest:
-    """Ce que dit la fenêtre. Chaque champ vient du navigateur ou du serveur, aucun du modèle."""
+    """Ce que dit la fenêtre. Les faits viennent du navigateur ou du serveur ; ``model_reason`` est la raison que le
+    modèle donne, montrée après eux et dite non vérifiée ; ``label`` est le nom du profil de l'opérateur."""
 
     origin: str
     tool: str
@@ -94,6 +164,8 @@ class ConfirmRequest:
     file_name: str | None = None
     file_size: int | None = None
     file_digest: str | None = None
+    model_reason: str = ""
+    label: str | None = None
 
     def __post_init__(self) -> None:
         if self.gesture not in GESTURES:
@@ -102,6 +174,32 @@ class ConfirmRequest:
             raise ValueError(f"unknown reason: {self.reason!r}")
         if self.gesture == "upload_file" and (self.file_name is None or self.file_size is None or self.file_digest is None):
             raise ValueError("an upload request names its file")
+
+
+@dataclass(frozen=True)
+class WindowText:
+    """Le texte d'une fenêtre en parties : le titre, la première ligne en grand, les lignes, la ligne technique en petit.
+
+    ``category`` et ``origin`` servent à l'alerte, qui ne reçoit rien d'autre de la demande.
+    """
+
+    title: str
+    headline: str | None
+    lines: tuple[str, ...]
+    technical: str | None = None
+    category: str = ""
+    origin: str = ""
+    label: str | None = None
+
+    def plain(self) -> str:
+        parts = [self.headline] if self.headline else []
+        parts += list(self.lines)
+        if self.technical:
+            parts.append(self.technical)
+        return "\n".join(parts)
+
+    def __str__(self) -> str:
+        return self.plain()
 
 
 def find_amounts(text: object, limit: int = MAX_AMOUNTS) -> tuple[str, ...]:
@@ -118,49 +216,74 @@ def find_amounts(text: object, limit: int = MAX_AMOUNTS) -> tuple[str, ...]:
     return tuple(found)
 
 
-def build_upload_text(request: ConfirmRequest) -> str:
-    """Le texte de la fenêtre d'un envoi de fichier : le fichier lu dans le dépôt, le site, la destination du formulaire."""
-    assert request.file_digest is not None
-    lines = [
-        "Envoyer un fichier à un site",
-        f"Fichier : {bounded_text(request.file_name, NAME_LIMIT)}",
-        f"Taille : {request.file_size} octets",
-        f"Empreinte SHA-256 : {request.file_digest[:DIGEST_SHOWN]}",
-        f"Site : {request.origin}",
-    ]
+def primary_category(request: ConfirmRequest) -> str:
+    """La catégorie que la première ligne nomme : la liste rouge d'abord, puis l'envoi déclaré, puis la raison."""
+    for category in ("payment", "deletion", "secret_change"):
+        if category in request.categories:
+            return category
+    if request.reason == "upload":
+        return "upload"
+    if "submit" in request.categories or request.reason == "declared_submit":
+        return "submit"
+    if request.reason == "dialog_question":
+        return "dialog"
+    return "edit"
+
+
+def _role_label(role: str) -> str:
+    if role.startswith("dialog"):
+        return "boîte de dialogue"
+    return ROLE_LABELS.get(role, "élément")
+
+
+def _title(category_title: str, label: str | None) -> str:
+    title = f"{TITLE_PREFIX} — {category_title}"
+    return f"{title} — {label}" if label else title
+
+
+def build_window(request: ConfirmRequest) -> WindowText:
+    """La fenêtre construite d'après l'état lu dans le navigateur à cet instant, puis la raison du modèle."""
+    category = primary_category(request)
+    title = CATEGORY_TITLES[category]
+    name = bounded_text(request.element_name, NAME_LIMIT)
+    headline = f"{title} — {_role_label(bounded_text(request.element_role, 40))} « {name} »"
+    why = _WHY[category]
+    if category in ("payment", "deletion", "secret_change") and "submit" in request.categories:
+        why += " ; le modèle déclare aussi un envoi à un tiers"
+    lines = [f"Site : {request.origin}", f"Pourquoi cette fenêtre : {why}"]
+    if request.gesture == "upload_file":
+        assert request.file_digest is not None
+        lines += [
+            f"Fichier : {bounded_text(request.file_name, NAME_LIMIT)}",
+            f"Taille : {request.file_size} octets",
+            f"Empreinte SHA-256 : {request.file_digest[:DIGEST_SHOWN]}",
+        ]
     if request.form_target_origin:
         lines.append(f"Destination du formulaire : {request.form_target_origin}")
-    lines.append("Ce fichier quitte la machine.")
-    return "\n".join(lines)
-
-
-def build_text(request: ConfirmRequest) -> str:
-    """Le texte français de la fenêtre, construit d'après l'état lu dans le navigateur à cet instant."""
-    if request.gesture == "upload_file":
-        return build_upload_text(request)
-    name = bounded_text(request.element_name, NAME_LIMIT)
-    role = bounded_text(request.element_role, 40)
-    lines = [
-        f"Origine : {request.origin}",
-        f"Outil : {request.tool} — geste : {GESTURES[request.gesture]}",
-        f'Texte tiré de la page : {role} "{name}"',
-    ]
-    if request.form_target_origin:
-        lines.append(f"Cible du formulaire : {request.form_target_origin}")
     if request.amounts:
         amounts = ", ".join(bounded_text(amount, 32) for amount in request.amounts[:MAX_AMOUNTS])
         lines.append(f"Montants détectés (heuristique) : {amounts}")
-    if request.categories:
-        lines.append("Catégories : " + ", ".join(CATEGORY_LABELS.get(c, c) for c in request.categories))
+    if request.gesture == "upload_file":
+        lines.append("Ce fichier quitte la machine.")
+    reason = bounded_text(request.model_reason, REASON_LIMIT)
+    lines.append(f"Raison donnée par le modèle (non vérifiée) : « {reason} »" if reason else "Raison donnée par le modèle (non vérifiée) : aucune")
+    technical = f"Outil : {request.tool} — geste : {GESTURES[request.gesture]}"
     if request.signals:
-        lines.append("Signaux : " + ", ".join(request.signals))
-    if request.reason == "operator_setting":
-        lines.append("Demandé par le réglage de l'opérateur pour cette origine (confirm_each_change).")
-    if request.reason == "declared_submit":
-        lines.append("Le modèle déclare que ce geste envoie quelque chose à un tiers : candidature, message ou formulaire.")
-    if request.reason == "dialog_question":
-        lines.append("La page pose une question par une boîte de dialogue : l'accepter lui répond oui, sans que la page dise ce que ce oui déclenche.")
-    return "\n".join(lines)
+        technical += " — signaux : " + ", ".join(request.signals)
+    return WindowText(
+        title=_title(title, request.label),
+        headline=headline,
+        lines=tuple(lines),
+        technical=technical,
+        category=category,
+        origin=request.origin,
+        label=request.label,
+    )
+
+
+def build_text(request: ConfirmRequest) -> str:
+    """Le texte de la fenêtre, ligne par ligne, sans balisage : pour la confirmation du client et pour les essais."""
+    return build_window(request).plain()
 
 
 def build_origin_text(origin: str) -> str:
@@ -169,24 +292,101 @@ def build_origin_text(origin: str) -> str:
         [
             f"Origine : {origin}",
             "Cette origine n'est pas dans votre liste de sites autorisés ; le modèle veut la lire ou y agir.",
-            f"« {DENY_LABEL} » (réponse par défaut) : rien n'en est lu.",
+            f"« {ORIGIN_DENY_LABEL} » (réponse par défaut) : rien n'en est lu.",
             f"« {SESSION_LABEL} » : lue jusqu'à l'arrêt du serveur, rien n'est écrit.",
             f"« {ADD_LABEL} » : ajoutée à allowed_origins de votre profil.",
         ]
     )
 
 
+def origin_window(text: str, origin: str, label: str | None = None) -> WindowText:
+    return WindowText(
+        title=_title(ORIGIN_TITLE, label), headline=None, lines=tuple(text.split("\n")), category="origin", origin=origin, label=label
+    )
+
+
+def _as_window(text: WindowText | str, title: str) -> WindowText:
+    if isinstance(text, WindowText):
+        return text
+    return WindowText(title=f"{TITLE_PREFIX} — {title}", headline=None, lines=tuple(text.split("\n")))
+
+
+# --- l'attente : la progression rendue au client, la trace des demandes ------------------------------------------
+
+Progress = Callable[[float], Awaitable[None]]
+# Posé par le serveur pour la durée d'un appel, quand le client a demandé la progression.
+PROGRESS: contextvars.ContextVar[Progress | None] = contextvars.ContextVar("diwall_progress", default=None)
+
+
+async def wait_reporting[T](awaitable: Awaitable[T]) -> T:
+    """Attendre une fenêtre en disant au client, à chaque intervalle, depuis combien de secondes elle attend.
+
+    L'appel reste ouvert tant que l'opérateur n'a pas répondu ; la progression est ce qui le dit au client. Annulé,
+    l'appel annule l'attente, qui ferme la fenêtre.
+    """
+    report = PROGRESS.get()
+    task = asyncio.ensure_future(awaitable)
+    if report is None:
+        return await task
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+    try:
+        while True:
+            done, _ = await asyncio.wait({task}, timeout=PROGRESS_INTERVAL_S)
+            if done:
+                return task.result()
+            try:
+                await report(round(loop.time() - started, 1))
+            except Exception:  # noqa: BLE001 - une progression perdue n'arrête pas l'attente
+                pass
+    finally:
+        if not task.done():
+            task.cancel()
+            try:
+                await asyncio.shield(task)
+            except BaseException:  # noqa: BLE001 - l'attente est abandonnée, sa fin ne compte plus
+                pass
+
+
+class RequestLog:
+    """La dernière demande de fenêtre de ce processus, telle que ``status`` la rend : jamais un texte de page."""
+
+    def __init__(self) -> None:
+        self.last: dict[str, Any] | None = None
+
+    def requested(self, *, category: str, origin: str) -> dict[str, Any]:
+        entry = {"category": category, "origin": origin, "decision": "requested", "at": _now(), "executed": False}
+        self.last = entry
+        return entry
+
+    def decided(self, entry: dict[str, Any], decision: ConfirmationDecision | str) -> None:
+        entry["decision"] = decision.value if isinstance(decision, ConfirmationDecision) else decision
+        entry["at"] = _now()
+
+    def executed(self, entry: dict[str, Any]) -> None:
+        entry["executed"] = True
+
+
+def _now() -> str:
+    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
 class Channel(Protocol):
     def available(self) -> bool: ...
 
-    async def ask(self, text: str) -> ConfirmationDecision: ...
+    async def ask(self, text: WindowText | str, *, offer_session: bool = False) -> ConfirmationDecision: ...
 
 
 Spawn = Callable[..., Awaitable[Any]]
+AlertFailure = Callable[[str], None]
 
 
 class NativeDialogChannel:
-    """Une fenêtre kdialog ou zenity, démarrée sans interpréteur de commandes, que le serveur attend et tue."""
+    """Une fenêtre kdialog ou zenity, démarrée sans interpréteur de commandes, que le serveur attend et tue.
+
+    ``timeout_s`` à ``None`` : la fenêtre attend la réponse sans échéance. ``notify_command`` : le programme de
+    l'opérateur lancé à l'ouverture de chaque fenêtre, avec les quatre variables de l'alerte et rien d'autre de la demande.
+    """
 
     def __init__(
         self,
@@ -194,12 +394,22 @@ class NativeDialogChannel:
         which: Callable[[str], str | None] = shutil.which,
         spawn: Spawn = asyncio.create_subprocess_exec,
         environ: Mapping[str, str] = os.environ,
-        timeout_s: float = TIMEOUT_S,
+        timeout_s: float | None = None,
+        label: str | None = None,
+        notify_command: tuple[str, ...] = (),
+        on_alert_failure: AlertFailure | None = None,
     ) -> None:
         self._which = which
         self._spawn = spawn
         self._environ = environ
-        self._timeout_s = timeout_s
+        self._timeout_s = timeout_s if timeout_s else None
+        self._label = label
+        self._notify_command = tuple(notify_command)
+        self._on_alert_failure = on_alert_failure
+
+    @property
+    def wait_s(self) -> int:
+        return int(self._timeout_s or 0)
 
     def _tool(self) -> tuple[str, str] | None:
         for name in ("kdialog", "zenity"):
@@ -212,30 +422,35 @@ class NativeDialogChannel:
         has_display = bool(self._environ.get("WAYLAND_DISPLAY") or self._environ.get("DISPLAY"))
         return has_display and self._tool() is not None
 
-    async def ask(self, text: str) -> ConfirmationDecision:
-        ended = await self._show(text, CONFIRM_CHOICES)
+    async def ask(self, text: WindowText | str, *, offer_session: bool = False) -> ConfirmationDecision:
+        choices = confirm_choices(offer_session=offer_session)
+        ended = await self._show(_as_window(text, "Confirmation"), choices)
         if ended.kind == "unavailable":
             return ConfirmationDecision.UNAVAILABLE
         if ended.kind == "expired":
             return ConfirmationDecision.EXPIRED
-        return ConfirmationDecision.GRANTED if ended.tag == "grant" else ConfirmationDecision.DENIED
+        return {
+            "grant": ConfirmationDecision.GRANTED,
+            "grant_session": ConfirmationDecision.GRANTED_SESSION,
+            "deny": ConfirmationDecision.DENIED,
+        }.get(ended.tag or "", ConfirmationDecision.CANCELLED)
 
-    async def ask_origin(self, text: str) -> OriginAnswer:
-        ended = await self._show(text, ORIGIN_CHOICES)
+    async def ask_origin(self, text: str, origin: str = "") -> OriginAnswer:
+        ended = await self._show(origin_window(text, origin, self._label), ORIGIN_CHOICES)
         if ended.kind == "unavailable":
             return OriginAnswer.UNAVAILABLE
         if ended.kind == "expired":
             return OriginAnswer.EXPIRED
         return {"session": OriginAnswer.SESSION, "add": OriginAnswer.ADD}.get(ended.tag or "", OriginAnswer.REFUSED)
 
-    async def _show(self, text: str, choices: tuple[tuple[str, str], ...]) -> _Ended:
-        """Montrer la fenêtre, attendre la réponse, tuer la fenêtre à l'échéance. Tout ce qui n'est pas une réponse
-        nette est le refus : la fenêtre fermée, un code de sortie inattendu, un repère inconnu."""
+    async def _show(self, window: WindowText, choices: Choices) -> _Ended:
+        """Montrer la fenêtre, attendre la réponse, tuer la fenêtre à l'échéance ou quand l'appel est abandonné. Tout ce
+        qui n'est pas une réponse nette est la réponse par défaut : la fenêtre fermée, un code inattendu, un repère inconnu."""
         tool = self._tool()
         if tool is None or not self.available():
             return _Ended("unavailable")
         name, path = tool
-        arguments = await self._command(name, path, text, choices)
+        arguments = await self._command(name, path, window, choices)
         if arguments is None:
             return _Ended("unavailable")
         try:
@@ -248,15 +463,60 @@ class NativeDialogChannel:
             )
         except OSError:
             return _Ended("unavailable")
+        alert = asyncio.ensure_future(self._alert(window)) if self._notify_command else None
         try:
-            output, _ = await asyncio.wait_for(process.communicate(), self._timeout_s)
+            if self._timeout_s is None:
+                output, _ = await process.communicate()
+            else:
+                output, _ = await asyncio.wait_for(process.communicate(), self._timeout_s)
         except TimeoutError:
             await _kill(process)
+            await _settle(alert)
             return _Ended("expired")
+        except BaseException:
+            # L'appel est abandonné : la fenêtre disparaît avec lui, rien n'est exécuté.
+            await _kill(process)
+            if alert is not None:
+                alert.cancel()
+            raise
+        await _settle(alert)
+        return _ended(name, process.returncode, (output or b"").decode("utf-8", errors="replace"), choices)
+
+    async def _alert(self, window: WindowText) -> None:
+        """Lancer le programme d'alerte de l'opérateur ; son échec n'empêche pas la fenêtre et se dit une ligne au journal."""
+        environment = {
+            **self._environ,
+            "DIWALL_MCP_LABEL": (window.label if window.label is not None else self._label) or "",
+            "DIWALL_MCP_ORIGIN": window.origin,
+            "DIWALL_MCP_CATEGORY": window.category,
+            "DIWALL_MCP_WAIT_S": str(self.wait_s),
+        }
+        try:
+            process = await self._spawn(
+                *self._notify_command,
+                stdin=asyncio.subprocess.DEVNULL,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
+                env=environment,
+            )
+        except OSError:
+            self._alert_failed("not_started")
+            return
+        try:
+            code = await asyncio.wait_for(process.wait(), ALERT_TIMEOUT_S)
+        except TimeoutError:
+            await _kill(process)
+            self._alert_failed("timeout")
+            return
         except BaseException:
             await _kill(process)
             raise
-        return _ended(name, process.returncode, (output or b"").decode("utf-8", errors="replace"), choices)
+        if code != 0:
+            self._alert_failed(f"exit_{code}")
+
+    def _alert_failed(self, reason: str) -> None:
+        if self._on_alert_failure is not None:
+            self._on_alert_failure(reason)
 
     def _window_environment(self, name: str) -> dict[str, str]:
         """L'environnement de la fenêtre. Le rendu par défaut de zenity échoue à s'attacher à la mémoire partagée de l'écran quand
@@ -266,19 +526,21 @@ class NativeDialogChannel:
         return dict(self._environ)
 
     async def _command(
-        self, name: str, path: str, text: str, choices: tuple[tuple[str, str], ...] = CONFIRM_CHOICES
+        self, name: str, path: str, text: WindowText | str, choices: Choices | None = None
     ) -> list[str] | None:
-        """La ligne de commande de la fenêtre, ou ``None`` quand l'outil ne sait pas placer le refus par défaut.
+        """La ligne de commande de la fenêtre, ou ``None`` quand l'outil ne sait pas placer la réponse par défaut.
 
         kdialog n'a pas d'option de bouton par défaut (``--defaultno`` y est inconnue) et son ``--yesno`` donne le
         focus à « Oui » : la liste à choix unique, dont la première entrée est cochée, est la seule de ses fenêtres où
-        Entrée comme Échap rendent le refus. Son texte y est du texte riche, où un saut de ligne n'est qu'une espace :
-        les lignes sont jointes par ``<br>``, ce que la page a écrit étant échappé d'abord, montré et jamais lu
-        comme balisage.
+        Entrée comme Échap rendent la réponse par défaut. Son texte et celui de zenity sont balisés pour que la première
+        ligne soit la seule en grand et en gras ; ce que la page ou le modèle a écrit est échappé d'abord, montré et
+        jamais lu comme balisage.
         """
+        choices = choices or confirm_choices()
+        window = _as_window(text, "Confirmation")
         if name == "kdialog":
-            command = [path, "--title", WINDOW_TITLE, "--radiolist", "<br>".join(_escape_markup(line) for line in text.split("\n"))]
-            for index, (tag, label) in enumerate(choices):
+            command = [path, "--title", window.title, "--radiolist", _markup(window, "<br>")]
+            for index, (tag, label) in enumerate(choices.entries):
                 command += [tag, label, "on" if index == 0 else "off"]
             return command
         if not await self._help_mentions(path, ["--help-question"], "--default-cancel"):
@@ -286,13 +548,15 @@ class NativeDialogChannel:
         command = [
             path,
             "--question",
-            f"--title={WINDOW_TITLE}",
-            "--text=" + text,
-            f"--ok-label={choices[-1][1]}",
-            f"--cancel-label={choices[0][1]}",
+            f"--title={window.title}",
+            "--text=" + _markup(window, "\n"),
+            f"--ok-label={choices.label(choices.ok)}",
+            f"--cancel-label={choices.label(choices.default)}",
         ]
-        command += [f"--extra-button={label}" for _, label in choices[1:-1]]
-        return [*command, "--no-markup", f"--timeout={int(self._timeout_s)}", "--default-cancel"]
+        command += [f"--extra-button={label}" for _, label in choices.extras]
+        if self._timeout_s is not None:
+            command.append(f"--timeout={int(self._timeout_s)}")
+        return [*command, "--default-cancel"]
 
     async def _help_mentions(self, path: str, arguments: list[str], option: str) -> bool:
         try:
@@ -322,22 +586,22 @@ class _Ended:
     tag: str | None = None
 
 
-def _ended(name: str, code: int | None, output: str, choices: tuple[tuple[str, str], ...]) -> _Ended:
-    refusal = _Ended("chosen", choices[0][0])
+def _ended(name: str, code: int | None, output: str, choices: Choices) -> _Ended:
+    default = _Ended("chosen", choices.default)
     if name == "zenity":
-        # Code 0 : le bouton « valider » ; code 1 : « Refuser », Échap, ou un bouton supplémentaire dont
-        # l'étiquette est écrite sur la sortie ; code 5 : l'échéance de zenity.
+        # Code 0 : le bouton « valider » ; code 1 : la réponse par défaut, Échap, la fenêtre fermée, ou un bouton
+        # supplémentaire dont l'étiquette est écrite sur la sortie ; code 5 : l'échéance de zenity.
         if code == 5:
             return _Ended("expired")
         if code == 0:
-            return _Ended("chosen", choices[-1][0])
+            return _Ended("chosen", choices.ok)
         if code == 1:
             label = output.rstrip("\n")
-            return next((_Ended("chosen", tag) for tag, extra in choices[1:-1] if extra == label), refusal)
-        return refusal
-    tags = {tag for tag, _ in choices}
+            return next((_Ended("chosen", tag) for tag, extra in choices.extras if extra == label), default)
+        return default
+    tags = {tag for tag, _ in choices.entries}
     tag = output.strip()
-    return _Ended("chosen", tag) if code == 0 and tag in tags else refusal
+    return _Ended("chosen", tag) if code == 0 and tag in tags else default
 
 
 async def _kill(process: Any) -> None:
@@ -345,7 +609,19 @@ async def _kill(process: Any) -> None:
         process.kill()
     except ProcessLookupError:
         pass
-    await process.wait()
+    try:
+        await asyncio.shield(process.wait())
+    except BaseException:  # noqa: BLE001 - le signal est parti ; l'attente de la fin peut être elle-même annulée
+        pass
+
+
+async def _settle(alert: asyncio.Future[None] | None) -> None:
+    """L'alerte finit d'elle-même en cinq secondes au plus : on l'attend pour que son échec soit dit."""
+    if alert is not None:
+        try:
+            await alert
+        except Exception:  # noqa: BLE001 - une alerte qui échoue n'est qu'une ligne de journal
+            pass
 
 
 _MARKUP_ESCAPES = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;"})
@@ -355,25 +631,37 @@ def _escape_markup(text: str) -> str:
     return text.translate(_MARKUP_ESCAPES)
 
 
-Elicit = Callable[[str], Awaitable[bool | None]]
+def _markup(window: WindowText, separator: str) -> str:
+    """Le texte balisé : la première ligne en grand et en gras, la ligne technique en petit, tout texte échappé."""
+    parts = []
+    if window.headline:
+        parts.append(f"<big><b>{_escape_markup(window.headline)}</b></big>")
+    parts += [_escape_markup(line) for line in window.lines]
+    if window.technical:
+        parts.append(f"<small>{_escape_markup(window.technical)}</small>")
+    return separator.join(parts)
+
+
+Elicit = Callable[[str], Awaitable[Any]]
 
 
 class ElicitationChannel:
     """La confirmation propre du client, employée seulement quand l'opérateur a déclaré qu'il n'approuve pas automatiquement."""
 
-    def __init__(self, elicit: Elicit, *, announced: bool, timeout_s: float = TIMEOUT_S) -> None:
+    def __init__(self, elicit: Elicit, *, announced: bool, timeout_s: float | None = None) -> None:
         self._elicit = elicit
         self._announced = announced
-        self._timeout_s = timeout_s
+        self._timeout_s = timeout_s if timeout_s else None
 
     def available(self) -> bool:
         return self._announced
 
-    async def ask(self, text: str) -> ConfirmationDecision:
+    async def ask(self, text: WindowText | str, *, offer_session: bool = False) -> ConfirmationDecision:
         if not self._announced:
             return ConfirmationDecision.UNAVAILABLE
         try:
-            answer = await asyncio.wait_for(self._elicit(text), self._timeout_s)
+            asking = self._elicit(str(text))
+            answer = await (asking if self._timeout_s is None else asyncio.wait_for(asking, self._timeout_s))
         except TimeoutError:
             return ConfirmationDecision.EXPIRED
         except Exception:  # noqa: BLE001 - une demande échouée n'est pas un consentement
@@ -382,6 +670,8 @@ class ElicitationChannel:
             return ConfirmationDecision.GRANTED
         if answer is False:
             return ConfirmationDecision.DENIED
+        if answer == "cancelled":
+            return ConfirmationDecision.CANCELLED
         return ConfirmationDecision.UNAVAILABLE
 
 
@@ -389,7 +679,7 @@ class UnavailableChannel:
     def available(self) -> bool:
         return False
 
-    async def ask(self, text: str) -> ConfirmationDecision:
+    async def ask(self, text: WindowText | str, *, offer_session: bool = False) -> ConfirmationDecision:
         return ConfirmationDecision.UNAVAILABLE
 
 
@@ -417,15 +707,30 @@ async def request_confirmation(channel: Channel, request: ConfirmRequest) -> Con
     """Demander une fois, pour cette seule action ; rien de la réponse n'est gardé pour une autre."""
     if not channel.available():
         return ConfirmationDecision.UNAVAILABLE
-    return await channel.ask(build_text(request))
+    return await wait_reporting(channel.ask(build_window(request)))
 
 
+# --- ce que le modèle reçoit ---------------------------------------------------------------------------------------
+
+_LOWER_TITLES = {key: value[0].lower() + value[1:] for key, value in CATEGORY_TITLES.items()}
 _REFUSALS = {
-    ConfirmationDecision.DENIED: ("confirmation_denied", "l'opérateur a refusé l'action : rien n'a été exécuté", None),
+    ConfirmationDecision.DENIED: (
+        "confirmation_denied",
+        "l'opérateur a pressé « Refuser ce geste » : ce geste-ci est refusé, rien n'a été exécuté ; ne le redemande pas ; "
+        "le reste de la tâche continue, ou demande à l'opérateur ce qu'il veut",
+        None,
+    ),
+    ConfirmationDecision.CANCELLED: (
+        "confirmation_cancelled",
+        "l'opérateur n'a pas tranché (Annuler, Échap ou fenêtre fermée) : rien n'a été exécuté, ce n'est pas un refus ; "
+        "dis dans la conversation ce que ce geste fait, et ne le redemande que lorsque l'opérateur te le dit",
+        "operator_decides",
+    ),
     ConfirmationDecision.EXPIRED: (
         "confirmation_expired",
-        "la confirmation n'a pas été donnée dans le délai : rien n'a été exécuté",
-        None,
+        "personne n'a répondu dans le délai réglé{} : rien n'a été exécuté, ce n'est pas un refus ; "
+        "attends le retour de l'opérateur et dis-lui ce que ce geste fait",
+        "operator_returns",
     ),
     ConfirmationDecision.UNAVAILABLE: (
         "confirmation_unavailable",
@@ -436,7 +741,29 @@ _REFUSALS = {
 }
 
 
-def refusal(decision: ConfirmationDecision, *, extra_server: Mapping[str, Any] | None = None) -> ToolError:
-    """Le refus qui correspond à une décision autre qu'accordée."""
+def _target(request: ConfirmRequest, mark: int | None) -> str:
+    """La cible dite par le serveur : son rôle et son repère, jamais son nom, qui est un texte de la page."""
+    if request.gesture == "upload_file":
+        return f"fichier « {bounded_text(request.file_name, NAME_LIMIT)} »"
+    role = _role_label(bounded_text(request.element_role, 40))
+    return f"{role}, repère {mark}" if mark is not None else role
+
+
+def refusal(
+    decision: ConfirmationDecision,
+    *,
+    request: ConfirmRequest | None = None,
+    mark: int | None = None,
+    wait_s: int = 0,
+    extra_server: Mapping[str, Any] | None = None,
+) -> ToolError:
+    """Le refus qui correspond à une décision autre qu'accordée : la catégorie, la cible, le site et le profil, puis le sens."""
     code, message, action = _REFUSALS[decision]
+    if code == "confirmation_expired":
+        message = message.format(f" ({wait_s} s, permissions.wait_s)" if wait_s else "")
+    if request is not None:
+        who = f"{_LOWER_TITLES[primary_category(request)]} — {_target(request, mark)} — sur {request.origin}"
+        if request.label:
+            who += f" — profil « {request.label} »"
+        message = f"{who} : {message}"
     return ToolError(code, message, action_expected=action, extra_server=dict(extra_server or {}))

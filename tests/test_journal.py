@@ -253,3 +253,75 @@ def test_an_upload_line_carries_the_safe_name_the_size_the_short_digest_and_the_
         "https://apply.invalid",
     )
     assert "0123456789abcdef" * 2 not in json.dumps(line)
+
+
+# --- what a window decided, what was executed, and which key on which target -------------------------------------
+
+
+def test_the_decision_line_carries_the_decision_whether_it_was_executed_and_the_wait(tmp_path: Path) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    journal = Journal(volume, client)
+    for state in ("granted", "granted_session", "denied", "cancelled", "expired", "abandoned"):
+        journal.write(
+            JournalEntry(operation_id="op", tool="click", result="x", mutating=True, red_list=True, confirmation=state, executed=state == "granted", wait_ms=1234)
+        )
+    lines = read_lines(paths.project)
+    assert [line["gates"]["confirmation"] for line in lines] == ["granted", "granted_session", "denied", "cancelled", "expired", "abandoned"]
+    assert [line["executed"] for line in lines] == [True, False, False, False, False, False]
+    assert {line["wait_ms"] for line in lines} == {1234}
+
+
+def test_a_line_without_a_window_has_neither_executed_nor_wait(tmp_path: Path) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    Journal(volume, client).write(JournalEntry(operation_id="op", tool="status", result="ok", mutating=False))
+    [line] = read_lines(paths.project)
+    assert "executed" not in line and "wait_ms" not in line and "key" not in line
+
+
+def test_a_key_line_carries_the_key_the_role_and_the_digest_of_the_name_never_the_name(tmp_path: Path) -> None:
+    import hashlib
+
+    paths, _fake, volume = mounted_volume(tmp_path)
+    journal = Journal(volume, client)
+    digest = hashlib.sha256("Envoyer le message".encode("utf-8")).hexdigest()[:12]
+    journal.write(
+        JournalEntry(operation_id="op", tool="press_key", result="ok", mutating=True, key="Enter", target_role="button", target_digest=digest)
+    )
+    [line] = read_lines(paths.project)
+    assert (line["key"], line["target_role"], line["target_digest"]) == ("Enter", "button", digest)
+    assert "Envoyer" not in json.dumps(line)
+
+
+@pytest.mark.parametrize(
+    ("key", "role", "digest", "expected"),
+    [
+        ("Enter", "button", "0123456789ab", ("Enter", "button", "0123456789ab")),
+        ("F5", "button", "0123456789ab", ("other", "button", "0123456789ab")),
+        ("Enter", "Payer maintenant", "0123456789ab", ("Enter", "other", "0123456789ab")),
+        ("Enter", "link", "Payer maintenant", ("Enter", "link", None)),
+        ("Enter", "link", "0123456789abcdef", ("Enter", "link", None)),
+    ],
+)
+def test_the_key_the_role_and_the_digest_come_from_closed_lists_or_say_other(
+    tmp_path: Path, key: str, role: str, digest: str, expected: tuple[str, str, str | None]
+) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    Journal(volume, client).write(
+        JournalEntry(operation_id="op", tool="press_key", result="ok", mutating=True, key=key, target_role=role, target_digest=digest)
+    )
+    [line] = read_lines(paths.project)
+    assert (line.get("key"), line.get("target_role"), line.get("target_digest")) == expected
+    assert "Payer" not in json.dumps(line)
+
+
+def test_the_fields_of_a_call_are_gathered_for_its_final_line() -> None:
+    fields = journal_module.CallFields()
+    token = journal_module.CALL_FIELDS.set(fields)
+    try:
+        journal_module.call_fields()["key"] = "Enter"
+    finally:
+        journal_module.CALL_FIELDS.reset(token)
+    assert fields["key"] == "Enter"
+    # Hors d'un appel, les champs vont dans un dictionnaire jeté : rien ne fuit d'un appel vers un autre.
+    journal_module.call_fields()["key"] = "Tab"
+    assert journal_module.call_fields() == {}

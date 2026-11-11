@@ -44,7 +44,7 @@ async def run(
     A download the click starts goes to the encrypted directory; one that a page starts more than half a
     second after a load ends is refused, and the operator downloads it.
     Refused at once while a dialog is open (element_obscured, action_expected handle_dialog).
-    Errors: element_stale, snapshot_stale, element_obscured, origin_not_allowed, confirmation_denied,
+    Errors: element_stale, snapshot_stale, element_obscured, origin_not_allowed, confirmation_denied, confirmation_cancelled,
     confirmation_expired, confirmation_unavailable, journal_unavailable, capture_unavailable, limit_reached.
     """
     actions = await ctx.actions()

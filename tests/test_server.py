@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import contextlib
 import json
 import os
+import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -14,10 +17,10 @@ from typing import Any
 
 import pytest
 from conftest import FAKE_PASSWORD, FAKE_USERNAME, ROOT_LINE, FakeMount, VolumePaths, mounted_volume, write_credential, write_profile
-from fixtures.action_pages import HOSTILE, drift_page, hostile_page, login_page, neutral_page, payment_page
+from fixtures.action_pages import HOSTILE, delete_page, drift_page, hostile_page, login_page, neutral_page, payment_page
 from fixtures.action_support import FakeClock, FakeWindow
 from fixtures.fake_cdp import FakeBrowser, FakeCdp
-from fixtures.page_model import button, text
+from fixtures.page_model import Page, button, text
 from mcp import types
 from mcp.client.session import ClientSession
 from mcp.server.fastmcp import FastMCP
@@ -293,7 +296,7 @@ async def test_pay_now_without_consent_does_nothing_and_with_consent_goes(rig: R
         granted = await client.call("click", tab_id=tab, snapshot_id=observed["server"]["snapshot_id"], mark=pay)
         assert granted["ok"] and granted["server"]["gate"] == {"red_list": True, "confirmation": "granted"}
     questions = rig.window.questions()
-    assert len(questions) == 2 and all('button "Payer maintenant"' in q and f"Origine : {ORIGIN}" in q for q in questions)
+    assert len(questions) == 2 and all(q.startswith("<big><b>Paiement — bouton « Payer maintenant »</b></big>") and f"Site : {ORIGIN}" in q for q in questions)
 
 
 @pytest.mark.parametrize("invented", [{"approved": True}, {"confirm": True}, {"override": True}])
@@ -489,7 +492,8 @@ async def test_a_session_of_ten_tools_writes_ten_lines_without_any_credential(ri
     assert [line["tool"] for line in lines] == [
         "status", "list_tabs", "open_tab", "observe", "fill", "click", "scroll", "wait", "save_evidence", "close_tab"
     ]
-    assert all(tuple(line) == FIELDS for line in lines)
+    # La ligne d'un clic porte en plus le rôle et le condensat de sa cible, jamais son nom.
+    assert all(tuple(line) == (FIELDS + ("target_role", "target_digest") if line["tool"] == "click" else FIELDS) for line in lines)
     raw = (rig.paths.project / "journal" / "operations.jsonl").read_text()
     leaked = FAKE_PASSWORD in raw or FAKE_USERNAME in raw
     assert not leaked, "a credential value is in the journal"
@@ -545,6 +549,10 @@ async def test_an_armed_action_writes_its_request_then_its_result_and_every_stat
     assert (first_result["result"], first_result["gates"]["confirmation"]) == ("ok", "granted")
     finals = [line["gates"]["confirmation"] for line in clicks if line["result"] != "requested"]
     assert finals == ["granted", "denied", "expired", "unavailable"]
+    decisions = [line for line in clicks if line["result"] != "requested" and line["gates"]["confirmation"] != "unavailable"]
+    assert [line["executed"] for line in decisions] == [True, False, False]
+    assert all(isinstance(line["wait_ms"], int) and line["wait_ms"] >= 0 for line in decisions)
+    assert decisions[2]["wait_ms"] >= 900
     seen = {line["gates"]["confirmation"] for line in lines}
     assert seen == {"none", "requested", "granted", "denied", "expired", "unavailable"}
 
@@ -569,7 +577,7 @@ answering.asked = []  # type: ignore[attr-defined]
         ({"approve": True}, "accept", "granted"),
         ({"approve": False}, "accept", "denied"),
         (None, "decline", "denied"),
-        (None, "cancel", "denied"),
+        (None, "cancel", "cancelled"),
     ],
 )
 async def test_the_clients_confirmation_is_used_on_the_operators_declaration(
@@ -587,7 +595,7 @@ async def test_the_clients_confirmation_is_used_on_the_operators_declaration(
     if expected == "granted":
         assert result["ok"] and result["server"]["gate"]["confirmation"] == "granted"
     else:
-        assert code_of(result) == "confirmation_denied" and rig.gestures() == []
+        assert code_of(result) == f"confirmation_{expected}" and rig.gestures() == []
 
 
 async def test_without_the_declaration_the_clients_confirmation_is_never_asked(rig: Rig) -> None:
@@ -878,3 +886,212 @@ async def test_the_descriptions_say_what_a_dialog_and_a_late_download_mean(rig: 
         assert "element_obscured" in tools[name] and "handle_dialog" in tools[name], name
     assert "capture_unavailable" in tools["handle_dialog"] and "answer the dialog themselves" in tools["handle_dialog"]
     assert "half a" in tools["click"] and "second after a load ends" in tools["click"]
+
+
+# --- la fenêtre qui attend, l'appel abandonné, la dernière demande, deux serveurs -----------------------------------
+
+
+async def pay_page_click(client: Client, **extra: Any) -> tuple[str, str, int]:
+    tab, observed = await open_and_observe(client, PAY_URL)
+    return tab, observed["server"]["snapshot_id"], mark_of(observed, "Payer maintenant")
+
+
+async def test_the_wait_of_the_profile_expires_the_window_at_five_seconds(rig: Rig) -> None:
+    rig.timings = {"confirmation_timeout_s": None}  # type: ignore[dict-item]
+    rig.write_profile(permissions={"wait_s": 5})
+    rig.window.answer(wait=True)
+    async with connected(rig) as client:
+        tab, snapshot, pay = await pay_page_click(client)
+        started = asyncio.get_running_loop().time()
+        result = await client.call("click", tab_id=tab, snapshot_id=snapshot, mark=pay)
+        elapsed = asyncio.get_running_loop().time() - started
+    assert code_of(result) == "confirmation_expired" and result["server"]["error"]["action_expected"] == "operator_returns"
+    assert 4.5 <= elapsed < 15
+    assert rig.gestures() == []
+
+
+async def test_a_call_the_client_cancels_while_the_window_waits_kills_it_runs_nothing_and_writes_abandoned(rig: Rig) -> None:
+    rig.timings = {"confirmation_timeout_s": None}  # type: ignore[dict-item]
+    rig.window.answer(wait=True)
+    async with connected(rig) as client:
+        tab, snapshot, pay = await pay_page_click(client)
+        request_id = client.session._request_id
+        calling = asyncio.create_task(client.session.call_tool("click", {"tab_id": tab, "snapshot_id": snapshot, "mark": pay}))
+        for _ in range(200):
+            if rig.window.pids():
+                break
+            await asyncio.sleep(0.05)
+        [pid] = rig.window.pids()
+        await client.session.send_notification(
+            types.ClientNotification(
+                types.CancelledNotification(params=types.CancelledNotificationParams(requestId=request_id, reason="user stopped"))
+            )
+        )
+        with contextlib.suppress(Exception):
+            await asyncio.wait_for(calling, 10)
+        await asyncio.sleep(0.3)
+        status = await client.call("status")
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)
+    assert rig.gestures() == []
+    clicks = [line for line in rig.journal_lines() if line["tool"] == "click"]
+    assert [line["result"] for line in clicks] == ["requested", "abandoned"]
+    assert clicks[1]["gates"]["confirmation"] == "abandoned" and clicks[1]["executed"] is False
+    assert status["server"]["permissions"]["last_request"]["decision"] == "abandoned"
+
+
+async def test_a_long_wait_sends_progress_to_a_client_that_asked_for_it(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    from mcp_server_diwall_browser import confirm
+
+    monkeypatch.setattr(confirm, "PROGRESS_INTERVAL_S", 0.1)
+    rig.timings = {"confirmation_timeout_s": 0.6}
+    rig.window.answer(wait=True)
+    reports: list[float] = []
+
+    async def progress(value: float, total: float | None, message: str | None) -> None:
+        reports.append(value)
+
+    async with connected(rig) as client:
+        tab, snapshot, pay = await pay_page_click(client)
+        await client.session.call_tool("click", {"tab_id": tab, "snapshot_id": snapshot, "mark": pay}, progress_callback=progress)
+    assert len(reports) >= 3 and reports == sorted(reports)
+
+
+async def test_status_gives_the_label_the_wait_and_the_last_request_without_page_text(rig: Rig) -> None:
+    rig.write_profile(label="pro", permissions={"wait_s": 600})
+    async with connected(rig) as client:
+        before = await client.call("status")
+        tab, snapshot, pay = await pay_page_click(client)
+        rig.window.answer(granted=True)
+        await client.call("click", tab_id=tab, snapshot_id=snapshot, mark=pay)
+        after = await client.call("status")
+    assert before["server"]["label"] == "pro"
+    assert before["server"]["permissions"] == {"wait_s": 600, "notify_command": False, "last_request": None}
+    last = after["server"]["permissions"]["last_request"]
+    assert (last["category"], last["origin"], last["decision"], last["executed"]) == ("payment", ORIGIN, "granted", True)
+    assert "Payer" not in json.dumps(after["server"]["permissions"])
+    [title] = {arguments[arguments.index("--title") + 1] for arguments in rig.window.asked()}
+    assert title == "Diwall MCP — Paiement — pro"
+
+
+async def test_a_refusal_through_the_server_names_the_label_the_site_and_the_category(rig: Rig) -> None:
+    rig.write_profile(label="pro")
+    rig.window.answer(granted=False)
+    async with connected(rig) as client:
+        tab, snapshot, pay = await pay_page_click(client)
+        result = await client.call("click", tab_id=tab, snapshot_id=snapshot, mark=pay)
+    message = result["server"]["error"]["message"]
+    assert code_of(result) == "confirmation_denied"
+    assert "profil « pro »" in message and ORIGIN in message and "paiement" in message
+
+
+async def test_the_alert_of_the_profile_gets_its_four_variables_and_nothing_of_the_page(rig: Rig) -> None:
+    directory = rig.tmp / "alert-bin"
+    directory.mkdir(mode=0o700)
+    record = directory / "env.jsonl"
+    program = directory / "alert"
+    program.write_text(
+        f"#!{sys.executable}\nimport json, os, sys\nwith open({str(record)!r}, 'a') as h:\n    h.write(json.dumps({{'args': sys.argv[1:], 'env': dict(os.environ)}}) + '\\n')\n"
+    )
+    os.chmod(program, 0o700)
+    rig.timings = {"confirmation_timeout_s": None}  # type: ignore[dict-item]
+    rig.write_profile(label="perso", permissions={"wait_s": 30, "notify_command": [str(program), "fenetres"]})
+    rig.window.answer(granted=False)
+    async with connected(rig) as client:
+        tab, snapshot, pay = await pay_page_click(client)
+        await client.call("click", tab_id=tab, snapshot_id=snapshot, mark=pay, intent="raison du modèle")
+        await asyncio.sleep(0.3)
+    [alert] = [json.loads(line) for line in record.read_text().splitlines()]
+    env = alert["env"]
+    assert alert["args"] == ["fenetres"]
+    assert (env["DIWALL_MCP_LABEL"], env["DIWALL_MCP_ORIGIN"], env["DIWALL_MCP_CATEGORY"], env["DIWALL_MCP_WAIT_S"]) == ("perso", ORIGIN, "payment", "30")
+    everything = json.dumps(alert)
+    assert "Payer" not in everything and "42,00" not in everything and "raison du modèle" not in everything and "Paiement" not in everything
+
+
+async def test_an_alert_that_fails_leaves_the_window_and_a_line_in_the_journal(rig: Rig) -> None:
+    rig.write_profile(permissions={"notify_command": ["/bin/false"]})
+    rig.window.answer(granted=True)
+    async with connected(rig) as client:
+        tab, snapshot, pay = await pay_page_click(client)
+        result = await client.call("click", tab_id=tab, snapshot_id=snapshot, mark=pay)
+    assert result["ok"]
+    events = [line for line in rig.journal_lines() if line.get("event") == "notify_failed"]
+    assert [event["changes"] for event in events] == [{"reason": "exit_1"}]
+
+
+async def test_an_alert_program_writable_by_the_group_makes_the_profile_invalid(rig: Rig) -> None:
+    directory = rig.tmp / "alert-bin"
+    directory.mkdir(mode=0o700)
+    program = directory / "alert"
+    program.write_text("#!/bin/sh\nexit 0\n")
+    os.chmod(program, 0o770)
+    rig.write_profile(permissions={"notify_command": [str(program)]})
+    async with connected(rig) as client:
+        status = await client.call("status")
+    assert status["server"]["profile_error"]["code"] == "profile_invalid"
+
+
+async def test_two_servers_asking_at_once_each_get_their_own_answer(rig: Rig) -> None:
+    rig.browser.site[ORIGIN + "/account"] = delete_page
+    rig.window.answer_by_text({"Payer maintenant": "grant", "Supprimer mon compte": "deny"}, sleep=0.5)
+    async with connected(rig) as first, connected(rig) as second:
+        tab_pay, observed_pay = await open_and_observe(first, PAY_URL)
+        tab_delete, observed_delete = await open_and_observe(second, ORIGIN + "/account")
+        paid, deleted = await asyncio.gather(
+            first.call("click", tab_id=tab_pay, snapshot_id=observed_pay["server"]["snapshot_id"], mark=mark_of(observed_pay, "Payer maintenant")),
+            second.call("click", tab_id=tab_delete, snapshot_id=observed_delete["server"]["snapshot_id"], mark=mark_of(observed_delete, "Supprimer mon compte")),
+        )
+    assert paid["ok"] and paid["server"]["gate"]["confirmation"] == "granted"
+    assert code_of(deleted) == "confirmation_denied"
+    assert len(rig.window.pids()) == 2
+
+
+async def test_an_enter_on_a_known_button_journals_its_key_its_role_and_its_digest_without_the_name(rig: Rig) -> None:
+    import hashlib
+
+    rig.browser.site[ORIGIN + "/message"] = lambda: Page("Message", [button("Envoyer le message", (20, 20, 200, 30))])
+    async with connected(rig) as client:
+        tab, observed = await open_and_observe(client, ORIGIN + "/message")
+        await client.call("press_key", tab_id=tab, key="Enter", snapshot_id=observed["server"]["snapshot_id"], mark=mark_of(observed, "Envoyer le message"))
+    [line] = [line for line in rig.journal_lines() if line["tool"] == "press_key"]
+    assert (line["key"], line["target_role"]) == ("Enter", "button")
+    assert line["target_digest"] == hashlib.sha256("Envoyer le message".encode("utf-8")).hexdigest()[:12]
+    assert "Envoyer le message" not in json.dumps(line)
+
+
+async def test_the_end_of_the_client_s_input_closes_the_waiting_window_runs_nothing_and_writes_abandoned(rig: Rig) -> None:
+    # Fermer l'entrée est la façon dont un client MCP arrête le serveur qu'il a lancé (ou ce qui arrive quand il meurt) :
+    # une fenêtre sans échéance ne doit pas garder le serveur en vie, fenêtre ouverte, sans personne pour lire la réponse.
+    import anyio
+    from mcp.shared.message import SessionMessage
+
+    from mcp_server_diwall_browser.server import serve_until_the_input_ends
+
+    rig.timings = {"confirmation_timeout_s": None}  # type: ignore[dict-item]
+    rig.window.answer(wait=True)
+    lowlevel = create_server(rig.deps())._mcp_server
+    to_server, server_input = anyio.create_memory_object_stream[SessionMessage | Exception](16)
+    server_output, from_server = anyio.create_memory_object_stream[SessionMessage | Exception](16)
+    served = asyncio.create_task(serve_until_the_input_ends(lowlevel, server_input, server_output, lowlevel.create_initialization_options()))
+    async with ClientSession(from_server, to_server) as session:
+        await session.initialize()
+        client = Client(session)
+        tab, snapshot, pay = await pay_page_click(client)
+        calling = asyncio.create_task(session.call_tool("click", {"tab_id": tab, "snapshot_id": snapshot, "mark": pay}))
+        for _ in range(200):
+            if rig.window.pids():
+                break
+            await asyncio.sleep(0.05)
+        [pid] = rig.window.pids()
+        await to_server.aclose()
+        try:
+            await asyncio.wait_for(asyncio.shield(served), 10)
+        finally:
+            calling.cancel()
+            served.cancel()
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)
+    assert rig.gestures() == []
+    clicks = [line for line in rig.journal_lines() if line["tool"] == "click"]
+    assert [line["result"] for line in clicks] == ["requested", "abandoned"]

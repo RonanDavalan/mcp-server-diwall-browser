@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import hashlib
 import math
 import re
 import time
@@ -22,10 +23,10 @@ from typing import Any
 from . import credentials
 from .browser import DialogBlocking, FrameInfo, Tab, TabRegistry, dialog_refusal, origin_label
 from .cdp import CdpError
-from .confirm import Channel, ConfirmationDecision, ConfirmRequest, find_amounts, refusal, request_confirmation
+from .confirm import Channel, ConfirmationDecision, ConfirmRequest, RequestLog, find_amounts, primary_category, refusal, request_confirmation
 from .evidence import DownloadManager, EvidenceWriter
 from .gate import NOT_ARMED, GateDecision, Pacer, classify
-from .journal import Journal, JournalEntry
+from .journal import Journal, JournalEntry, call_fields
 from .mount import Volume, safe_name
 from .operator_profile import Profile
 from .origin import Origin, OriginError, form_target_origin, origin_allowed, origin_of_url
@@ -126,6 +127,9 @@ class ActionContext:
     settle_start_s: float = SETTLE_START_S
     settle_load_s: float = SETTLE_LOAD_S
     settle_download_start_s: float = SETTLE_DOWNLOAD_START_S
+    # La dernière demande de fenêtre de ce processus, que ``status`` rend ; l'attente réglée, que le message d'échéance dit.
+    requests: RequestLog = field(default_factory=RequestLog)
+    wait_s: int = 0
 
 
 @dataclass(frozen=True)
@@ -152,6 +156,19 @@ class _Run:
     origin: str | None = None
     # Le fichier d'un envoi, tel que la fenêtre l'a montré : nom sûr, taille, douze caractères d'empreinte, destination.
     upload: dict[str, Any] | None = None
+    mark: int | None = None
+    # La demande de fenêtre de cet appel, dans la trace que ``status`` rend, et ce que le journal dira de sa fin.
+    request_entry: dict[str, Any] | None = None
+    asked: bool = False
+    dispatched: bool = False
+
+    def gesture_sent(self, requests: RequestLog) -> None:
+        """Le premier événement du geste est parti : après une fenêtre, le journal et ``status`` le disent."""
+        self.dispatched = True
+        if self.asked:
+            call_fields()["executed"] = True
+            if self.request_entry is not None:
+                requests.executed(self.request_entry)
 
 
 _NAME = re.compile(r"[a-z][a-z0-9-]{0,31}")
@@ -176,6 +193,11 @@ def _interactive(node: Any) -> bool:
         or (node.tag == "a" and "href" in node.attributes)
         or role in INTERACTIVE_ROLES
     )
+
+
+def _target_fields(role: str, name: str) -> dict[str, str]:
+    """Ce que le journal dit de la cible d'un clic ou d'une touche : son rôle et le condensat de son nom, jamais le nom."""
+    return {"target_role": role or "other", "target_digest": hashlib.sha256(name.encode("utf-8")).hexdigest()[:12]}
 
 
 def _upload_fields(found: DepositFile, target: str | None) -> dict[str, Any]:
@@ -203,8 +225,10 @@ class Actions:
         run = self._start("click", intent)
         await context.pacer.before_action("click")
         tab, snapshot, ref = self._target(tab_id, snapshot_id, mark)
+        run.mark = mark
         profile = context.profile()
         verified = await self.verify_element(tab, snapshot, ref)
+        call_fields().update(_target_fields(verified.role, verified.name))
         run.origin = await self._require_allowed(verified.frame)
         decision = classify(ref, action_kind="click", intent_category=intent_category, snapshot=snapshot)
         await self._guard(run, tab, profile, "click", ref, verified, decision)
@@ -388,6 +412,7 @@ class Actions:
         run = self._start("fill", intent)
         await context.pacer.before_action("fill")
         tab, snapshot, ref = self._target(tab_id, snapshot_id, mark)
+        run.mark = mark
         profile = context.profile()
         verified = await self.verify_element(tab, snapshot, ref)
         run.origin = await self._require_allowed(verified.frame)
@@ -415,11 +440,13 @@ class Actions:
             secret = self._resolve(await self._frame(tab), key, name)
             async with self._guard_input(tab, verified.object_id):
                 await self._with_gate(run, self._read(tab, "Input.insertText", {"text": secret.reveal()}))
+                run.gesture_sent(context.requests)
             del secret
             marker = f"<secret:{key}>"
         else:
             async with self._guard_input(tab, verified.object_id):
                 await self._with_gate(run, self._read(tab, "Input.insertText", {"text": text}))
+                run.gesture_sent(context.requests)
             marker = "<typed>"
         return await self._finish(run, tab, mark=mark, typed_marker=marker)
 
@@ -430,6 +457,7 @@ class Actions:
         run = self._start("select_option", intent)
         await context.pacer.before_action("select_option")
         tab, snapshot, ref = self._target(tab_id, snapshot_id, mark)
+        run.mark = mark
         profile = context.profile()
         verified = await self.verify_element(tab, snapshot, ref)
         run.origin = await self._require_allowed(verified.frame)
@@ -441,6 +469,7 @@ class Actions:
         result = await self._with_gate(
             run, self._script(tab, "set_select_option", object_id=verified.object_id, arguments=[{"value": option}])
         )
+        run.gesture_sent(context.requests)
         if _script_value(result) is not True:
             raise ToolError("option_not_found", "aucune option de cette liste ne porte ce texte ou cette valeur")
         return await self._finish(run, tab, mark=mark)
@@ -458,6 +487,7 @@ class Actions:
         run = self._start("upload_file", intent)
         await context.pacer.before_action("upload_file")
         tab, snapshot, ref = self._target(tab_id, snapshot_id, mark)
+        run.mark = mark
         profile = context.profile()
         verified = await self.verify_element(tab, snapshot, ref)
         run.origin = await self._require_allowed(verified.frame)
@@ -482,6 +512,8 @@ class Actions:
             file_name=found.name,
             file_size=found.size,
             file_digest=found.digest,
+            model_reason=run.intent,
+            label=profile.label,
         )
         await self._ask(run, tab, request, red_list=decision.armed)
         verified = await self.verify_element(tab, snapshot, ref)
@@ -489,6 +521,7 @@ class Actions:
         delivered = await self._with_gate(run, _sync(lambda: recheck(context.volume, profile.deposit_dir, found)))
         if direct:
             await self._with_gate(run, context.registry.set_input_files(tab, ref.backend_node_id, str(delivered.path)))
+            run.gesture_sent(context.requests)
         else:
             await self._with_gate(run, self._deposit_by_chooser(run, tab, ref, delivered))
         outcome = await self._finish(run, tab, mark=mark)
@@ -512,6 +545,7 @@ class Actions:
             if not isinstance(node, int) or isinstance(node, bool):
                 raise ToolError("unsupported_element", _NO_FILE_CHOOSER)
             await registry.set_input_files(tab, node, str(found.path))
+            run.gesture_sent(self._context.requests)
         finally:
             # Une interception laissée en place privait la page de son sélecteur au geste suivant.
             with contextlib.suppress(CdpError, ToolError):
@@ -537,6 +571,7 @@ class Actions:
         tab = context.registry.get(tab_id)
         context.registry.ensure_no_dialog(tab)
         profile = context.profile()
+        call_fields()["key"] = key
         if key != "Enter":
             run.origin = await self._require_allowed(await self._frame(tab))
             await self._with_gate(run, self._key(run, tab, key))
@@ -544,7 +579,9 @@ class Actions:
         if snapshot_id is None or mark is None:
             raise ToolError("unsupported_element", "la touche Entrée exige un repère (snapshot_id et mark)")
         tab, snapshot, ref = self._target(tab_id, snapshot_id, mark)
+        run.mark = mark
         verified = await self.verify_element(tab, snapshot, ref)
+        call_fields().update(_target_fields(verified.role, verified.name))
         run.origin = await self._require_allowed(verified.frame)
         await self._focus_into(tab, ref, verified.object_id, select=False)
         decision = classify(ref, action_kind="enter_key", intent_category=intent_category, snapshot=snapshot)
@@ -700,6 +737,7 @@ class Actions:
         if tab.dialog != dialog:
             raise ToolError("element_stale", "la boîte de dialogue a changé pendant la confirmation : rien n'a été accepté")
         await context.registry.handle_dialog(tab, True)
+        run.gesture_sent(context.requests)
         return await self._finish(run, tab, mark=None)
 
     # --- preuve demandée par l'opérateur ------------------------------------------------------
@@ -799,6 +837,8 @@ class Actions:
             categories=(*decision.categories, "submit") if decision.submits else decision.categories,
             signals=decision.signals,
             reason="armed" if decision.armed else "declared_submit" if decision.submits else "operator_setting",
+            model_reason=run.intent,
+            label=profile.label,
         )
         await self._ask(run, tab, request, red_list=decision.armed)
 
@@ -819,6 +859,8 @@ class Actions:
             categories=decision.categories,
             signals=decision.signals,
             reason="armed" if decision.armed else "dialog_question" if decision.asks else "operator_setting",
+            model_reason=run.intent,
+            label=profile.label,
         )
         await self._ask(run, tab, request, red_list=decision.armed)
 
@@ -847,10 +889,39 @@ class Actions:
             # Une action irréversible sans trace qui lui survive n'a aucune valeur d'audit : pas de preuve, pas d'action.
             png = await self._with_gate(run, context.perception.capture_masked_png(tab))
             await self._with_gate(run, _sync(lambda: context.evidence.before(run.operation_id, png)))
-        decision = await request_confirmation(context.channel, request)
+        entry = context.requests.requested(category=primary_category(request), origin=request.origin)
+        run.request_entry = entry
+        run.asked = True
+        fields = call_fields()
+        fields["executed"] = False
+        started = time.monotonic()
+        try:
+            decision = await request_confirmation(context.channel, request)
+        except BaseException:
+            # Le client a annulé l'appel ou fermé la connexion : la fenêtre est fermée, rien n'est exécuté, le journal le dit.
+            waited = _elapsed_ms(started)
+            context.requests.decided(entry, "abandoned")
+            context.journal.write(
+                JournalEntry(
+                    operation_id=run.operation_id,
+                    tool=run.tool,
+                    result="abandoned",
+                    mutating=True,
+                    origin=request.origin,
+                    intent=run.intent,
+                    red_list=red_list,
+                    confirmation="abandoned",
+                    origin_policy=context.profile().origin_policy,
+                    executed=False,
+                    wait_ms=waited,
+                )
+            )
+            raise
+        fields["wait_ms"] = _elapsed_ms(started)
+        context.requests.decided(entry, decision)
         if decision is not ConfirmationDecision.GRANTED:
             run.gate = {"red_list": red_list, "confirmation": decision.value}
-            raise refusal(decision, extra_server={"gate": dict(run.gate)})
+            raise refusal(decision, request=request, mark=run.mark, wait_s=context.wait_s, extra_server={"gate": dict(run.gate)})
         run.gate = {"red_list": red_list, "confirmation": "granted"}
 
     async def _form_context(self, tab: Tab, frame: FrameInfo, ref: ElementRef) -> tuple[str | None, tuple[str, ...]]:
@@ -1010,6 +1081,8 @@ class Actions:
         for number, (method, params) in enumerate(calls):
             try:
                 await self._context.registry.read(tab, method, params)
+                if not run.dispatched:
+                    run.gesture_sent(self._context.requests)
             except DialogBlocking:
                 if number == 0 and not started and not run.dialog_opened:
                     raise dialog_refusal() from None
@@ -1041,6 +1114,10 @@ def _script_value(result: dict[str, Any]) -> Any:
 
 def _is_finite_number(value: object) -> bool:
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+
+
+def _elapsed_ms(started: float) -> int:
+    return max(0, round((time.monotonic() - started) * 1000))
 
 
 async def _sync(function: Callable[[], Any]) -> Any:

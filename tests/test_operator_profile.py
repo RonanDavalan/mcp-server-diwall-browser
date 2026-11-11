@@ -564,3 +564,121 @@ def test_a_deposit_that_leads_out_of_the_volume_by_a_link_is_refused(tmp_path: P
 
 def test_a_deposit_key_that_names_a_red_list_action_is_still_the_red_list_error(tmp_path: Path) -> None:
     assert load_error(tmp_path, payment={"upload_dir": "/srv/vaults/Main/depot"}).code == "redlist_in_profile"
+
+
+# --- the name of the profile and the waiting of the window -------------------------------------------------------
+
+
+def notify_program(tmp_path: Path, *, mode: int = 0o700, directory_mode: int = 0o700) -> Path:
+    directory = tmp_path / "alert-bin"
+    directory.mkdir(exist_ok=True)
+    os.chmod(directory, directory_mode)
+    path = directory / "alert"
+    path.write_text("#!/bin/sh\nexit 0\n")
+    os.chmod(path, mode)
+    return path
+
+
+def test_without_the_new_keys_there_is_no_label_no_wait_and_no_alert(tmp_path: Path) -> None:
+    write_profile(tmp_path)
+    profile = load_profile(env_for(tmp_path))
+    assert profile.label is None
+    assert (profile.permissions.wait_s, profile.permissions.notify_command) == (0, ())
+
+
+@pytest.mark.parametrize("label", ["pro", "perso", "a", "x" * 24, "compte-2"])
+def test_a_label_of_lower_case_letters_digits_and_dashes_is_kept(tmp_path: Path, label: str) -> None:
+    write_profile(tmp_path, label=label)
+    assert load_profile(env_for(tmp_path)).label == label
+
+
+@pytest.mark.parametrize("label", ["", "x" * 25, "Pro", "pro perso", "pro_1", "é", "pro\n", 3, None])
+def test_a_label_outside_its_form_is_refused(tmp_path: Path, label: Any) -> None:
+    error = load_error(tmp_path, label=label)
+    assert error.code == "profile_invalid" and "label" in error.message
+
+
+@pytest.mark.parametrize("wait_s", [0, 1, 5, 86400])
+def test_the_wait_is_a_whole_number_of_seconds_from_0_to_86400(tmp_path: Path, wait_s: int) -> None:
+    write_profile(tmp_path, permissions={"wait_s": wait_s})
+    assert load_profile(env_for(tmp_path)).permissions.wait_s == wait_s
+
+
+@pytest.mark.parametrize("wait_s", [-1, 86401, 2.5, True, "90", None])
+def test_a_wait_outside_its_bounds_is_refused(tmp_path: Path, wait_s: Any) -> None:
+    error = load_error(tmp_path, permissions={"wait_s": wait_s})
+    assert error.code == "profile_invalid" and "permissions.wait_s" in error.message
+
+
+def test_an_unknown_key_of_the_permissions_is_refused(tmp_path: Path) -> None:
+    error = load_error(tmp_path, permissions={"wait_s": 0, "mode": "bypass"})
+    assert error.code == "profile_invalid" and "permissions.mode" in error.message
+
+
+def test_a_notify_command_owned_by_the_server_and_writable_by_it_alone_is_kept(tmp_path: Path) -> None:
+    program = notify_program(tmp_path)
+    write_profile(tmp_path, permissions={"notify_command": [str(program), "--topic", "fenetres"]})
+    assert load_profile(env_for(tmp_path)).permissions.notify_command == (str(program), "--topic", "fenetres")
+
+
+@pytest.mark.parametrize("mode", [0o720, 0o702, 0o777])
+def test_a_notify_program_writable_by_the_group_or_others_is_refused(tmp_path: Path, mode: int) -> None:
+    program = notify_program(tmp_path, mode=mode)
+    error = load_error(tmp_path, permissions={"notify_command": [str(program)]})
+    assert error.code == "profile_invalid" and error.extra_server["reason"] == "notify_command_unsafe"
+
+
+def test_a_notify_program_in_a_directory_others_can_write_is_refused(tmp_path: Path) -> None:
+    program = notify_program(tmp_path, directory_mode=0o777)
+    error = load_error(tmp_path, permissions={"notify_command": [str(program)]})
+    assert error.code == "profile_invalid" and error.extra_server["reason"] == "notify_command_unsafe"
+
+
+def test_a_notify_program_owned_by_another_account_is_refused(tmp_path: Path) -> None:
+    program = notify_program(tmp_path)
+    write_profile(tmp_path, permissions={"notify_command": [str(program)]})
+    with pytest.raises(ToolError) as caught:
+        load_profile(env_for(tmp_path), euid=os.geteuid() + 4242)
+    # Le profil lui-même appartient alors à un autre compte : c'est ce refus qui vient d'abord.
+    assert caught.value.code == "profile_invalid"
+    assert operator_profile._safe_program(program, os.geteuid() + 4242) == "notify_command_unsafe"
+    assert operator_profile._safe_program(program, os.geteuid()) is None
+
+
+@pytest.mark.parametrize(
+    "command",
+    [[], ["alert"], ["~/bin/alert"], ["/nonexistent/alert"], ["/bin/sh", "a\x00b"], ["/bin/sh"] * 17, "/bin/sh", [3]],
+)
+def test_a_notify_command_that_is_not_an_absolute_existing_program_and_its_arguments_is_refused(tmp_path: Path, command: Any) -> None:
+    error = load_error(tmp_path, permissions={"notify_command": command})
+    assert error.code == "profile_invalid"
+
+
+def test_a_notify_program_of_the_system_is_accepted(tmp_path: Path) -> None:
+    write_profile(tmp_path, permissions={"notify_command": ["/bin/true"]})
+    assert load_profile(env_for(tmp_path)).permissions.notify_command == ("/bin/true",)
+
+
+def test_a_link_to_a_safe_program_placed_in_a_directory_others_can_write_is_refused(tmp_path: Path) -> None:
+    # Le lien se remplace par quiconque écrit son répertoire, quelle que soit la sûreté de sa cible.
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    os.chmod(shared, 0o777)
+    (shared / "alert").symlink_to("/bin/true")
+    error = load_error(tmp_path, permissions={"notify_command": [str(shared / "alert")]})
+    assert error.code == "profile_invalid" and error.extra_server["reason"] == "notify_command_unsafe"
+
+
+def test_a_link_in_a_private_directory_to_a_program_of_the_system_is_accepted(tmp_path: Path) -> None:
+    private = tmp_path / "bin"
+    private.mkdir(mode=0o700)
+    (private / "alert").symlink_to("/bin/true")
+    write_profile(tmp_path, permissions={"notify_command": [str(private / "alert")]})
+    assert load_profile(env_for(tmp_path)).permissions.notify_command == (str(private / "alert"),)
+
+
+def test_a_directory_named_as_the_alert_program_is_refused(tmp_path: Path) -> None:
+    directory = tmp_path / "bin"
+    directory.mkdir(mode=0o700)
+    error = load_error(tmp_path, permissions={"notify_command": [str(directory)]})
+    assert error.code == "profile_invalid" and error.extra_server["reason"] == "notify_command_unsafe"

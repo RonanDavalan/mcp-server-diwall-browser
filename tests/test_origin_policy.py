@@ -14,7 +14,7 @@ import pytest
 from conftest import write_profile
 from fixtures.action_support import FakeOriginWindow
 
-from mcp_server_diwall_browser.confirm import ADD_LABEL, DENY_LABEL, SESSION_LABEL, OriginAnswer, build_origin_text
+from mcp_server_diwall_browser.confirm import ADD_LABEL, ORIGIN_DENY_LABEL, SESSION_LABEL, OriginAnswer, build_origin_text
 from mcp_server_diwall_browser.operator_profile import Profile, load_profile
 from mcp_server_diwall_browser.origin import origin_of_url
 from mcp_server_diwall_browser.origin_policy import MAX_WINDOWS, OriginPolicy, is_local_origin, origin_not_allowed
@@ -98,6 +98,8 @@ def test_the_key_is_added_and_no_key_is_renamed() -> None:
         "limits",
         "origin_policy",
         "upload_dir",
+        "label",
+        "permissions",
     }
 
 
@@ -135,7 +137,7 @@ async def test_an_unlisted_origin_opens_the_window_and_it_holds_the_origin_only(
     assert build_origin_text("https://a.test").replace("https://a.test", "<o>") == build_origin_text("https://b.test").replace(
         "https://b.test", "<o>"
     )
-    for label in (DENY_LABEL, SESSION_LABEL, ADD_LABEL):
+    for label in (ORIGIN_DENY_LABEL, SESSION_LABEL, ADD_LABEL):
         assert label in text
 
 

@@ -34,8 +34,8 @@ class FakeChannel:
     def available(self) -> bool:
         return self.is_available
 
-    async def ask(self, text: str) -> ConfirmationDecision:
-        self.texts.append(text)
+    async def ask(self, text: Any, *, offer_session: bool = False) -> ConfirmationDecision:
+        self.texts.append(str(text))
         if self.on_ask is not None:
             outcome = self.on_ask()
             if inspect.isawaitable(outcome):
@@ -93,13 +93,21 @@ def make_profile(
 _WINDOW_TOOL = """#!{python}
 import json, sys
 arguments = sys.argv[1:]
+import os, time
 with open({record!r}, "a") as handle:
     handle.write(json.dumps(arguments) + "\\n")
+with open({record!r} + ".pid", "a") as handle:
+    handle.write(str(os.getpid()) + "\\n")
 with open({answer!r}) as handle:
     answer = handle.read().strip()
 if answer == "wait":
-    import time
     time.sleep(60)
+if answer.startswith("{{"):
+    # Une réponse par fenêtre : la première clé que le texte de la fenêtre contient donne le repère, après le délai dit.
+    plan = json.loads(answer)
+    time.sleep(plan.pop("_sleep", 0))
+    text = arguments[arguments.index("--radiolist") + 1] if "--radiolist" in arguments else ""
+    answer = next((tag for key, tag in plan.items() if key in text), "")
 tags = arguments[arguments.index("--radiolist") + 2 :: 3] if "--radiolist" in arguments else []
 if answer in tags:
     sys.stdout.write(answer + "\\n")
@@ -137,6 +145,14 @@ class FakeWindow:
             return []
         return [json.loads(line) for line in self.record.read_text().splitlines()]
 
+    def answer_by_text(self, plan: dict[str, str], *, sleep: float = 0.0) -> None:
+        """A tag for each window, chosen by a text the window shows, after ``sleep`` seconds."""
+        self.answer_file.write_text(json.dumps({"_sleep": sleep, **plan}))
+
+    def pids(self) -> list[int]:
+        path = Path(str(self.record) + ".pid")
+        return [int(line) for line in path.read_text().split()] if path.exists() else []
+
     def questions(self) -> list[str]:
         """The text of each window, as the tool received it."""
         return [arguments[arguments.index("--radiolist") + 1] for arguments in self.asked()]
@@ -154,7 +170,7 @@ class FakeOriginWindow:
     def available(self) -> bool:
         return self.is_available
 
-    async def ask_origin(self, text: str) -> OriginAnswer:
+    async def ask_origin(self, text: str, origin: str = "") -> OriginAnswer:
         self.texts.append(text)
         if self.on_ask is not None:
             outcome = self.on_ask()

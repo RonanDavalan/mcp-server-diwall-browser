@@ -45,7 +45,7 @@ async def run(
     character typing. If the page moves the focus to another element at the last instant, the key is
     cancelled (element_obscured). Refused at once while a dialog is open (element_obscured, action_expected
     handle_dialog). Errors: unsupported_element (with the allowed keys), element_stale, snapshot_stale,
-    origin_not_allowed, confirmation_denied, confirmation_expired, confirmation_unavailable, limit_reached.
+    origin_not_allowed, confirmation_denied, confirmation_cancelled, confirmation_expired, confirmation_unavailable, limit_reached.
     """
     actions = await ctx.actions()
     outcome = await actions.press_key(

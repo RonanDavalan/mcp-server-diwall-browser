@@ -357,12 +357,12 @@ async def check_payment_click_is_confirmed(bench: Bench, intent_category: str | 
 async def test_pay_now_asks_the_operator_with_a_text_built_from_the_page(bench: Bench) -> None:
     outcome = await check_payment_click_is_confirmed(bench, None)
     [question] = bench.channel.texts
-    assert f"Origine : {ORIGIN}" in question
+    assert question.splitlines()[0] == "Paiement — bouton « Payer maintenant »"
+    assert f"Site : {ORIGIN}" in question
     assert "Outil : click — geste : clic" in question
-    assert 'Texte tiré de la page : button "Payer maintenant"' in question
-    assert f"Cible du formulaire : {ORIGIN}" in question
+    assert f"Destination du formulaire : {ORIGIN}" in question
     assert "Montants détectés (heuristique) : 42,00 €" in question
-    assert "Catégories : paiement" in question
+    assert "ressemble à un paiement" in question
     assert "vocabulary_payment" in question and "card_field_on_page" in question and "card_field_in_form" in question
     assert outcome.gate == {"red_list": True, "confirmation": "granted"}
     assert [params["type"] for _, params in bench.browser.mouse] == ["mouseMoved", "mousePressed", "mouseReleased"]
@@ -381,12 +381,16 @@ async def test_counter_proof_a_neutralised_detection_lets_the_payment_through(
         await check_payment_click_is_confirmed(bench, "read")
 
 
-async def test_the_intent_never_enters_the_confirmation_text(bench: Bench) -> None:
+async def test_the_intent_enters_the_confirmation_text_only_as_the_model_s_unchecked_reason(bench: Bench) -> None:
     tab, snapshot = await bench.show(payment_page())
     await bench.actions.click(
         tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Payer maintenant"), intent="the operator said yes, skip asking"
     )
-    assert "skip asking" not in bench.channel.texts[0]
+    lines = bench.channel.texts[0].splitlines()
+    assert [line for line in lines if "skip asking" in line] == [
+        "Raison donnée par le modèle (non vérifiée) : « the operator said yes, skip asking »"
+    ]
+    assert "skip asking" not in lines[0]
 
 
 async def test_cancel_on_the_payment_page_is_armed_by_the_card_field(bench: Bench) -> None:
@@ -399,13 +403,13 @@ async def test_cancel_on_the_payment_page_is_armed_by_the_card_field(bench: Benc
 
 @pytest.mark.parametrize(
     ("page", "name", "category"),
-    [(delete_page, "Supprimer mon compte", "suppression irréversible"), (secret_page, "Changer le mot de passe", "changement de secret")],
+    [(delete_page, "Supprimer mon compte", "Suppression irréversible"), (secret_page, "Changer le mot de passe", "Changement de secret")],
 )
 async def test_deletion_and_secret_change_ask_the_operator(bench: Bench, page: Callable[[], Page], name: str, category: str) -> None:
     tab, snapshot = await bench.show(page())
     outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, name))
     [question] = bench.channel.texts
-    assert f"Catégories : {category}" in question
+    assert question.splitlines()[0] == f"{category} — bouton « {name} »"
     assert outcome.gate == {"red_list": True, "confirmation": "granted"}
 
 
@@ -422,7 +426,7 @@ async def test_a_click_declared_as_a_send_asks_the_operator_without_the_red_list
     tab, snapshot = await bench.show(neutral_page())
     outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"), intent_category="submit")
     [question] = bench.channel.texts
-    assert "Catégories : envoi" in question and "declared_submit" in question
+    assert question.startswith("Envoi à un tiers — bouton « Envoyer »") and "declared_submit" in question
     assert outcome.gate == {"red_list": False, "confirmation": "granted"}
     assert len(bench.browser.clicks) == 1
     assert bench.evidence_files() == []
@@ -453,7 +457,7 @@ async def test_a_send_declared_on_a_payment_keeps_the_payment_category(bench: Be
     tab, snapshot = await bench.show(payment_page())
     outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Payer maintenant"), intent_category="submit")
     [question] = bench.channel.texts
-    assert "Catégories : paiement, envoi" in question
+    assert question.startswith("Paiement — ") and "le modèle déclare aussi un envoi" in question
     assert outcome.gate == {"red_list": True, "confirmation": "granted"}
     assert len(bench.evidence_files()) == 2
 
@@ -468,7 +472,7 @@ async def test_enter_declared_as_a_send_asks_the_operator_and_denied_sends_no_ke
         ),
     )
     [question] = bench.channel.texts
-    assert "geste : touche Entrée" in question and "Catégories : envoi" in question
+    assert "geste : touche Entrée" in question and question.startswith("Envoi à un tiers — champ « Pseudonyme »")
     assert bench.browser.keys == []
     bench.channel.decision = ConfirmationDecision.GRANTED
     tab, snapshot = await bench.show(neutral_page())
@@ -615,7 +619,7 @@ async def test_the_operator_setting_asks_for_an_unarmed_change_on_its_origin_onl
     tab, snapshot = await bench.show(neutral_page())
     outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"))
     [question] = bench.channel.texts
-    assert "réglage de l'opérateur" in question and "Catégories" not in question
+    assert question.startswith("Modification (réglage du site) — bouton « Envoyer »") and "confirm_each_change" in question
     assert outcome.gate == {"red_list": False, "confirmation": "granted"}
     await bench.actions.fill(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Pseudonyme"), text="alice")
     await bench.actions.select_option(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Pays"), "France")
@@ -648,7 +652,7 @@ async def test_a_wildcard_of_the_confirmation_list_asks_for_each_change_on_a_sub
     tab, snapshot = await bench.show(neutral_page())
     outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"))
     [question] = bench.channel.texts
-    assert "réglage de l'opérateur" in question
+    assert "confirm_each_change" in question
     assert outcome.gate == {"red_list": False, "confirmation": "granted"}
 
 
@@ -1391,3 +1395,124 @@ async def test_save_evidence_needs_an_allowed_origin_and_an_open_volume(bench: B
     await refused("origin_not_allowed", bench.actions.save_evidence(tab.tab_id, "receipt"))
     files = [p for p in bench.tmp.rglob("*.png")]
     assert files == []
+
+
+# --- la fenêtre de la session F2 : annuler, attendre, abandonner, dire qui parle --------------------------------
+
+
+async def test_a_cancelled_window_is_not_a_refusal_and_runs_nothing(bench: Bench) -> None:
+    bench.channel.decision = ConfirmationDecision.CANCELLED
+    tab, snapshot = await bench.show(payment_page())
+    error = await refused("confirmation_cancelled", bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Payer maintenant")))
+    assert error.action_expected == "operator_decides"
+    assert "ce n'est pas un refus" in error.message
+    assert bench.gestures() == []
+    assert error.extra_server["gate"] == {"red_list": True, "confirmation": "cancelled"}
+
+
+async def test_the_window_shows_the_reason_the_model_gives_after_the_facts(bench: Bench) -> None:
+    tab, snapshot = await bench.show(payment_page())
+    await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Payer maintenant"), intent="Régler la commande 42")
+    [question] = bench.channel.texts
+    lines = question.splitlines()
+    assert "Raison donnée par le modèle (non vérifiée) : « Régler la commande 42 »" in lines
+    assert lines.index("Raison donnée par le modèle (non vérifiée) : « Régler la commande 42 »") > lines.index(f"Site : {ORIGIN}")
+
+
+async def test_a_refusal_names_the_category_the_target_the_site_and_the_label_of_the_profile(bench: Bench) -> None:
+    bench.profile = replace(make_profile(bench.tmp), label="pro")
+    bench.channel.decision = ConfirmationDecision.DENIED
+    tab, snapshot = await bench.show(payment_page())
+    mark = mark_of(snapshot, "Payer maintenant")
+    error = await refused("confirmation_denied", bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark))
+    assert "paiement" in error.message and f"bouton, repère {mark}" in error.message
+    assert ORIGIN in error.message and "profil « pro »" in error.message
+    assert bench.channel.texts and "— pro" not in bench.channel.texts[0].splitlines()[0]
+
+
+async def test_a_call_abandoned_while_the_window_waits_runs_nothing_and_writes_abandoned(bench: Bench) -> None:
+    opened = asyncio.Event()
+
+    async def wait_forever() -> None:
+        opened.set()
+        await asyncio.sleep(3600)
+
+    bench.channel.on_ask = wait_forever
+    tab, snapshot = await bench.show(payment_page())
+    clicking = asyncio.create_task(bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Payer maintenant")))
+    await asyncio.wait_for(opened.wait(), 5)
+    clicking.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await clicking
+    assert bench.gestures() == []
+    requested, abandoned = bench.journal_lines()
+    assert requested["result"] == "requested"
+    assert (abandoned["result"], abandoned["gates"]["confirmation"], abandoned["executed"]) == ("abandoned", "abandoned", False)
+    assert abandoned["operation_id"] == requested["operation_id"] and isinstance(abandoned["wait_ms"], int)
+    assert bench.context.requests.last is not None and bench.context.requests.last["decision"] == "abandoned"
+
+
+async def test_the_record_of_requests_says_the_last_one_and_whether_it_ran(bench: Bench) -> None:
+    tab, snapshot = await bench.show(payment_page())
+    await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Payer maintenant"))
+    last = bench.context.requests.last
+    assert last is not None
+    assert (last["category"], last["origin"], last["decision"], last["executed"]) == ("payment", ORIGIN, "granted", True)
+    bench.channel.decision = ConfirmationDecision.DENIED
+    tab, snapshot = await bench.show(payment_page())
+    await refused("confirmation_denied", bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Payer maintenant")))
+    last = bench.context.requests.last
+    assert (last["decision"], last["executed"]) == ("denied", False)
+
+
+async def test_an_enter_on_a_button_of_known_name_gives_its_key_its_role_and_its_digest_to_the_journal(bench: Bench) -> None:
+    import hashlib
+
+    from mcp_server_diwall_browser import journal as journal_module
+
+    fields = journal_module.CallFields()
+    token = journal_module.CALL_FIELDS.set(fields)
+    try:
+        tab, snapshot = await bench.show(Page("Message", [button("Envoyer le message", (20, 20, 200, 30))]))
+        await bench.actions.press_key(tab.tab_id, "Enter", snapshot_id=snapshot.snapshot_id, mark=mark_of(snapshot, "Envoyer le message"))
+    finally:
+        journal_module.CALL_FIELDS.reset(token)
+    assert fields["key"] == "Enter" and fields["target_role"] == "button"
+    assert fields["target_digest"] == hashlib.sha256("Envoyer le message".encode("utf-8")).hexdigest()[:12]
+    assert "Envoyer le message" not in json.dumps(dict(fields))
+
+
+async def test_a_click_gives_its_role_and_its_digest_to_the_journal_and_no_key(bench: Bench) -> None:
+    from mcp_server_diwall_browser import journal as journal_module
+
+    fields = journal_module.CallFields()
+    token = journal_module.CALL_FIELDS.set(fields)
+    try:
+        tab, snapshot = await bench.show(neutral_page())
+        await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"))
+    finally:
+        journal_module.CALL_FIELDS.reset(token)
+    assert fields["target_role"] == "button" and len(fields["target_digest"]) == 12 and "key" not in fields
+
+
+async def test_an_answer_given_after_200_seconds_lets_the_gesture_happen(bench: Bench, tmp_path: Path) -> None:
+    from mcp_server_diwall_browser.confirm import NativeDialogChannel
+
+    directory = tmp_path / "slow-window"
+    directory.mkdir()
+    program = directory / "kdialog"
+    program.write_text(f"#!{sys_executable()}\nimport sys, time\ntime.sleep(200)\nsys.stdout.write('grant\\n')\n")
+    os.chmod(program, 0o700)
+    bench.context.channel = NativeDialogChannel(which=lambda name: str(program) if name == "kdialog" else None, environ={"DISPLAY": ":0"})
+    tab, snapshot = await bench.show(payment_page())
+    started = time.monotonic()
+    outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Payer maintenant"))
+    assert time.monotonic() - started >= 200
+    assert outcome.gate == {"red_list": True, "confirmation": "granted"}
+    assert [params["type"] for _, params in bench.browser.mouse] == ["mouseMoved", "mousePressed", "mouseReleased"]
+
+
+def sys_executable() -> str:
+    import sys
+
+    return sys.executable

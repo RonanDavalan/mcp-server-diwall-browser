@@ -34,7 +34,7 @@ async def run(ctx: ToolContext, *, tab_id: str, accept: bool) -> ToolOutput:
     prompt, whatever its message says. A dialog whose message is a payment, a deletion or a secret change
     is never accepted here: the answer is capture_unavailable, as no evidence can be taken while it is
     open. Dismiss it, or tell the operator to answer the dialog themselves.
-    Errors: capture_unavailable, origin_not_allowed, unsupported_element (no dialog open), confirmation_denied,
+    Errors: capture_unavailable, origin_not_allowed, unsupported_element (no dialog open), confirmation_denied, confirmation_cancelled,
     confirmation_expired, confirmation_unavailable, limit_reached.
     """
     actions = await ctx.actions()

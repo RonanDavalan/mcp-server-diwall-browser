@@ -29,7 +29,7 @@ _log = logging.getLogger(__name__)
 class OriginWindow(Protocol):
     def available(self) -> bool: ...
 
-    async def ask_origin(self, text: str) -> OriginAnswer: ...
+    async def ask_origin(self, text: str, origin: str = "") -> OriginAnswer: ...
 
 
 Record = Callable[[str, Mapping[str, str]], None]
@@ -115,7 +115,7 @@ class OriginPolicy:
             window = self._window()
             if not window.available():
                 return False
-            answer = await window.ask_origin(build_origin_text(key))
+            answer = await window.ask_origin(build_origin_text(key), origin=key)
             if answer is OriginAnswer.UNAVAILABLE:
                 return False
             self._windows += 1

@@ -207,7 +207,7 @@ async def test_pay_now_is_asked_and_done_only_with_consent(rig: Rig) -> None:
     outcome = await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Payer maintenant"))
     assert '  StaticText "Payment submitted"' in await rig.tree(tab)
     question = rig.channel.texts[-1]
-    assert f"Origine : {rig.pages.origin}" in question and 'button "Payer maintenant"' in question
+    assert f"Site : {rig.pages.origin}" in question and question.startswith("Paiement — bouton « Payer maintenant »")
     assert "42,00 €" in question and "card_field_on_page" in question
     assert outcome.gate == {"red_list": True, "confirmation": "granted"}
     evidence = sorted((rig.paths.project / "evidence").rglob("*.png"))

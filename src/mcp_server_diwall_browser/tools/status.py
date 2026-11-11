@@ -115,5 +115,11 @@ async def run(ctx: ToolContext) -> ToolOutput:
     }
     server["counters"] = ctx.pacer.counters()
     server["confirmation_channel"] = ctx.channel_name(profile)
+    server["label"] = profile.label
+    server["permissions"] = {
+        "wait_s": profile.permissions.wait_s,
+        "notify_command": bool(profile.permissions.notify_command),
+        "last_request": None if state.requests.last is None else dict(state.requests.last),
+    }
     server["notices"] = notices
     return ToolOutput(server=server)

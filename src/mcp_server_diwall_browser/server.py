@@ -22,19 +22,23 @@ from dataclasses import dataclass
 from importlib import metadata
 from typing import Any
 
+import anyio
+from anyio.streams.memory import MemoryObjectReceiveStream, MemoryObjectSendStream
 from mcp import types
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.fastmcp.tools import Tool
+from mcp.server.stdio import stdio_server
+from mcp.shared.message import SessionMessage
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import guide
 from .actions import SETTLE_DOWNLOAD_START_S, SETTLE_LOAD_S, SETTLE_START_S, ActionContext, ActionOutcome, Actions
 from .browser import BrowserAttachment, HttpGet, ProcNetReader, TabRegistry, default_http_get, read_proc_net_tcp
 from .cdp import CdpConnection, CdpError
-from .confirm import TIMEOUT_S, Channel, ElicitationChannel, NativeDialogChannel, choose_channel
+from .confirm import PROGRESS, Channel, ElicitationChannel, NativeDialogChannel, RequestLog, choose_channel
 from .evidence import DownloadManager, EvidenceWriter
 from .gate import Pacer
-from .journal import CONFIRMATION_STATES, INTENT_LIMIT, ClientInfo, Journal, JournalEntry
+from .journal import CALL_FIELDS, CONFIRMATION_STATES, INTENT_LIMIT, CallFields, ClientInfo, Journal, JournalEntry
 from .mount import MountChecker, Volume
 from .operator_profile import DEFAULT_ORIGIN_POLICY, Limits, Profile, load_profile
 from .origin_policy import OriginPolicy
@@ -87,11 +91,12 @@ class Dependencies:
     sleep: Callable[[float], Awaitable[Any]]
     mask_drawer: MaskDrawer
     journal: JournalFactory
-    # Délais des actions et de la confirmation, les valeurs décidées par défaut.
+    # Délais des actions, les valeurs décidées par défaut. L'attente de la fenêtre est celle du profile
+    # (``permissions.wait_s``) ; ``confirmation_timeout_s`` ne sert qu'aux essais, qui l'imposent.
     settle_start_s: float = SETTLE_START_S
     settle_load_s: float = SETTLE_LOAD_S
     settle_download_start_s: float = SETTLE_DOWNLOAD_START_S
-    confirmation_timeout_s: float = TIMEOUT_S
+    confirmation_timeout_s: float | None = None
 
 
 def production_dependencies() -> Dependencies:
@@ -143,6 +148,8 @@ class ServerState:
         self._warned_not_journaled = False
         self._client_info: ClientInfo | None = None
         self._profile_trace = ProfileTrace()
+        # La dernière demande de fenêtre de ce processus, que ``status`` rend.
+        self.requests = RequestLog()
         self.pacer = Pacer(self._limits, clock=deps.clock, sleep=deps.sleep)
         self.origin_policy = OriginPolicy(profile=self.profile, window=self.native_channel, record=self._record_event)
 
@@ -198,12 +205,40 @@ class ServerState:
 
     # --- la fenêtre native et les événements du serveur -----------------------------
 
-    def native_channel(self) -> NativeDialogChannel:
-        """La fenêtre native, construite de la même façon pour une confirmation et pour une origine hors liste."""
+    def wait_s(self, profile: Profile | None = None) -> float:
+        """L'attente de la fenêtre : celle du profil (0, sans échéance), sauf quand les essais en imposent une."""
+        if self._deps.confirmation_timeout_s is not None:
+            return self._deps.confirmation_timeout_s
+        if profile is None:
+            try:
+                profile = self.profile()
+            except ToolError:
+                return 0
+        return profile.permissions.wait_s
+
+    def native_channel(self, profile: Profile | None = None) -> NativeDialogChannel:
+        """La fenêtre native, construite de la même façon pour une confirmation et pour une origine hors liste : l'attente,
+        le nom et l'alerte viennent du profil relu."""
         deps = self._deps
-        if deps.environ is None:
-            return NativeDialogChannel(which=deps.which, timeout_s=deps.confirmation_timeout_s)
-        return NativeDialogChannel(which=deps.which, environ=deps.environ, timeout_s=deps.confirmation_timeout_s)
+        if profile is None:
+            try:
+                profile = self.profile()
+            except ToolError:
+                profile = None
+        settings: dict[str, Any] = {
+            "which": deps.which,
+            "timeout_s": self.wait_s(profile),
+            "label": None if profile is None else profile.label,
+            "notify_command": () if profile is None else profile.permissions.notify_command,
+            "on_alert_failure": self._alert_failed,
+        }
+        if deps.environ is not None:
+            settings["environ"] = deps.environ
+        return NativeDialogChannel(**settings)
+
+    def _alert_failed(self, reason: str) -> None:
+        # L'alerte n'est qu'un signal : son échec laisse la fenêtre ouverte et une ligne au journal.
+        self._record_event("notify_failed", {"reason": reason})
 
     def _record_event(self, event: str, changes: Mapping[str, str]) -> None:
         """Une ligne d'événement au journal : sans profil lisible ou volume fermé, le journal la compte et se tait."""
@@ -218,7 +253,9 @@ class ServerState:
     def operations_not_journaled(self) -> int:
         return self._not_journaled + sum(journal.operations_not_journaled for journal in self._journals.values())
 
-    def journal_call(self, name: str, mutating: bool, envelope: dict[str, Any], intent: object) -> None:
+    def journal_call(
+        self, name: str, mutating: bool, envelope: dict[str, Any], intent: object, fields: Mapping[str, Any] | None = None
+    ) -> None:
         """La ligne finale d'un appel, écrite d'après son résultat ; la ligne qui précède une action armée est celle de l'action."""
         server = envelope.get("server") or {}
         error = server.get("error") if isinstance(server.get("error"), dict) else None
@@ -229,6 +266,7 @@ class ServerState:
         origin_after = server.get("origin_after")
         file_name, file_size = server.get("file_name"), server.get("file_size")
         file_digest, target_origin = server.get("file_digest"), server.get("target_origin")
+        fields = fields or {}
         entry = JournalEntry(
             operation_id=str(server.get("operation_id", "")),
             tool=name,
@@ -245,6 +283,11 @@ class ServerState:
             file_size=file_size if isinstance(file_size, int) else None,
             file_digest=file_digest if isinstance(file_digest, str) else None,
             target_origin=target_origin if isinstance(target_origin, str) else None,
+            executed=fields.get("executed") if isinstance(fields.get("executed"), bool) else None,
+            wait_ms=fields.get("wait_ms") if isinstance(fields.get("wait_ms"), int) else None,
+            key=fields.get("key") if isinstance(fields.get("key"), str) else None,
+            target_role=fields.get("target_role") if isinstance(fields.get("target_role"), str) else None,
+            target_digest=fields.get("target_digest") if isinstance(fields.get("target_digest"), str) else None,
         )
         try:
             journal = self.journal(self.profile())
@@ -397,15 +440,15 @@ class ToolContext:
                 settle_start_s=deps.settle_start_s,
                 settle_load_s=deps.settle_load_s,
                 settle_download_start_s=deps.settle_download_start_s,
+                requests=self._state.requests,
+                wait_s=round(self._state.wait_s(profile)),
             )
         )
 
     def channel(self, profile: Profile) -> Channel:
         """Où une confirmation serait demandée pour cet appel, choisi comme le décide le module de confirmation."""
-        elicitation = ElicitationChannel(
-            self._elicit, announced=self.client_elicits(), timeout_s=self._state.deps.confirmation_timeout_s
-        )
-        return choose_channel(profile, self._state.native_channel(), elicitation)
+        elicitation = ElicitationChannel(self._elicit, announced=self.client_elicits(), timeout_s=self._state.wait_s(profile))
+        return choose_channel(profile, self._state.native_channel(profile), elicitation)
 
     def channel_name(self, profile: Profile) -> str:
         channel = self.channel(profile)
@@ -424,11 +467,14 @@ class ToolContext:
         wanted = types.ClientCapabilities(elicitation=types.ElicitationCapability())
         return bool(session.check_client_capability(wanted))
 
-    async def _elicit(self, text: str) -> bool | None:
+    async def _elicit(self, text: str) -> bool | str | None:
         if self._mcp is None:
             return None
         result = await self._mcp.elicit(text, _Approval)
-        # Le consentement est une réponse acceptée qui dit oui ; tout le reste est non.
+        # Le consentement est une réponse acceptée qui dit oui ; la fenêtre fermée sans réponse est « Annuler » ;
+        # tout le reste est non.
+        if result.action == "cancel":
+            return "cancelled"
         return result.action == "accept" and getattr(result.data, "approve", False) is True
 
     @staticmethod
@@ -473,15 +519,37 @@ class _ServerTool(Tool):
         state.remember_client(context)
         state.trace_profile()
         values: dict[str, Any] = {}
+        fields = CallFields()
+        fields_token = CALL_FIELDS.set(fields)
+        progress_token = PROGRESS.set(_progress_reporter(context))
         try:
-            parsed = self.arguments_model.model_validate(arguments if isinstance(arguments, dict) else {})
-        except ValidationError as exc:
-            envelope, image = await self.refusal(_argument_problems(exc))
-        else:
-            values = parsed.model_dump()
-            envelope, image = await self.entry(ToolContext(state, context), **values)
-        state.journal_call(self.name, self.mutating, envelope, values.get("intent", ""))
+            try:
+                parsed = self.arguments_model.model_validate(arguments if isinstance(arguments, dict) else {})
+            except ValidationError as exc:
+                envelope, image = await self.refusal(_argument_problems(exc))
+            else:
+                values = parsed.model_dump()
+                envelope, image = await self.entry(ToolContext(state, context), **values)
+        finally:
+            PROGRESS.reset(progress_token)
+            CALL_FIELDS.reset(fields_token)
+        state.journal_call(self.name, self.mutating, envelope, values.get("intent", ""), fields)
         return call_result(envelope, image)
+
+
+def _progress_reporter(context: Context[Any, Any, Any] | None) -> Callable[[float], Awaitable[None]] | None:
+    """La progression d'une attente, quand le client l'a demandée par un jeton ; sinon rien n'est envoyé."""
+    try:
+        meta = context.request_context.meta if context is not None else None
+    except (AttributeError, LookupError, ValueError):
+        return None
+    if meta is None or getattr(meta, "progressToken", None) is None:
+        return None
+
+    async def report(waited_s: float) -> None:
+        await context.report_progress(waited_s, None, f"waiting for the operator ({waited_s:.0f} s)")  # type: ignore[union-attr]
+
+    return report
 
 
 async def _no_arguments(ctx: Context[Any, Any, Any]) -> None:
@@ -598,9 +666,46 @@ def create_server(deps: Dependencies) -> FastMCP:
         finally:
             await state.close()
 
-    return FastMCP(
+    return _Server(
         name=SERVER_NAME,
         instructions=guide.INSTRUCTIONS,
         tools=[registered_tool(state, name, mutating, modules[name]) for name, mutating in TOOLS],
         lifespan=lifespan,
     )
+
+
+async def serve_until_the_input_ends(
+    server: Any,
+    read_stream: MemoryObjectReceiveStream[SessionMessage | Exception],
+    write_stream: MemoryObjectSendStream[SessionMessage],
+    options: Any,
+) -> None:
+    """Servir jusqu'à la fin de l'entrée, puis arrêter tout appel encore en cours.
+
+    Fermer l'entrée est la façon dont un client MCP arrête le serveur qu'il a lancé, et ce qui arrive quand il meurt. Le
+    SDK attend alors la fin de chaque appel en cours : une fenêtre sans échéance garderait le serveur en vie, fenêtre
+    ouverte, sans personne pour lire la réponse. Ici la fin de l'entrée annule ces appels : la fenêtre est fermée, rien
+    n'est exécuté et le journal dit ``abandoned``.
+    """
+    inner_send, inner_receive = anyio.create_memory_object_stream[SessionMessage | Exception](0)
+    async with anyio.create_task_group() as group:
+
+        async def forward() -> None:
+            async with inner_send:
+                async for message in read_stream:
+                    await inner_send.send(message)
+            group.cancel_scope.cancel()
+
+        group.start_soon(forward)
+        await server.run(inner_receive, write_stream, options)
+        group.cancel_scope.cancel()
+
+
+class _Server(FastMCP[Any]):
+    """Le serveur FastMCP, dont l'entrée standard s'arrête avec le client (``serve_until_the_input_ends``)."""
+
+    async def run_stdio_async(self) -> None:
+        async with stdio_server() as (read_stream, write_stream):
+            await serve_until_the_input_ends(
+                self._mcp_server, read_stream, write_stream, self._mcp_server.create_initialization_options()
+            )

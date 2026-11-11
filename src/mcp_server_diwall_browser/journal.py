@@ -9,6 +9,7 @@ Pourquoi ce module existe :
 
 from __future__ import annotations
 
+import contextvars
 import datetime
 import json
 import logging
@@ -31,8 +32,23 @@ JOURNAL_FILE = "operations.jsonl"
 INTENT_LIMIT = 500
 CLIENT_FIELD_LIMIT = 64
 TYPED_MARKER = "<typed>"
-# "unavailable" : aucune fenêtre n'a pu être ouverte, donc l'action a été refusée.
-CONFIRMATION_STATES = frozenset({"none", "requested", "granted", "denied", "expired", "unavailable"})
+# "unavailable" : aucune fenêtre n'a pu être ouverte, donc l'action a été refusée ; "abandoned" : le client a annulé
+# l'appel, ou fermé la connexion, pendant que la fenêtre attendait.
+CONFIRMATION_STATES = frozenset(
+    {"none", "requested", "granted", "granted_session", "denied", "cancelled", "expired", "unavailable", "abandoned"}
+)
+# Les noms de touche que ``press_key`` connaît ; tout autre nom s'écrit ``other``.
+KEY_NAMES = frozenset({"Enter", "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"})
+# Les rôles d'accessibilité qu'une ligne du journal peut nommer ; tout autre rôle s'écrit ``other``.
+TARGET_ROLES = frozenset(
+    {
+        "button", "link", "menuitem", "menuitemcheckbox", "menuitemradio", "tab", "checkbox", "radio", "switch",
+        "textbox", "searchbox", "combobox", "listbox", "option", "slider", "spinbutton", "generic", "img", "image",
+        "heading", "cell", "gridcell", "row", "treeitem", "listitem", "form", "dialog", "alertdialog", "paragraph",
+        "StaticText", "group", "region", "navigation", "main", "banner", "contentinfo", "complementary", "search",
+    }
+)
+_DIGEST_RE = re.compile(r"[0-9a-f]{12}")
 FIELDS = (
     "ts",
     "operation_id",
@@ -51,6 +67,20 @@ _CLIENT_CHAR_RE = re.compile(r"[^A-Za-z0-9._ -]")
 _log = logging.getLogger(__name__)
 
 ClientInfo = tuple[str | None, str | None]
+
+
+class CallFields(dict[str, Any]):
+    """Ce que l'action d'un appel ajoute à sa ligne finale : la touche, le rôle et le condensat de la cible, la décision
+    d'une fenêtre (``executed``, ``wait_ms``). Jamais un texte de page."""
+
+
+# Posé par le serveur pour la durée d'un appel ; hors d'un appel, ``call_fields`` rend un dictionnaire jeté.
+CALL_FIELDS: contextvars.ContextVar[CallFields | None] = contextvars.ContextVar("diwall_call_fields", default=None)
+
+
+def call_fields() -> CallFields:
+    fields = CALL_FIELDS.get()
+    return fields if fields is not None else CallFields()
 
 
 @dataclass(frozen=True)
@@ -76,6 +106,14 @@ class JournalEntry:
     file_size: int | None = None
     file_digest: str | None = None
     target_origin: str | None = None
+    # Après une fenêtre : le geste est-il parti, et combien de millisecondes la fenêtre a-t-elle attendu.
+    executed: bool | None = None
+    wait_ms: int | None = None
+    # Pour un clic et une touche : le nom de la touche, le rôle de la cible et les douze premiers caractères
+    # hexadécimaux du SHA-256 de son nom accessible, jamais le nom.
+    key: str | None = None
+    target_role: str | None = None
+    target_digest: str | None = None
 
 
 class Journal:
@@ -180,6 +218,16 @@ class Journal:
             record["file_digest"] = _text(entry.file_digest or "")[:12]
             if entry.target_origin is not None:
                 record["target_origin"] = _origin_text(entry.target_origin)
+        if entry.executed is not None:
+            record["executed"] = entry.executed is True
+        if isinstance(entry.wait_ms, int) and not isinstance(entry.wait_ms, bool) and entry.wait_ms >= 0:
+            record["wait_ms"] = entry.wait_ms
+        if entry.key is not None:
+            record["key"] = entry.key if entry.key in KEY_NAMES else "other"
+        if entry.target_role is not None:
+            record["target_role"] = entry.target_role if entry.target_role in TARGET_ROLES else "other"
+        if isinstance(entry.target_digest, str) and _DIGEST_RE.fullmatch(entry.target_digest):
+            record["target_digest"] = entry.target_digest
         if entry.touched:
             record["touched"] = _plain_text({key: value for key, value in entry.touched.items() if value is not None})
         return (json.dumps(record, ensure_ascii=True, separators=(",", ":")) + "\n").encode("ascii")
