@@ -12,7 +12,8 @@ from typing import TYPE_CHECKING, Any
 
 from ..cdp import CdpError
 from ..mount import SETUP_COMMAND, next_command, verdict_error
-from ..operator_profile import ENV_VAR, standard_profile_path
+from .. import permissions
+from ..operator_profile import ENV_VAR, Profile, standard_profile_path
 from ..origin import entry_listed
 from ..output import ToolError, ToolOutput, tool
 from ..server import ToolArguments, server_version
@@ -37,6 +38,37 @@ OPEN_POLICY_NOTE = (
 
 class Arguments(ToolArguments):
     pass
+
+
+def _permissions_state(ctx: ToolContext, profile: Profile) -> dict[str, Any]:
+    """Ce que l'opérateur a réglé et ce qui est en vigueur : le mode, l'accusé, les règles telles qu'écrites, les accords de
+    séance (site et catégorie), l'attente, le compte de l'heure et la dernière demande. Jamais un texte de page."""
+    state = ctx.state
+    setting = profile.permissions
+    needs = permissions.opens_up(setting, profile.confirm_each_change)
+    acknowledged = permissions.is_acknowledged(state.volume(profile), setting, profile.confirm_each_change)
+    rules = []
+    for rule in setting.rules:
+        written: dict[str, Any] = {"origins": list(rule.origins)}
+        if rule.mode is not None:
+            written["mode"] = rule.mode
+        for name in permissions.LISTS:
+            if getattr(rule, name):
+                written[name] = list(getattr(rule, name))
+        rules.append(written)
+    return {
+        "mode": setting.mode,
+        "effective_mode": "manual" if needs and not acknowledged else setting.mode,
+        "acknowledgement_needed": needs,
+        "acknowledged": acknowledged,
+        "rules": rules,
+        "session_grants": state.guard.session_grants(),
+        "wait_s": setting.wait_s,
+        "notify_command": bool(setting.notify_command),
+        "unprompted_last_hour": state.guard.unprompted_count(),
+        "unprompted_limit": profile.limits.max_unprompted_per_hour,
+        "last_request": None if state.requests.last is None else dict(state.requests.last),
+    }
 
 
 @tool(NAME)
@@ -116,10 +148,6 @@ async def run(ctx: ToolContext) -> ToolOutput:
     server["counters"] = ctx.pacer.counters()
     server["confirmation_channel"] = ctx.channel_name(profile)
     server["label"] = profile.label
-    server["permissions"] = {
-        "wait_s": profile.permissions.wait_s,
-        "notify_command": bool(profile.permissions.notify_command),
-        "last_request": None if state.requests.last is None else dict(state.requests.last),
-    }
+    server["permissions"] = _permissions_state(ctx, profile)
     server["notices"] = notices
     return ToolOutput(server=server)

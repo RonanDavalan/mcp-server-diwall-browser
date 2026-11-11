@@ -17,9 +17,9 @@ import tempfile
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any, Literal, NoReturn
+from typing import Annotated, Any, Literal, NoReturn, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, StringConstraints, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, StringConstraints, ValidationError, field_validator, model_validator
 
 from .origin import Origin, OriginEntry, OriginError, parse_origin, parse_origin_pattern
 from .output import ToolError
@@ -37,6 +37,14 @@ DEPOSIT_DIR_NAME = "depot"
 SERVER_DIR_NAMES = ("credentials", "journal", "evidence", "downloads", "run", "browser-profile")
 MAX_WAIT_S = 86400
 MAX_NOTIFY_ARGUMENTS = 16
+MAX_PERMISSION_RULES = 50
+# Les six modes, du plus fermé au plus ouvert, et les sept catégories de gestes que l'opérateur règle ; ce que chaque mode
+# décide pour chaque catégorie est dit à un seul endroit, ``permissions.MODE_TABLE``.
+PermissionMode = Literal["read_only", "manual", "accept_submits", "session", "dont_ask", "bypass"]
+PermissionCategory = Literal["edit", "submit", "dialog", "upload", "payment", "deletion", "secret_change"]
+PERMISSION_MODES: tuple[str, ...] = get_args(PermissionMode)
+PERMISSION_CATEGORIES: tuple[str, ...] = get_args(PermissionCategory)
+ALL_ORIGINS = "*"
 # Au-delà, une chaîne de liens est refusée : le noyau n'en suit pas davantage (ELOOP).
 MAX_LINK_HOPS = 40
 REDLIST_KEYS = frozenset(
@@ -78,21 +86,78 @@ class Limits(_Strict):
     min_action_delay_ms: StrictInt = Field(default=250, ge=0, le=60000)
     max_actions_per_session: StrictInt = Field(default=1000, ge=1, le=100000)
     max_pages_per_session: StrictInt = Field(default=200, ge=1, le=100000)
+    max_unprompted_per_hour: StrictInt = Field(default=30, ge=1, le=100000)
+
+
+def _as_tuple(value: Any, reason: str) -> Any:
+    # Le JSON n'a pas de n-uplet : la liste écrite par l'opérateur en devient un, rien d'autre.
+    if not isinstance(value, list):
+        raise ValueError(reason)
+    return tuple(value)
+
+
+class PermissionRule(_Strict):
+    """Une règle de ``permissions.rules`` : des origines, puis un mode et des listes de catégories (``allow``, ``ask``,
+    ``ask_once``, ``deny``) qui ne valent que pour ces origines."""
+
+    origins: tuple[StrictStr, ...] = Field(default=(), validate_default=True)
+    mode: PermissionMode | None = None
+    allow: tuple[PermissionCategory, ...] = ()
+    ask: tuple[PermissionCategory, ...] = ()
+    ask_once: tuple[PermissionCategory, ...] = ()
+    deny: tuple[PermissionCategory, ...] = ()
+
+    @field_validator("origins", "allow", "ask", "ask_once", "deny", mode="before")
+    @classmethod
+    def _lists(cls, value: Any, info: Any) -> Any:
+        return _as_tuple(value, f"{info.field_name}_not_a_list")
+
+    @field_validator("mode", mode="before")
+    @classmethod
+    def _mode_written(cls, value: Any) -> Any:
+        if value is None:
+            raise ValueError("mode_null")
+        return value
+
+    @field_validator("origins")
+    @classmethod
+    def _origins(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        if not value:
+            raise ValueError("origins_empty")
+        for text in value:
+            if text == ALL_ORIGINS:
+                continue
+            try:
+                parse_origin_pattern(text)
+            except OriginError:
+                raise ValueError("bad_origin") from None
+        return value
+
+    @model_validator(mode="after")
+    def _does_something(self) -> PermissionRule:
+        if self.mode is None and not (self.allow or self.ask or self.ask_once or self.deny):
+            raise ValueError("rule_empty")
+        return self
 
 
 class Permissions(_Strict):
-    """Ce que l'opérateur règle de la fenêtre : son attente (0, sans échéance) et l'alerte lancée à son ouverture."""
+    """Ce que l'opérateur règle de la fenêtre et des gestes : le mode, les règles par site, l'attente de la fenêtre
+    (0, sans échéance) et l'alerte lancée à son ouverture."""
 
+    mode: PermissionMode = "manual"
+    rules: tuple[PermissionRule, ...] = Field(default=(), max_length=MAX_PERMISSION_RULES)
     wait_s: StrictInt = Field(default=0, ge=0, le=MAX_WAIT_S)
     notify_command: tuple[StrictStr, ...] = ()
+
+    @field_validator("rules", mode="before")
+    @classmethod
+    def _rules_list(cls, value: Any) -> Any:
+        return _as_tuple(value, "rules_not_a_list")
 
     @field_validator("notify_command", mode="before")
     @classmethod
     def _list(cls, value: Any) -> Any:
-        # Le JSON n'a pas de n-uplet : la liste écrite par l'opérateur en devient un, rien d'autre.
-        if not isinstance(value, list):
-            raise ValueError("notify_command_not_a_list")
-        return tuple(value)
+        return _as_tuple(value, "notify_command_not_a_list")
 
     @field_validator("notify_command")
     @classmethod

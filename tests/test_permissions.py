@@ -386,7 +386,7 @@ def test_the_limit_of_the_ceiling_has_a_default_and_a_range(tmp_path: Path) -> N
         ({"rules": [{"origins": ["https://*"], "mode": "bypass"}]}, "permissions.rules[0].origins"),
         ({"rules": [{"origins": ["*.example.invalid"], "mode": "bypass"}]}, "permissions.rules[0].origins"),
         ({"rules": [{"origins": ["https://a.*.example.invalid"], "mode": "bypass"}]}, "permissions.rules[0].origins"),
-        ({"rules": [{"origins": ["https://*.com"], "mode": "bypass"}]}, "permissions.rules[0].origins"),
+        ({"rules": [{"origins": ["https://*.invalid"], "mode": "bypass"}]}, "permissions.rules[0].origins"),
         ({"rules": [{"origins": ["chat.example.invalid"], "mode": "bypass"}]}, "permissions.rules[0].origins"),
         ({"rules": [{"origins": [SITE + "/path"], "mode": "bypass"}]}, "permissions.rules[0].origins"),
         ({"rules": [{"origins": [3], "mode": "bypass"}]}, "permissions.rules[0].origins"),

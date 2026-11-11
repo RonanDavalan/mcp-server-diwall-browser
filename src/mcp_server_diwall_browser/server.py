@@ -42,6 +42,7 @@ from .journal import CALL_FIELDS, CONFIRMATION_STATES, INTENT_LIMIT, CallFields,
 from .mount import MountChecker, Volume
 from .operator_profile import DEFAULT_ORIGIN_POLICY, Limits, Profile, load_profile
 from .origin_policy import OriginPolicy
+from .permissions import PermissionGuard
 from .output import EXIT_POINT_ATTRIBUTE, ToolError, ToolOutput, ToolResult, bounded_text, tool
 from .perception import MaskDrawer, Perception, draw_mask
 from .profile_watch import ProfileTrace
@@ -150,6 +151,8 @@ class ServerState:
         self._profile_trace = ProfileTrace()
         # La dernière demande de fenêtre de ce processus, que ``status`` rend.
         self.requests = RequestLog()
+        # Les accords « jusqu'à l'arrêt du serveur », les gestes sans fenêtre de l'heure : ce que les permissions retiennent.
+        self.guard = PermissionGuard(clock=deps.clock)
         self.pacer = Pacer(self._limits, clock=deps.clock, sleep=deps.sleep)
         self.origin_policy = OriginPolicy(profile=self.profile, window=self.native_channel, record=self._record_event)
 
@@ -288,6 +291,10 @@ class ServerState:
             key=fields.get("key") if isinstance(fields.get("key"), str) else None,
             target_role=fields.get("target_role") if isinstance(fields.get("target_role"), str) else None,
             target_digest=fields.get("target_digest") if isinstance(fields.get("target_digest"), str) else None,
+            category=_text_or_none(gate.get("category")),
+            decision=_text_or_none(gate.get("decision")),
+            mode=_text_or_none(gate.get("mode")),
+            rule=_text_or_none(gate.get("rule")),
         )
         try:
             journal = self.journal(self.profile())
@@ -378,6 +385,10 @@ class ServerState:
         await session.attachment.close()
 
 
+def _text_or_none(value: object) -> str | None:
+    return value if isinstance(value, str) else None
+
+
 def journal_intent(intent: object, typed: object) -> str:
     """L'intention du modèle, suivie de ce qui a été tapé, sous forme de marqueur : jamais la valeur elle-même."""
     text = intent if isinstance(intent, str) else ""
@@ -442,6 +453,7 @@ class ToolContext:
                 settle_download_start_s=deps.settle_download_start_s,
                 requests=self._state.requests,
                 wait_s=round(self._state.wait_s(profile)),
+                guard=self._state.guard,
             )
         )
 
@@ -480,7 +492,7 @@ class ToolContext:
     @staticmethod
     def outcome(outcome: ActionOutcome) -> ToolOutput:
         """Ce qu'une action rapporte, tel qu'elle le rapporte : ses avis sont transmis intacts."""
-        server = {**outcome.server, "gate": dict(outcome.gate)}
+        server = {**outcome.server, "gate": {**outcome.gate, **outcome.permission}}
         if outcome.typed_marker:
             server["typed"] = outcome.typed_marker
         return ToolOutput(server=server)

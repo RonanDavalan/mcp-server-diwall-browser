@@ -16,22 +16,37 @@ import hashlib
 import math
 import re
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from . import credentials
 from .browser import DialogBlocking, FrameInfo, Tab, TabRegistry, dialog_refusal, origin_label
 from .cdp import CdpError
-from .confirm import Channel, ConfirmationDecision, ConfirmRequest, RequestLog, find_amounts, primary_category, refusal, request_confirmation
+from .confirm import (
+    AcknowledgementAnswer,
+    Channel,
+    ConfirmationDecision,
+    ConfirmRequest,
+    RequestLog,
+    acknowledgement_window,
+    find_amounts,
+    permission_denied,
+    primary_category,
+    refusal,
+    request_acknowledgement,
+    request_confirmation,
+)
 from .evidence import DownloadManager, EvidenceWriter
 from .gate import NOT_ARMED, GateDecision, Pacer, classify
 from .journal import Journal, JournalEntry, call_fields
 from .mount import Volume, safe_name
+from . import permissions
 from .operator_profile import Profile
-from .origin import Origin, OriginError, form_target_origin, origin_allowed, origin_of_url
+from .origin import Origin, OriginError, form_target_origin, origin_of_url
 from .origin_policy import OriginPolicy, origin_not_allowed
 from .output import ToolError, bounded_text, current_operation_id, new_operation_id
+from .permissions import Choice, PermissionGuard
 from .perception import LIGHT_SNAPSHOT_PARAMS, NAME_LIMIT, Dom, ElementRef, Perception, Snapshot, name_hash
 from .upload import NAME_LIMIT as FILE_NAME_LIMIT
 from .upload import DepositFile, inspect_deposit_file, recheck
@@ -101,13 +116,20 @@ _NO_FILE_CHOOSER = (
 )
 
 
+# Les états de ``gate["confirmation"]`` après lesquels le geste a lieu : une fenêtre l'a autorisé, ou un réglage l'a laissé passer.
+PASSED = frozenset({"granted", "granted_session", "rule", "session"})
+WINDOW_GRANTS = frozenset({"granted", "granted_session"})
+
+
 @dataclass(frozen=True)
 class ActionOutcome:
-    """Ce qu'une action rapporte ; ``gate`` alimente la ligne de journal finale que l'outil écrit."""
+    """Ce qu'une action rapporte ; ``gate`` alimente la ligne de journal finale que l'outil écrit, ``permission`` dit ce que
+    les permissions de l'opérateur ont décidé (catégorie, décision, confirmation, mode, règle) et rejoint ``gate`` au résultat."""
 
     server: dict[str, Any]
     typed_marker: str | None
     gate: dict[str, Any]
+    permission: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -130,6 +152,8 @@ class ActionContext:
     # La dernière demande de fenêtre de ce processus, que ``status`` rend ; l'attente réglée, que le message d'échéance dit.
     requests: RequestLog = field(default_factory=RequestLog)
     wait_s: int = 0
+    # Ce que les permissions retiennent d'un appel à l'autre : accords de séance, gestes sans fenêtre de l'heure, accusé refusé.
+    guard: PermissionGuard = field(default_factory=PermissionGuard)
 
 
 @dataclass(frozen=True)
@@ -151,6 +175,8 @@ class _Run:
     intent: str
     notices: list[str] = field(default_factory=list)
     gate: dict[str, Any] = field(default_factory=lambda: {"red_list": False, "confirmation": "none"})
+    # La décision des permissions, posée quand elle est prise : catégorie, décision, confirmation, mode, règle.
+    permission: dict[str, Any] = field(default_factory=dict)
     dialog_opened: bool = False
     # L'origine contrôlée contre les sites autorisés, pour la ligne de journal de l'appel.
     origin: str | None = None
@@ -160,12 +186,14 @@ class _Run:
     # La demande de fenêtre de cet appel, dans la trace que ``status`` rend, et ce que le journal dira de sa fin.
     request_entry: dict[str, Any] | None = None
     asked: bool = False
+    # Un mode, une règle ou un accord de séance a laissé passer le geste sans fenêtre : le journal dit lui aussi s'il est parti.
+    unprompted: bool = False
     dispatched: bool = False
 
     def gesture_sent(self, requests: RequestLog) -> None:
-        """Le premier événement du geste est parti : après une fenêtre, le journal et ``status`` le disent."""
+        """Le premier événement du geste est parti : après une fenêtre ou un réglage qui l'a laissé passer, le journal et ``status`` le disent."""
         self.dispatched = True
-        if self.asked:
+        if self.asked or self.unprompted:
             call_fields()["executed"] = True
             if self.request_entry is not None:
                 requests.executed(self.request_entry)
@@ -199,6 +227,11 @@ def _target_of_the_call() -> dict[str, str]:
     """La touche et la cible déjà posées pour cet appel, pour les lignes que le geste écrit lui-même (demande, abandon)."""
     fields = call_fields()
     return {name: fields[name] for name in ("key", "target_role", "target_digest") if name in fields}
+
+
+def _decided(category: str, decision: str, confirmation: str, choice: Choice) -> dict[str, Any]:
+    """Ce que le résultat d'un geste soumis à décision dit des permissions : catégorie, décision, confirmation, mode, règle."""
+    return {"category": category, "decision": decision, "confirmation": confirmation, "mode": choice.mode, "rule": choice.rule}
 
 
 def _target_fields(role: str, name: str) -> dict[str, str]:
@@ -238,7 +271,7 @@ class Actions:
         run.origin = await self._require_allowed(verified.frame)
         decision = classify(ref, action_kind="click", intent_category=intent_category, snapshot=snapshot)
         await self._guard(run, tab, profile, "click", ref, verified, decision)
-        if run.gate["confirmation"] == "granted":
+        if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await self.verify_element(tab, snapshot, ref)
         await self._with_gate(run, context.downloads.prepare(run.operation_id))
         try:
@@ -438,7 +471,7 @@ class Actions:
             # Refusé avant toute confirmation : le consentement ne rend pas bon un mauvais site.
             self._resolve(await self._frame(tab), key, name)
         await self._guard(run, tab, profile, "fill", ref, verified, NOT_ARMED)
-        if run.gate["confirmation"] == "granted":
+        if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await self.verify_element(tab, snapshot, ref)
         await self._with_gate(run, self._focus_into(tab, ref, verified.object_id, select=clear))
         if key is not None:
@@ -470,7 +503,7 @@ class Actions:
         if ref.tag != "select":
             raise ToolError("unsupported_element", "seule une liste de choix native (select) se règle ainsi")
         await self._guard(run, tab, profile, "select_option", ref, verified, NOT_ARMED)
-        if run.gate["confirmation"] == "granted":
+        if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await self.verify_element(tab, snapshot, ref)
         result = await self._with_gate(
             run, self._script(tab, "set_select_option", object_id=verified.object_id, arguments=[{"value": option}])
@@ -504,24 +537,30 @@ class Actions:
         decision = classify(ref, action_kind="click", intent_category=None, snapshot=snapshot)
         target, _amounts = await self._form_context(tab, verified.frame, ref)
         run.upload = _upload_fields(found, target)
-        request = ConfirmRequest(
-            origin=verified.frame.origin.canonical if verified.frame.origin else "",
-            tool=run.tool,
-            gesture="upload_file",
-            element_role=verified.role,
-            element_name=verified.name,
-            form_target_origin=target,
-            amounts=(),
-            categories=decision.categories,
-            signals=decision.signals,
-            reason="upload",
-            file_name=found.name,
-            file_size=found.size,
-            file_digest=found.digest,
-            model_reason=run.intent,
-            label=profile.label,
+
+        async def make(ceiling: int | None, with_context: bool) -> ConfirmRequest:
+            return ConfirmRequest(
+                origin=verified.frame.origin.canonical if verified.frame.origin else "",
+                tool=run.tool,
+                gesture="upload_file",
+                element_role=verified.role,
+                element_name=verified.name,
+                form_target_origin=target,
+                amounts=(),
+                categories=decision.categories,
+                signals=decision.signals,
+                reason="upload",
+                file_name=found.name,
+                file_size=found.size,
+                file_digest=found.digest,
+                model_reason=run.intent,
+                label=profile.label,
+                ceiling=ceiling,
+            )
+
+        await self._submit(
+            run, tab, profile, verified.frame.origin, ("upload", *decision.categories), red_list=decision.armed, held=None, make_request=make
         )
-        await self._ask(run, tab, request, red_list=decision.armed)
         verified = await self.verify_element(tab, snapshot, ref)
         # Le fichier est contrôlé de nouveau au dernier instant : l'accord vaut pour ce fichier-là.
         delivered = await self._with_gate(run, _sync(lambda: recheck(context.volume, profile.deposit_dir, found)))
@@ -592,7 +631,7 @@ class Actions:
         await self._focus_into(tab, ref, verified.object_id, select=False)
         decision = classify(ref, action_kind="enter_key", intent_category=intent_category, snapshot=snapshot)
         await self._guard(run, tab, profile, "enter_key", ref, verified, decision)
-        if run.gate["confirmation"] == "granted":
+        if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await self.verify_element(tab, snapshot, ref)
             await self._focus_into(tab, ref, verified.object_id, select=False)
         await self._with_gate(run, context.downloads.prepare(run.operation_id))
@@ -827,75 +866,229 @@ class Actions:
         verified: Verified,
         decision: GateDecision,
     ) -> None:
-        """Journal, preuve et consentement de l'humain, quand la porte ou l'opérateur les demandent."""
-        operator_setting = origin_allowed(verified.frame.origin, profile.confirm_each_change)
-        if not decision.armed and not decision.submits and not operator_setting:
+        """Soumettre un clic, une touche Entrée, une saisie ou un choix à ce que l'opérateur a réglé."""
+        origin = verified.frame.origin
+        held = permissions.uncategorised(profile.permissions, profile.confirm_each_change, origin)
+        categories = [*decision.categories, *(["submit"] if decision.submits else []), *(["edit"] if gesture in ("fill", "select_option") else [])]
+        if not categories and held is None:
             return
-        target, amounts = await self._form_context(tab, verified.frame, ref)
-        request = ConfirmRequest(
-            origin=verified.frame.origin.canonical if verified.frame.origin else "",
-            tool=run.tool,
-            gesture=gesture,
-            element_role=verified.role,
-            element_name=verified.name,
-            form_target_origin=target,
-            amounts=amounts,
-            categories=(*decision.categories, "submit") if decision.submits else decision.categories,
-            signals=decision.signals,
-            reason="armed" if decision.armed else "declared_submit" if decision.submits else "operator_setting",
-            model_reason=run.intent,
-            label=profile.label,
-        )
-        await self._ask(run, tab, request, red_list=decision.armed)
+
+        async def make(ceiling: int | None, with_context: bool) -> ConfirmRequest:
+            target, amounts = await self._form_context(tab, verified.frame, ref) if with_context else (None, ())
+            return ConfirmRequest(
+                origin=origin.canonical if origin else "",
+                tool=run.tool,
+                gesture=gesture,
+                element_role=verified.role,
+                element_name=verified.name,
+                form_target_origin=target,
+                amounts=amounts,
+                categories=(*decision.categories, "submit") if decision.submits else decision.categories,
+                signals=decision.signals,
+                reason="armed" if decision.armed else "declared_submit" if decision.submits else "operator_setting",
+                model_reason=run.intent,
+                label=profile.label,
+                ceiling=ceiling,
+            )
+
+        await self._submit(run, tab, profile, origin, tuple(categories), red_list=decision.armed, held=held, make_request=make)
 
     async def _guard_dialog(
         self, run: _Run, tab: Tab, profile: Profile, origin: Origin, dialog: dict[str, str], decision: GateDecision
     ) -> None:
-        if not decision.armed and not decision.asks and not origin_allowed(origin, profile.confirm_each_change):
+        held = permissions.uncategorised(profile.permissions, profile.confirm_each_change, origin)
+        categories = [*decision.categories, *(["dialog"] if decision.asks else [])]
+        if not categories and held is None:
             return
         message = dialog.get("message", "")
-        request = ConfirmRequest(
-            origin=origin.canonical,
-            tool=run.tool,
-            gesture="dialog_accept",
-            element_role=f"dialog {dialog.get('type', '')}".strip(),
-            element_name=message,
-            form_target_origin=None,
-            amounts=find_amounts(message),
-            categories=decision.categories,
-            signals=decision.signals,
-            reason="armed" if decision.armed else "dialog_question" if decision.asks else "operator_setting",
-            model_reason=run.intent,
-            label=profile.label,
-        )
-        await self._ask(run, tab, request, red_list=decision.armed)
 
-    async def _ask(self, run: _Run, tab: Tab, request: ConfirmRequest, *, red_list: bool) -> None:
+        async def make(ceiling: int | None, with_context: bool) -> ConfirmRequest:
+            return ConfirmRequest(
+                origin=origin.canonical,
+                tool=run.tool,
+                gesture="dialog_accept",
+                element_role=f"dialog {dialog.get('type', '')}".strip(),
+                element_name=message,
+                form_target_origin=None,
+                amounts=find_amounts(message),
+                categories=decision.categories,
+                signals=decision.signals,
+                reason="armed" if decision.armed else "dialog_question" if decision.asks else "operator_setting",
+                model_reason=run.intent,
+                label=profile.label,
+                ceiling=ceiling,
+            )
+
+        await self._submit(run, tab, profile, origin, tuple(categories), red_list=decision.armed, held=held, make_request=make)
+
+    async def _submit(
+        self,
+        run: _Run,
+        tab: Tab,
+        profile: Profile,
+        origin: Origin | None,
+        categories: tuple[str, ...],
+        *,
+        red_list: bool,
+        held: Choice | None,
+        make_request: Callable[[int | None, bool], Awaitable[ConfirmRequest]],
+    ) -> None:
+        """Faire de ce que l'opérateur a réglé la décision de ce geste : le laisser passer, demander une fenêtre ou le refuser.
+
+        Les catégories du geste sont décidées une à une, la plus restrictive l'emporte. ``floor`` : la liste
+        ``confirm_each_change`` retient un geste que rien ne catégorise (``held``), d'où une fenêtre dans tous les modes. Une fenêtre,
+        quand elle s'ouvre, est celle de toujours ; un geste qui passe sans elle laisse tout de même sa ligne de journal et,
+        s'il est de la liste rouge, ses deux captures. Rien ne passe sans que le journal ait pu l'écrire.
+        """
         context = self._context
-        run.gate = {"red_list": red_list, "confirmation": "requested"}
-        # Écrit avant d'agir ; une action armée qui ne peut pas être journalisée ne part pas.
+        guard = context.guard
+        setting, confirm = profile.permissions, profile.confirm_each_change
+        if not categories:
+            assert held is not None
+            final = held
+            effective = [final]
+        else:
+            acknowledged = await self._acknowledged(run, profile, origin, categories)
+            effective = []
+            for category in categories:
+                choice = permissions.decide(setting, confirm, origin, category, acknowledged=acknowledged)
+                if choice.decision == "ask_once" and guard.has_session_grant(origin, category):
+                    choice = Choice("allow", choice.mode, "session", category)
+                effective.append(choice)
+            final = permissions.combine(effective)
+        names = tuple(categories) or ("edit",)
+        primary = permissions.primary(names)
+        ceiling: int | None = None
+        by_session = any(choice.rule == "session" for choice in effective)
+        removed = any(
+            choice.decision == "allow" and permissions.RANK["allow"] < permissions.RANK[permissions.MANUAL[choice.category]]
+            for choice in effective
+        )
+        unprompted = final.decision == "allow" and any(category != "edit" for category in names)
+        if unprompted and guard.ceiling_reached(profile.limits.max_unprompted_per_hour):
+            ceiling = profile.limits.max_unprompted_per_hour
+            if context.channel.available():
+                final = Choice("ask", final.mode, permissions.SOURCE_CEILING, primary)
+            else:
+                final = Choice("deny", final.mode, permissions.SOURCE_CEILING, primary)
+        if final.decision == "deny":
+            denied = final.category or primary
+            run.permission = _decided(denied, "deny", "rule", final)
+            run.gate = {"red_list": red_list, "confirmation": "rule"}
+            request = await make_request(None, False)
+            raise permission_denied(
+                request,
+                category=denied,
+                mode=final.mode,
+                rule=final.rule,
+                mark=run.mark,
+                extra_server={"gate": {**run.gate, **run.permission}},
+            )
+        if final.decision == "allow":
+            if not removed and not by_session:
+                # Rien n'a changé par rapport à ``manual`` : le résultat et le journal restent ceux d'un geste que rien ne décide.
+                return
+            confirmation = "session" if by_session else "rule"
+            run.gate = {"red_list": red_list, "confirmation": confirmation}
+            run.permission = _decided(primary, "allow", confirmation, final)
+            await self._record_before(
+                run, tab, origin.canonical if origin else "", red_list=red_list, result="decided", confirmation=confirmation
+            )
+            run.unprompted = True
+            call_fields()["executed"] = False
+            if unprompted:
+                guard.record_unprompted()
+            return
+        request = await make_request(ceiling, True)
+        offer_session = final.decision == "ask_once"
+        granted = await self._ask(run, tab, request, red_list=red_list, offer_session=offer_session, final=final, primary=primary)
+        if granted is ConfirmationDecision.GRANTED_SESSION and origin is not None:
+            guard.grant_session(origin, [choice.category for choice in effective if choice.decision == "ask_once"])
+
+    async def _acknowledged(self, run: _Run, profile: Profile, origin: Origin | None, categories: Sequence[str]) -> bool:
+        """Le réglage de l'opérateur est-il accusé ? Quand il ne l'est pas et que cela change la décision de ce geste, la
+        fenêtre « Réglage des permissions » le demande, une fois ; refusée, sans réponse ou sans fenêtre, le serveur reste en ``manual``."""
+        context = self._context
+        setting, confirm = profile.permissions, profile.confirm_each_change
+        if not permissions.opens_up(setting, confirm) or permissions.is_acknowledged(context.volume, setting, confirm):
+            return True
+        matters = any(
+            permissions.decide(setting, confirm, origin, category, acknowledged=True).decision
+            != permissions.decide(setting, confirm, origin, category, acknowledged=False).decision
+            for category in categories
+        )
+        digest = permissions.digest(setting, confirm)
+        if not matters or context.guard.acknowledgement_refused(digest):
+            return False
+        async with context.guard.acknowledgement_lock:
+            if permissions.is_acknowledged(context.volume, setting, confirm):
+                return True
+            if context.guard.acknowledgement_refused(digest):
+                return False
+            window = acknowledgement_window(permissions.open_lines(setting, confirm), profile.label)
+            answer = await request_acknowledgement(context.channel, window)
+            if answer is AcknowledgementAnswer.REFUSED:
+                context.guard.refuse_acknowledgement(digest)
+                return False
+            if answer is not AcknowledgementAnswer.ACCEPTED:
+                return False
+            try:
+                permissions.acknowledge(context.volume, setting, confirm, channel="window")
+            except ToolError:
+                run.notices.append("le réglage des permissions n'a pas pu être accusé (le volume chiffré refuse l'écriture) : le serveur reste en mode manual")
+                return False
+        context.journal.write_event("permissions_acknowledged", {"channel": "window"})
+        return True
+
+    async def _record_before(
+        self, run: _Run, tab: Tab, origin_text: str, *, red_list: bool, result: str, confirmation: str
+    ) -> None:
+        """Écrit avant d'agir ; une action qui ne peut pas être journalisée ne part pas. Une action de la liste rouge garde
+        sa preuve avant : pas de preuve, pas d'action."""
+        context = self._context
         context.journal.write_required(
             JournalEntry(
                 operation_id=run.operation_id,
                 tool=run.tool,
-                result="requested",
+                result=result,
                 mutating=True,
-                origin=request.origin,
+                origin=origin_text,
                 intent=run.intent,
                 red_list=red_list,
-                confirmation="requested",
+                confirmation=confirmation,
                 origin_policy=context.profile().origin_policy,
                 file_name=(run.upload or {}).get("file_name"),
                 file_size=(run.upload or {}).get("file_size"),
                 file_digest=(run.upload or {}).get("file_digest"),
                 target_origin=(run.upload or {}).get("target_origin"),
+                # La ligne « requested » garde sa forme : la décision est dite par la ligne finale, qui suit la réponse.
+                category=run.permission.get("category") if result == "decided" else None,
+                decision=run.permission.get("decision") if result == "decided" else None,
+                mode=run.permission.get("mode") if result == "decided" else None,
+                rule=run.permission.get("rule") if result == "decided" else None,
                 **_target_of_the_call(),
             )
         )
         if red_list:
-            # Une action irréversible sans trace qui lui survive n'a aucune valeur d'audit : pas de preuve, pas d'action.
             png = await self._with_gate(run, context.perception.capture_masked_png(tab))
             await self._with_gate(run, _sync(lambda: context.evidence.before(run.operation_id, png)))
+
+    async def _ask(
+        self,
+        run: _Run,
+        tab: Tab,
+        request: ConfirmRequest,
+        *,
+        red_list: bool,
+        offer_session: bool = False,
+        final: Choice | None = None,
+        primary: str | None = None,
+    ) -> ConfirmationDecision:
+        context = self._context
+        category = primary or primary_category(request)
+        run.gate = {"red_list": red_list, "confirmation": "requested"}
+        # Écrit avant d'agir ; une action armée qui ne peut pas être journalisée ne part pas.
+        await self._record_before(run, tab, request.origin, red_list=red_list, result="requested", confirmation="requested")
         entry = context.requests.requested(category=primary_category(request), origin=request.origin)
         run.request_entry = entry
         run.asked = True
@@ -903,7 +1096,7 @@ class Actions:
         fields["executed"] = False
         started = time.monotonic()
         try:
-            decision = await request_confirmation(context.channel, request)
+            decision = await request_confirmation(context.channel, request, offer_session=offer_session)
         except BaseException:
             # Le client a annulé l'appel ou fermé la connexion : la fenêtre est fermée, rien n'est exécuté, le journal le dit.
             waited = _elapsed_ms(started)
@@ -927,10 +1120,13 @@ class Actions:
             raise
         fields["wait_ms"] = _elapsed_ms(started)
         context.requests.decided(entry, decision)
-        if decision is not ConfirmationDecision.GRANTED:
+        if decision not in (ConfirmationDecision.GRANTED, ConfirmationDecision.GRANTED_SESSION):
             run.gate = {"red_list": red_list, "confirmation": decision.value}
             raise refusal(decision, request=request, mark=run.mark, wait_s=context.wait_s, extra_server={"gate": dict(run.gate)})
-        run.gate = {"red_list": red_list, "confirmation": "granted"}
+        run.gate = {"red_list": red_list, "confirmation": decision.value}
+        if final is not None:
+            run.permission = _decided(category, final.decision, decision.value, final)
+        return decision
 
     async def _form_context(self, tab: Tab, frame: FrameInfo, ref: ElementRef) -> tuple[str | None, tuple[str, ...]]:
         """Où le formulaire de l'élément envoie et les montants qu'il montre, lus maintenant dans le navigateur."""
@@ -963,7 +1159,7 @@ class Actions:
             if run.tool in ARRIVAL_TOOLS:
                 await context.registry.wait_adoptions(context.settle_start_s)
                 origin_after = await self._origin_after(run, tab)
-        if run.gate["red_list"] and run.gate["confirmation"] == "granted":
+        if run.gate["red_list"] and run.gate["confirmation"] in PASSED:
             try:
                 png = await context.perception.capture_masked_png(tab)
                 context.evidence.after(run.operation_id, png)
@@ -985,7 +1181,7 @@ class Actions:
         if origin_after is not None:
             server["origin_before"] = run.origin
             server["origin_after"] = origin_after
-        return ActionOutcome(server=server, typed_marker=typed_marker, gate=dict(run.gate))
+        return ActionOutcome(server=server, typed_marker=typed_marker, gate=dict(run.gate), permission=dict(run.permission))
 
     async def _origin_after(self, run: _Run, tab: Tab) -> str | None:
         """L'origine où l'onglet se trouve après le geste, seulement si elle diffère de celle d'avant ; jamais un texte de la page."""
@@ -1014,7 +1210,7 @@ class Actions:
         try:
             return await awaitable
         except ToolError as exc:
-            exc.extra_server.setdefault("gate", dict(run.gate))
+            exc.extra_server.setdefault("gate", {**run.gate, **run.permission})
             if run.origin is not None:
                 exc.extra_server.setdefault("origin", run.origin)
             for key, value in (run.upload or {}).items():

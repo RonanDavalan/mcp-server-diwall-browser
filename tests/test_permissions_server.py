@@ -247,7 +247,7 @@ async def test_the_acknowledgement_window_accepted_writes_it_and_the_next_paymen
 
 async def test_a_modified_setting_asks_again_and_a_tightened_one_does_not(rig: Rig) -> None:
     set_permissions(rig, {"mode": "accept_submits"})
-    rig.window.answer_by_text({ACK_WINDOW: "refuse"})
+    rig.window.answer_by_text({ACK_WINDOW: "accept"})
     async with connected(rig) as client:
         assert (await comment(client, "Envoyer", intent_category="submit"))["ok"]
         assert rig.window.questions() == []

@@ -17,11 +17,12 @@ import enum
 import os
 import re
 import shutil
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 from .output import ToolError, bounded_text
+from .permissions import RED_LIST
 
 TITLE_PREFIX = "Diwall MCP"
 CANCEL_LABEL = "Annuler (je décide plus tard)"
@@ -32,6 +33,9 @@ ORIGIN_DENY_LABEL = "Refuser"
 SESSION_LABEL = "Cette séance"
 ADD_LABEL = "Ajouter à la liste"
 ORIGIN_TITLE = "Site hors de votre liste"
+ACK_TITLE = "Réglage des permissions"
+ACK_REFUSE_LABEL = "Refuser (rester en mode manuel)"
+ACK_ACCEPT_LABEL = "Accepter ce réglage"
 HELP_TIMEOUT_S = 5.0
 ALERT_TIMEOUT_S = 5.0
 PROGRESS_INTERVAL_S = 10.0
@@ -87,7 +91,7 @@ _WHY = {
         "déclenche"
     ),
     "upload": "le modèle veut envoyer ce fichier de votre dépôt à ce site",
-    "edit": "votre profil demande une confirmation pour chaque modification sur ce site (confirm_each_change)",
+    "edit": "votre profil demande une confirmation pour chaque modification sur ce site (confirm_each_change ou permissions)",
 }
 
 _NUMBER = r"\d+(?:[   .,']\d+)*"
@@ -110,6 +114,15 @@ class OriginAnswer(enum.Enum):
     REFUSED = "refused"
     SESSION = "session"
     ADD = "add"
+    EXPIRED = "expired"
+    UNAVAILABLE = "unavailable"
+
+
+class AcknowledgementAnswer(enum.Enum):
+    """La réponse de l'opérateur à la fenêtre qui lui demande d'accuser un réglage de permissions qui retire des fenêtres."""
+
+    ACCEPTED = "accepted"
+    REFUSED = "refused"
     EXPIRED = "expired"
     UNAVAILABLE = "unavailable"
 
@@ -143,6 +156,7 @@ def confirm_choices(*, offer_session: bool = False) -> Choices:
 
 
 ORIGIN_CHOICES = Choices((("refuse", ORIGIN_DENY_LABEL), ("session", SESSION_LABEL), ("add", ADD_LABEL)), ok="add")
+ACK_CHOICES = Choices((("refuse", ACK_REFUSE_LABEL), ("accept", ACK_ACCEPT_LABEL)), ok="accept")
 
 
 @dataclass(frozen=True)
@@ -166,6 +180,8 @@ class ConfirmRequest:
     file_digest: str | None = None
     model_reason: str = ""
     label: str | None = None
+    # Le plafond des gestes sans fenêtre, quand c'est lui qui fait ouvrir cette fenêtre : le nombre par heure que le profil règle.
+    ceiling: int | None = None
 
     def __post_init__(self) -> None:
         if self.gesture not in GESTURES:
@@ -218,7 +234,7 @@ def find_amounts(text: object, limit: int = MAX_AMOUNTS) -> tuple[str, ...]:
 
 def primary_category(request: ConfirmRequest) -> str:
     """La catégorie que la première ligne nomme : la liste rouge d'abord, puis l'envoi déclaré, puis la raison."""
-    for category in ("payment", "deletion", "secret_change"):
+    for category in RED_LIST:
         if category in request.categories:
             return category
     if request.reason == "upload":
@@ -250,6 +266,11 @@ def build_window(request: ConfirmRequest) -> WindowText:
     why = _WHY[category]
     if category in ("payment", "deletion", "secret_change") and "submit" in request.categories:
         why += " ; le modèle déclare aussi un envoi à un tiers"
+    if request.ceiling is not None:
+        why = (
+            f"plafond des gestes sans fenêtre atteint ({request.ceiling} par heure, limits.max_unprompted_per_hour) : "
+            f"ce geste passerait sans fenêtre, le serveur en demande une ; {why}"
+        )
     lines = [f"Site : {request.origin}", f"Pourquoi cette fenêtre : {why}"]
     if request.gesture == "upload_file":
         assert request.file_digest is not None
@@ -296,6 +317,28 @@ def build_origin_text(origin: str) -> str:
             f"« {SESSION_LABEL} » : lue jusqu'à l'arrêt du serveur, rien n'est écrit.",
             f"« {ADD_LABEL} » : ajoutée à allowed_origins de votre profil.",
         ]
+    )
+
+
+def build_acknowledgement_text(lines: Sequence[str]) -> str:
+    """Le texte de la fenêtre de réglage : ce qui passera sans fenêtre, site par site, lu dans le profil par le serveur."""
+    return "\n".join(
+        [
+            "Ce que votre profil laisse passer sans fenêtre :",
+            *lines,
+            f"« {ACK_REFUSE_LABEL} » (réponse par défaut) : le serveur reste en mode « chaque geste », une fenêtre par geste verrouillé.",
+            f"« {ACK_ACCEPT_LABEL} » : ce réglage s'applique, jusqu'à ce que vous le changiez.",
+        ]
+    )
+
+
+def acknowledgement_window(lines: Sequence[str], label: str | None = None) -> WindowText:
+    return WindowText(
+        title=_title(ACK_TITLE, label),
+        headline=f"{ACK_TITLE} — ce qui passera sans fenêtre",
+        lines=tuple(build_acknowledgement_text(lines).split("\n")),
+        category="permissions",
+        label=label,
     )
 
 
@@ -376,6 +419,8 @@ class Channel(Protocol):
 
     async def ask(self, text: WindowText | str, *, offer_session: bool = False) -> ConfirmationDecision: ...
 
+    async def ask_acknowledgement(self, window: WindowText) -> AcknowledgementAnswer: ...
+
 
 Spawn = Callable[..., Awaitable[Any]]
 AlertFailure = Callable[[str], None]
@@ -434,6 +479,14 @@ class NativeDialogChannel:
             "grant_session": ConfirmationDecision.GRANTED_SESSION,
             "deny": ConfirmationDecision.DENIED,
         }.get(ended.tag or "", ConfirmationDecision.CANCELLED)
+
+    async def ask_acknowledgement(self, window: WindowText) -> AcknowledgementAnswer:
+        ended = await self._show(window, ACK_CHOICES)
+        if ended.kind == "unavailable":
+            return AcknowledgementAnswer.UNAVAILABLE
+        if ended.kind == "expired":
+            return AcknowledgementAnswer.EXPIRED
+        return AcknowledgementAnswer.ACCEPTED if ended.tag == "accept" else AcknowledgementAnswer.REFUSED
 
     async def ask_origin(self, text: str, origin: str = "") -> OriginAnswer:
         ended = await self._show(origin_window(text, origin, self._label), ORIGIN_CHOICES)
@@ -674,6 +727,11 @@ class ElicitationChannel:
             return ConfirmationDecision.CANCELLED
         return ConfirmationDecision.UNAVAILABLE
 
+    async def ask_acknowledgement(self, window: WindowText) -> AcknowledgementAnswer:
+        # Le client peut répondre de lui-même : le réglage qui retire des fenêtres ne s'accuse que dans la fenêtre du
+        # serveur ou par l'assistant, jamais par la confirmation du client.
+        return AcknowledgementAnswer.UNAVAILABLE
+
 
 class UnavailableChannel:
     def available(self) -> bool:
@@ -681,6 +739,9 @@ class UnavailableChannel:
 
     async def ask(self, text: WindowText | str, *, offer_session: bool = False) -> ConfirmationDecision:
         return ConfirmationDecision.UNAVAILABLE
+
+    async def ask_acknowledgement(self, window: WindowText) -> AcknowledgementAnswer:
+        return AcknowledgementAnswer.UNAVAILABLE
 
 
 class _Declarations(Protocol):
@@ -703,11 +764,19 @@ def choose_channel(
     return UnavailableChannel()
 
 
-async def request_confirmation(channel: Channel, request: ConfirmRequest) -> ConfirmationDecision:
-    """Demander une fois, pour cette seule action ; rien de la réponse n'est gardé pour une autre."""
+async def request_confirmation(channel: Channel, request: ConfirmRequest, *, offer_session: bool = False) -> ConfirmationDecision:
+    """Demander une fois, pour cette seule action ; ``offer_session`` ajoute la quatrième issue, qui vaut pour la séance, que
+    l'appelant retient. Rien de la réponse n'est gardé ici."""
     if not channel.available():
         return ConfirmationDecision.UNAVAILABLE
-    return await wait_reporting(channel.ask(build_window(request)))
+    return await wait_reporting(channel.ask(build_window(request), offer_session=offer_session))
+
+
+async def request_acknowledgement(channel: Channel, window: WindowText) -> AcknowledgementAnswer:
+    """Demander à l'opérateur d'accuser son réglage ; sans fenêtre à montrer, la réponse est « indisponible »."""
+    if not channel.available():
+        return AcknowledgementAnswer.UNAVAILABLE
+    return await wait_reporting(channel.ask_acknowledgement(window))
 
 
 # --- ce que le modèle reçoit ---------------------------------------------------------------------------------------
@@ -747,6 +816,44 @@ def _target(request: ConfirmRequest, mark: int | None) -> str:
         return f"fichier « {bounded_text(request.file_name, NAME_LIMIT)} »"
     role = _role_label(bounded_text(request.element_role, 40))
     return f"{role}, repère {mark}" if mark is not None else role
+
+
+_SOURCES = {
+    "mode": "le mode « {mode} » du profil",
+    "confirm_each_change": "la liste confirm_each_change du profil",
+    "ceiling": "le plafond des gestes sans fenêtre (limits.max_unprompted_per_hour), atteint, sans fenêtre à montrer pour demander",
+    "unacknowledged": "le réglage des permissions, que l'opérateur n'a pas accusé",
+}
+
+
+def permission_denied(
+    request: ConfirmRequest,
+    *,
+    category: str,
+    mode: str,
+    rule: str,
+    mark: int | None = None,
+    extra_server: Mapping[str, Any] | None = None,
+) -> ToolError:
+    """Le refus sans fenêtre d'un mode ou d'une règle : ce qui a refusé, la catégorie, la cible et le site."""
+    if rule.startswith("rules["):
+        source = f"la règle {rule} du profil (permissions.rules)"
+    else:
+        source = _SOURCES.get(rule, "le réglage des permissions").format(mode=mode)
+    who = f"{_LOWER_TITLES[category]} — {_target(request, mark)} — sur {request.origin}"
+    if request.label:
+        who += f" — profil « {request.label} »"
+    message = (
+        f"{who} : {source} refuse ce geste (catégorie {category}), sans fenêtre : rien n'a été exécuté ; ne le redemande pas et "
+        "ne cherche pas de détour ; dis à l'opérateur ce que ce geste aurait fait, c'est à lui de régler permissions dans son profil"
+    )
+    return ToolError(
+        "permission_denied",
+        message,
+        action_expected="operator_changes_permissions",
+        extra_server=dict(extra_server or {}),
+        error_fields={"rule": rule},
+    )
 
 
 def refusal(

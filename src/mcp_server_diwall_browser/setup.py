@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn, TextIO
 
-from . import hardening, isolation, operator_profile
+from . import hardening, isolation, operator_profile, permissions
 from .browser import ProcNetError, account_name, parse_proc_net_tcp, read_proc_net_tcp
 from .operator_profile import ENV_VAR
 from .mount import (
@@ -40,8 +40,10 @@ from .mount import (
     MountInfoError,
     MountState,
     MountVerdict,
+    Volume,
     parse_mountinfo,
 )
+from .origin import OriginError, parse_origin_pattern
 from .output import ToolError
 
 SESSION_DIR_NAME = "mcp-server-diwall-browser-session"
@@ -68,11 +70,24 @@ OTHER_ENCRYPTED_TYPES = {"ecryptfs": "ecryptfs", "fuse.encfs": "encfs", "fuse.cr
 DEVICE_MAPPER_LABEL = "device-mapper (LUKS)"
 PLASMA_VAULT_DIR = (".local", "share", "plasma-vault")
 MEMORY_TYPES = ("tmpfs", "ramfs")
+# Les modes que l'assistant propose, dans l'ordre du menu, avec le nom que l'opérateur lit et ce que chacun fait.
+PERMISSION_MENU = (
+    ("read_only", "Lecture seule", "aucun geste qui modifie ou envoie n'est permis"),
+    ("manual", "Chaque geste", "une fenêtre pour chaque envoi déclaré, fichier, paiement, suppression et changement de secret (le défaut)"),
+    ("accept_submits", "Envois acceptés", "les envois déclarés et les questions de la page partent sans fenêtre ; fichiers, paiements, suppressions et changements de secret en demandent encore une"),
+    ("session", "Une fois par séance", "une fenêtre la première fois par site et par catégorie, puis plus rien jusqu'à l'arrêt du serveur ; un fichier demande toujours une fenêtre"),
+    ("dont_ask", "Sans demander", "les modifications passent, tout le reste est refusé sans fenêtre"),
+    ("bypass", "Sans verrou", "plus aucune fenêtre : pour un conteneur, une machine virtuelle, un banc d'essai, ou un site que vous avez pesé"),
+)
+TIGHTENING_MODES = ("manual", "read_only", "dont_ask")
+YES = "oui"
+
 USAGE = (
-    f"usage : {SETUP_COMMAND} {{check,isolation,create,open,browser,close}}\n"
+    f"usage : {SETUP_COMMAND} {{check,isolation,create,open,browser,close,permissions}}\n"
     "  check [--json]\n"
     "  isolation [COMPTE_DU_SERVEUR] [--port PORT] [--json]\n"
     "  create [--temporary | --crypt-dir CHEMIN --mount-dir CHEMIN] [--browser chrome|chromium|brave]\n"
+    "  permissions [--show | --mode manual|read_only|dont_ask]\n"
     "  open | browser | close"
 )
 
@@ -111,6 +126,8 @@ class Environment:
     stop_processes: Callable[[list[int], float], bool]
     mount_checker: MountChecker
     isolation_host: isolation.Host
+    # Ce que l'opérateur tape : le texte de la question, la ligne de réponse (``EOFError`` quand le terminal se ferme).
+    prompt: Callable[[str], str] = input
 
 
 def _run_interactive(argv: Sequence[str]) -> int:
@@ -925,6 +942,215 @@ def _close(env: Environment, out: TextIO) -> None:
         out.write("Séance temporaire détruite : plus de volume en mémoire vive.\n")
 
 
+def _volume_of(env: Environment, profile: operator_profile.Profile) -> Volume:
+    return Volume(env.mount_checker, profile.secrets_dir, profile.secrets_crypt_dir)
+
+
+def _volume_mounted(env: Environment, profile: operator_profile.Profile) -> bool:
+    verdict = _verdict(env, profile.secrets_dir, profile.secrets_crypt_dir)
+    return verdict.state is MountState.MOUNTED and verdict.error_code is None
+
+
+def _mode_name(mode: str) -> str:
+    return next(name for key, name, _summary in PERMISSION_MENU if key == mode)
+
+
+def _tell_permissions(profile: operator_profile.Profile, out: TextIO) -> None:
+    setting = profile.permissions
+    out.write(f"Mode général : {_mode_name(setting.mode)} ({setting.mode}).\n")
+    for line in permissions.describe(setting, profile.confirm_each_change):
+        out.write(f"- {line}\n")
+
+
+def _acknowledgement_line(env: Environment, profile: operator_profile.Profile) -> str:
+    setting, confirm = profile.permissions, profile.confirm_each_change
+    if not permissions.opens_up(setting, confirm):
+        return "Accusé : sans objet, ce réglage ne retire aucune fenêtre."
+    if not _volume_mounted(env, profile):
+        return f"Accusé : illisible, le volume est fermé (`{SETUP_COMMAND} open`) ; tant qu'il l'est, le serveur reste en mode manual."
+    if permissions.is_acknowledged(_volume_of(env, profile), setting, confirm):
+        return "Accusé : donné, ce réglage s'applique."
+    return (
+        "Accusé : pas encore accusé ; le serveur reste en mode manual tant que vous ne l'accusez pas "
+        f"(`{SETUP_COMMAND} permissions`, ou la fenêtre que le serveur ouvre au premier geste concerné)."
+    )
+
+
+def _permissions_show(env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:
+    out.write(f"Permissions du profil {_shown(env, profile.source)} :\n")
+    _tell_permissions(profile, out)
+    out.write(_acknowledgement_line(env, profile) + "\n")
+
+
+def _replace_permissions(env: Environment, new: dict[str, Any]) -> operator_profile.Profile:
+    """Écrire le profil avec ces permissions, par remplacement atomique, et le relire comme le serveur le lit."""
+    target = _profile_target(env)
+    try:
+        document: dict[str, Any] = json.loads(target.read_text())
+    except (OSError, ValueError):
+        raise Refused("profile_invalid", "le profil ne se relit pas pour être modifié : rien n'a été écrit") from None
+    document["permissions"] = new
+    _write_profile(env, document)
+    return _load_profile(env)
+
+
+def _current_permissions(env: Environment) -> dict[str, Any]:
+    try:
+        document = json.loads(_profile_target(env).read_text())
+    except (OSError, ValueError):
+        raise Refused("profile_invalid", "le profil ne se relit pas : rien n'a été écrit") from None
+    current = document.get("permissions", {}) if isinstance(document, dict) else {}
+    return dict(current) if isinstance(current, dict) else {}
+
+
+def _tell_what_passes(env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:
+    lines = permissions.open_lines(profile.permissions, profile.confirm_each_change)
+    if not lines:
+        out.write("Ce réglage ne laisse rien passer sans fenêtre que le mode « Chaque geste » n'ouvre : le serveur demande ou refuse comme avant.\n")
+        return
+    out.write("Ce qui passera sans fenêtre :\n")
+    for line in lines:
+        out.write(f"- {line}\n")
+
+
+def _permissions_tighten(options: argparse.Namespace, env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:
+    current = _current_permissions(env)
+    if current.get("mode", "manual") == options.mode:
+        out.write("Rien à changer : ce mode est déjà celui du profil.\n")
+        written = profile
+    else:
+        written = _replace_permissions(env, {**current, "mode": options.mode})
+        out.write(f"Profil écrit : {_shown(env, written.source)}.\n")
+    _tell_permissions(written, out)
+    _tell_what_passes(env, written, out)
+    out.write(_acknowledgement_line(env, written) + "\n")
+
+
+def _ask_menu_choice(env: Environment, out: TextIO, question: str, *, like_the_rest: bool) -> str | None:
+    """Un chiffre du menu : le mode choisi, ``None`` pour « comme le reste » (ou garder, selon la question)."""
+    while True:
+        try:
+            answer = env.prompt(question).strip()
+        except EOFError:
+            raise Refused("input_closed", "le terminal s'est fermé : rien n'a été écrit") from None
+        if answer == "":
+            return None
+        if like_the_rest and answer == "0":
+            return None
+        if answer.isdigit() and 1 <= int(answer) <= len(PERMISSION_MENU):
+            return PERMISSION_MENU[int(answer) - 1][0]
+        out.write(f"Réponse non comprise : tapez un chiffre de {'0' if like_the_rest else '1'} à {len(PERMISSION_MENU)}.\n")
+
+
+def _ask_text(env: Environment, question: str) -> str:
+    try:
+        return env.prompt(question).strip()
+    except EOFError:
+        raise Refused("input_closed", "le terminal s'est fermé : rien n'a été écrit") from None
+
+
+def _write_menu(out: TextIO, *, like_the_rest: bool) -> None:
+    for number, (_mode, name, summary) in enumerate(PERMISSION_MENU, start=1):
+        out.write(f"  {number}. {name} : {summary}.\n")
+    if like_the_rest:
+        out.write("  0. Comme le reste : ce site n'a plus de réglage à part.\n")
+
+
+def _site_rule_index(rules: list[Any], site: str) -> int | None:
+    for index, rule in enumerate(rules):
+        if isinstance(rule, dict) and set(rule) == {"origins", "mode"} and rule["origins"] == [site]:
+            return index
+    return None
+
+
+def _permissions_interactive(env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:
+    if not env.is_terminal():
+        raise Refused(
+            "no_terminal",
+            "aucun terminal interactif : ce réglage se pose vous-même dans un terminal "
+            f"(`{SETUP_COMMAND} permissions --show` se lit sans terminal, `--mode manual` resserre sans question)",
+        )
+    out.write(f"Permissions du profil {_shown(env, profile.source)} :\n")
+    _tell_permissions(profile, out)
+    out.write("\nMode général, pour tous les sites :\n")
+    _write_menu(out, like_the_rest=False)
+    current = _current_permissions(env)
+    chosen = _ask_menu_choice(env, out, f"Mode général [1-6, Entrée garde « {_mode_name(profile.permissions.mode)} »] : ", like_the_rest=False)
+    new = dict(current)
+    if chosen is not None:
+        new["mode"] = chosen
+    rules = list(new.get("rules", []))
+    out.write("\nUn site peut avoir son propre mode (adresse exacte, ou jokers comme https://*.example.invalid).\n")
+    while True:
+        text = _ask_text(env, "Un site à régler à part (adresse, ou Entrée pour finir) : ")
+        if text == "":
+            break
+        try:
+            parse_origin_pattern(text)
+        except OriginError:
+            out.write(f"« {text} » n'est pas une origine : écrivez-la avec son schéma, par exemple https://chat.example.invalid.\n")
+            continue
+        _write_menu(out, like_the_rest=True)
+        site_mode = _ask_menu_choice(env, out, f"Mode pour {text} [0-6, Entrée = comme le reste] : ", like_the_rest=True)
+        index = _site_rule_index(rules, text)
+        if site_mode is None:
+            if index is not None:
+                del rules[index]
+        elif index is None:
+            rules.append({"origins": [text], "mode": site_mode})
+        else:
+            rules[index] = {"origins": [text], "mode": site_mode}
+    if rules:
+        new["rules"] = rules
+    else:
+        new.pop("rules", None)
+    try:
+        before = operator_profile.Permissions.model_validate(current)
+        after = operator_profile.Permissions.model_validate(new)
+    except ValueError:
+        raise Refused("profile_invalid", "ce réglage ne passe pas la lecture du serveur : rien n'a été écrit") from None
+    opens = permissions.opens_up(after, profile.confirm_each_change)
+    if before == after:
+        out.write("\nRien à changer.\n")
+        written = profile
+    else:
+        if opens and not _volume_mounted(env, profile):
+            raise Refused(
+                "volume_not_mounted",
+                f"ce réglage retire des fenêtres : son accusé s'écrit dans le volume chiffré, et il est fermé ; `{SETUP_COMMAND} open`, puis relancez cette commande ; rien n'a été écrit",
+            )
+        written = _replace_permissions(env, new)
+        out.write(f"\nProfil écrit : {_shown(env, written.source)}.\n")
+    _tell_permissions(written, out)
+    _tell_what_passes(env, written, out)
+    if not opens:
+        return
+    if permissions.is_acknowledged(_volume_of(env, written), written.permissions, written.confirm_each_change):
+        out.write("Ce réglage est déjà accusé.\n")
+        return
+    answer = _ask_text(env, f"Pour accuser ce réglage et le mettre en vigueur, tapez {YES} : ")
+    if answer.lower() != YES:
+        out.write(
+            "Réglage écrit, pas accusé : le serveur reste en mode manual tant que vous ne l'accusez pas "
+            f"(relancez `{SETUP_COMMAND} permissions`, ou répondez à la fenêtre du serveur).\n"
+        )
+        return
+    if not _volume_mounted(env, written):
+        raise Refused("volume_not_mounted", f"le volume chiffré est fermé : l'accusé n'a pas pu être écrit ; `{SETUP_COMMAND} open`, puis relancez cette commande")
+    permissions.acknowledge(_volume_of(env, written), written.permissions, written.confirm_each_change, channel="setup")
+    out.write("Réglage accusé : il s'applique.\n")
+
+
+def _permissions(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
+    profile = _load_profile(env)
+    if options.show:
+        _permissions_show(env, profile, out)
+    elif options.mode is not None:
+        _permissions_tighten(options, env, profile, out)
+    else:
+        _permissions_interactive(env, profile, out)
+
+
 def _isolation(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
     report = isolation.probe(env.isolation_host, options.account, options.port)
     if report is None:
@@ -960,6 +1186,10 @@ def _parser() -> argparse.ArgumentParser:
     probe.add_argument("account", nargs="?")
     probe.add_argument("--port", type=int, default=isolation.DEFAULT_DEBUG_PORT)
     probe.add_argument("--json", action="store_true")
+    tuned = commands.add_parser("permissions", add_help=False, allow_abbrev=False)
+    tuned.add_argument("--show", action="store_true")
+    # Aucune forme non interactive n'ouvre un mode : seuls ceux qui resserrent se donnent en option.
+    tuned.add_argument("--mode", choices=list(TIGHTENING_MODES))
     for name in ("open", "browser", "close"):
         commands.add_parser(name, add_help=False, allow_abbrev=False)
     return parser
@@ -973,6 +1203,8 @@ def _options(argv: Sequence[str]) -> argparse.Namespace:
     if options.command == "create" and options.temporary and (options.crypt_dir or options.mount_dir):
         raise UsageError
     if options.command == "isolation" and not 1 <= options.port <= 65535:
+        raise UsageError
+    if options.command == "permissions" and options.show and options.mode is not None:
         raise UsageError
     return options
 
@@ -989,6 +1221,8 @@ def run(argv: Sequence[str], env: Environment, stdout: TextIO, stderr: TextIO) -
             _check(options, env, stdout)
         elif options.command == "isolation":
             _isolation(options, env, stdout)
+        elif options.command == "permissions":
+            _permissions(options, env, stdout)
         elif options.command == "create":
             _create(options, env, stdout)
         elif options.command == "open":

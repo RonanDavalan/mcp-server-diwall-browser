@@ -79,6 +79,7 @@ ERROR_CODES = frozenset(
         "confirmation_cancelled",
         "confirmation_expired",
         "confirmation_unavailable",
+        "permission_denied",
         "upload_file_refused",
         "limit_reached",
         "journal_unavailable",

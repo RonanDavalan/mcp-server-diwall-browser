@@ -256,7 +256,8 @@ async def test_a_payment_on_an_unknown_origin_always_asks_its_own_window(rig: Ri
         paid = await client.call(
             "click", tab_id=tab, snapshot_id=observed["server"]["snapshot_id"], mark=mark_of(observed, "Payer maintenant")
         )
-    assert paid["ok"] and paid["server"]["gate"] == {"red_list": True, "confirmation": "granted"}
+    assert paid["ok"] and {key: paid["server"]["gate"][key] for key in ("red_list", "confirmation")} == {"red_list": True, "confirmation": "granted"}
+    assert (paid["server"]["gate"]["category"], paid["server"]["gate"]["mode"]) == ("payment", "manual")
     questions = rig.window.questions()
     assert all("bouton « Payer maintenant »" in question for question in questions[-2:])
     assert (len(questions) == 3) is (policy == "discovery")

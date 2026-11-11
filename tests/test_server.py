@@ -294,7 +294,8 @@ async def test_pay_now_without_consent_does_nothing_and_with_consent_goes(rig: R
         assert "Input.dispatchMouseEvent" not in rig.fake.methods()
         rig.window.answer(granted=True)
         granted = await client.call("click", tab_id=tab, snapshot_id=observed["server"]["snapshot_id"], mark=pay)
-        assert granted["ok"] and granted["server"]["gate"] == {"red_list": True, "confirmation": "granted"}
+        assert granted["ok"] and {key: granted["server"]["gate"][key] for key in ("red_list", "confirmation")} == {"red_list": True, "confirmation": "granted"}
+        assert (granted["server"]["gate"]["category"], granted["server"]["gate"]["mode"]) == ("payment", "manual")
     questions = rig.window.questions()
     assert len(questions) == 2 and all(q.startswith("<big><b>Paiement — bouton « Payer maintenant »</b></big>") and f"Site : {ORIGIN}" in q for q in questions)
 
@@ -966,7 +967,7 @@ async def test_status_gives_the_label_the_wait_and_the_last_request_without_page
         await client.call("click", tab_id=tab, snapshot_id=snapshot, mark=pay)
         after = await client.call("status")
     assert before["server"]["label"] == "pro"
-    assert before["server"]["permissions"] == {"wait_s": 600, "notify_command": False, "last_request": None}
+    assert {key: before["server"]["permissions"][key] for key in ("wait_s", "notify_command", "last_request")} == {"wait_s": 600, "notify_command": False, "last_request": None}
     last = after["server"]["permissions"]["last_request"]
     assert (last["category"], last["origin"], last["decision"], last["executed"]) == ("payment", ORIGIN, "granted", True)
     assert "Payer" not in json.dumps(after["server"]["permissions"])

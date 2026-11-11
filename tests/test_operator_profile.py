@@ -617,8 +617,8 @@ def test_a_wait_outside_its_bounds_is_refused(tmp_path: Path, wait_s: Any) -> No
 
 
 def test_an_unknown_key_of_the_permissions_is_refused(tmp_path: Path) -> None:
-    error = load_error(tmp_path, permissions={"wait_s": 0, "mode": "bypass"})
-    assert error.code == "profile_invalid" and "permissions.mode" in error.message
+    error = load_error(tmp_path, permissions={"wait_s": 0, "approve_all": True})
+    assert error.code == "profile_invalid" and "permissions.approve_all" in error.message
 
 
 def test_a_notify_command_owned_by_the_server_and_writable_by_it_alone_is_kept(tmp_path: Path) -> None:

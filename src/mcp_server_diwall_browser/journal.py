@@ -23,7 +23,7 @@ from typing import Any
 
 from .credentials import Secret
 from .mount import Volume
-from .operator_profile import DEFAULT_ORIGIN_POLICY, ORIGIN_POLICIES
+from .operator_profile import DEFAULT_ORIGIN_POLICY, ORIGIN_POLICIES, PERMISSION_CATEGORIES, PERMISSION_MODES
 from .origin import OriginError, origin_of_url
 from .output import ToolError, redact_text, sanitize_url
 
@@ -33,10 +33,16 @@ INTENT_LIMIT = 500
 CLIENT_FIELD_LIMIT = 64
 TYPED_MARKER = "<typed>"
 # "unavailable" : aucune fenêtre n'a pu être ouverte, donc l'action a été refusée ; "abandoned" : le client a annulé
-# l'appel, ou fermé la connexion, pendant que la fenêtre attendait.
+# l'appel, ou fermé la connexion, pendant que la fenêtre attendait ; "rule" : un mode ou une règle de l'opérateur a décidé
+# sans fenêtre ; "session" : un accord « jusqu'à l'arrêt du serveur » donné plus tôt a couvert le geste.
 CONFIRMATION_STATES = frozenset(
-    {"none", "requested", "granted", "granted_session", "denied", "cancelled", "expired", "unavailable", "abandoned"}
+    {"none", "requested", "granted", "granted_session", "denied", "cancelled", "expired", "unavailable", "abandoned", "rule", "session"}
 )
+# Ce que le journal dit de la décision d'un geste : la catégorie, ce qui a été décidé, le mode en vigueur et ce qui l'a donnée.
+DECISIONS = frozenset({"allow", "ask", "ask_once", "deny"})
+DECISION_CATEGORIES = frozenset(PERMISSION_CATEGORIES)
+DECISION_MODES = frozenset(PERMISSION_MODES)
+_DECISION_RULE_RE = re.compile(r"mode|confirm_each_change|unacknowledged|ceiling|rules\[[0-9]{1,2}\]")
 # Les noms de touche que ``press_key`` connaît ; tout autre nom s'écrit ``other``.
 KEY_NAMES = frozenset({"Enter", "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"})
 # Les rôles d'accessibilité qu'une ligne du journal peut nommer ; tout autre rôle s'écrit ``other``.
@@ -114,6 +120,11 @@ class JournalEntry:
     key: str | None = None
     target_role: str | None = None
     target_digest: str | None = None
+    # La décision des permissions pour un geste soumis à décision : catégorie, décision, mode en vigueur, règle qui l'a donnée.
+    category: str | None = None
+    decision: str | None = None
+    mode: str | None = None
+    rule: str | None = None
 
 
 class Journal:
@@ -228,6 +239,12 @@ class Journal:
             record["target_role"] = entry.target_role if entry.target_role in TARGET_ROLES else "other"
         if isinstance(entry.target_digest, str) and _DIGEST_RE.fullmatch(entry.target_digest):
             record["target_digest"] = entry.target_digest
+        for name, allowed in (("category", DECISION_CATEGORIES), ("decision", DECISIONS), ("mode", DECISION_MODES)):
+            value = getattr(entry, name)
+            if value in allowed:
+                record["gates"][name] = value
+        if isinstance(entry.rule, str) and _DECISION_RULE_RE.fullmatch(entry.rule):
+            record["gates"]["rule"] = entry.rule
         if entry.touched:
             record["touched"] = _plain_text({key: value for key, value in entry.touched.items() if value is not None})
         return (json.dumps(record, ensure_ascii=True, separators=(",", ":")) + "\n").encode("ascii")
