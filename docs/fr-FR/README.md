@@ -229,12 +229,12 @@ Testé :
   OpenCode 2.2.7, devant une fenêtre à laquelle personne ne répond, ont gardé l'appel ouvert pendant les dix minutes de
   la mesure ; avec leur propre délai réglé à 45 secondes, chacun a abandonné l'appel à 45 secondes, la fenêtre s'est
   fermée, rien n'a été fait et le journal a dit `abandoned` ; un client qui ferme l'entrée du serveur l'arrête en moins
-  d'une seconde, fenêtre fermée.
+  d'une seconde, fenêtre fermée. Une personne devant un bureau Wayland a donné une fois chaque réponse à la fenêtre
+  `kdialog` : `Annuler` et `Refuser ce geste` n'ont rien exécuté et la page n'a rien reçu, `Autoriser ce geste` a fait
+  le clic et la page a reçu une requête, et avec une attente `permissions.wait_s` de 30 secondes la fenêtre laissée sans
+  réponse a expiré au bout de 30 s ; le journal a écrit `executed` à `false`, `false`, `true`, `false`.
 
 Non testé :
-
-- Une personne qui donne chacune des trois réponses de la fenêtre de confirmation (`Annuler`, `Refuser ce geste`,
-  `Autoriser ce geste`) sur un bureau.
 
 - Une machine ARM 64 bits autre que ce Raspberry Pi 4 (un Raspberry Pi 5, une autre distribution), une session de bureau Wayland, et une personne qui répond à la fenêtre de confirmation sur ce poste.
 - L'assistant d'installation sur une machine qui a un espace d'échange (son rapport est essayé sur une liste simulée), et

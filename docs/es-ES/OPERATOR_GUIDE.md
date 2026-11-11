@@ -1206,8 +1206,11 @@ Lea el nombre, el sitio y el destino del formulario: un origen que no espera es 
 
 El servidor rechaza, sin ventana y sin que salga un byte: un nombre que no es un nombre simple de un archivo del depósito, un enlace (o un archivo con varios enlaces duros), un archivo que no es un archivo ordinario, un archivo de más de 10 485 760 bytes (10 MB, una constante del código), un archivo vacío, un archivo ausente y un directorio cifrado cerrado (sección 11). La marca es un campo de archivo, o el botón o la etiqueta visible que abre el selector de archivos de la página. Para el botón o la etiqueta, el servidor desvía hacia sí el selector de archivos, pulsa el control, responde al selector con el archivo y retira el desvío en cuanto termina la llamada, pase lo que pase; un control que no abre ningún selector se ha pulsado de todos modos, y la llamada se rechaza entonces (`unsupported_element`). El navegador lee el archivo cuando se envía el formulario, no cuando el servidor se lo entrega (medido en Google Chrome 156.0.8078.79: un archivo que había crecido entre los dos llegó al sitio con su nuevo contenido); el depósito está en modo 700 y ninguna herramienta escribe en él, así que ni el modelo ni una página pueden cambiar un archivo entre la ventana y el envío. Para repetir las mediciones: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
 
-Los `kdialog` y `zenity` reales mostraron las ventanas en una pantalla virtual, y las respondieron pulsaciones de teclas y el
-botón de cierre, como arriba. Las pruebas automáticas usan programas simulados en su lugar.
+Los `kdialog` y `zenity` reales mostraron las ventanas en una pantalla virtual, y las respondieron pulsaciones de teclas
+y el botón de cierre, como arriba. Después, una persona ante un escritorio dio una vez cada respuesta a la ventana de
+`kdialog`, y la dejó una vez sin respuesta con una espera `permissions.wait_s` de 30 segundos: cada resultado fue el que
+describe esta sección, y la página solo recibió una petición después de `Autoriser ce geste`. Las pruebas automáticas
+usan programas simulados en su lugar.
 
 La ventana pertenece al servidor, no al cliente MCP: el cliente actúa por el modelo y podría
 responder por sí mismo, mientras que la ventana del servidor la responde una persona, fuera de la conversación. El

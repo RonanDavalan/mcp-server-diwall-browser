@@ -223,12 +223,12 @@ Probado:
   2.2.7, ante una ventana a la que nadie responde, mantuvieron la llamada abierta durante los diez minutos de la
   medición; con su propio plazo en 45 segundos, cada uno abandonó la llamada a los 45 segundos, la ventana se cerró, no
   se hizo nada y el diario dijo `abandoned`; un cliente que cierra la entrada del servidor lo detiene en menos de un
-  segundo, con la ventana cerrada.
+  segundo, con la ventana cerrada. Una persona ante un escritorio Wayland dio una vez cada respuesta a la ventana de
+  `kdialog`: `Annuler` y `Refuser ce geste` no ejecutaron nada y la página no recibió nada, `Autoriser ce geste` hizo el
+  clic y la página recibió una petición, y con una espera `permissions.wait_s` de 30 segundos la ventana sin respuesta
+  caducó a los 30 s; el diario escribió `executed` como `false`, `false`, `true`, `false`.
 
 No probado:
-
-- Una persona que dé cada una de las tres respuestas de la ventana de confirmación (`Annuler`, `Refuser ce geste`,
-  `Autoriser ce geste`) en un escritorio.
 
 - Un equipo ARM de 64 bits distinto de esa Raspberry Pi 4 (una Raspberry Pi 5, otra distribución), una sesión de escritorio Wayland y una persona que responda a la ventana de confirmación en ese equipo.
 - El asistente de instalación en una máquina con área de intercambio (su informe se probó sobre una lista simulada), y

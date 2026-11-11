@@ -97,7 +97,10 @@ class Permissions(_Strict):
     @field_validator("notify_command")
     @classmethod
     def _command(cls, value: tuple[str, ...]) -> tuple[str, ...]:
-        if not value or len(value) > MAX_NOTIFY_ARGUMENTS:
+        if not value:
+            # Une liste vide est le défaut écrit en toutes lettres (l'exemple du guide) : aucune alerte.
+            return value
+        if len(value) > MAX_NOTIFY_ARGUMENTS:
             raise ValueError("notify_command_length")
         for argument in value:
             if len(argument) > MAX_PATH_LENGTH or "\x00" in argument:

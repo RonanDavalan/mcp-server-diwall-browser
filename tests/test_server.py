@@ -1060,6 +1060,23 @@ async def test_an_enter_on_a_known_button_journals_its_key_its_role_and_its_dige
     assert "Envoyer le message" not in json.dumps(line)
 
 
+async def test_every_journal_line_of_a_confirmed_gesture_carries_its_target_and_its_key(rig: Rig) -> None:
+    # The request line is the one written before the window: it says which element is asked about, as the decision does.
+    import hashlib
+
+    digest = hashlib.sha256("Payer maintenant".encode("utf-8")).hexdigest()[:12]
+    rig.window.answer(granted=True)
+    async with connected(rig) as client:
+        tab, snapshot, pay = await pay_page_click(client)
+        assert (await client.call("click", tab_id=tab, snapshot_id=snapshot, mark=pay))["ok"]
+        tab, observed = await open_and_observe(client, PAY_URL)
+        await client.call("press_key", tab_id=tab, key="Enter", snapshot_id=observed["server"]["snapshot_id"], mark=mark_of(observed, "Payer maintenant"), intent_category="payment")
+    lines = [line for line in rig.journal_lines() if line["tool"] in ("click", "press_key")]
+    assert [line["result"] for line in lines] == ["requested", "ok", "requested", "ok"]
+    assert all((line.get("target_role"), line.get("target_digest")) == ("button", digest) for line in lines)
+    assert [line.get("key") for line in lines] == [None, None, "Enter", "Enter"]
+
+
 async def test_the_end_of_the_client_s_input_closes_the_waiting_window_runs_nothing_and_writes_abandoned(rig: Rig) -> None:
     # Fermer l'entrée est la façon dont un client MCP arrête le serveur qu'il a lancé (ou ce qui arrive quand il meurt) :
     # une fenêtre sans échéance ne doit pas garder le serveur en vie, fenêtre ouverte, sans personne pour lire la réponse.
@@ -1095,3 +1112,4 @@ async def test_the_end_of_the_client_s_input_closes_the_waiting_window_runs_noth
     assert rig.gestures() == []
     clicks = [line for line in rig.journal_lines() if line["tool"] == "click"]
     assert [line["result"] for line in clicks] == ["requested", "abandoned"]
+    assert all(line.get("target_role") == "button" and len(line.get("target_digest") or "") == 12 for line in clicks)

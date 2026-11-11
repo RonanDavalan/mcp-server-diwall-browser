@@ -586,6 +586,12 @@ def test_without_the_new_keys_there_is_no_label_no_wait_and_no_alert(tmp_path: P
     assert (profile.permissions.wait_s, profile.permissions.notify_command) == (0, ())
 
 
+def test_an_empty_notify_command_written_in_the_profile_starts_nothing_like_the_default(tmp_path: Path) -> None:
+    # The operator guide's example profile writes "notify_command": [] ; copying it must not make the profile invalid.
+    write_profile(tmp_path, permissions={"wait_s": 0, "notify_command": []})
+    assert load_profile(env_for(tmp_path)).permissions.notify_command == ()
+
+
 @pytest.mark.parametrize("label", ["pro", "perso", "a", "x" * 24, "compte-2"])
 def test_a_label_of_lower_case_letters_digits_and_dashes_is_kept(tmp_path: Path, label: str) -> None:
     write_profile(tmp_path, label=label)
@@ -647,7 +653,7 @@ def test_a_notify_program_owned_by_another_account_is_refused(tmp_path: Path) ->
 
 @pytest.mark.parametrize(
     "command",
-    [[], ["alert"], ["~/bin/alert"], ["/nonexistent/alert"], ["/bin/sh", "a\x00b"], ["/bin/sh"] * 17, "/bin/sh", [3]],
+    [["alert"], ["~/bin/alert"], ["/nonexistent/alert"], ["/bin/sh", "a\x00b"], ["/bin/sh"] * 17, "/bin/sh", [3]],
 )
 def test_a_notify_command_that_is_not_an_absolute_existing_program_and_its_arguments_is_refused(tmp_path: Path, command: Any) -> None:
     error = load_error(tmp_path, permissions={"notify_command": command})

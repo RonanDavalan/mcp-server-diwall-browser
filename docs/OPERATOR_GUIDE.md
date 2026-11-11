@@ -1262,7 +1262,9 @@ with its new content); the deposit is in mode 700 and no tool writes in it, so n
 file between the window and the send. To replay the measures: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
 
 The windows were shown by the real `kdialog` and `zenity` in a virtual screen and answered by keystrokes and by the
-close button, as above. The automated tests use fake programs in their place.
+close button, as above. A person at a desktop then answered the `kdialog` window once with each answer, and left it
+alone once with a 30-second `permissions.wait_s`: each outcome was the one this section describes, and the page received
+a request only after `Autoriser ce geste`. The automated tests use fake programs in their place.
 
 The window belongs to the server, not to the MCP client: the client acts for the model and could
 answer by itself, while the server's window is answered by a person, outside the conversation. The

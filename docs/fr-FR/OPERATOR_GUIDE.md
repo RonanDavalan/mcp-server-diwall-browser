@@ -1170,8 +1170,11 @@ Lisez le nom, le site et la destination du formulaire : une origine que vous n'
 
 Le serveur refuse, sans fenêtre et sans qu'un octet parte : un nom qui n'est pas un nom simple d'un fichier du dépôt, un lien (ou un fichier à plusieurs liens physiques), un fichier qui n'est pas un fichier ordinaire, un fichier de plus de 10 485 760 octets (10 Mo, une constante du code), un fichier vide, un fichier absent, et un répertoire chiffré fermé (section 11). Le repère est un champ de fichier, ou le bouton ou l'étiquette visible qui ouvre le sélecteur de fichiers de la page. Pour le bouton ou l'étiquette, le serveur détourne vers lui le sélecteur de fichiers, presse le contrôle, répond au sélecteur avec le fichier, et retire le détournement dès que l'appel finit, quoi qu'il arrive ; un contrôle qui n'ouvre aucun sélecteur a quand même été pressé, et l'appel est alors refusé (`unsupported_element`). Le navigateur lit le fichier quand le formulaire part, non quand le serveur le lui remet (mesuré sur Google Chrome 156.0.8078.79 : un fichier qui avait grossi entre les deux est arrivé au site avec son nouveau contenu) ; le dépôt est en mode 700 et aucun outil n'y écrit, donc ni le modèle ni une page ne peut changer un fichier entre la fenêtre et l'envoi. Pour rejouer les mesures : `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
 
-Les vrais `kdialog` et `zenity` ont montré les fenêtres dans un écran virtuel, et des frappes et le bouton de fermeture y
-ont répondu, comme ci-dessus. Les tests automatiques emploient de faux programmes à leur place.
+Les vrais `kdialog` et `zenity` ont montré les fenêtres dans un écran virtuel, et des frappes et le bouton de fermeture
+y ont répondu, comme ci-dessus. Une personne devant un bureau a ensuite donné une fois chaque réponse à la fenêtre
+`kdialog`, et l'a laissée une fois sans réponse avec une attente `permissions.wait_s` de 30 secondes : chaque issue a
+été celle que décrit cette section, et la page n'a reçu une requête qu'après `Autoriser ce geste`. Les tests
+automatiques emploient de faux programmes à leur place.
 
 La fenêtre appartient au serveur, pas au client MCP : le client agit pour le modèle et pourrait répondre seul, alors que la
 fenêtre du serveur reçoit la réponse d'une personne, hors de la conversation. Le serveur ne demande par le client que si

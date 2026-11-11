@@ -195,6 +195,12 @@ def _interactive(node: Any) -> bool:
     )
 
 
+def _target_of_the_call() -> dict[str, str]:
+    """La touche et la cible déjà posées pour cet appel, pour les lignes que le geste écrit lui-même (demande, abandon)."""
+    fields = call_fields()
+    return {name: fields[name] for name in ("key", "target_role", "target_digest") if name in fields}
+
+
 def _target_fields(role: str, name: str) -> dict[str, str]:
     """Ce que le journal dit de la cible d'un clic ou d'une touche : son rôle et le condensat de son nom, jamais le nom."""
     return {"target_role": role or "other", "target_digest": hashlib.sha256(name.encode("utf-8")).hexdigest()[:12]}
@@ -883,6 +889,7 @@ class Actions:
                 file_size=(run.upload or {}).get("file_size"),
                 file_digest=(run.upload or {}).get("file_digest"),
                 target_origin=(run.upload or {}).get("target_origin"),
+                **_target_of_the_call(),
             )
         )
         if red_list:
@@ -914,6 +921,7 @@ class Actions:
                     origin_policy=context.profile().origin_policy,
                     executed=False,
                     wait_ms=waited,
+                    **_target_of_the_call(),
                 )
             )
             raise

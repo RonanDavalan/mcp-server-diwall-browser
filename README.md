@@ -226,12 +226,12 @@ Tested:
   `permissions.wait_s` expired at 5.0 s. Claude Code 2.1.322 and OpenCode 2.2.7, facing a window nobody answers, kept
   the call open for the ten minutes of the measure; with their own deadline set to 45 seconds, each gave up the call at
   45 seconds, the window closed, nothing was done and the journal said `abandoned`; a client that closes the input of
-  the server stops it within a second, window closed.
+  the server stops it within a second, window closed. A person at a Wayland desktop answered the `kdialog` window once
+  with each answer: `Annuler` and `Refuser ce geste` ran nothing and the page received nothing, `Autoriser ce geste`
+  made the click and the page received one request, and with a 30-second `permissions.wait_s` the untouched window
+  expired after 30 s; the journal wrote `executed` as `false`, `false`, `true`, `false`.
 
 Not tested:
-
-- A person answering the three answers of the confirmation window (`Annuler`, `Refuser ce geste`, `Autoriser ce
-  geste`) on a desktop.
 
 - A 64-bit ARM machine other than that Raspberry Pi 4 (a Raspberry Pi 5, another distribution), a Wayland desktop session, and a person answering the confirmation window there.
 - The setup assistant on a machine that has a swap area (its report is tested on a simulated list), and its
