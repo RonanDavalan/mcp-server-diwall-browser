@@ -23,6 +23,8 @@ siguiente comando que debe teclear.
 - `mcp-server-diwall-browser-setup create` crea un volumen duradero.
 - `mcp-server-diwall-browser-setup open`, `browser` y `close` abren el volumen, inician el navegador sobre su perfil y
   detienen ambos.
+- `mcp-server-diwall-browser-setup permissions` dice el ajuste de permisos vigente, lo configura sitio por sitio y lo acusa;
+  `--show` solo lee, `--mode manual` endurece sin preguntar.
 
 Usted teclea la contraseña, cuando `gocryptfs` se la pide; el asistente no la lee nunca. Usted inicia sesión en sus
 sitios, en el navegador que él inicia. Tras añadir el servidor a su cliente MCP, reinicie el cliente: una sesión ya
@@ -40,8 +42,14 @@ que hace el servidor con un origen que la lista no contiene:
 - `open`: todo sitio público se lee y se actúa en él, y su contenido va al proveedor del modelo; las direcciones y los nombres locales siguen en
   la lista. Es la política más libre y la más arriesgada, y la elección es suya.
 
-Los pagos, las eliminaciones irreversibles y los cambios de secreto conservan su confirmación, y una credencial se escribe solo en el origen
+Los pagos, las eliminaciones irreversibles y los cambios de secreto conservan su confirmación por defecto, y una credencial se escribe solo en el origen
 exacto al que está ligada, en las tres políticas. El detalle está en la sección 5 de [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
+
+Lo que el servidor hace con un gesto que detecta lo configura usted, para todos los sitios o uno por uno: seis modos de permiso, de `read_only` a `bypass`.
+`manual`, una ventana para cada gesto que la pide, es el valor por defecto y lo que hace un perfil sin la clave. Un ajuste que quita ventanas
+solo actúa tras su acuse, y `mcp-server-diwall-browser-setup permissions` lo configura y lo acusa sin escribir JSON. `bypass` deja salir
+pagos, eliminaciones y cambios de secreto sin ventana; está hecho para un contenedor, una máquina virtual, un banco de pruebas, o un sitio que usted ha
+sopesado (sección 5 de la guía).
 
 ## Instalar
 
@@ -226,10 +234,16 @@ Probado:
   segundo, con la ventana cerrada. Una persona ante un escritorio Wayland dio una vez cada respuesta a la ventana de
   `kdialog`: `Annuler` y `Refuser ce geste` no ejecutaron nada y la página no recibió nada, `Autoriser ce geste` hizo el
   clic y la página recibió una petición, y con una espera `permissions.wait_s` de 30 segundos la ventana sin respuesta
-  caducó a los 30 s; el diario escribió `executed` como `false`, `false`, `true`, `false`.
+  caducó a los 30 s; el diario escribió `executed` como `false`, `false`, `true`, `false`.
+- Los modos de permiso: `tests/test_permissions.py` (la tabla de los seis modos celda por celda, las reglas, el comodín, la lista más
+  restrictiva, el acuse, el esquema), `tests/test_permissions_server.py` (el servidor sobre páginas locales, con programas de ventana falsos: `read_only`
+  rechaza un relleno y deja pasar un clic de lectura, `accept_submits` deja salir un envío declarado sin ventana y pide una ventana para un pago, `session` con su
+  cuarta respuesta, `dont_ask`, `bypass` sin y con su acuse y sus dos capturas, el tope de la hora, un diario no escribible en
+  todos los modos) y `tests/test_setup_permissions.py` (el asistente); el asistente también se jugó en una pseudoterminal, sobre un domicilio y un volumen desechables.
 
 No probado:
 
+- La cuarta respuesta de la ventana y la ventana `Réglage des permissions`, respondidas por una persona en un escritorio: solo las mostraron programas de ventana falsos.
 - Un equipo ARM de 64 bits distinto de esa Raspberry Pi 4 (una Raspberry Pi 5, otra distribución), una sesión de escritorio Wayland y una persona que responda a la ventana de confirmación en ese equipo.
 - El asistente de instalación en una máquina con área de intercambio (su informe se probó sobre una lista simulada), y
   su comando `browser` con Brave, Chromium u Opera.

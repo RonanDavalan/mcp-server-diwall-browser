@@ -49,18 +49,19 @@ rechazos que no dependen del criterio del modelo.
 | `mount` | si el directorio cifrado está montado como se espera, y cada ruta dentro de él |
 | `credentials` | lectura de los archivos de credenciales, resolución de uno para un origen exacto, y el esquema que otro código puede pedir |
 | `credential_import` | un comando del operador, fuera del servidor: convierte un archivo de credenciales antiguo, o un directorio de ellos, al esquema, sin mostrar ningún valor |
-| `setup` | un programa del operador, fuera del servidor e importado por ninguno de sus módulos: lee la máquina, crea o abre el volumen gocryptfs, escribe el perfil del operador, inicia el navegador sobre su perfil y cierra ambos; la terminal pasa a gocryptfs, que es el único que lee la contraseña |
+| `setup` | un programa del operador, fuera del servidor e importado por ninguno de sus módulos: lee la máquina, crea o abre el volumen gocryptfs, escribe el perfil del operador, ajusta sus modos de permiso, inicia el navegador sobre su perfil y cierra ambos; la terminal pasa a gocryptfs, que es el único que lee la contraseña |
 | `isolation` | una parte del programa del operador `setup`, fuera del servidor: prueba desde la cuenta del modelo, de solo lectura, las diez vías hacia un secreto y da el nivel alcanzado |
 | `journal` | el diario de auditoría, una línea JSON por llamada |
 | `operator_profile` | lectura del perfil del operador; junto con `confirm`, los únicos módulos del servidor que leen el entorno |
 | `origin_policy` | el único lugar que decide si un origen se lee y se actúa en él: la lista, la política `strict`, `discovery` u `open`, la ventana de un origen que la lista no contiene, lo que una sesión admitió o rechazó |
-| `profile_watch` | la huella de un cambio de las listas de orígenes o de la política de orígenes del perfil: la comparación, los orígenes vistos por última vez, el aviso |
+| `profile_watch` | la huella de un cambio de las listas de orígenes, de la política de orígenes o de los permisos del perfil: la comparación, los orígenes vistos por última vez, el aviso |
 | `cdp` | el cliente de DevTools, su lista de métodos permitidos y sus scripts constantes |
 | `browser` | comprobaciones de la conexión, pestañas que posee el servidor, navegación, diálogos |
 | `perception` | instantánea, marcas, árbol, imagen, máscaras, lo que se conserva bajo los topes, espera de un texto o de un elemento |
 | `observation_filter` | los parámetros opcionales `region` y `contains` de `observe`: reducen el árbol y los elementos, leyendo solo líneas ya censuradas |
 | `gate` | las categorías bloqueadas, su detección, los topes |
 | `confirm` | la confirmación: texto de la ventana, ventana nativa o petición del cliente |
+| `permissions` | lo que el servidor hace con un gesto que detecta: los seis modos, las reglas por sitio, el acuse de un ajuste, los permisos de la sesión y el tope de gestos sin ventana |
 | `actions` | clic, relleno, selección de una opción, teclas, desplazamiento, diálogos, por una sola canalización |
 | `tab_state` | el archivo de las pestañas que tiene el servidor, para que la siguiente ejecución pueda cerrar las que una ejecución detenida dejó abiertas |
 | `evidence` | capturas y descargas escritas en el directorio cifrado |

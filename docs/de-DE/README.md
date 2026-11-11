@@ -24,6 +24,8 @@ es nicht. Nach der Installation lautet der erste Befehl, den Sie selbst in einem
 - `mcp-server-diwall-browser-setup create` legt ein dauerhaftes Volume an.
 - `mcp-server-diwall-browser-setup open`, `browser` und `close` öffnen das Volume, starten den Browser auf seinem Profil
   und beenden beides.
+- `mcp-server-diwall-browser-setup permissions` sagt die geltende Einstellung der Berechtigungen, stellt sie Website für Website ein und quittiert sie;
+  `--show` liest nur, `--mode manual` verschärft ohne Frage.
 
 Das Passwort geben Sie selbst an der Eingabeaufforderung von `gocryptfs` ein; der Assistent liest es nie. Bei Ihren Websites
 melden Sie sich selbst an, in dem Browser, den er startet. Haben Sie den Server zu Ihrem MCP-Client hinzugefügt, starten Sie
@@ -41,9 +43,15 @@ Die Liste der Websites im Profil des Bedieners begrenzt, was das Modell liest un
 - `open`: Jede öffentliche Website wird gelesen und darauf gehandelt, und ihr Inhalt geht an den Anbieter des Modells; lokale Adressen und Namen
   bleiben auf der Liste. Es ist die freieste Richtlinie und die riskanteste, und die Wahl liegt bei Ihnen.
 
-Zahlungen, unwiderrufliche Löschungen und Änderungen eines Geheimnisses behalten ihre Bestätigung, und Zugangsdaten werden in allen drei
+Zahlungen, unwiderrufliche Löschungen und Änderungen eines Geheimnisses behalten ihre Bestätigung standardmäßig, und Zugangsdaten werden in allen drei
 Richtlinien nur auf dem genauen Ursprung getippt, an den sie gebunden sind. Die Einzelheiten stehen in Abschnitt 5 von
 [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
+
+Was der Server mit einer erkannten Geste tut, stellen Sie ein, für alle Websites oder eine nach der anderen: sechs Berechtigungsmodi, von `read_only` bis `bypass`.
+`manual`, ein Fenster für jede Geste, die eines verlangt, ist der Standard und das, was ein Profil ohne den Schlüssel tut. Eine Einstellung, die Fenster entfernt,
+wirkt erst nach Ihrer Quittung, und `mcp-server-diwall-browser-setup permissions` stellt sie ein und quittiert sie, ohne JSON zu schreiben. `bypass` lässt
+Zahlungen, Löschungen und Änderungen von Geheimnissen ohne Fenster abgehen; er ist gemacht für einen Container, eine virtuelle Maschine, einen Prüfstand oder eine Website, die Sie
+abgewogen haben (Abschnitt 5 des Handbuchs).
 
 ## Installieren
 
@@ -232,11 +240,17 @@ Getestet:
   schließt, beendet ihn in weniger als einer Sekunde, das Fenster geschlossen. Eine Person an einem Wayland-Desktop gab
   dem `kdialog`-Fenster jede Antwort einmal: `Annuler` und `Refuser ce geste` führten nichts aus und die Seite erhielt
   nichts, `Autoriser ce geste` machte den Klick und die Seite erhielt eine Anfrage, und mit einer Wartezeit
-  `permissions.wait_s` von 30 Sekunden lief das unberührte Fenster nach 30 s ab; das Journal schrieb `executed` als
+  `permissions.wait_s` von 30 Sekunden lief das unberührte Fenster nach 30 s ab; das Journal schrieb `executed` als
   `false`, `false`, `true`, `false`.
+- Die Berechtigungsmodi: `tests/test_permissions.py` (die Tabelle der sechs Modi Zelle für Zelle, die Regeln, der Platzhalter, die restriktivste
+  Liste, die Quittung, das Schema), `tests/test_permissions_server.py` (der Server auf lokalen Seiten, mit falschen Fensterprogrammen: `read_only`
+  lehnt eine Eingabe ab und lässt einen Lese-Klick durch, `accept_submits` lässt einen erklärten Versand ohne Fenster abgehen und verlangt ein Fenster für eine Zahlung, `session` mit seiner
+  vierten Antwort, `dont_ask`, `bypass` ohne und mit seiner Quittung und seinen zwei Aufnahmen, die Obergrenze der Stunde, ein nicht beschreibbares Journal in
+  jedem Modus) und `tests/test_setup_permissions.py` (der Assistent); der Assistent wurde außerdem in einem Pseudo-Terminal gespielt, auf einem Wegwerf-Home und -Volume.
 
 Nicht getestet:
 
+- Die vierte Antwort des Fensters und das Fenster `Réglage des permissions`, beantwortet von einer Person an einem Desktop: Sie wurden nur von falschen Fensterprogrammen gezeigt.
 - Eine andere 64-Bit-ARM-Maschine als dieser Raspberry Pi 4 (ein Raspberry Pi 5, eine andere Distribution), eine Wayland-Desktopsitzung und eine Person, die dort das Bestätigungsfenster beantwortet.
 - Der Einrichtungsassistent auf einem Rechner mit Auslagerungsspeicher (sein Bericht ist an einer simulierten Liste
   erprobt) und sein Befehl `browser` mit Brave, Chromium oder Opera.

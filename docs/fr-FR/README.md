@@ -24,6 +24,8 @@ l'installation, la première commande, que vous lancez vous-même dans un termin
 - `mcp-server-diwall-browser-setup create` fait un volume durable.
 - `mcp-server-diwall-browser-setup open`, `browser` et `close` ouvrent le volume, lancent le navigateur sur son profil
   et arrêtent les deux.
+- `mcp-server-diwall-browser-setup permissions` dit le réglage des permissions en vigueur, le pose site par site et l'accuse ;
+  `--show` ne fait que lire, `--mode manual` resserre sans question.
 
 Vous tapez vous-même le mot de passe, à l'invite de `gocryptfs` ; l'assistant ne le lit jamais. Vous ouvrez vous-même
 vos sessions sur vos sites, dans le navigateur qu'il lance. Après avoir ajouté le serveur à votre client MCP,
@@ -41,9 +43,15 @@ choisit ce que fait le serveur d'une origine que la liste ne contient pas :
 - `open` : tout site public est lu et agi, et son contenu part chez le fournisseur du modèle ; les adresses et les noms locaux restent sur la
   liste. C'est la politique la plus libre et la plus risquée, et le choix vous appartient.
 
-Les paiements, les suppressions irréversibles et les changements de secret gardent leur confirmation, et un identifiant n'est saisi que sur
+Les paiements, les suppressions irréversibles et les changements de secret gardent leur confirmation par défaut, et un identifiant n'est saisi que sur
 l'origine exacte à laquelle il est lié, dans les trois politiques. Le détail est dans la section 5 de
 [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
+
+Ce que le serveur fait d'un geste qu'il détecte, c'est à vous de le régler, pour tous les sites ou un à un : six modes de permission, de `read_only` à `bypass`.
+`manual`, une fenêtre pour chaque geste qui en demande une, est le défaut, et ce que fait un profil sans la clé. Un réglage qui retire des fenêtres
+n'agit qu'après votre accusé, et `mcp-server-diwall-browser-setup permissions` le règle et l'accuse sans écrire de JSON. `bypass` laisse partir
+paiements, suppressions et changements de secret sans fenêtre ; il est fait pour un conteneur, une machine virtuelle, un banc d'essai, ou un site que vous avez
+pesé (section 5 du guide).
 
 ## Installer
 
@@ -233,9 +241,15 @@ Testé :
   `kdialog` : `Annuler` et `Refuser ce geste` n'ont rien exécuté et la page n'a rien reçu, `Autoriser ce geste` a fait
   le clic et la page a reçu une requête, et avec une attente `permissions.wait_s` de 30 secondes la fenêtre laissée sans
   réponse a expiré au bout de 30 s ; le journal a écrit `executed` à `false`, `false`, `true`, `false`.
+- Les modes de permission : `tests/test_permissions.py` (le tableau des six modes cellule par cellule, les règles, le joker, la liste la plus
+  restrictive, l'accusé, le schéma), `tests/test_permissions_server.py` (le serveur sur des pages locales, avec de faux programmes de fenêtre : `read_only`
+  refuse une saisie et laisse passer un clic de lecture, `accept_submits` laisse partir un envoi déclaré sans fenêtre et demande une fenêtre pour un paiement, `session` avec sa
+  quatrième réponse, `dont_ask`, `bypass` sans puis avec son accusé et ses deux captures, le plafond de l'heure, un journal non inscriptible dans
+  tous les modes) et `tests/test_setup_permissions.py` (l'assistant) ; l'assistant a aussi été joué dans un pseudo-terminal, sur un domicile et un volume jetables.
 
 Non testé :
 
+- La quatrième réponse de la fenêtre et la fenêtre `Réglage des permissions`, auxquelles une personne répond sur un bureau : elles n'ont été montrées que par de faux programmes de fenêtre.
 - Une machine ARM 64 bits autre que ce Raspberry Pi 4 (un Raspberry Pi 5, une autre distribution), une session de bureau Wayland, et une personne qui répond à la fenêtre de confirmation sur ce poste.
 - L'assistant d'installation sur une machine qui a un espace d'échange (son rapport est essayé sur une liste simulée), et
   sa commande `browser` avec Brave, Chromium ou Opera.

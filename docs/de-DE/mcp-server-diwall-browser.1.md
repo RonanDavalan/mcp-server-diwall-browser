@@ -20,6 +20,8 @@ mcp-server-diwall-browser - MCP-Server, der einem Sprachmodell die Augen und Hä
 
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *VERZEICHNIS* **\--mount-dir** *VERZEICHNIS*] [**\--browser** *FAMILIE*]
 
+**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODUS*]
+
 **mcp-server-diwall-browser-setup** {**open** | **browser** | **close**}
 
 # BESCHREIBUNG
@@ -113,7 +115,10 @@ Der Server bietet dem Modell fünfzehn Werkzeuge.
 **close**
 :   Beendet den Browser, wartet, bis er beendet ist, und hängt dann mit `fusermount3 -u` aus, nie verzögert. Ein Versuchs-Volume wird zerstört.
 
-**create**, **open**, **browser** und **close** lehnen mit `no_terminal` ab, wenn sie kein Terminal haben. Eine Ablehnung ist eine Zeile, `refus CODE : message`, auf der Fehlerausgabe; die Codes stehen im Bedienerhandbuch.
+**permissions** [**\--show** | **\--mode** *MODUS*]
+:   Sagt die geltende Einstellung der Berechtigungen in einfachen Worten und stellt sie ein. Ohne Option, in einem Terminal, bietet er den allgemeinen Modus an und dann, Website für Website, einen Modus oder „wie der Rest“, schreibt das Profil durch Ersetzen, sagt erneut, was ohne Fenster durchgeht, bittet den Bediener, `oui` einzutippen, und schreibt die Quittung der Einstellung ins Volume. **\--show** schreibt nichts und verlangt kein Terminal. **\--mode** *MODUS* (`manual`, `read_only` oder `dont_ask`) verschärft ohne Frage. Keine Form ohne Terminal öffnet einen Modus.
+
+**create**, **open**, **browser** und **close** lehnen mit `no_terminal` ab, wenn sie kein Terminal haben, ebenso **permissions** ohne Option. Eine Ablehnung ist eine Zeile, `refus CODE : message`, auf der Fehlerausgabe; die Codes stehen im Bedienerhandbuch.
 
 # BEDIENERPROFIL
 
@@ -149,7 +154,7 @@ Die Datei enthält kein Geheimnis.
 :   `family` (`chrome`, `chromium` oder `brave`), `profile_dir` (das `--user-data-dir` des eigenen Profils) und `debug_port` (von 1024 bis 65535, standardmäßig 9222).
 
 `limits`
-:   `min_action_delay_ms` (standardmäßig 250), `max_actions_per_session` (1000) und `max_pages_per_session` (200). Eine erreichte Obergrenze nennt den zu erhöhenden Schlüssel in `server.error.limit_key`; das Erhöhen wirkt beim nächsten Aufruf.
+:   `min_action_delay_ms` (standardmäßig 250), `max_actions_per_session` (1000) und `max_pages_per_session` (200) und `max_unprompted_per_hour` (30: die Gesten außer `edit`, die in einer gleitenden Stunde ohne Fenster durchgehen). Eine erreichte Obergrenze nennt den zu erhöhenden Schlüssel in `server.error.limit_key`; das Erhöhen wirkt beim nächsten Aufruf.
 
 `upload_dir`
 :   Das Depot der Dateien, die **upload_file** senden darf: ein absoluter Pfad innerhalb des verschlüsselten Verzeichnisses, standardmäßig `depot/` des Serververzeichnisses (optional).
@@ -158,7 +163,7 @@ Die Datei enthält kein Geheimnis.
 :   Der Name des Profils, 1 bis 24 Kleinbuchstaben, Ziffern oder `-`, am Ende jedes Fenstertitels und in den Ablehnungen und **status** (optional).
 
 `permissions`
-:   `wait_s`, wie lange ein Bestätigungsfenster wartet, von 0 bis 86 400 Sekunden (0, der Standard: bis der Bediener antwortet); `notify_command`, ein Programm, das beim Öffnen eines Fensters gestartet wird, als Liste, deren erstes Element ein absoluter Pfad ist (optional). Das Programm muss dem Bediener oder root gehören, und weder es noch sein Verzeichnis darf für die Gruppe oder andere beschreibbar sein.
+:   `mode`, was der Server mit einer erkannten Geste tut: `read_only`, `manual` (der Standard), `accept_submits`, `session`, `dont_ask` oder `bypass`; `rules`, höchstens fünfzig Regeln, die einer Website einen eigenen Modus geben (`origins`, dann `mode`, oder Listen von Kategorien `allow`, `ask`, `ask_once` und `deny`); eine Einstellung, die Fenster entfernt, wirkt erst nach der Quittung des Bedieners (das Handbuch, Abschnitt 5); `wait_s`, wie lange ein Bestätigungsfenster wartet, von 0 bis 86 400 Sekunden (0, der Standard: bis der Bediener antwortet); `notify_command`, ein Programm, das beim Öffnen eines Fensters gestartet wird, als Liste, deren erstes Element ein absoluter Pfad ist (optional). Das Programm muss dem Bediener oder root gehören, und weder es noch sein Verzeichnis darf für die Gruppe oder andere beschreibbar sein.
 
 Ein Schlüssel, der die gesperrten Aktionen (Zahlung, Löschung) konfigurieren würde, wird
 zurückgewiesen: Nur der Code entscheidet, was gesperrt ist. Ein vollständiges Beispiel steht im
@@ -172,7 +177,7 @@ jeder Änderung auf einem Ursprung aus `confirm_each_change` öffnet der Server 
 Kategorie, die Art des Elements und seinen Namen. Seine Antworten sind „Annuler (je décide plus tard)“ (die Standardantwort:
 Eingabe, Escape, ein geschlossenes Fenster; `confirmation_cancelled`), „Refuser ce geste“ (`confirmation_denied`) und
 „Autoriser ce geste“. Das Fenster wartet auf die Antwort des Bedieners, oder `permissions.wait_s` Sekunden, wenn das Profil es
-einstellt (`confirmation_expired`); ein Aufruf, den der Client aufgibt, schließt es. Eine Antwort gilt für genau eine Aktion.
+einstellt (`confirmation_expired`); ein Aufruf, den der Client aufgibt, schließt es. `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur` ist eine vierte Antwort, nur angeboten, wenn die Entscheidung `ask_once` ist (der Modus `session`, eine Regel). Eine Antwort gilt für genau eine Aktion, die vierte ausgenommen. Ein Modus oder eine Regel kann eine Geste ohne Fenster durchlassen oder ohne Fenster ablehnen (`permission_denied`); das Bedienerhandbuch nennt die Modi.
 `permissions.notify_command` wird beim Öffnen eines Fensters gestartet, mit `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`,
 `DIWALL_MCP_CATEGORY` und `DIWALL_MCP_WAIT_S`. Es braucht eine Anzeige in der Umgebung des Servers
 (`DISPLAY` oder `WAYLAND_DISPLAY`); **status** nennt den Kanal in `confirmation_channel`.

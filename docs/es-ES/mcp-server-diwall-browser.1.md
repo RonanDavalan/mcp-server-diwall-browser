@@ -20,6 +20,8 @@ mcp-server-diwall-browser - servidor MCP que da a un modelo de lenguaje los ojos
 
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *DIRECTORIO* **\--mount-dir** *DIRECTORIO*] [**\--browser** *FAMILIA*]
 
+**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODO*]
+
 **mcp-server-diwall-browser-setup** {**open** | **browser** | **close**}
 
 # DESCRIPCIÓN
@@ -112,7 +114,10 @@ El servidor ofrece quince herramientas al modelo.
 **close**
 :   Detiene el navegador, espera a que termine y después desmonta con `fusermount3 -u`, nunca de forma diferida. Un volumen de ensayo se destruye.
 
-**create**, **open**, **browser** y **close** rechazan con `no_terminal` cuando no tienen terminal. Un rechazo es una línea, `refus CODE : message`, en la salida de error; los códigos están en la guía del operador.
+**permissions** [**\--show** | **\--mode** *MODO*]
+:   Dice el ajuste de permisos vigente en lenguaje corriente y lo configura. Sin opción, en una terminal, propone el modo general y luego, sitio por sitio, un modo o «como el resto», escribe el perfil por sustitución, vuelve a decir lo que pasará sin ventana, pide al operador que teclee `oui` y escribe el acuse del ajuste en el volumen. **\--show** no escribe nada y no pide terminal. **\--mode** *MODO* (`manual`, `read_only` o `dont_ask`) endurece sin preguntar. Ninguna forma sin terminal abre un modo.
+
+**create**, **open**, **browser** y **close** rechazan con `no_terminal` cuando no tienen terminal, y **permissions** sin opción también. Un rechazo es una línea, `refus CODE : message`, en la salida de error; los códigos están en la guía del operador.
 
 # PERFIL DEL OPERADOR
 
@@ -148,7 +153,7 @@ archivo no contiene ningún secreto.
 :   `family` (`chrome`, `chromium` o `brave`), `profile_dir` (el `--user-data-dir` del perfil propio) y `debug_port` (de 1024 a 65535, 9222 por defecto).
 
 `limits`
-:   `min_action_delay_ms` (250 por defecto), `max_actions_per_session` (1000) y `max_pages_per_session` (200). Un tope alcanzado nombra la clave que hay que subir en `server.error.limit_key`; subirla actúa en la llamada siguiente.
+:   `min_action_delay_ms` (250 por defecto), `max_actions_per_session` (1000) y `max_pages_per_session` (200) y `max_unprompted_per_hour` (30: los gestos distintos de `edit` que pasan sin ventana en una hora deslizante). Un tope alcanzado nombra la clave que hay que subir en `server.error.limit_key`; subirla actúa en la llamada siguiente.
 
 `upload_dir`
 :   El depósito de archivos que **upload_file** puede enviar: una ruta absoluta dentro del directorio cifrado, `depot/` del directorio del servidor por defecto (opcional).
@@ -157,7 +162,7 @@ archivo no contiene ningún secreto.
 :   El nombre del perfil, de 1 a 24 letras minúsculas, cifras o `-`, al final del título de cada ventana y en los rechazos y **status** (opcional).
 
 `permissions`
-:   `wait_s`, cuánto espera una ventana de confirmación, de 0 a 86 400 segundos (0, por defecto: hasta que responde el operador); `notify_command`, un programa que se inicia al abrirse una ventana, como una lista cuyo primer elemento es una ruta absoluta (opcional). El programa debe pertenecer al operador o a root, y ni él ni su directorio pueden ser modificables por el grupo u otros.
+:   `mode`, lo que el servidor hace con un gesto que detecta: `read_only`, `manual` (por defecto), `accept_submits`, `session`, `dont_ask` o `bypass`; `rules`, cincuenta reglas como máximo que dan a un sitio su propio modo (`origins`, después `mode`, o listas de categorías `allow`, `ask`, `ask_once` y `deny`); un ajuste que quita ventanas solo actúa tras el acuse del operador (la guía, sección 5); `wait_s`, cuánto espera una ventana de confirmación, de 0 a 86 400 segundos (0, por defecto: hasta que responde el operador); `notify_command`, un programa que se inicia al abrirse una ventana, como una lista cuyo primer elemento es una ruta absoluta (opcional). El programa debe pertenecer al operador o a root, y ni él ni su directorio pueden ser modificables por el grupo u otros.
 
 Una clave que configurase las acciones bloqueadas (pago, eliminación) se rechaza: solo el código
 decide qué está bloqueado. La guía del operador da un ejemplo completo.
@@ -170,7 +175,7 @@ titulada «Diwall MCP — <categoría>» (y el `label` del perfil). Su primera l
 nombre. Sus respuestas son «Annuler (je décide plus tard)» (la respuesta por defecto: Intro, Escape, una ventana cerrada;
 `confirmation_cancelled`), «Refuser ce geste» (`confirmation_denied`) y «Autoriser ce geste». La ventana espera la respuesta del
 operador, o `permissions.wait_s` segundos cuando el perfil lo fija (`confirmation_expired`); una llamada que el cliente
-abandona la cierra. Una respuesta cubre una sola acción. `permissions.notify_command` se inicia al abrirse una ventana, con
+abandona la cierra. `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur` es una cuarta respuesta, ofrecida solo cuando la decisión es `ask_once` (el modo `session`, una regla). Una respuesta cubre una sola acción, salvo la cuarta. Un modo o una regla puede dejar pasar un gesto sin ventana, o rechazarlo sin ella (`permission_denied`); la guía del operador da los modos. `permissions.notify_command` se inicia al abrirse una ventana, con
 `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY` y `DIWALL_MCP_WAIT_S`. Necesita
 una pantalla en el entorno del servidor (`DISPLAY` o `WAYLAND_DISPLAY`); **status** indica el canal
 en `confirmation_channel`.

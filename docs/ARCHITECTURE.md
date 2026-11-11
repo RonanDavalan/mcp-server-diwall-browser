@@ -50,17 +50,18 @@ refusals that do not depend on the model's judgement.
 | `mount` | whether the encrypted directory is mounted as expected, and every path inside it |
 | `credentials` | reading credential files, resolving one for an exact origin, and the schema other code may ask |
 | `credential_import` | an operator command, outside the server: converts an old credential file, or a directory of them, to the schema, showing no value |
-| `setup` | an operator program, outside the server and imported by none of its modules: reads the machine, creates or opens the gocryptfs volume, writes the operator profile, starts the browser on its profile and closes both; the terminal goes to gocryptfs, which alone reads the password |
+| `setup` | an operator program, outside the server and imported by none of its modules: reads the machine, creates or opens the gocryptfs volume, writes the operator profile, sets its permission modes, starts the browser on its profile and closes both; the terminal goes to gocryptfs, which alone reads the password |
 | `isolation` | part of the operator program `setup`, outside the server: tries from the account of the model, read-only, the ten routes to a secret and gives the level reached |
 | `journal` | the audit journal, one JSON line per call |
 | `operator_profile` | reading the operator profile; with `confirm`, the only modules of the server that read the environment |
-| `profile_watch` | the trace of a change of the origin lists or of the origin policy of the profile: the comparison, the origins last seen, the notice |
+| `profile_watch` | the trace of a change of the origin lists, of the origin policy or of the permissions of the profile: the comparison, the origins last seen, the notice |
 | `cdp` | the DevTools client, its list of allowed methods and its constant scripts |
 | `browser` | attachment checks, tabs the server owns, navigation, dialogs |
 | `perception` | snapshot, marks, tree, image, masks, what is kept under the caps, waiting for a text or an element |
 | `observation_filter` | the optional `region` and `contains` of `observe`: they shrink the tree and the elements, reading only lines already redacted |
 | `gate` | the locked categories, their detection, the ceilings |
 | `confirm` | the confirmation: text of the window, native window or client's request |
+| `permissions` | what the server does with a gesture it detects: the six modes, the rules by site, the acknowledgement of a setting, the accords of the session and the ceiling of gestures without a window |
 | `actions` | click, fill, select an option, keys, scroll, dialogs, through one pipeline |
 | `tab_state` | the file of the tabs the server holds, so that the next run can close those a stopped run left open |
 | `evidence` | captures and downloads written in the encrypted directory |

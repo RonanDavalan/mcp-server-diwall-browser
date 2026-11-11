@@ -20,6 +20,8 @@ mcp-server-diwall-browser - serveur MCP qui donne à un modèle de langage les y
 
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *RÉPERTOIRE* **\--mount-dir** *RÉPERTOIRE*] [**\--browser** *FAMILLE*]
 
+**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODE*]
+
 **mcp-server-diwall-browser-setup** {**open** | **browser** | **close**}
 
 # DESCRIPTION
@@ -113,7 +115,10 @@ Le serveur offre quinze outils au modèle.
 **close**
 :   Arrête le navigateur, attend qu'il se termine, puis démonte avec `fusermount3 -u`, jamais paresseusement. Un volume d'essai est détruit.
 
-**create**, **open**, **browser** et **close** refusent avec `no_terminal` quand ils n'ont pas de terminal. Un refus tient en une ligne, `refus CODE : message`, sur la sortie d'erreur ; les codes sont dans le guide de l'opérateur.
+**permissions** [**\--show** | **\--mode** *MODE*]
+:   Dit en français courant le réglage des permissions en vigueur et le pose. Sans option, dans un terminal, il propose le mode général puis, site par site, un mode ou « comme le reste », écrit le profil par remplacement, redit ce qui passera sans fenêtre, demande à l'opérateur de taper `oui` et écrit l'accusé du réglage dans le volume. **\--show** n'écrit rien et ne demande pas de terminal. **\--mode** *MODE* (`manual`, `read_only` ou `dont_ask`) resserre sans question. Aucune forme sans terminal n'ouvre un mode.
+
+**create**, **open**, **browser** et **close** refusent avec `no_terminal` quand ils n'ont pas de terminal, et **permissions** sans option aussi. Un refus tient en une ligne, `refus CODE : message`, sur la sortie d'erreur ; les codes sont dans le guide de l'opérateur.
 
 # PROFIL DE L'OPÉRATEUR
 
@@ -150,7 +155,7 @@ aucun secret.
 :   `family` (`chrome`, `chromium` ou `brave`), `profile_dir` (le `--user-data-dir` du profil dédié) et `debug_port` (de 1024 à 65535, 9222 par défaut).
 
 `limits`
-:   `min_action_delay_ms` (250 par défaut), `max_actions_per_session` (1 000) et `max_pages_per_session` (200). Un plafond atteint nomme la clé à relever dans `server.error.limit_key` ; la relever agit à l'appel suivant.
+:   `min_action_delay_ms` (250 par défaut), `max_actions_per_session` (1 000) et `max_pages_per_session` (200) et `max_unprompted_per_hour` (30 : les gestes autres que `edit` qui passent sans fenêtre pendant une heure glissante). Un plafond atteint nomme la clé à relever dans `server.error.limit_key` ; la relever agit à l'appel suivant.
 
 `upload_dir`
 :   Le dépôt de fichiers que **upload_file** peut envoyer : un chemin absolu dans le répertoire chiffré, `depot/` du dossier du serveur par défaut (facultatif).
@@ -159,7 +164,7 @@ aucun secret.
 :   Le nom du profil, de 1 à 24 lettres minuscules, chiffres ou `-`, à la fin du titre de chaque fenêtre et dans les refus et **status** (facultatif).
 
 `permissions`
-:   `wait_s`, le temps d'attente d'une fenêtre de confirmation, de 0 à 86400 secondes (0, par défaut : jusqu'à la réponse de l'opérateur) ; `notify_command`, un programme lancé à l'ouverture d'une fenêtre, sous forme de liste dont le premier élément est un chemin absolu (facultatif). Le programme doit appartenir à l'opérateur ou à root, et ni lui ni son répertoire ne doivent être modifiables par le groupe ou les autres.
+:   `mode`, ce que le serveur fait d'un geste qu'il détecte : `read_only`, `manual` (le défaut), `accept_submits`, `session`, `dont_ask` ou `bypass` ; `rules`, cinquante règles au plus qui donnent à un site son propre mode (`origins`, puis `mode`, ou des listes de catégories `allow`, `ask`, `ask_once` et `deny`) ; un réglage qui retire des fenêtres n'agit qu'après l'accusé de l'opérateur (le guide, section 5) ; `wait_s`, le temps d'attente d'une fenêtre de confirmation, de 0 à 86400 secondes (0, par défaut : jusqu'à la réponse de l'opérateur) ; `notify_command`, un programme lancé à l'ouverture d'une fenêtre, sous forme de liste dont le premier élément est un chemin absolu (facultatif). Le programme doit appartenir à l'opérateur ou à root, et ni lui ni son répertoire ne doivent être modifiables par le groupe ou les autres.
 
 Une clé qui configurerait les actions verrouillées (paiement, suppression) est refusée : seul le
 code décide de ce qui est verrouillé. Le guide de l'opérateur donne un exemple complet.
@@ -172,7 +177,7 @@ changement sur une origine de `confirm_each_change`, le serveur ouvre, par **kdi
 sorte d'élément et son nom. Ses réponses sont « Annuler (je décide plus tard) » (la réponse par défaut : Entrée, Échap, une
 fenêtre fermée ; `confirmation_cancelled`), « Refuser ce geste » (`confirmation_denied`) et « Autoriser ce geste ». La fenêtre
 attend la réponse de l'opérateur, ou `permissions.wait_s` secondes quand le profil le règle (`confirmation_expired`) ; un appel
-que le client abandonne la ferme. Une réponse couvre une seule action. `permissions.notify_command` est lancé à l'ouverture
+que le client abandonne la ferme. `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur` est une quatrième réponse, offerte seulement quand la décision est `ask_once` (le mode `session`, une règle). Une réponse couvre une seule action, la quatrième exceptée. Un mode ou une règle peut laisser passer un geste sans fenêtre, ou le refuser sans elle (`permission_denied`) ; le guide de l'opérateur donne les modes. `permissions.notify_command` est lancé à l'ouverture
 d'une fenêtre, avec `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY` et `DIWALL_MCP_WAIT_S`. Elle exige un affichage dans l'environnement du serveur (`DISPLAY` ou
 `WAYLAND_DISPLAY`) ; **status** indique le canal dans `confirmation_channel`.
 

@@ -24,6 +24,8 @@ reads your machine and ends on the next command to type.
 - `mcp-server-diwall-browser-setup create` makes a durable volume.
 - `mcp-server-diwall-browser-setup open`, `browser` and `close` open the volume, start the browser on its profile,
   and stop both.
+- `mcp-server-diwall-browser-setup permissions` says the permission setting in force, sets it site by site and acknowledges it;
+  `--show` only reads, `--mode manual` tightens without a question.
 
 You type the password yourself, at the prompt of `gocryptfs`; the assistant never reads it. You sign in to your sites
 yourself, in the browser it starts. After adding the server to your MCP client, restart the client: a session
@@ -41,9 +43,15 @@ The list of sites in the operator profile bounds what the model reads and acts o
 - `open`: every public site is read and acted on, and its content goes to the provider of the model; local addresses and
   names stay on the list. It is the freest policy and the riskiest, and it is yours to choose.
 
-Payments, irreversible deletions and secret changes keep their confirmation, and a credential is typed only on the exact
+Payments, irreversible deletions and secret changes keep their confirmation by default, and a credential is typed only on the exact
 origin it is bound to, in the three policies. The details are in section 5 of
 [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).
+
+What the server does with a gesture it detects is yours to set, for every site or one by one: six permission modes, from `read_only` to `bypass`.
+`manual`, a window for each gesture that asks for one, is the default, and what a profile without the key does. A setting that removes windows
+acts only after you acknowledge it, and `mcp-server-diwall-browser-setup permissions` sets and acknowledges it without writing JSON. `bypass` lets
+payments, deletions and changes of secret leave without a window; it is made for a container, a virtual machine, a test bench, or a site you have
+weighed (section 5 of the guide).
 
 ## Install
 
@@ -230,9 +238,15 @@ Tested:
   with each answer: `Annuler` and `Refuser ce geste` ran nothing and the page received nothing, `Autoriser ce geste`
   made the click and the page received one request, and with a 30-second `permissions.wait_s` the untouched window
   expired after 30 s; the journal wrote `executed` as `false`, `false`, `true`, `false`.
+- The permission modes: `tests/test_permissions.py` (the table of the six modes cell by cell, the rules, the wildcard, the most restrictive
+  listing, the acknowledgement, the schema), `tests/test_permissions_server.py` (the server on local pages, with fake window programs: `read_only`
+  refuses a fill and lets a reading click pass, `accept_submits` lets a declared send leave without a window and asks for a payment, `session` with its
+  fourth answer, `dont_ask`, `bypass` without and with its acknowledgement and its two captures, the ceiling of the hour, an unwritable journal in
+  every mode) and `tests/test_setup_permissions.py` (the assistant); the assistant was also played in a pseudo-terminal, on a throw-away home and volume.
 
 Not tested:
 
+- The fourth answer of the window and the window `Réglage des permissions`, answered by a person at a desktop: they were shown by fake window programs only.
 - A 64-bit ARM machine other than that Raspberry Pi 4 (a Raspberry Pi 5, another distribution), a Wayland desktop session, and a person answering the confirmation window there.
 - The setup assistant on a machine that has a swap area (its report is tested on a simulated list), and its
   `browser` command with Brave, Chromium or Opera.

@@ -52,18 +52,19 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `mount` | ob das verschlüsselte Verzeichnis wie erwartet eingehängt ist, und jeder Pfad darin |
 | `credentials` | Lesen von Zugangsdatendateien, Auflösen einer für einen genauen Ursprung und das Schema, das anderer Code erfragen darf |
 | `credential_import` | ein Bedienerbefehl, außerhalb des Servers: wandelt eine alte Zugangsdatendatei oder ein Verzeichnis davon in das Schema um, ohne einen Wert zu zeigen |
-| `setup` | ein Bedienerprogramm, außerhalb des Servers und von keinem seiner Module importiert: liest den Rechner, legt das gocryptfs-Volume an oder öffnet es, schreibt das Bedienerprofil, startet den Browser auf seinem Profil und schließt beides; das Terminal geht an gocryptfs, das allein das Passwort liest |
+| `setup` | ein Bedienerprogramm, außerhalb des Servers und von keinem seiner Module importiert: liest den Rechner, legt das gocryptfs-Volume an oder öffnet es, schreibt das Bedienerprofil, stellt dessen Berechtigungsmodi ein, startet den Browser auf seinem Profil und schließt beides; das Terminal geht an gocryptfs, das allein das Passwort liest |
 | `isolation` | ein Teil des Bedienerprogramms `setup`, außerhalb des Servers: versucht vom Konto des Modells aus, nur lesend, die zehn Wege zu einem Geheimnis und gibt die erreichte Stufe an |
 | `journal` | das Prüfprotokoll, eine JSON-Zeile je Aufruf |
 | `operator_profile` | Lesen des Bedienerprofils; zusammen mit `confirm` die einzigen Module des Servers, die die Umgebung lesen |
 | `origin_policy` | die eine Stelle, die entscheidet, ob ein Ursprung gelesen wird und darauf gehandelt wird: die Liste, die Richtlinie `strict`, `discovery` oder `open`, das Fenster für einen Ursprung, den die Liste nicht enthält, was eine Sitzung zugelassen oder abgelehnt hat |
-| `profile_watch` | die Spur einer Änderung der Ursprungslisten oder der Ursprungsrichtlinie des Profils: der Vergleich, die zuletzt gesehenen Ursprünge, der Hinweis |
+| `profile_watch` | die Spur einer Änderung der Ursprungslisten, der Ursprungsrichtlinie oder der Berechtigungen des Profils: der Vergleich, die zuletzt gesehenen Ursprünge, der Hinweis |
 | `cdp` | der DevTools-Client, seine Liste erlaubter Methoden und seine konstanten Skripte |
 | `browser` | Prüfungen der Anbindung, Tabs, die dem Server gehören, Navigation, Dialoge |
 | `perception` | Snapshot, Markierungen, Baum, Bild, Masken, was unter den Obergrenzen behalten wird, Warten auf einen Text oder ein Element |
 | `observation_filter` | das optionale `region` und `contains` von `observe`: Sie verkleinern den Baum und die Elemente und lesen nur bereits geschwärzte Zeilen |
 | `gate` | die gesperrten Kategorien, ihre Erkennung, die Obergrenzen |
 | `confirm` | die Bestätigung: Text des Fensters, natives Fenster oder Anfrage des Clients |
+| `permissions` | was der Server mit einer erkannten Geste tut: die sechs Modi, die Regeln je Seite, die Quittung einer Einstellung, die Zusagen der Sitzung und die Obergrenze der Gesten ohne Fenster |
 | `actions` | Klick, Ausfüllen, Auswahl einer Option, Tasten, Scrollen, Dialoge, über eine einzige Pipeline |
 | `tab_state` | die Datei der Tabs, die der Server hält, damit der nächste Lauf die schließen kann, die ein angehaltener Lauf offen ließ |
 | `evidence` | Aufnahmen und Downloads, ins verschlüsselte Verzeichnis geschrieben |

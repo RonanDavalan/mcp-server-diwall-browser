@@ -46,7 +46,7 @@ Der Bericht sagt, ob `gocryptfs`, `fusermount3` und `/dev/fuse` vorhanden sind u
 
 `isolation` ist der Befehl, den man vom Konto aus startet, unter dem das Modell arbeitet, nicht vom Konto des Servers aus. `ACCOUNT` ist das Konto, unter dem der Server läuft (`diwall-mcp`, wenn es existiert, sonst das Konto, das den Befehl startet); `--port` nennt den Debugging-Port (standardmäßig 9222) und `--json` gibt eine Zeile JSON aus. Der Befehl schreibt nichts, fragt kein Passwort ab, startet kein `sudo` und liest keinen Inhalt des Servers: Ein Auflisten oder ein `stat` genügt, um zu sagen, dass eine Tür offen ist. Für jeden Weg sagt er `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` oder `sans objet`, dann die Stufe des offensten Weges: `intransigeant`, `normal` oder `inconscient (déconseillé)`. Ein Weg, den er nicht messen kann, zählt nicht als geschlossen. Zwei Grenzen: Eine `sudoers`-Regel, die nur root liest, ist vom Konto des Modells aus nicht sichtbar, und die Ablehnung von Weg 4 wird am installierten Server mit einer simulierten Tabelle versucht, nicht an einem echten Lauscher.
 
-Die anderen Befehle handeln. Jeder verlangt ein Terminal, weil das Passwort keinen anderen Ort hat, an dem es eingegeben werden kann: Der Assistent reicht das Terminal an `gocryptfs` weiter, das selbst nach dem Passwort fragt, und der Assistent liest, behält und gibt es nicht weiter. Ohne Terminal lehnen sie mit `no_terminal` ab.
+Die anderen Befehle handeln. Jeder verlangt ein Terminal, weil das Passwort keinen anderen Ort hat, an dem es eingegeben werden kann: Der Assistent reicht das Terminal an `gocryptfs` weiter, das selbst nach dem Passwort fragt, und der Assistent liest, behält und gibt es nicht weiter. Ohne Terminal lehnen sie mit `no_terminal` ab; `permissions` verlangt eines nur in seiner Form ohne Option (Abschnitt 5).
 
 | Befehl | Was er tut |
 |---|---|
@@ -56,6 +56,7 @@ Die anderen Befehle handeln. Jeder verlangt ein Terminal, weil das Passwort kein
 | `mcp-server-diwall-browser-setup open` | Öffnet das Volume des Profils. |
 | `mcp-server-diwall-browser-setup browser` | Startet den Browser auf dem im Volume liegenden Profil. |
 | `mcp-server-diwall-browser-setup close` | Beendet den Browser und hängt dann das Volume aus. |
+| `mcp-server-diwall-browser-setup permissions` | Sagt die geltende Einstellung der Berechtigungen, stellt sie Website für Website ein und quittiert sie (Abschnitt 5). |
 
 Der Versuch lebt unter `$XDG_RUNTIME_DIR`, das Arbeitsspeicher ist, und der Assistent weigert sich, ihn anderswo anzulegen: Auf die Platte wird nichts geschrieben. `close`, das Ausschalten des Rechners oder das Ende Ihrer Sitzung zerstört ihn, und mit ihm die Sitzungen der Websites, die Sie im Browser geöffnet haben, das Audit-Journal und die Aufnahmen. Ein Rechner mit einem Auslagerungsspeicher kann Arbeitsspeicher dorthin schreiben: Der Bericht sagt es und sagt, dass die Verschlüsselung dieses Auslagerungsspeichers nicht bestimmt ist. `create` ohne die Option legt das dauerhafte Volume an, das all das behält.
 
@@ -474,10 +475,10 @@ cat > ~/.config/mcp-server-diwall-browser/profile.json <<EOF
     "profile_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome",
     "debug_port": 9222
   },
-  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200},
+  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200, "max_unprompted_per_hour": 30},
   "upload_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/depot",
   "label": "perso",
-  "permissions": {"wait_s": 0, "notify_command": []}
+  "permissions": {"mode": "manual", "rules": [], "wait_s": 0, "notify_command": []}
 }
 EOF
 chmod 600 ~/.config/mcp-server-diwall-browser/profile.json
@@ -519,6 +520,9 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   (Standard 1000).
 - `limits.max_pages_per_session`: die Seiten, die ein Serverprozess öffnet oder zu denen er navigiert,
   von 1 bis 100 000 (Standard 200).
+- `limits.max_unprompted_per_hour`: die Gesten der anderen Kategorien als `edit`, die ein Serverprozess in einer gleitenden
+  Stunde ohne Fenster durchlässt, von 1 bis 100 000 (Standard 30); darüber öffnet sich das Fenster wieder
+  („Die Berechtigungsmodi“, unten).
 - `upload_dir` (optional): das Depot der Dateien, die `upload_file` senden darf (Abschnitt 9): ein absoluter Pfad innerhalb des
   verschlüsselten Verzeichnisses, Links aufgelöst; `<secrets_dir>/mcp-server-diwall-browser/depot`, wenn der Schlüssel fehlt. Ein
   Pfad außerhalb des Volumes oder eines der Verzeichnisse, die der Server selbst schreibt (`credentials`, `journal`, `evidence`,
@@ -526,6 +530,11 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `label` (optional): der Name dieses Profils, 1 bis 24 Kleinbuchstaben, Ziffern oder `-`. Er beendet den Titel jedes
   Fensters (`Diwall MCP — Paiement — perso`), und die Ablehnungen an das Modell sowie `status` tragen ihn: Mit zwei Profilen
   auf einem Desktop sagt er Ihnen, welches fragt.
+- `permissions.mode` (optional): was der Server mit einer Geste tut, die er erkennt, eines von `read_only`, `manual`,
+  `accept_submits`, `session`, `dont_ask` und `bypass`; `manual`, der Standard, wenn der Schlüssel fehlt. Jeder andere
+  Wert wird abgelehnt (`profile_invalid`). Was jeder Modus tut, steht unter „Die Berechtigungsmodi“, unten.
+- `permissions.rules` (optional): höchstens fünfzig Regeln, die einer Website einen eigenen Modus oder eine eigene
+  Entscheidung für eine Kategorie geben, unter „Die Berechtigungsmodi“, unten.
 - `permissions.wait_s` (optional): wie lange ein Bestätigungsfenster wartet, von 0 bis 86 400 Sekunden; `0`, der Standard,
   wartet, bis Sie antworten (Abschnitt 9).
 - `permissions.notify_command` (optional): ein Programm, das beim Öffnen jedes Fensters gestartet wird, als Liste von
@@ -652,6 +661,86 @@ Wählen Sie einen Platzhalter nur für eine Domain, deren Subdomains Sie kontrol
 die den Inhalt eines Dritten hostet, reicht diesen Inhalt an das Modell weiter. Der Server führt keine
 Liste öffentlicher Suffixe, daher wird ein Platzhalter vor einem öffentlichen Suffix mit zwei Ebenen
 (einem, das zum Beispiel auf `co.uk` endet) akzeptiert, und es ist Ihre Sache, das zu vermeiden.
+
+### Die Berechtigungsmodi
+
+Was der Server erkennt, ist in seinem Code festgelegt: Die Wörter, die Kartenfelder und die Kategorien der gesperrten Aktionen werden nicht im
+Profil eingestellt. Was er mit einer erkannten Geste tut, stellen Sie ein. Sieben Kategorien von Gesten werden entschieden: `edit` (ein Feld
+ausfüllen, eine Option wählen), `submit` (ein Versand, den das Modell erklärt), `dialog` (eine Frage der Seite annehmen), `upload` (eine Datei des Depots) und
+die drei gesperrten Aktionen, `payment`, `deletion` und `secret_change`. Navigation, Lesen, Scrollen und Warten gehören zu keiner und werden nie
+gesperrt. Vier Entscheidungen: `allow` (die Geste geht durch, und das Journal sagt es), `ask` (ein Fenster für jede Geste), `ask_once` (ein
+Fenster beim ersten Mal für diese Website und diese Kategorie, danach gilt die vierte Antwort des Fensters, `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur`,
+bis der Server anhält) und `deny` (eine Ablehnung ohne Fenster, `permission_denied`). Sechs Modi geben jeder Kategorie eine Entscheidung:
+
+| Modus | Name | `edit` | `submit` | `dialog` | `upload` | `payment`, `deletion`, `secret_change` |
+|---|---|---|---|---|---|---|
+| `read_only` | Nur lesen | `deny` | `deny` | `deny` | `deny` | `deny` |
+| `manual` | Jede Geste | `allow` | `ask` | `ask` | `ask` | `ask` |
+| `accept_submits` | Versand erlaubt | `allow` | `allow` | `allow` | `ask` | `ask` |
+| `session` | Einmal pro Sitzung | `allow` | `ask_once` | `ask_once` | `ask` | `ask_once` |
+| `dont_ask` | Ohne Nachfrage | `allow` | `deny` | `deny` | `deny` | `deny` |
+| `bypass` | Ohne Sperre | `allow` | `allow` | `allow` | `allow` | `allow` |
+
+`manual` ist, was der Server immer getan hat, und der Standard: Ein Profil ohne den Schlüssel `permissions` verhält sich wie zuvor.
+`permissions.rules` setzt eine Website ab. Jede Regel trägt `origins` (Ursprünge oder Platzhalter für Subdomains, geschrieben wie in `allowed_origins`, oder `"*"` für alle Websites), dann
+`mode`, oder Listen von Kategorien namens `allow`, `ask`, `ask_once` und `deny`, oder beides. Für eine Geste auf einer Website: Die Basis ist
+der Modus der ersten Regel in der Reihenfolge der Datei, die die Website abdeckt und einen `mode` trägt, sonst `permissions.mode`; wenn Regeln, die
+die Website abdecken, die Kategorie in einer Liste nennen, ersetzt die restriktivste dieser Listen die Basis (`deny`, dann `ask`, dann
+`ask_once`, dann `allow`); und eine Website aus `confirm_each_change` behält mindestens `ask` für `edit`, `submit` und `dialog`, was auch immer
+der Rest sagt. Eine einem Profil hinzugefügte Zeile kann also eine Geste schließen und kann nicht öffnen, was eine andere Zeile schließt. Die Datei wird
+bei jedem Aufruf neu gelesen.
+
+Drei Beispiele. Eine Chat-Website, bei der die Fragen ohne Fenster abgehen, der Rest unverändert:
+
+```
+"permissions": {"mode": "manual", "rules": [{"origins": ["https://chat.example.invalid"], "mode": "accept_submits"}]}
+```
+
+Ein Verwaltungsvorgang, bei dem ein einziges Fenster den Rest abdeckt, auf jeder Subdomain:
+
+```
+"permissions": {"mode": "manual", "rules": [{"origins": ["https://*.administration.example.invalid"], "mode": "session"}]}
+```
+
+Alles offen außer den Löschungen, für einen Prüfstand:
+
+```
+"permissions": {"mode": "bypass", "rules": [{"origins": ["*"], "deny": ["deletion"]}]}
+```
+
+Eine Einstellung, die ein Fenster entfernt, das `manual` öffnen würde (die Modi `accept_submits`, `session` und `bypass`, eine Regel `allow`
+oder `ask_once`), wirkt erst nach Ihrer Quittung. Der Server berechnet einen Hash dessen, was die Einstellung entscheidet (den Modus, die Regeln in
+ihrer Reihenfolge, `confirm_each_change`; nicht `wait_s` und nicht `notify_command`) und vergleicht ihn mit `run/permissions-ack.json` im
+verschlüsselten Verzeichnis (der Hash, das Datum, der Kanal). Ohne Quittung dieser Einstellung verhält sich der Server wie in `manual` (nichts
+wird weniger streng entschieden als durch `manual`, und was das Profil schließt, bleibt geschlossen), und `status` sagt `acknowledged: false`. Bei der
+ersten Geste, die die Einstellung ändert, öffnet er ein Fenster `Réglage des permissions`, das Website für Website sagt, was ohne Fenster durchgeht (`Partout : rien n'est demandé, paiements, suppressions et changements de secret compris`), mit zwei Antworten: `Refuser (rester en mode manuel)`, der
+Standard, und `Accepter ce réglage`. Angenommen, wird die Quittung geschrieben, und die Frage kehrt nur bei einer Änderung der
+Einstellung zurück; abgelehnt, wird sie bis zum Neustart des Servers nicht erneut gestellt. Eine Einstellung, die nur verschärft (`read_only`, `dont_ask`, Regeln `ask` und `deny`),
+braucht keine. Das Fenster beantworten Sie, nie der Client: Auf einem Rechner ohne Anzeige wird die Quittung vom Assistenten gegeben.
+
+`mcp-server-diwall-browser-setup permissions` stellt all das ein, ohne JSON zu schreiben. Ohne Option, in einem Terminal, sagt er die
+geltende Einstellung in einfachen Worten, bietet den allgemeinen Modus an und dann, Website für Website, einen Modus oder „wie der Rest“, schreibt das
+Profil durch Ersetzen, sagt erneut, was ohne Fenster durchgeht, bittet Sie, `oui` einzutippen, und schreibt die Quittung.
+`--show` schreibt nichts und verlangt kein Terminal: Ein Modell mit einer Shell führt ihn aus, um Ihnen zu sagen, was eingestellt ist. `--mode manual`, `--mode read_only`
+oder `--mode dont_ask` verschärft ohne Frage. Keine Form ohne Terminal öffnet einen Modus.
+
+Die Obergrenze `limits.max_unprompted_per_hour` zählt die Gesten außer `edit`, die ohne Fenster abgegangen sind, durch `allow` oder durch eine
+Zusage der Sitzung: Darüber wird die Entscheidung wieder `ask`, mit dem Grund `plafond des gestes sans fenêtre` im Fenster, und `deny` (`permission_denied`, Regel
+`ceiling`), wenn sich kein Fenster öffnen kann. Sie ist ein Sicherungsschalter gegen eine Schleife, den Sie für einen Prüfstand anheben.
+
+Was diese Modi nicht versprechen:
+
+- Mit `bypass`, und für jede Kategorie in `allow`, zahlt, löscht oder ändert ein von einer Seite getäuschtes Modell ein Geheimnis, ohne dass
+  jemand gefragt wird. Es bleiben das Journal, die zwei Aufnahmen einer gesperrten Aktion und die Obergrenze. Der Modus ist gemacht für einen
+  Container, eine virtuelle Maschine, einen Prüfstand oder eine Website, die Sie abgewogen haben.
+- `accept_submits` und `session` beruhen auf der Erkennung: Eine Zahlung, die weder die Wörter noch ein Kartenfeld noch die Erklärung des Modells
+  anzeigen, geht wie ein gewöhnlicher Klick durch, in jedem Modus, `manual` eingeschlossen (Abschnitt 12).
+- `read_only` lehnt die Gesten der sieben Kategorien ab; ein Klick, den das Modell nicht erklärt und den nichts anzeigt, bleibt ein Klick (zum Beispiel ein „Gefällt mir“). Der Modus
+  entfernt die Schreibvorgänge, die der Server erkennt, nicht alle.
+- Die Quittung hält kein Modell auf, das eine Shell unter Ihrem Konto hat: Es kann die Datei schreiben, wie es das Profil schon
+  bearbeiten kann (Abschnitt 8).
+- Die Ursprungsrichtlinie ist vom Modus unabhängig: `bypass` öffnet keine Website, keine Zugangsdaten werden auf einem Ursprung eingegeben, an den sie nicht gebunden sind,
+  und kein Werkzeug hat einen Parameter, der einen Modus einstellt.
 
 ## 6. Eine Zugangsdatendatei
 
@@ -1084,7 +1173,8 @@ eines Frames. Die Tests stehen in `tests/test_click_swap_integration.py`.
   ihm offen ließ.
 - Er startet oder schließt den Browser nicht (der Einrichtungsbefehl tut es, wenn Sie ihn darum bitten); seine Tabs
   bleiben offen, wenn er anhält, und der nächste Lauf kann sie schließen, nicht darin arbeiten (der Teil unten).
-- Er bezahlt, löscht oder ändert nie ein Geheimnis ohne eine Bestätigung.
+- Er bezahlt, löscht oder ändert nie ein Geheimnis ohne eine Bestätigung, es sei denn, Sie stellen einen Modus oder eine Regel ein, die sie
+  entfernt, und haben diese Einstellung quittiert (Abschnitt 5).
 - Er ändert das Bedienerprofil nur in einem Fall: Mit `discovery` schreibt er, wenn Sie `Ajouter à la liste` antworten, genau diesen Ursprung in
   `allowed_origins`. Kein Werkzeug, das das Modell aufruft, ändert das Profil.
 
@@ -1092,10 +1182,12 @@ Was er nicht aufhält: ein Modell, das eine Shell unter Ihrem Konto hat. Die Lis
 gesperrten Aktionen und die Bindung der Zugangsdaten halten ein Modell, das nur die fünfzehn Werkzeuge
 hat. Ein Modell mit einer Shell kann `profile.json` bearbeiten (ein auf diese Weise zu `allowed_origins` hinzugefügter Ursprung wird von `status` beim nächsten
 Aufruf gelesen), den Server aus einem eigenen Skript starten und, bei geöffnetem verschlüsseltem Verzeichnis,
-die Zugangsdatendateien lesen. Eine Änderung der drei Ursprungslisten hinterlässt eine Zeile
+die Zugangsdatendateien lesen. Eine Änderung der drei Ursprungslisten, der Ursprungsrichtlinie oder der Berechtigungen hinterlässt eine Zeile
 `profile_changed` im Journal und einen Hinweis in `status` (Abschnitt 5), im Nachhinein gefunden, und
 derselbe Akteur kann das Journal bearbeiten. Was dieses Modell begrenzt, ist die Konfiguration des
-Clients (Abschnitt 2.1): Geben Sie die Werkzeuge einem Agenten, dessen Shell nachfragt.
+Clients (Abschnitt 2.1): Geben Sie die Werkzeuge einem Agenten, dessen Shell nachfragt. Auch die Quittung einer Berechtigungseinstellung hält es nicht auf: Es kann die Datei
+`run/permissions-ack.json` schreiben, wie es das Profil bearbeiten kann; die Stufen normal und kompromisslos, die Profil und
+Volume unter ein anderes Konto stellen, schließen diesen Weg.
 
 ### Die Tabs, die ein angehaltener Server offen ließ
 
@@ -1146,20 +1238,23 @@ Ihrem Bildschirm ein Fenster von `kdialog` oder `zenity`. Sein Titel ist `Diwall
 Profils, wenn es eines hat (Abschnitt 5): `Diwall MCP — Paiement — perso`. Seine erste Zeile, in großer Schrift, sagt, was Sie
 bestätigen: die Kategorie, die Art des Elements und seinen Namen, so wie die Seite ihn schreibt.
 
-Drei Antworten:
+Drei Antworten und eine vierte, wenn Ihre Einstellung sie verlangt:
 
 - `Annuler (je décide plus tard)`: die Standardantwort, die Eingabe, Escape und ein geschlossenes Fenster geben. Nichts
   geschieht; das Modell erhält `confirmation_cancelled`, das ihm sagt, zu sagen, was die Geste tut, und auf Ihr Wort zu warten.
 - `Refuser ce geste`: Nichts geschieht; das Modell erhält `confirmation_denied` und fragt nicht erneut.
 - `Autoriser ce geste`: Die Geste wird ausgeführt, einmal.
+- `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur`: nur gezeigt, wenn die Entscheidung `ask_once` ist (der
+  Modus `session` oder eine Regel). Die Geste wird ausgeführt, und die folgenden Gesten derselben Kategorie auf derselben Website gehen
+  ohne Fenster durch, bis der Server anhält; `status` listet sie unter `permissions.session_grants` auf.
 
-Mit `zenity` sind die drei Buttons und `Annuler` hat den Fokus; mit `kdialog` bilden sie eine kurze Liste, in der `Annuler`
+Mit `zenity` sind die Antworten Buttons und `Annuler` hat den Fokus; mit `kdialog` bilden sie eine kurze Liste, in der `Annuler`
 angekreuzt ist (dieses Werkzeug hat keine Option für einen Standardbutton), und sein eigener Button `Annuler` bricht ebenfalls
 ab. Auf einem virtuellen Bildschirm, mit `kdialog` 25.04.0 und `zenity` 4.1.90: Eingabe, Escape und der Schließen-Button gaben
 `Annuler`; mit `kdialog` lehnte Pfeil nach unten und dann Eingabe ab, zweimal Pfeil nach unten und dann Eingabe erlaubte; mit
 `zenity` lehnte Tab und dann Eingabe ab, zweimal Tab und dann Eingabe erlaubte. Ein `zenity`, das den Standard nicht auf
 `Annuler` legen kann, zeigt kein Fenster, und die Aktion wird abgelehnt (`confirmation_unavailable`). Eine Antwort gilt für
-genau eine Aktion.
+genau eine Aktion, die vierte ausgenommen.
 
 Das Fenster wartet, bis Sie antworten. Mit `permissions.wait_s` über 0 (Abschnitt 5) schließt es keine Antwort innerhalb
 dieser Anzahl Sekunden und zählt als `confirmation_expired`. Währenddessen bleibt der Aufruf des Modells offen, und der
@@ -1168,7 +1263,7 @@ den Aufruf aufgibt (seine eigene Frist, oder Sie halten das Modell an), lässt d
 geschieht, und das Journal sagt `abandoned`. Gemessen mit einem Fenster, auf das niemand antwortet: Claude Code 2.1.322
 und OpenCode 2.2.7 hielten den Aufruf ohne Einstellung während der zehn Minuten der Messung offen. Jeder hat seine
 eigene Einstellung, in Millisekunden: `MCP_TOOL_TIMEOUT` in der Umgebung von Claude Code, `"timeout"` im Eintrag des
-Servers in der Konfiguration von OpenCode; mit 45000 gab jeder den Aufruf nach 45 Sekunden auf, das Fenster schloss
+Servers in der Konfiguration von OpenCode; mit 45 000 gab jeder den Aufruf nach 45 Sekunden auf, das Fenster schloss
 sich, und das Journal sagte `abandoned`. Das Modell erhält dann den Fehler des Clients, keine Meldung des Servers. Wenn
 Sie eine solche Frist setzen, stellen Sie `permissions.wait_s` darunter: Dann beendet das Fenster das Warten, und das
 Modell erhält `confirmation_expired`. Ein Client, der sich beendet, schließt die Eingabe des Servers: Der Server
@@ -1203,7 +1298,7 @@ Was Sie vor der Antwort lesen sollten:
 - Die letzte Zeile, in kleiner Schrift: das Werkzeug, die Geste und die Signale, die das Fenster geöffnet haben.
 
 Wenn mehrere Kategorien zutreffen, nennt die erste Zeile eine, in dieser Reihenfolge: Zahlung, Löschung, Änderung eines
-Geheimnisses, Datei, Versand, Dialog, Änderung. `status` gibt das `label` und unter `permissions` die Wartezeit, ob eine
+Geheimnisses, Datei, Versand, Dialog, Änderung. `status` gibt das `label` und unter `permissions` die Einstellung (unten), die Wartezeit, ob eine
 Benachrichtigung eingestellt ist, und `last_request`: die Kategorie, den Ursprung, die Antwort und ob die Geste ausgeführt
 wurde, für das letzte Fenster des Prozesses; nie einen Text der Seite.
 
@@ -1249,9 +1344,25 @@ Ein Feld, dessen Name `bic` neben einem Betragswort enthält (`Montant BIC prest
 
 Erklärt das Modell `intent_category: submit` beim letzten Klick oder der letzten Eingabetaste, die etwas an einen Dritten sendet (eine Bewerbung, eine Nachricht, ein Formular), öffnet der Server dasselbe Fenster mit `Catégories : envoi` und einem Satz, der sagt, dass das Modell den Versand erklärt hat. Es ist keine gesperrte Aktion: Es wird keine Aufnahme davor und danach gemacht, und `gates.red_list` bleibt im Prüfprotokoll falsch. Sie fügt eine Bestätigung zu denen hinzu, die der Server ohnehin verlangt, und nimmt keine weg: Auf einer Zahlungsschaltfläche erklärt, behält sie die Kategorie Zahlung und nennt beide. Das Modell erklärt sie; ein Modell, das sie nicht erklärt, wird von ihr nicht aufgehalten. Für eine Website, auf der Sie bei jeder Änderung ein Fenster wollen, was auch immer das Modell erklärt, tragen Sie ihren Ursprung in `confirm_each_change` ein (Abschnitt 5). Sie bestätigen durch eine Geste, die Schaltfläche der Seite, die Sie selbst drücken, oder das Fenster des Servers; das Modell verlangt von Ihnen nie, einen Satz zu schreiben.
 
+### Eine Geste, die ohne Fenster durchgeht, oder ohne Fenster abgelehnt wird
+
+Wenn Ihre Einstellung (Abschnitt 5) eine Geste ohne Fenster durchlässt, erhält das Journal trotzdem eine Zeile `decided` vor der Geste und seine
+letzte Zeile danach, jede mit `gates.category`, `gates.decision`, `gates.mode` und `gates.rule` (`mode`, `rules[i]`,
+`confirm_each_change`, `unacknowledged`, `ceiling`); `executed` sagt, ob die Geste abgegangen ist. Eine gesperrte Aktion, die
+durchgeht, behält ihre zwei Aufnahmen, vorher und nachher. Kann das Journal nicht geschrieben werden, wird die Geste abgelehnt
+(`journal_unavailable`), in jedem Modus, `bypass` eingeschlossen.
+
+Das Ergebnis einer Geste, die einer Entscheidung unterlag, trägt unter `server.gate` ihre `category`, ihre `decision` (`allow`,
+`ask`, `ask_once`, `deny`), ihre `confirmation` (`granted`, `granted_session`, `session` für eine früher gegebene Zusage der Sitzung, `rule` für einen
+Modus oder eine Regel, die ohne Fenster entschieden hat) und den `mode`; eine Geste, die keine Einstellung gegenüber `manual` geändert hat, trägt nichts davon. Eine Ablehnung ohne Fenster ist
+`permission_denied`: `server.error.rule` sagt, was entschieden hat, der Modus, eine Regel `rules[i]`, `confirm_each_change` oder die Obergrenze.
+`status` gibt unter `permissions` den `mode` und den `effective_mode` (`manual`, solange eine Einstellung, die öffnet, nicht quittiert ist),
+`acknowledged`, die `rules` wie geschrieben, `session_grants` (Website und Kategorie, nie einen Text der Seite), `wait_s`,
+`unprompted_last_hour` mit ihrer Grenze `unprompted_limit` und `last_request`.
+
 ### Eine Datei, die den Rechner verlässt
 
-`upload_file` legt eine Datei Ihres Depots, des Verzeichnisses `depot/` des verschlüsselten Verzeichnisses (der Schlüssel `upload_dir`, Abschnitt 5), in ein Dateifeld einer Seite. Die Dateien legen Sie selbst dort ab: Kein Werkzeug schreibt hinein, das Modell liest nie eine Datei und erhält nie ihren Pfad. `status` listet unter `upload` die Namen und Größen des Depots auf, höchstens fünfzig. Jeder Aufruf öffnet ein Fenster, für jeden Ursprung, was auch immer das Profil sagt:
+`upload_file` legt eine Datei Ihres Depots, des Verzeichnisses `depot/` des verschlüsselten Verzeichnisses (der Schlüssel `upload_dir`, Abschnitt 5), in ein Dateifeld einer Seite. Die Dateien legen Sie selbst dort ab: Kein Werkzeug schreibt hinein, das Modell liest nie eine Datei und erhält nie ihren Pfad. `status` listet unter `upload` die Namen und Größen des Depots auf, höchstens fünfzig. Jeder Aufruf öffnet ein Fenster, für jeden Ursprung, es sei denn, eine Regel `allow` oder der Modus `bypass`, den Sie quittiert haben, sagt etwas anderes:
 
 ```
 Diwall MCP — Fichier qui quitte la machine
@@ -1472,6 +1583,10 @@ Sie haben abgelehnt; das Modell fragt nicht erneut.
 (`action_expected`: `operator_installs_kdialog_or_zenity`). Installieren Sie `kdialog` oder `zenity`
 (`sudo apt install kdialog`) und geben Sie dem Server eine Anzeige (Abschnitt 9).
 
+`permission_denied`: `paiement — bouton, repère 3 — sur https://shop.example.invalid : le mode « read_only » du profil refuse ce geste (catégorie payment), sans fenêtre : rien n'a été exécuté ; ne le redemande pas et ne cherche pas de détour ; dis à l'opérateur ce que ce geste aurait fait, c'est à lui de régler permissions dans son profil`
+(`action_expected`: `operator_changes_permissions`; `server.error.rule` ist `mode`, `rules[i]`, `confirm_each_change` oder `ceiling`). Ihr Modus oder eine Regel lehnt diese Art von Geste ohne Fenster ab. Um sie zu erlauben, ändern Sie die
+Einstellung selbst mit `mcp-server-diwall-browser-setup permissions` (Abschnitt 5); das Modell schlägt nie vor, einen Modus zu öffnen.
+
 `limit_reached`: `le plafond d'actions de la session est atteint (1000 actions) : le serveur n'agit plus ; l'opérateur relève limits.max_actions_per_session dans son profil, ce qui agit à l'appel suivant, sans relancer le serveur ni le client`
 (oder `le plafond de pages de la session est atteint (200 pages) … limits.max_pages_per_session`; `action_expected`: `operator_restarts_or_raises_limit`; `server.error.limit_key` trägt den Schlüssel). Erhöhen Sie diesen Schlüssel im Profil: Der nächste Aufruf läuft weiter, ohne Neustart von Server oder Client. Ein Neustart des MCP-Clients beginnt die Zählung ebenfalls von vorn. Ein Aufruf, der abgelehnt wird, bevor er den Browser erreicht, zählt nicht gegen die Obergrenzen.
 
@@ -1507,7 +1622,7 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
 
 `mcp-server-diwall-browser-setup` lehnt mit einer Zeile ab, `refus CODE : message`, auf seiner Fehlerausgabe, und beendet sich mit 1; eine Befehlszeile, die er nicht versteht, gibt seine Verwendung aus und beendet sich mit 2, ohne das Getippte zu wiederholen.
 
-- `no_terminal`: `create`, `open`, `browser` und `close` brauchen ein interaktives Terminal, weil das Passwort keinen anderen Ort hat, an dem es eingegeben werden kann. Führen Sie den Befehl selbst in einem Terminal aus; `check` braucht keines.
+- `no_terminal`: `create`, `open`, `browser` und `close` brauchen ein interaktives Terminal, weil das Passwort keinen anderen Ort hat, an dem es eingegeben werden kann, und `permissions` ohne Option ebenfalls. Führen Sie den Befehl selbst in einem Terminal aus; `check`, `permissions --show` und `permissions --mode` brauchen keines.
 - `mechanism_missing`: `gocryptfs`, `fusermount3` oder `/dev/fuse` fehlt. Die Meldung gibt den Installationsbefehl der Paketverwaltung an, oder `modprobe fuse`, oder sagt, dass ein Container mit `--device /dev/fuse` gestartet werden muss.
 - `path_not_absolute`: `--crypt-dir` und `--mount-dir` nehmen absolute Pfade (die Shell schreibt `~` vollständig aus).
 - `profile_exists`: Ein Profil existiert schon, und sein Volume ist geöffnet, geschlossen aber vorhanden oder unlesbar; es wird nicht ersetzt. `mcp-server-diwall-browser-setup check` sagt, was zu tun ist.
@@ -1517,7 +1632,8 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
 - `mount_failed`: Das Volume hat sich nicht geöffnet (falsches Passwort oder unlesbares Volume). Führen Sie nach `create` denselben Befehl noch einmal aus: Er öffnet das Volume, das existiert, und schreibt das Profil. Sonst führen Sie `open` aus.
 - `no_runtime_dir`, `runtime_dir_not_memory`, `session_exists`: Der Versuch verlangt, dass `XDG_RUNTIME_DIR` gesetzt ist und im Arbeitsspeicher liegt (`tmpfs`), und dass noch kein Versuch existiert; `close` zerstört den vorhandenen, und `create` legt ein dauerhaftes Volume an.
 - `volume_missing`, `crypt_dir_unknown`, `volume_not_openable`: `open` kann nicht öffnen, was das Profil nennt (ein beendeter Versuch existiert nicht mehr; das Profil sagt nicht, wo das Volume liegt; sein Zustand verbietet es). `mcp-server-diwall-browser-setup check` sagt, welcher Fall es ist.
-- `volume_not_mounted`: `browser` startet nur, wenn das Volume geöffnet ist, weil das Profil des Browsers darin liegt. Führen Sie `open` aus.
+- `volume_not_mounted`: `browser` startet nur, wenn das Volume geöffnet ist, weil das Profil des Browsers darin liegt; `permissions` schreibt eine Einstellung, die Fenster entfernt, nur, wenn es dort seine Quittung schreiben kann. Führen Sie `open` aus.
+- `input_closed`: Das Terminal schloss sich, während `permissions` fragte; nichts wurde geschrieben.
 - `no_display`, `browser_missing`: Der Browser braucht einen Bildschirm (`DISPLAY` oder `WAYLAND_DISPLAY`) und einen Browser der Familie des Profils im `PATH`.
 - `browser_still_running`: Der Browser hat sich nicht innerhalb von dreißig Sekunden beendet. Schließen Sie sein Fenster und führen Sie `close` erneut aus; das Volume bleibt inzwischen geöffnet.
 - `volume_busy`, `unmount_failed`: Ein Programm benutzt das Volume noch, oder es ist nach dem Versuch noch eingehängt. Schließen Sie diese Programme und führen Sie `close` erneut aus; ein verzögertes Aushängen wird nie verwendet (Abschnitt 4).
@@ -1578,6 +1694,7 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
   ganze Fragment, nie ein Segment des Pfades und nie einen Parameter mit anderem Namen (`sid`). Die Segmente des Pfades, die
   einem Token gleichen, zu schwärzen, würde Artikelnummern verbergen und doch manche verfehlen. Schließen Sie eine solche
   Seite selbst, wenn sie ihren Dienst getan hat.
+- Die Berechtigungsmodi entscheiden über das, was die Erkennung findet: `accept_submits`, `session` und `bypass` lassen eine Geste durch, die die Wörter, die Kartenfelder und die Erklärung des Modells nicht anzeigen, wie es `manual` tut. `bypass` lässt Zahlungen, Löschungen und Änderungen von Geheimnissen ohne Fenster abgehen; er ist gemacht für einen Container, eine virtuelle Maschine, einen Prüfstand oder eine Website, die Sie abgewogen haben. `read_only` entfernt die Schreibvorgänge, die der Server erkennt, nicht die, die er nicht von einem Klick unterscheidet. Die Quittung einer Einstellung ist eine Datei des verschlüsselten Verzeichnisses: Ein Modell mit einer Shell unter Ihrem Konto kann sie schreiben.
 - Ein Client, der dem Modell eine Shell gibt, hebt den Schutz des Profils auf: Das Modell kann das
   Bedienerprofil, `origin_policy` eingeschlossen, bearbeiten und Zugangsdatendateien des geöffneten verschlüsselten Verzeichnisses
   lesen. Der Server hält es nicht auf; er schreibt nur `profile_changed` nach der Änderung einer

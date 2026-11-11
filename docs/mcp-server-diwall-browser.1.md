@@ -20,6 +20,8 @@ mcp-server-diwall-browser - MCP server that gives a language model the eyes and 
 
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *DIR* **\--mount-dir** *DIR*] [**\--browser** *FAMILY*]
 
+**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODE*]
+
 **mcp-server-diwall-browser-setup** {**open** | **browser** | **close**}
 
 # DESCRIPTION
@@ -143,7 +145,10 @@ in English. With no sub-command it runs **check**.
 :   Stops the browser, waits for it to end, then unmounts with `fusermount3 -u`, never lazily. A trial volume is
     destroyed.
 
-**create**, **open**, **browser** and **close** refuse with `no_terminal` when they have no terminal. A refusal is one
+**permissions** [**\--show** | **\--mode** *MODE*]
+:   Says the permission setting in force in plain words and sets it. With no option, in a terminal, it offers the general mode and then, site by site, a mode or "like the rest", writes the profile by replacement, says again what will pass without a window, asks the operator to type `oui` and writes the acknowledgement of the setting in the volume. **\--show** writes nothing and needs no terminal. **\--mode** *MODE* (`manual`, `read_only` or `dont_ask`) tightens without a question. No form without a terminal opens a mode.
+
+**create**, **open**, **browser** and **close** refuse with `no_terminal` when they have no terminal, and so does **permissions** with no option. A refusal is one
 line, `refus CODE : message`, on the error output; the codes are in the operator guide.
 
 # OPERATOR PROFILE
@@ -180,7 +185,7 @@ holds no secret.
 :   `family` (`chrome`, `chromium` or `brave`), `profile_dir` (the `--user-data-dir` of the dedicated profile) and `debug_port` (from 1024 to 65535, 9222 by default).
 
 `limits`
-:   `min_action_delay_ms` (250 by default), `max_actions_per_session` (1000) and `max_pages_per_session` (200). A ceiling that is reached names the key to raise in `server.error.limit_key`; raising it acts at the next call.
+:   `min_action_delay_ms` (250 by default), `max_actions_per_session` (1000) and `max_pages_per_session` (200) and `max_unprompted_per_hour` (30: the gestures other than `edit` that go through without a window in a sliding hour). A ceiling that is reached names the key to raise in `server.error.limit_key`; raising it acts at the next call.
 
 `upload_dir`
 :   The deposit of files that **upload_file** may send: an absolute path inside the encrypted directory, `depot/` of the server's directory by default (optional).
@@ -189,7 +194,7 @@ holds no secret.
 :   The name of the profile, 1 to 24 lower-case letters, digits or `-`, at the end of every window title and in the refusals and **status** (optional).
 
 `permissions`
-:   `wait_s`, how long a confirmation window waits, from 0 to 86400 seconds (0, the default: until the operator answers); `notify_command`, a program started when a window opens, as a list whose first element is an absolute path (optional). The program must belong to the operator or to root, and neither it nor its directory may be writable by the group or others.
+:   `mode`, what the server does with a gesture it detects: `read_only`, `manual` (the default), `accept_submits`, `session`, `dont_ask` or `bypass`; `rules`, at most fifty rules that give a site its own mode (`origins`, then `mode`, or lists of categories `allow`, `ask`, `ask_once` and `deny`); a setting that removes windows acts only after the operator acknowledges it (the guide, section 5); `wait_s`, how long a confirmation window waits, from 0 to 86400 seconds (0, the default: until the operator answers); `notify_command`, a program started when a window opens, as a list whose first element is an absolute path (optional). The program must belong to the operator or to root, and neither it nor its directory may be writable by the group or others.
 
 A key that would configure the locked actions (payment, deletion) is refused: only the code
 decides what is locked. A complete example is in the operator guide.
@@ -197,7 +202,7 @@ decides what is locked. A complete example is in the operator guide.
 # CONFIRMATION
 
 Before a payment, an irreversible deletion or a change of secret, before a send that the model declares (`submit`), before every file that **upload_file** sends, and before every change on an
-origin of `confirm_each_change`, the server opens a window titled `Diwall MCP` and the category (and the `label` of the profile), by **kdialog** or **zenity**. Its first line says the category, the kind of element and its name. Its answers are `Annuler (je décide plus tard)` (the default: Enter, Escape, a closed window; `confirmation_cancelled`), `Refuser ce geste` (`confirmation_denied`) and `Autoriser ce geste`. The window waits until the operator answers, or `permissions.wait_s` seconds when the profile sets it (`confirmation_expired`); a call the client gives up closes it. One answer covers one action. `permissions.notify_command` is started when a window opens, with `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY` and `DIWALL_MCP_WAIT_S`. It needs a display in the
+origin of `confirm_each_change`, the server opens a window titled `Diwall MCP` and the category (and the `label` of the profile), by **kdialog** or **zenity**. Its first line says the category, the kind of element and its name. Its answers are `Annuler (je décide plus tard)` (the default: Enter, Escape, a closed window; `confirmation_cancelled`), `Refuser ce geste` (`confirmation_denied`) and `Autoriser ce geste`. The window waits until the operator answers, or `permissions.wait_s` seconds when the profile sets it (`confirmation_expired`); a call the client gives up closes it. `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur` is a fourth answer, offered only when the decision is `ask_once` (the mode `session`, a rule). One answer covers one action, the fourth excepted. A mode or a rule can let a gesture through without a window, or refuse it without one (`permission_denied`); the operator guide gives the modes. `permissions.notify_command` is started when a window opens, with `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY` and `DIWALL_MCP_WAIT_S`. It needs a display in the
 environment of the server (`DISPLAY` or `WAYLAND_DISPLAY`); **status** reports the channel in
 `confirmation_channel`.
 

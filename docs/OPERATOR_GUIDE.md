@@ -44,7 +44,7 @@ The report says whether `gocryptfs`, `fusermount3` and `/dev/fuse` are there and
 
 `isolation` is the one command to run from the account under which the model works, not from the account of the server. `ACCOUNT` is the account the server runs under (`diwall-mcp` when it exists, otherwise the account that runs the command); `--port` names the debugging port (9222 by default) and `--json` prints one line of JSON. It writes nothing, asks for no password, starts no `sudo` and reads no content of the server: a listing or a `stat` is enough to say that a door is open. For each route it says `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` or `sans objet`, then the level of the most open route: `intransigeant`, `normal` or `inconscient (déconseillé)`. A route it cannot measure does not count as closed. Two limits: a `sudoers` rule that only root can read is not visible from the account of the model, and the refusal of route 4 is tried on the installed server by a simulated table, not on a live listener.
 
-The other commands act. Each asks for a terminal, because the password has no other place to be typed: the assistant hands the terminal to `gocryptfs`, which asks for the password itself, and the assistant does not read, keep or pass it on. Without a terminal, they refuse with `no_terminal`.
+The other commands act. Each asks for a terminal, because the password has no other place to be typed: the assistant hands the terminal to `gocryptfs`, which asks for the password itself, and the assistant does not read, keep or pass it on. Without a terminal, they refuse with `no_terminal`; `permissions` needs one only in its form with no option (section 5).
 
 | Command | What it does |
 |---|---|
@@ -54,6 +54,7 @@ The other commands act. Each asks for a terminal, because the password has no ot
 | `mcp-server-diwall-browser-setup open` | Opens the volume of the profile. |
 | `mcp-server-diwall-browser-setup browser` | Starts the browser on the profile kept in the volume. |
 | `mcp-server-diwall-browser-setup close` | Stops the browser, then unmounts the volume. |
+| `mcp-server-diwall-browser-setup permissions` | Says the permission setting in force, sets it site by site, and acknowledges it (section 5). |
 
 The trial lives under `$XDG_RUNTIME_DIR`, which is memory, and the assistant refuses to create it anywhere that is not: nothing is written on the disk. `close`, the stop of the machine or the end of your session destroys it, and with it the sessions of the sites you opened in the browser, the audit journal and the evidence. A machine that has a swap area can write memory to it: the report says so, and says that the encryption of that swap is not determined. `create` without the option makes the durable volume, which keeps all of that.
 
@@ -473,10 +474,10 @@ cat > ~/.config/mcp-server-diwall-browser/profile.json <<EOF
     "profile_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome",
     "debug_port": 9222
   },
-  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200},
+  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200, "max_unprompted_per_hour": 30},
   "upload_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/depot",
   "label": "perso",
-  "permissions": {"wait_s": 0, "notify_command": []}
+  "permissions": {"mode": "manual", "rules": [], "wait_s": 0, "notify_command": []}
 }
 EOF
 chmod 600 ~/.config/mcp-server-diwall-browser/profile.json
@@ -517,6 +518,9 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   (default 1000).
 - `limits.max_pages_per_session`: pages opened or navigated to by one server process, from 1 to
   100000 (default 200).
+- `limits.max_unprompted_per_hour`: gestures of the categories other than `edit` that one server process lets through
+  without a window in a sliding hour, from 1 to 100000 (default 30); past it, the window opens again ("The permission
+  modes", below).
 - `upload_dir` (optional): the deposit of files that `upload_file` may send (section 9): an absolute
   path inside the encrypted directory, links resolved; `<secrets_dir>/mcp-server-diwall-browser/depot`
   when the key is missing. A path outside the volume, or one of the directories the server writes itself
@@ -525,6 +529,11 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `label` (optional): the name of this profile, 1 to 24 lower-case letters, digits or `-`. It ends the
   title of every window (`Diwall MCP — Paiement — perso`), and the model's refusals and `status` carry it:
   with two profiles on one desktop, it tells you which one asks.
+- `permissions.mode` (optional): what the server does with a gesture it detects, one of `read_only`, `manual`,
+  `accept_submits`, `session`, `dont_ask` and `bypass`; `manual`, the default, when the key is missing. Any other value
+  is refused (`profile_invalid`). What each mode does is in "The permission modes", below.
+- `permissions.rules` (optional): at most fifty rules that give a site its own mode, or its own decision for a
+  category, in "The permission modes", below.
 - `permissions.wait_s` (optional): how long a confirmation window waits, from 0 to 86400 seconds; `0`,
   the default, waits until you answer (section 9).
 - `permissions.notify_command` (optional): a program started each time a window opens, as a list
@@ -657,6 +666,87 @@ Choose a wildcard only on a domain whose subdomains you control: a subdomain tha
 a third party passes that content to the model. The server holds no list of public suffixes, so a
 wildcard before a public suffix of two levels (one that ends in `co.uk`, for example) is accepted and
 is yours to avoid.
+
+### The permission modes
+
+What the server detects is fixed in its code: the words, the card fields and the categories of the locked actions are not
+set in the profile. What it does with a gesture it detects is yours to set. Seven categories of gestures are
+decided: `edit` (filling a field, choosing an option), `submit` (a send that the model declares), `dialog` (accepting a question of
+the page), `upload` (a file of the deposit), and the three locked actions, `payment`, `deletion` and `secret_change`. Navigation, reading,
+scrolling and waiting are in none of them and are never locked. Four decisions: `allow` (the gesture goes, and the journal
+says so), `ask` (a window for each gesture), `ask_once` (a window the first time for this site and this category, then the
+fourth answer of the window, `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur`, holds until the server stops) and `deny` (a
+refusal without a window, `permission_denied`). Six modes give a decision to each category:
+
+| Mode | Name | `edit` | `submit` | `dialog` | `upload` | `payment`, `deletion`, `secret_change` |
+|---|---|---|---|---|---|---|
+| `read_only` | Read only | `deny` | `deny` | `deny` | `deny` | `deny` |
+| `manual` | Each gesture | `allow` | `ask` | `ask` | `ask` | `ask` |
+| `accept_submits` | Sends accepted | `allow` | `allow` | `allow` | `ask` | `ask` |
+| `session` | Once per session | `allow` | `ask_once` | `ask_once` | `ask` | `ask_once` |
+| `dont_ask` | Without asking | `allow` | `deny` | `deny` | `deny` | `deny` |
+| `bypass` | Without a lock | `allow` | `allow` | `allow` | `allow` | `allow` |
+
+`manual` is what the server always did, and the default: a profile without the `permissions` key behaves as it did.
+`permissions.rules` sets a site apart. Each rule has `origins` (origins or subdomain wildcards written as in `allowed_origins`, or `"*"` for every site), then
+`mode`, or lists of categories named `allow`, `ask`, `ask_once` and `deny`, or both. For a gesture on a site: the base is
+the mode of the first rule, in the order of the file, that covers the site and carries a `mode`, otherwise `permissions.mode`; if rules that cover
+the site name the category in a list, the most restrictive of those lists replaces the base (`deny`, then `ask`, then
+`ask_once`, then `allow`); and a site of `confirm_each_change` keeps at least `ask` for `edit`, `submit` and `dialog`, whatever
+the rest says. A line added to a profile can therefore close a gesture, and cannot open what another line closes. The file is
+read again on every call.
+
+Three examples. A chat site where the questions leave without a window, the rest unchanged:
+
+```
+"permissions": {"mode": "manual", "rules": [{"origins": ["https://chat.example.invalid"], "mode": "accept_submits"}]}
+```
+
+An administrative procedure where one window covers what follows, on every subdomain:
+
+```
+"permissions": {"mode": "manual", "rules": [{"origins": ["https://*.administration.example.invalid"], "mode": "session"}]}
+```
+
+Everything open except the deletions, for a test bench:
+
+```
+"permissions": {"mode": "bypass", "rules": [{"origins": ["*"], "deny": ["deletion"]}]}
+```
+
+A setting that removes a window that `manual` would open (the modes `accept_submits`, `session` and `bypass`, a rule `allow`
+or `ask_once`) acts only after you acknowledge it. The server computes a digest of what the setting decides (the mode, the rules in
+their order, `confirm_each_change`; not `wait_s` nor `notify_command`) and compares it with `run/permissions-ack.json` in
+the encrypted directory (the digest, the date, the channel). With no acknowledgement of that setting, the server acts as in `manual` (nothing
+is decided less strictly than `manual`, and what the profile closes stays closed) and `status` says `acknowledged: false`. At the
+first gesture that the setting changes, it opens a window `Réglage des permissions` that says, site by site, what will pass without a window (`Partout : rien n'est demandé, paiements, suppressions et changements de secret compris`), with two answers: `Refuser (rester en mode manuel)`, the
+default, and `Accepter ce réglage`. Accepted, the acknowledgement is written and the question comes back only when
+the setting changes; refused, it is not asked again until the server restarts. A setting that only tightens (`read_only`, `dont_ask`, rules `ask` and `deny`)
+needs none. The window is answered by you, never by the client: on a machine with no display, the acknowledgement is given by the assistant.
+
+`mcp-server-diwall-browser-setup permissions` sets all this without writing JSON. Without an option, in a terminal, it says the
+setting in force in plain words, offers the general mode and then, site by site, a mode or "like the rest", writes the
+profile by replacement, says again what will pass without a window, asks you to type `oui` and writes the acknowledgement.
+`--show` writes nothing and needs no terminal: a model that has a shell runs it to tell you what is set. `--mode manual`, `--mode read_only`
+or `--mode dont_ask` tightens without a question. No form without a terminal opens a mode.
+
+The ceiling `limits.max_unprompted_per_hour` counts the gestures other than `edit` that went through without a window, by `allow` or by an
+accord of the session: past it, the decision becomes `ask`, with the reason `plafond des gestes sans fenêtre` in the window, and `deny` (`permission_denied`, rule
+`ceiling`) when no window can open. It is a circuit breaker against a loop that you raise for a test bench.
+
+What these modes do not promise:
+
+- With `bypass`, and for every category in `allow`, a model misled by a page pays, deletes or changes a secret without
+  anyone being asked. The journal, the two captures of a locked action and the ceiling remain. The mode is made for a
+  container, a virtual machine, a test bench, or a site that you have weighed.
+- `accept_submits` and `session` rely on the detection: a payment that neither the words, nor a card field, nor the model's declaration
+  signal goes through like an ordinary click, in every mode, `manual` included (section 12).
+- `read_only` refuses the gestures of the seven categories; a click that the model does not declare and that nothing signals stays a click (a "Like", for instance). The mode
+  removes the writes that the server knows how to recognise, not all of them.
+- The acknowledgement does not stop a model that has a shell under your account: it can write the file as it can
+  already edit the profile (section 8).
+- The origin policy is independent of the mode: `bypass` opens no site, no credential is entered on an origin it is not bound to,
+  and no tool has a parameter that sets a mode.
 
 ## 6. A credential file
 
@@ -1066,17 +1156,20 @@ the events of the main document only, not those of a frame. The tests are in
   its pages opened, and the tabs an earlier run of it left open.
 - It does not start or close the browser (the setup command does, when you ask it to); its tabs stay open
   when it stops, and the next run can close them, not work in them (the part below).
-- It never pays, deletes or changes a secret without a confirmation.
+- It never pays, deletes or changes a secret without a confirmation, unless you set a mode or a rule that removes it and
+  acknowledged that setting (section 5).
 - It changes the operator profile in one case only: under `discovery`, when you answer `Ajouter à la liste`,
   it writes that one origin in `allowed_origins`. No tool that the model calls changes the profile.
 
 What it does not stop: a model that has a shell under your account. The list of sites, the locked
 actions and the binding of credentials hold a model that has only the fifteen tools. A model with
 a shell can edit `profile.json` (an origin added to `allowed_origins` that way is read by `status` at its next call), start the server from a script of its own, and,
-with the encrypted directory open, read the credential files. A change of the three origin lists
-or of the origin policy leaves a line `profile_changed` in the journal and a notice in `status` (section 5), found after the
+with the encrypted directory open, read the credential files. A change of the three origin lists,
+of the origin policy or of the permissions leaves a line `profile_changed` in the journal and a notice in `status` (section 5), found after the
 fact, and the same actor can edit the journal. What bounds that model is the client's configuration
-(section 2.1): give the tools to an agent whose shell asks.
+(section 2.1): give the tools to an agent whose shell asks. The acknowledgement of a permission setting does not stop it either: it can
+write the file `run/permissions-ack.json` as it can edit the profile; the normal and uncompromising levels, which put the
+profile and the volume under another account, close that route.
 
 ### The tabs a stopped server left open
 
@@ -1120,19 +1213,22 @@ screen with `kdialog` or `zenity`. Its title is `Diwall MCP` and the category, f
 when it has one (section 5): `Diwall MCP — Paiement — perso`. Its first line, in large type, says what you validate: the
 category, the kind of element, and its name as the page writes it.
 
-Three answers:
+Three answers, and a fourth when your setting asks for it:
 
 - `Annuler (je décide plus tard)`: the default answer, the one Enter, Escape and a closed window give. Nothing is done;
   the model receives `confirmation_cancelled`, which tells it to say what the gesture does and to wait for your word.
 - `Refuser ce geste`: nothing is done; the model receives `confirmation_denied` and does not ask again.
 - `Autoriser ce geste`: the gesture is done, once.
+- `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur`: shown only when the decision is `ask_once` (the
+  mode `session`, or a rule). The gesture is done, and the next gestures of the same category on the same site go without a
+  window until the server stops; `status` lists them under `permissions.session_grants`.
 
-With `zenity` the three are buttons and `Annuler` has the focus; with `kdialog` they are a short list where `Annuler` is
+With `zenity` the answers are buttons and `Annuler` has the focus; with `kdialog` they are a short list where `Annuler` is
 checked (that tool has no option for a default button), and its own `Annuler` button cancels too. On a virtual screen,
 with `kdialog` 25.04.0 and `zenity` 4.1.90: Enter, Escape and the close button gave `Annuler`; with `kdialog`, Down then
 Enter refused and Down twice then Enter authorized; with `zenity`, Tab then Enter refused and Tab twice then Enter
 authorized. A `zenity` that cannot put the default on `Annuler` shows no window, and the action is refused
-(`confirmation_unavailable`). One answer covers one action only.
+(`confirmation_unavailable`). One answer covers one action only, the fourth excepted.
 
 The window waits until you answer. With `permissions.wait_s` above 0 (section 5), no answer within that many seconds
 closes it and counts as `confirmation_expired`. Meanwhile the model's call stays open, and the server tells a client
@@ -1173,7 +1269,7 @@ What to read before answering:
 - The last line, in small type: the tool, the gesture and the signals that opened the window.
 
 When several categories apply, the first line names one, in this order: payment, deletion, secret change, file, send,
-dialog, change. `status` gives the `label`, and under `permissions` the wait, whether an alert is set, and
+dialog, change. `status` gives the `label`, and under `permissions` the setting (below), the wait, whether an alert is set, and
 `last_request`: the category, the origin, the answer and whether the gesture was done, for the last window of the
 process; never a text of the page.
 
@@ -1225,12 +1321,28 @@ that does not declare it is not stopped by it; for a site where you want a windo
 declares, list its origin in `confirm_each_change` (section 5). You validate by a gesture, the button of the page that
 you press yourself or the window of the server; the model never asks you to type a phrase.
 
+### A gesture that goes through without a window, or is refused without one
+
+When your setting (section 5) lets a gesture through without a window, the journal still gets a line `decided` before the gesture and its
+final line after it, each with `gates.category`, `gates.decision`, `gates.mode` and `gates.rule` (`mode`, `rules[i]`,
+`confirm_each_change`, `unacknowledged`, `ceiling`); `executed` says whether the gesture left. A locked action that
+goes through keeps its two captures, before and after. If the journal cannot be written, the gesture is refused
+(`journal_unavailable`), in every mode, `bypass` included.
+
+The result of a gesture that was subject to a decision carries under `server.gate` its `category`, its `decision` (`allow`,
+`ask`, `ask_once`, `deny`), its `confirmation` (`granted`, `granted_session`, `session` for an earlier accord of the session, `rule` for a
+mode or a rule that decided without a window) and the `mode`; a gesture that no setting changed from `manual` carries none of this. A refusal without a window is
+`permission_denied`: `server.error.rule` says which decided, the mode, a rule `rules[i]`, `confirm_each_change` or the ceiling.
+`status` gives under `permissions` the `mode` and the `effective_mode` (`manual` while a setting that opens is not acknowledged),
+`acknowledged`, the `rules` as written, `session_grants` (site and category, never a text of the page), `wait_s`,
+`unprompted_last_hour` with its limit `unprompted_limit`, and `last_request`.
+
 ### A file that leaves the machine
 
 `upload_file` puts one file of your deposit, the `depot/` directory of the encrypted directory (the `upload_dir`
 key, section 5), into a file field of a page. You put the files there yourself: no tool writes in it, the model never
 reads a file and never gets its path. `status` lists the names and sizes of the deposit under `upload`, fifty at
-most. Every call opens a window, on every origin, whatever the profile says:
+most. Every call opens a window, on every origin, unless a rule `allow` or the mode `bypass`, which you acknowledged, says otherwise:
 
 ```
 Diwall MCP — Fichier qui quitte la machine
@@ -1470,6 +1582,10 @@ You refused; the model does not ask again.
 (`action_expected`: `operator_installs_kdialog_or_zenity`). Install `kdialog` or `zenity`
 (`sudo apt install kdialog`), and give the server a display (section 9).
 
+`permission_denied`: `paiement — bouton, repère 3 — sur https://shop.example.invalid : le mode « read_only » du profil refuse ce geste (catégorie payment), sans fenêtre : rien n'a été exécuté ; ne le redemande pas et ne cherche pas de détour ; dis à l'opérateur ce que ce geste aurait fait, c'est à lui de régler permissions dans son profil`
+(`action_expected`: `operator_changes_permissions`; `server.error.rule` is `mode`, `rules[i]`, `confirm_each_change` or `ceiling`). Your mode or a rule refuses this kind of gesture without a window. To allow it, change the
+setting yourself with `mcp-server-diwall-browser-setup permissions` (section 5); the model never proposes to open a mode.
+
 `limit_reached`: `le plafond d'actions de la session est atteint (1000 actions) : le serveur n'agit plus ; l'opérateur relève limits.max_actions_per_session dans son profil, ce qui agit à l'appel suivant, sans relancer le serveur ni le client`
 (or `le plafond de pages de la session est atteint (200 pages) … limits.max_pages_per_session`; `action_expected`: `operator_restarts_or_raises_limit`;
 `server.error.limit_key` holds the key). Raise that key in the profile: the next call goes on, with no restart of the
@@ -1508,7 +1624,8 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 1; a command line it does not understand prints its usage and exits with 2, without repeating what was typed.
 
 - `no_terminal`: `create`, `open`, `browser` and `close` need an interactive terminal, because the password has no
-  other place to be typed. Run the command yourself in a terminal; `check` needs none.
+  other place to be typed, and so does `permissions` with no option. Run the command yourself in a terminal; `check`, `permissions --show`
+  and `permissions --mode` need none.
 - `mechanism_missing`: `gocryptfs`, `fusermount3` or `/dev/fuse` is missing. The message gives the install command
   of the package manager, or `modprobe fuse`, or says that a container must be started with `--device /dev/fuse`.
 - `path_not_absolute`: `--crypt-dir` and `--mount-dir` take absolute paths (the shell writes `~` in full).
@@ -1528,8 +1645,9 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - `volume_missing`, `crypt_dir_unknown`, `volume_not_openable`: `open` cannot open what the profile names (a finished
   trial no longer exists; the profile does not say where the volume lies; its state forbids it).
   `mcp-server-diwall-browser-setup check` says which.
-- `volume_not_mounted`: `browser` starts only when the volume is open, because the profile of the browser lives in it.
-  Run `open`.
+- `volume_not_mounted`: `browser` starts only when the volume is open, because the profile of the browser lives in it;
+  `permissions` writes a setting that removes windows only when it can write its acknowledgement there. Run `open`.
+- `input_closed`: the terminal closed while `permissions` was asking; nothing was written.
 - `no_display`, `browser_missing`: the browser needs a screen (`DISPLAY` or `WAYLAND_DISPLAY`) and a browser of the
   family of the profile on the `PATH`.
 - `browser_still_running`: the browser did not stop within thirty seconds. Close its window, then run `close` again;
@@ -1592,6 +1710,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   or `signature`, and the whole fragment, never a segment of the path nor a parameter of another name
   (`sid`). Redacting the segments of the path that look like a token would hide article numbers and
   still miss some. Close such a page yourself once its job is done.
+- The permission modes decide what the detection finds: `accept_submits`, `session` and `bypass` let through a gesture that the words, the card fields and the model's declaration do not signal, as `manual` does. `bypass` lets payments, deletions and changes of secret leave without a window; it is made for a container, a virtual machine, a test bench, or a site you have weighed. `read_only` removes the writes that the server recognises, not those that it cannot tell from a click. The acknowledgement of a setting is a file of the encrypted directory: a model that has a shell under your account can write it.
 - A client that gives the model a shell lifts the guard of the profile: the model can edit the
   operator profile, `origin_policy` included, and read credential files of the open encrypted directory. The
   server does not stop it; it only writes `profile_changed` after the change of an origin list or of the
