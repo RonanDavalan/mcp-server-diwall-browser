@@ -139,8 +139,9 @@ Zeigerereignissen, ohne einen Aufruf je Element; ein fester Container um die gan
 
 Der MCP-Client handelt für das Modell und kann eine Anfrage von selbst beantworten. Ein Fenster von
 `kdialog` oder `zenity`, vom Server ohne Shell gestartet, zeigt den in diesem Augenblick im Browser
-gelesenen Zustand und wird von einer Person beantwortet, mit der Ablehnung als Standardbutton und einer
-ausbleibenden Antwort nach 90 Sekunden, die als Ablehnung zählt. Die eigene Anfrage des Clients
+gelesenen Zustand und wird von einer Person beantwortet. Seine erste Zeile sagt, was bestätigt wird; seine
+Standardantwort, die Eingabe, Escape und ein geschlossenes Fenster geben, ist, später zu entscheiden, was nichts tut; es
+wartet auf die Antwort, außer das Profil des Bedieners setzt eine Frist, und ein Aufruf, den der Client aufgibt, schließt es. Die eigene Anfrage des Clients
 (Elicitation) wird nur verwendet, wenn der Bediener erklärt, dass der Client sie nie von selbst
 beantwortet.
 

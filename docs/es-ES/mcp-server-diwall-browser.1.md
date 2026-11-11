@@ -153,6 +153,12 @@ archivo no contiene ningún secreto.
 `upload_dir`
 :   El depósito de archivos que **upload_file** puede enviar: una ruta absoluta dentro del directorio cifrado, `depot/` del directorio del servidor por defecto (opcional).
 
+`label`
+:   El nombre del perfil, de 1 a 24 letras minúsculas, cifras o `-`, al final del título de cada ventana y en los rechazos y **status** (opcional).
+
+`permissions`
+:   `wait_s`, cuánto espera una ventana de confirmación, de 0 a 86 400 segundos (0, por defecto: hasta que responde el operador); `notify_command`, un programa que se inicia al abrirse una ventana, como una lista cuyo primer elemento es una ruta absoluta (opcional). El programa debe pertenecer al operador o a root, y ni él ni su directorio pueden ser modificables por el grupo u otros.
+
 Una clave que configurase las acciones bloqueadas (pago, eliminación) se rechaza: solo el código
 decide qué está bloqueado. La guía del operador da un ejemplo completo.
 
@@ -160,8 +166,12 @@ decide qué está bloqueado. La guía del operador da un ejemplo completo.
 
 Antes de un pago, una eliminación irreversible o un cambio de secreto, antes de un envío que declara el modelo (`submit`), antes de cada archivo que envía **upload_file**, y antes de cada cambio en un
 origen de `confirm_each_change`, el servidor abre, mediante **kdialog** o **zenity**, una ventana
-titulada «Confirmation du serveur MCP» con las respuestas «Refuser» (la respuesta por defecto) y «Autoriser». La ventana espera
-90 segundos y después cuenta como falta de respuesta; una respuesta cubre una sola acción. Necesita
+titulada «Diwall MCP — <categoría>» (y el `label` del perfil). Su primera línea dice la categoría, la clase de elemento y su
+nombre. Sus respuestas son «Annuler (je décide plus tard)» (la respuesta por defecto: Intro, Escape, una ventana cerrada;
+`confirmation_cancelled`), «Refuser ce geste» (`confirmation_denied`) y «Autoriser ce geste». La ventana espera la respuesta del
+operador, o `permissions.wait_s` segundos cuando el perfil lo fija (`confirmation_expired`); una llamada que el cliente
+abandona la cierra. Una respuesta cubre una sola acción. `permissions.notify_command` se inicia al abrirse una ventana, con
+`DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY` y `DIWALL_MCP_WAIT_S`. Necesita
 una pantalla en el entorno del servidor (`DISPLAY` o `WAYLAND_DISPLAY`); **status** indica el canal
 en `confirmation_channel`.
 

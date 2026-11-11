@@ -209,15 +209,26 @@ Probado:
 - La ventana de confirmación, mostrada en el equipo del operador y respondida por una persona, con el volumen gocryptfs propio del operador montado y una página de pago local, en Opera
   138.0.6044.24, una vez con `kdialog` 25.04.0 y otra con `zenity` 4.1.90 (el servidor solo encontraba esa herramienta):
   con cada una, un rechazo devolvió `confirmation_denied` y la página no recibió nada; una aceptación hizo el clic y la
-  página recibió una petición; sin respuesta, la petición caducó a los 90,4 segundos (`confirmation_expired`) y la página
+  página recibió una petición; sin respuesta y con una espera de 90 s, la petición caducó a los 90,4 s (`confirmation_expired`) y la página
   no recibió nada. El diario contiene una línea `requested` y una línea con el resultado para cada una de las seis
   peticiones.
 - Claude Code, iniciado desde un terminal de escritorio: `status` a través de Claude Code leyó
   `confirmation_channel: native`, de modo que la pantalla llegó al servidor.
 - El proceso del servidor por la entrada y la salida estándar: no escribe nada más que el protocolo en su salida
   estándar, no mantiene ningún socket a la escucha y se ejecuta con un límite de archivo core de cero.
+- La ventana de confirmación con sus tres respuestas, mostrada por los `kdialog` 25.04.0 y `zenity` 4.1.90 reales en una
+  pantalla virtual: su primera línea en letra grande, un nombre de elemento con marcado mostrado tal como está escrito;
+  Intro, Escape y el botón de cierre dieron `Annuler`, y las teclas de la guía (sección 9) dieron `Refuser ce geste` y
+  `Autoriser ce geste`; una espera `permissions.wait_s` de 5 segundos caducó a los 5,0 s. Claude Code 2.1.322 y OpenCode
+  2.2.7, ante una ventana a la que nadie responde, mantuvieron la llamada abierta durante los diez minutos de la
+  medición; con su propio plazo en 45 segundos, cada uno abandonó la llamada a los 45 segundos, la ventana se cerró, no
+  se hizo nada y el diario dijo `abandoned`; un cliente que cierra la entrada del servidor lo detiene en menos de un
+  segundo, con la ventana cerrada.
 
 No probado:
+
+- Una persona que dé cada una de las tres respuestas de la ventana de confirmación (`Annuler`, `Refuser ce geste`,
+  `Autoriser ce geste`) en un escritorio.
 
 - Un equipo ARM de 64 bits distinto de esa Raspberry Pi 4 (una Raspberry Pi 5, otra distribución), una sesión de escritorio Wayland y una persona que responda a la ventana de confirmación en ese equipo.
 - El asistente de instalación en una máquina con área de intercambio (su informe se probó sobre una lista simulada), y

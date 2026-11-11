@@ -216,14 +216,25 @@ Testé :
 - La fenêtre de confirmation, affichée sur le poste de l'opérateur et à laquelle une personne a répondu, avec le propre volume gocryptfs de l'opérateur monté et une page de paiement locale, dans Opera
   138.0.6044.24, une fois avec `kdialog` 25.04.0 et une fois avec `zenity` 4.1.90 (le serveur ne trouvait que cet outil) :
   avec chacun, un refus a rendu `confirmation_denied` et la page n'a rien reçu ; un accord a fait le clic et la page a reçu
-  une requête ; sans réponse, la demande a expiré après 90,4 secondes (`confirmation_expired`) et la page n'a rien reçu. Le
+  une requête ; sans réponse et avec une attente de 90 s, la demande a expiré après 90,4 s (`confirmation_expired`) et la page n'a rien reçu. Le
   journal porte une ligne `requested` et une ligne de l'issue pour chacune des six demandes.
 - Claude Code, démarré depuis un terminal de bureau : `status` par Claude Code lisait
   `confirmation_channel: native`, donc l'affichage atteignait le serveur.
 - Le processus du serveur sur l'entrée et la sortie standard : il n'écrit que le protocole sur sa sortie
   standard, ne tient aucune socket d'écoute et s'exécute avec une limite de fichier core à zéro.
+- La fenêtre de confirmation et ses trois réponses, montrée par les vrais `kdialog` 25.04.0 et `zenity` 4.1.90 dans un
+  écran virtuel : sa première ligne en grand, un nom d'élément balisé montré tel qu'il est écrit ; Entrée, Échap et le
+  bouton de fermeture ont donné `Annuler`, et les touches du guide (section 9) ont donné `Refuser ce geste` et
+  `Autoriser ce geste` ; une attente `permissions.wait_s` de 5 secondes a expiré à 5,0 s. Claude Code 2.1.322 et
+  OpenCode 2.2.7, devant une fenêtre à laquelle personne ne répond, ont gardé l'appel ouvert pendant les dix minutes de
+  la mesure ; avec leur propre délai réglé à 45 secondes, chacun a abandonné l'appel à 45 secondes, la fenêtre s'est
+  fermée, rien n'a été fait et le journal a dit `abandoned` ; un client qui ferme l'entrée du serveur l'arrête en moins
+  d'une seconde, fenêtre fermée.
 
 Non testé :
+
+- Une personne qui donne chacune des trois réponses de la fenêtre de confirmation (`Annuler`, `Refuser ce geste`,
+  `Autoriser ce geste`) sur un bureau.
 
 - Une machine ARM 64 bits autre que ce Raspberry Pi 4 (un Raspberry Pi 5, une autre distribution), une session de bureau Wayland, et une personne qui répond à la fenêtre de confirmation sur ce poste.
 - L'assistant d'installation sur une machine qui a un espace d'échange (son rapport est essayé sur une liste simulée), et

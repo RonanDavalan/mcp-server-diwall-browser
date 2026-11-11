@@ -127,8 +127,9 @@ y los eventos del puntero, sin una llamada por elemento; un contenedor fijo alre
 
 El cliente MCP actúa por el modelo y puede responder a una petición por sí mismo. Una ventana de `kdialog` o `zenity`,
 iniciada por el servidor sin un shell, muestra el estado leído en el navegador en ese momento
-y la responde una persona, con el rechazo como botón predeterminado y la falta de respuesta tras 90 segundos
-contada como un rechazo. La petición propia del cliente (elicitation) se usa solo cuando el operador declara
+y la responde una persona. Su primera línea dice lo que se valida; su respuesta por defecto, la que dan Intro, Escape y
+una ventana cerrada, es decidir más tarde, lo que no hace nada; espera la respuesta salvo si el perfil del operador fija un
+plazo, y una llamada que el cliente abandona la cierra. La petición propia del cliente (elicitation) se usa solo cuando el operador declara
 que el cliente nunca la responde por sí mismo.
 
 ## Decisiones descartadas y qué las reabriría

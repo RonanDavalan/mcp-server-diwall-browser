@@ -474,7 +474,9 @@ cat > ~/.config/mcp-server-diwall-browser/profile.json <<EOF
     "debug_port": 9222
   },
   "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200},
-  "upload_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/depot"
+  "upload_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/depot",
+  "label": "perso",
+  "permissions": {"wait_s": 0, "notify_command": []}
 }
 EOF
 chmod 600 ~/.config/mcp-server-diwall-browser/profile.json
@@ -520,6 +522,14 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   when the key is missing. A path outside the volume, or one of the directories the server writes itself
   (`credentials`, `journal`, `evidence`, `downloads`, `run`, `browser-profile`), is refused
   (`profile_invalid`).
+- `label` (optional): the name of this profile, 1 to 24 lower-case letters, digits or `-`. It ends the
+  title of every window (`Diwall MCP — Paiement — perso`), and the model's refusals and `status` carry it:
+  with two profiles on one desktop, it tells you which one asks.
+- `permissions.wait_s` (optional): how long a confirmation window waits, from 0 to 86400 seconds; `0`,
+  the default, waits until you answer (section 9).
+- `permissions.notify_command` (optional): a program started each time a window opens, as a list
+  of 16 elements at most, the first an absolute path and the others its arguments; empty, the
+  default, starts nothing (section 9).
 
 The ceilings count an action when it starts, once the server is attached to the browser: a call
 refused before reaching the browser does not count against the ceilings. They are circuit breakers
@@ -557,8 +567,8 @@ three fixed sentences, and nothing that a page or the model wrote. Three answers
   `allowed_origins`. It writes the profile in mode 600 through a file next to it, put in place in one
   step, and changes nothing else in it.
 
-A refusal, no answer within 90 seconds, or a window that cannot be shown (no `kdialog` or `zenity`, no
-display) leaves the origin refused, and the same origin is not asked again until the server restarts.
+A refusal, no answer within `permissions.wait_s` when you set one (section 9), or a window that cannot be
+shown (no `kdialog` or `zenity`, no display) leaves the origin refused, and the same origin is not asked again until the server restarts.
 A process shows at most five windows: after that, an origin that was not asked is refused without a
 window. An origin added this way binds no credential (section 6). `status` lists the origins admitted
 for the session in `session_origins`, and each answer is a line `origin_decision` in the journal.
@@ -1105,36 +1115,96 @@ is not driving. The identifier of the browser is never in a result or in the jou
 ## 9. The confirmation
 
 Before a payment, an irreversible deletion or a change of secret, before accepting a `confirm` or a
-`prompt` dialog (and before every change on an origin of `confirm_each_change`), the server opens a window on your screen, titled
-`Confirmation du serveur MCP`, with two answers, `Refuser` and `Autoriser`. Refusal is the default
-answer, and the one a closed window gives: with `zenity` it is the focused button, with `kdialog` the
-checked entry of a short list (that tool has no option for a default button). A `zenity` that cannot
-place the default on the refusal shows no window, and the action is refused (`confirmation_unavailable`).
-The window waits 90 seconds, then counts as no answer (`confirmation_expired`). One answer covers one
-action only.
+`prompt` dialog (and before every change on an origin of `confirm_each_change`), the server opens a window on your
+screen with `kdialog` or `zenity`. Its title is `Diwall MCP` and the category, followed by the `label` of the profile
+when it has one (section 5): `Diwall MCP — Paiement — perso`. Its first line, in large type, says what you validate: the
+category, the kind of element, and its name as the page writes it.
 
-Its text is built by `confirm.build_text` from what the server reads in the browser at that
-moment. For a click on a payment button, this project's session produced:
+Three answers:
+
+- `Annuler (je décide plus tard)`: the default answer, the one Enter, Escape and a closed window give. Nothing is done;
+  the model receives `confirmation_cancelled`, which tells it to say what the gesture does and to wait for your word.
+- `Refuser ce geste`: nothing is done; the model receives `confirmation_denied` and does not ask again.
+- `Autoriser ce geste`: the gesture is done, once.
+
+With `zenity` the three are buttons and `Annuler` has the focus; with `kdialog` they are a short list where `Annuler` is
+checked (that tool has no option for a default button), and its own `Annuler` button cancels too. On a virtual screen,
+with `kdialog` 25.04.0 and `zenity` 4.1.90: Enter, Escape and the close button gave `Annuler`; with `kdialog`, Down then
+Enter refused and Down twice then Enter authorized; with `zenity`, Tab then Enter refused and Tab twice then Enter
+authorized. A `zenity` that cannot put the default on `Annuler` shows no window, and the action is refused
+(`confirmation_unavailable`). One answer covers one action only.
+
+The window waits until you answer. With `permissions.wait_s` above 0 (section 5), no answer within that many seconds
+closes it and counts as `confirmation_expired`. Meanwhile the model's call stays open, and the server tells a client
+that asked for it, every ten seconds, how long the window has waited. A client that gives up the call (its own deadline,
+or you stopping the model) makes the server close the window: nothing is done, and the journal says `abandoned`.
+Measured with a window nobody answers: Claude Code 2.1.322 and OpenCode 2.2.7, with their default settings, kept the
+call open for the ten minutes the measure lasted. Each has its own setting, in milliseconds: `MCP_TOOL_TIMEOUT` in the
+environment of Claude Code, `"timeout"` in the entry of the server in the configuration of OpenCode; with 45000, each
+gave up the call at 45 seconds, the window closed and the journal said `abandoned`. The model then receives the error of
+the client, not a message of the server. If you set such a deadline, set `permissions.wait_s` below it: the window then
+ends the wait, and the model receives `confirmation_expired`. A client that stops closes the input of the server: the
+server closes the window, runs nothing, writes `abandoned` and stops.
+
+Its text is built by `confirm.build_window` from what the server reads in the browser at that moment. For a click on a
+payment button:
 
 ```
-Origine : https://shop.example.invalid
-Outil : click — geste : clic
-Texte tiré de la page : button "Payer maintenant"
-Cible du formulaire : https://shop.example.invalid
+Diwall MCP — Paiement — perso
+Paiement — bouton « Payer maintenant »
+Site : https://shop.example.invalid
+Pourquoi cette fenêtre : ce geste ressemble à un paiement : il peut ne pas se défaire
+Destination du formulaire : https://shop.example.invalid
 Montants détectés (heuristique) : 42,00 €
-Catégories : paiement
-Signaux : vocabulary_payment, card_field_on_page, card_field_in_form
+Raison donnée par le modèle (non vérifiée) : « régler la commande »
+Outil : click — geste : clic — signaux : vocabulary_payment, card_field_on_page, card_field_in_form
 ```
 
 What to read before answering:
 
-- `Origine`: is it the site you expect?
-- `Outil` and `geste`: what the model is about to do.
-- `Texte tiré de la page`: the label of the element, written by the page; a hostile page can lie.
-- `Cible du formulaire`: where the form sends its data; an origin you do not expect is a reason to
-  refuse.
+- The first line: what the gesture is, and the name of the element as the page writes it; a hostile page can lie. The
+  name is shown as written, markup included: `<b>Payer</b>` reads `<b>Payer</b>`, never bold.
+- `Site`: is it the site you expect?
+- `Pourquoi cette fenêtre`: why the server asks.
+- `Destination du formulaire`: where the form sends its data; an origin you do not expect is a reason to refuse.
 - `Montants détectés`: amounts found on the page by a heuristic; it can miss or misread one.
-- `Catégories` and `Signaux`: why the server asks.
+- `Raison donnée par le modèle`: the `intent` the model gave, on one line, 200 characters at most, or `aucune`. The
+  server does not check it: a model misled by a page can write anything there.
+- The last line, in small type: the tool, the gesture and the signals that opened the window.
+
+When several categories apply, the first line names one, in this order: payment, deletion, secret change, file, send,
+dialog, change. `status` gives the `label`, and under `permissions` the wait, whether an alert is set, and
+`last_request`: the category, the origin, the answer and whether the gesture was done, for the last window of the
+process; never a text of the page.
+
+### An alert when a window opens
+
+A window can open while you are away from the screen. `permissions.notify_command` (section 5) names a program of
+yours that the server starts each time a window opens, without a shell, with the server's environment and four
+variables: `DIWALL_MCP_LABEL` (the `label` of the profile, empty without one), `DIWALL_MCP_ORIGIN`,
+`DIWALL_MCP_CATEGORY` (`payment`, `deletion`, `secret_change`, `upload`, `submit`, `dialog`, `edit`, or `origin` for
+the window of an origin outside the list) and `DIWALL_MCP_WAIT_S` (`0`: no deadline). Nothing of the page and nothing
+the model wrote reaches it. The program has 5 seconds: one that fails or takes longer leaves the window as it is, and
+the journal gets a line `notify_failed` with the reason (`exit_1`, `timeout`, `not_started`). The profile is refused
+(`profile_invalid`, reason `notify_command_unsafe`) when the program is not an absolute path to an executable regular
+file that belongs to you or to root, or when the group or others can write to it or to its directory.
+
+An example that sends the alert to a notification service you host yourself; the address is an example:
+
+```
+mkdir -p -m 700 ~/.local/bin
+cat > ~/.local/bin/diwall-alert <<'EOF'
+#!/bin/sh
+# Says that a window waits, and where; never what the window says.
+exec curl -fsS --max-time 4 -H "Title: Diwall MCP ${DIWALL_MCP_LABEL}" \
+  -d "Fenêtre en attente : ${DIWALL_MCP_CATEGORY} sur ${DIWALL_MCP_ORIGIN}" https://notify.example.invalid/diwall
+EOF
+chmod 700 ~/.local/bin/diwall-alert
+```
+
+then, in the profile, with `$HOME` written out as section 5 does: `"permissions": {"wait_s": 0, "notify_command":
+["$HOME/.local/bin/diwall-alert"]}`. The origin and the category leave the machine for that service: a service of
+your own keeps them with you.
 
 ### What asks for a window on a page with a card field
 
@@ -1163,13 +1233,17 @@ reads a file and never gets its path. `status` lists the names and sizes of the 
 most. Every call opens a window, on every origin, whatever the profile says:
 
 ```
-Envoyer un fichier à un site
+Diwall MCP — Fichier qui quitte la machine
+Fichier qui quitte la machine — bouton « Joindre un CV »
+Site : https://jobs.example.invalid
+Pourquoi cette fenêtre : le modèle veut envoyer ce fichier de votre dépôt à ce site
 Fichier : cv-example.pdf
 Taille : 123456 octets
 Empreinte SHA-256 : 0123456789ab
-Site : https://jobs.example.invalid
 Destination du formulaire : https://apply.example.invalid
 Ce fichier quitte la machine.
+Raison donnée par le modèle (non vérifiée) : aucune
+Outil : upload_file — geste : envoi d'un fichier
 ```
 
 Read the name, the site and the destination of the form: an origin you do not expect is a reason to refuse. An answer
@@ -1187,9 +1261,8 @@ the server hands it over (measured on Google Chrome 156.0.8078.79: a file that g
 with its new content); the deposit is in mode 700 and no tool writes in it, so neither the model nor a page can change a
 file between the window and the send. To replay the measures: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
 
-The windows were shown by the real `kdialog` and `zenity` in a virtual screen and answered by keystrokes
-(Enter, Escape and the arrow keys): Enter and Escape give the refusal. A person answered the window with each tool alone (a refusal, an acceptance and an expiry: `README.md`).
-The automated tests use fake programs in their place.
+The windows were shown by the real `kdialog` and `zenity` in a virtual screen and answered by keystrokes and by the
+close button, as above. The automated tests use fake programs in their place.
 
 The window belongs to the server, not to the MCP client: the client acts for the model and could
 answer by itself, while the server's window is answered by a person, outside the conversation. The
@@ -1379,11 +1452,17 @@ correct the file as section 6 says.
 
 `redlist_refused`: declared among the codes; no part of the server returns it in this revision.
 
-`confirmation_denied`: `l'opérateur a refusé l'action : rien n'a été exécuté`. You refused; the
-model must not ask again.
+Each of the four messages below starts with the category, the element (its kind and its mark, never its name), the
+site and the `label` of the profile: `paiement — bouton, repère 3 — sur https://shop.example.invalid — profil « perso » : …`.
 
-`confirmation_expired`: `la confirmation n'a pas été donnée dans le délai : rien n'a été exécuté`.
-Nobody answered within 90 seconds.
+`confirmation_denied`: `l'opérateur a pressé « Refuser ce geste » : ce geste-ci est refusé, rien n'a été exécuté ; ne le redemande pas ; le reste de la tâche continue, ou demande à l'opérateur ce qu'il veut`.
+You refused; the model does not ask again.
+
+`confirmation_cancelled`: `l'opérateur n'a pas tranché (Annuler, Échap ou fenêtre fermée) : rien n'a été exécuté, ce n'est pas un refus ; dis dans la conversation ce que ce geste fait, et ne le redemande que lorsque l'opérateur te le dit`
+(`action_expected`: `operator_decides`). Tell the model in the conversation whether it may ask again.
+
+`confirmation_expired`: `personne n'a répondu dans le délai réglé (600 s, permissions.wait_s) : rien n'a été exécuté, ce n'est pas un refus ; attends le retour de l'opérateur et dis-lui ce que ce geste fait`
+(`action_expected`: `operator_returns`). Nobody answered within the `permissions.wait_s` of the profile.
 
 `confirmation_unavailable`: `aucune fenêtre de confirmation ne peut être ouverte (kdialog ou zenity et un affichage sont requis) : rien n'a été exécuté`
 (`action_expected`: `operator_installs_kdialog_or_zenity`). Install `kdialog` or `zenity`
@@ -1534,7 +1613,8 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   takes several calls with one window each. It does not choose the field: the mark names the field or the control that
   opens its file chooser, and a page that opens its file chooser by other means than a click on a button, a link or a
   label is not reached. The browser reads the file when the form is sent.
-- A confirmation window waits 90 seconds, then counts as no answer.
+- A confirmation window waits until the operator answers, or `permissions.wait_s` seconds when the profile sets it;
+  the model's client may give up the call before (section 9).
 - `intent` is kept to 500 characters.
 - The version announced when a session opens is the MCP SDK's; `status` gives the server's.
 - What the model's provider keeps of what it receives is not confirmed by this project.

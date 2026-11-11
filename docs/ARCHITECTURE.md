@@ -127,8 +127,9 @@ pointer events, with no call per element; a fixed container around the whole pag
 
 The MCP client acts for the model and may answer a request by itself. A `kdialog` or `zenity`
 window, started by the server without a shell, shows the state read in the browser at that moment
-and is answered by a person, with refusal as the default button and no answer after 90 seconds
-counted as a refusal. The client's own request (elicitation) is used only when the operator declares
+and is answered by a person. Its first line says what is validated; its default answer, given by Enter, Escape and a
+closed window, is to decide later, which does nothing; it waits for the answer unless the operator's profile sets a
+deadline, and a call that the client gives up closes it. The client's own request (elicitation) is used only when the operator declares
 that the client never answers it by itself.
 
 ## Decisions set aside, and what would reopen them

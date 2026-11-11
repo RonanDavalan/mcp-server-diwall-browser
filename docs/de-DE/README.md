@@ -215,15 +215,26 @@ Getestet:
 - Das Bestätigungsfenster, auf dem Rechner des Bedieners gezeigt und von einer Person beantwortet, mit eingehängtem eigenem gocryptfs-Volume des Bedieners und einer lokalen Zahlungsseite, in Opera
   138.0.6044.24, einmal mit `kdialog` 25.04.0 und einmal mit `zenity` 4.1.90 (der Server fand nur dieses Werkzeug):
   Bei beiden lieferte eine Ablehnung `confirmation_denied`, und die Seite erhielt nichts; eine Zustimmung führte den Klick
-  aus, und die Seite erhielt eine Anfrage; ohne Antwort verfiel die Anfrage nach 90,4 Sekunden (`confirmation_expired`),
+  aus, und die Seite erhielt eine Anfrage; ohne Antwort und mit einer Wartezeit von 90 s verfiel die Anfrage nach 90,4 s (`confirmation_expired`),
   und die Seite erhielt nichts. Das Protokoll enthält für jede der sechs Anfragen eine Zeile `requested` und eine Zeile
   mit dem Ergebnis.
 - Claude Code, aus einem Desktop-Terminal gestartet: `status` über Claude Code meldete
   `confirmation_channel: native`, die Anzeige erreichte also den Server.
 - Der Serverprozess über Standardeingabe und Standardausgabe: Er schreibt nichts außer dem Protokoll auf seine
   Standardausgabe, hält keinen lauschenden Socket und läuft mit einer Core-Datei-Grenze von null.
+- Das Bestätigungsfenster mit seinen drei Antworten, gezeigt von den echten `kdialog` 25.04.0 und `zenity` 4.1.90 in
+  einem virtuellen Bildschirm: seine erste Zeile in großer Schrift, ein Elementname mit Auszeichnung so gezeigt, wie er
+  geschrieben ist; Eingabe, Escape und der Schließen-Button gaben `Annuler`, und die Tasten des Leitfadens (Abschnitt 9)
+  gaben `Refuser ce geste` und `Autoriser ce geste`; eine Wartezeit `permissions.wait_s` von 5 Sekunden lief nach 5,0 s
+  ab. Claude Code 2.1.322 und OpenCode 2.2.7 hielten vor einem Fenster, auf das niemand antwortet, den Aufruf während
+  der zehn Minuten der Messung offen; mit ihrer eigenen Frist auf 45 Sekunden gab jeder den Aufruf nach 45 Sekunden auf,
+  das Fenster schloss sich, nichts geschah, und das Journal sagte `abandoned`; ein Client, der die Eingabe des Servers
+  schließt, beendet ihn in weniger als einer Sekunde, das Fenster geschlossen.
 
 Nicht getestet:
+
+- Eine Person, die jede der drei Antworten des Bestätigungsfensters (`Annuler`, `Refuser ce geste`, `Autoriser ce geste`)
+  auf einem Desktop gibt.
 
 - Eine andere 64-Bit-ARM-Maschine als dieser Raspberry Pi 4 (ein Raspberry Pi 5, eine andere Distribution), eine Wayland-Desktopsitzung und eine Person, die dort das Bestätigungsfenster beantwortet.
 - Der Einrichtungsassistent auf einem Rechner mit Auslagerungsspeicher (sein Bericht ist an einer simulierten Liste

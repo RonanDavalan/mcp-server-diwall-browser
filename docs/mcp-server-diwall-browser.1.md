@@ -185,15 +185,19 @@ holds no secret.
 `upload_dir`
 :   The deposit of files that **upload_file** may send: an absolute path inside the encrypted directory, `depot/` of the server's directory by default (optional).
 
+`label`
+:   The name of the profile, 1 to 24 lower-case letters, digits or `-`, at the end of every window title and in the refusals and **status** (optional).
+
+`permissions`
+:   `wait_s`, how long a confirmation window waits, from 0 to 86400 seconds (0, the default: until the operator answers); `notify_command`, a program started when a window opens, as a list whose first element is an absolute path (optional). The program must belong to the operator or to root, and neither it nor its directory may be writable by the group or others.
+
 A key that would configure the locked actions (payment, deletion) is refused: only the code
 decides what is locked. A complete example is in the operator guide.
 
 # CONFIRMATION
 
 Before a payment, an irreversible deletion or a change of secret, before a send that the model declares (`submit`), before every file that **upload_file** sends, and before every change on an
-origin of `confirm_each_change`, the server opens a window titled "Confirmation du serveur MCP"
-with the answers "Refuser" (the default) and "Autoriser", by **kdialog** or **zenity**. The window waits 90
-seconds, then counts as no answer; one answer covers one action. It needs a display in the
+origin of `confirm_each_change`, the server opens a window titled `Diwall MCP` and the category (and the `label` of the profile), by **kdialog** or **zenity**. Its first line says the category, the kind of element and its name. Its answers are `Annuler (je décide plus tard)` (the default: Enter, Escape, a closed window; `confirmation_cancelled`), `Refuser ce geste` (`confirmation_denied`) and `Autoriser ce geste`. The window waits until the operator answers, or `permissions.wait_s` seconds when the profile sets it (`confirmation_expired`); a call the client gives up closes it. One answer covers one action. `permissions.notify_command` is started when a window opens, with `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY` and `DIWALL_MCP_WAIT_S`. It needs a display in the
 environment of the server (`DISPLAY` or `WAYLAND_DISPLAY`); **status** reports the channel in
 `confirmation_channel`.
 

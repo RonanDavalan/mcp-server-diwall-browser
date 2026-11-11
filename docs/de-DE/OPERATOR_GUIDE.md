@@ -475,7 +475,9 @@ cat > ~/.config/mcp-server-diwall-browser/profile.json <<EOF
     "debug_port": 9222
   },
   "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200},
-  "upload_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/depot"
+  "upload_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/depot",
+  "label": "perso",
+  "permissions": {"wait_s": 0, "notify_command": []}
 }
 EOF
 chmod 600 ~/.config/mcp-server-diwall-browser/profile.json
@@ -521,6 +523,14 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   verschlüsselten Verzeichnisses, Links aufgelöst; `<secrets_dir>/mcp-server-diwall-browser/depot`, wenn der Schlüssel fehlt. Ein
   Pfad außerhalb des Volumes oder eines der Verzeichnisse, die der Server selbst schreibt (`credentials`, `journal`, `evidence`,
   `downloads`, `run`, `browser-profile`), wird abgelehnt (`profile_invalid`).
+- `label` (optional): der Name dieses Profils, 1 bis 24 Kleinbuchstaben, Ziffern oder `-`. Er beendet den Titel jedes
+  Fensters (`Diwall MCP — Paiement — perso`), und die Ablehnungen an das Modell sowie `status` tragen ihn: Mit zwei Profilen
+  auf einem Desktop sagt er Ihnen, welches fragt.
+- `permissions.wait_s` (optional): wie lange ein Bestätigungsfenster wartet, von 0 bis 86 400 Sekunden; `0`, der Standard,
+  wartet, bis Sie antworten (Abschnitt 9).
+- `permissions.notify_command` (optional): ein Programm, das beim Öffnen jedes Fensters gestartet wird, als Liste von
+  höchstens 16 Elementen, das erste ein absoluter Pfad und die übrigen seine Argumente; leer, der Standard,
+  startet nichts (Abschnitt 9).
 
 Die Obergrenzen zählen eine Aktion, wenn sie beginnt, sobald der Server mit dem Browser verbunden ist:
 Ein Aufruf, der abgelehnt wird, bevor er den Browser erreicht, zählt nicht gegen die Obergrenzen. Sie sind Sicherungsschalter gegen eine Schleife, keine Quote: Im Mindesttakt erreicht eine Schleife 200 Seiten in weniger als einer Minute, und eine echte Aufgabe kommt keiner von beiden nahe. Eine erreichte Obergrenze ist ein Signal, keine Sperre: Die Ablehnung nennt den Schlüssel, den Sie erhöhen (Abschnitt 11), und der nächste Aufruf läuft weiter, sobald Sie ihn erhöht haben, ohne Neustart von Server oder Client. Ein Neustart des Servers (des MCP-Clients) beginnt die Zählung ebenfalls von vorn.
@@ -552,8 +562,8 @@ geschrieben hat. Drei Antworten:
 - `Ajouter à la liste`: Der Server schreibt genau diesen Ursprung, ohne Platzhalter, ans Ende von `allowed_origins`. Er schreibt das Profil im
   Modus 600 über eine Nachbardatei, die in einem Schritt an ihre Stelle gesetzt wird, und ändert nichts sonst darin.
 
-Eine Ablehnung, keine Antwort innerhalb von 90 Sekunden oder ein Fenster, das nicht gezeigt werden kann (weder `kdialog` noch `zenity`, keine
-Anzeige), lassen den Ursprung abgelehnt, und derselbe Ursprung wird bis zum Neustart des Servers nicht erneut gefragt. Ein Prozess zeigt
+Eine Ablehnung, keine Antwort innerhalb von `permissions.wait_s`, wenn Sie eine Frist setzen (Abschnitt 9), oder ein Fenster,
+das nicht gezeigt werden kann (weder `kdialog` noch `zenity`, keine Anzeige), lassen den Ursprung abgelehnt, und derselbe Ursprung wird bis zum Neustart des Servers nicht erneut gefragt. Ein Prozess zeigt
 höchstens fünf Fenster: Danach wird ein Ursprung, der nicht gefragt wurde, ohne Fenster abgelehnt. Ein so hinzugefügter Ursprung bindet keine
 Zugangsdaten (Abschnitt 6). `status` listet die für die Sitzung zugelassenen Ursprünge in `session_origins` auf, und jede Antwort ist eine
 Zeile `origin_decision` im Journal.
@@ -1131,38 +1141,101 @@ einem Ergebnis oder im Journal.
 ## 9. Die Bestätigung
 
 Vor einer Zahlung, einer unwiderruflichen Löschung oder einer Änderung eines Geheimnisses, vor dem Annehmen eines
-`confirm`- oder `prompt`-Dialogs (und vor jeder Änderung auf einem Ursprung aus `confirm_each_change`) öffnet der Server ein Fenster auf Ihrem
-Bildschirm mit dem Titel `Confirmation du serveur MCP` und zwei Antworten, `Refuser` und `Autoriser`. Die
-Ablehnung ist die Standardantwort und die, die ein geschlossenes Fenster gibt: Mit `zenity` ist es der Button mit dem Fokus, mit `kdialog` der
-angekreuzte Eintrag einer kurzen Liste (dieses Werkzeug hat keine Option für einen Standardbutton). Ein `zenity`, das den Standard nicht auf die
-Ablehnung legen kann, zeigt kein Fenster, und die Aktion wird abgelehnt (`confirmation_unavailable`). Das Fenster wartet
-90 Sekunden und zählt dann als nicht beantwortet (`confirmation_expired`). Eine Antwort gilt für genau
-eine Aktion.
+`confirm`- oder `prompt`-Dialogs (und vor jeder Änderung auf einem Ursprung aus `confirm_each_change`) öffnet der Server auf
+Ihrem Bildschirm ein Fenster von `kdialog` oder `zenity`. Sein Titel ist `Diwall MCP` und die Kategorie, gefolgt vom `label` des
+Profils, wenn es eines hat (Abschnitt 5): `Diwall MCP — Paiement — perso`. Seine erste Zeile, in großer Schrift, sagt, was Sie
+bestätigen: die Kategorie, die Art des Elements und seinen Namen, so wie die Seite ihn schreibt.
 
-Sein Text wird von `confirm.build_text` aus dem gebaut, was der Server in diesem Augenblick im Browser
-liest. Für einen Klick auf einen Zahlungsbutton erzeugte die Sitzung dieses Projekts:
+Drei Antworten:
+
+- `Annuler (je décide plus tard)`: die Standardantwort, die Eingabe, Escape und ein geschlossenes Fenster geben. Nichts
+  geschieht; das Modell erhält `confirmation_cancelled`, das ihm sagt, zu sagen, was die Geste tut, und auf Ihr Wort zu warten.
+- `Refuser ce geste`: Nichts geschieht; das Modell erhält `confirmation_denied` und fragt nicht erneut.
+- `Autoriser ce geste`: Die Geste wird ausgeführt, einmal.
+
+Mit `zenity` sind die drei Buttons und `Annuler` hat den Fokus; mit `kdialog` bilden sie eine kurze Liste, in der `Annuler`
+angekreuzt ist (dieses Werkzeug hat keine Option für einen Standardbutton), und sein eigener Button `Annuler` bricht ebenfalls
+ab. Auf einem virtuellen Bildschirm, mit `kdialog` 25.04.0 und `zenity` 4.1.90: Eingabe, Escape und der Schließen-Button gaben
+`Annuler`; mit `kdialog` lehnte Pfeil nach unten und dann Eingabe ab, zweimal Pfeil nach unten und dann Eingabe erlaubte; mit
+`zenity` lehnte Tab und dann Eingabe ab, zweimal Tab und dann Eingabe erlaubte. Ein `zenity`, das den Standard nicht auf
+`Annuler` legen kann, zeigt kein Fenster, und die Aktion wird abgelehnt (`confirmation_unavailable`). Eine Antwort gilt für
+genau eine Aktion.
+
+Das Fenster wartet, bis Sie antworten. Mit `permissions.wait_s` über 0 (Abschnitt 5) schließt es keine Antwort innerhalb
+dieser Anzahl Sekunden und zählt als `confirmation_expired`. Währenddessen bleibt der Aufruf des Modells offen, und der
+Server sagt einem Client, der darum gebeten hat, alle zehn Sekunden, wie lange das Fenster schon wartet. Ein Client, der
+den Aufruf aufgibt (seine eigene Frist, oder Sie halten das Modell an), lässt den Server das Fenster schließen: Nichts
+geschieht, und das Journal sagt `abandoned`. Gemessen mit einem Fenster, auf das niemand antwortet: Claude Code 2.1.322
+und OpenCode 2.2.7 hielten den Aufruf ohne Einstellung während der zehn Minuten der Messung offen. Jeder hat seine
+eigene Einstellung, in Millisekunden: `MCP_TOOL_TIMEOUT` in der Umgebung von Claude Code, `"timeout"` im Eintrag des
+Servers in der Konfiguration von OpenCode; mit 45000 gab jeder den Aufruf nach 45 Sekunden auf, das Fenster schloss
+sich, und das Journal sagte `abandoned`. Das Modell erhält dann den Fehler des Clients, keine Meldung des Servers. Wenn
+Sie eine solche Frist setzen, stellen Sie `permissions.wait_s` darunter: Dann beendet das Fenster das Warten, und das
+Modell erhält `confirmation_expired`. Ein Client, der sich beendet, schließt die Eingabe des Servers: Der Server
+schließt das Fenster, führt nichts aus, schreibt `abandoned` und beendet sich.
+
+Sein Text wird von `confirm.build_window` aus dem gebaut, was der Server in diesem Augenblick im Browser liest. Für einen
+Klick auf einen Zahlungsbutton:
 
 ```
-Origine : https://shop.example.invalid
-Outil : click — geste : clic
-Texte tiré de la page : button "Payer maintenant"
-Cible du formulaire : https://shop.example.invalid
+Diwall MCP — Paiement — perso
+Paiement — bouton « Payer maintenant »
+Site : https://shop.example.invalid
+Pourquoi cette fenêtre : ce geste ressemble à un paiement : il peut ne pas se défaire
+Destination du formulaire : https://shop.example.invalid
 Montants détectés (heuristique) : 42,00 €
-Catégories : paiement
-Signaux : vocabulary_payment, card_field_on_page, card_field_in_form
+Raison donnée par le modèle (non vérifiée) : « régler la commande »
+Outil : click — geste : clic — signaux : vocabulary_payment, card_field_on_page, card_field_in_form
 ```
 
 Was Sie vor der Antwort lesen sollten:
 
-- `Origine`: Ist es die Website, die Sie erwarten?
-- `Outil` und `geste`: was das Modell gleich tun will.
-- `Texte tiré de la page`: die Beschriftung des Elements, von der Seite geschrieben; eine feindliche
-  Seite kann lügen.
-- `Cible du formulaire`: wohin das Formular seine Daten sendet; ein Ursprung, den Sie nicht erwarten,
-  ist ein Grund zur Ablehnung.
-- `Montants détectés`: Beträge, die eine Heuristik auf der Seite gefunden hat; sie kann einen übersehen
-  oder falsch lesen.
-- `Catégories` und `Signaux`: warum der Server fragt.
+- Die erste Zeile: was die Geste ist, und der Name des Elements, so wie die Seite ihn schreibt; eine feindliche Seite kann
+  lügen. Der Name wird gezeigt, wie er geschrieben ist, Auszeichnung inbegriffen: `<b>Payer</b>` liest sich `<b>Payer</b>`,
+  nie fett.
+- `Site`: Ist es die Website, die Sie erwarten?
+- `Pourquoi cette fenêtre`: warum der Server fragt.
+- `Destination du formulaire`: wohin das Formular seine Daten sendet; ein Ursprung, den Sie nicht erwarten, ist ein Grund
+  zur Ablehnung.
+- `Montants détectés`: Beträge, die eine Heuristik auf der Seite gefunden hat; sie kann einen übersehen oder falsch lesen.
+- `Raison donnée par le modèle`: der `intent`, den das Modell angegeben hat, auf einer Zeile, höchstens 200 Zeichen, oder
+  `aucune`. Der Server prüft ihn nicht: Ein von einer Seite getäuschtes Modell kann dort alles schreiben.
+- Die letzte Zeile, in kleiner Schrift: das Werkzeug, die Geste und die Signale, die das Fenster geöffnet haben.
+
+Wenn mehrere Kategorien zutreffen, nennt die erste Zeile eine, in dieser Reihenfolge: Zahlung, Löschung, Änderung eines
+Geheimnisses, Datei, Versand, Dialog, Änderung. `status` gibt das `label` und unter `permissions` die Wartezeit, ob eine
+Benachrichtigung eingestellt ist, und `last_request`: die Kategorie, den Ursprung, die Antwort und ob die Geste ausgeführt
+wurde, für das letzte Fenster des Prozesses; nie einen Text der Seite.
+
+### Eine Benachrichtigung, wenn ein Fenster aufgeht
+
+Ein Fenster kann aufgehen, während Sie nicht am Bildschirm sind. `permissions.notify_command` (Abschnitt 5) nennt ein
+Programm von Ihnen, das der Server bei jedem Öffnen eines Fensters startet, ohne Shell, mit der Umgebung des Servers und
+vier Variablen: `DIWALL_MCP_LABEL` (das `label` des Profils, leer ohne eines), `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY`
+(`payment`, `deletion`, `secret_change`, `upload`, `submit`, `dialog`, `edit`, oder `origin` für das Fenster eines Ursprungs
+außerhalb der Liste) und `DIWALL_MCP_WAIT_S` (`0`: ohne Frist). Nichts von der Seite und nichts, was das Modell geschrieben
+hat, erreicht es. Das Programm hat 5 Sekunden: Eines, das scheitert oder länger braucht, lässt das Fenster, wie es ist, und
+das Journal erhält eine Zeile `notify_failed` mit dem Grund (`exit_1`, `timeout`, `not_started`). Das Profil wird abgelehnt
+(`profile_invalid`, Grund `notify_command_unsafe`), wenn das Programm kein absoluter Pfad zu einer ausführbaren regulären
+Datei ist, die Ihnen oder root gehört, oder wenn die Gruppe oder andere in sie oder in ihr Verzeichnis schreiben können.
+
+Ein Beispiel, das die Benachrichtigung an einen Benachrichtigungsdienst sendet, den Sie selbst betreiben; die Adresse ist
+ein Beispiel:
+
+```
+mkdir -p -m 700 ~/.local/bin
+cat > ~/.local/bin/diwall-alert <<'EOF'
+#!/bin/sh
+# Says that a window waits, and where; never what the window says.
+exec curl -fsS --max-time 4 -H "Title: Diwall MCP ${DIWALL_MCP_LABEL}" \
+  -d "Fenêtre en attente : ${DIWALL_MCP_CATEGORY} sur ${DIWALL_MCP_ORIGIN}" https://notify.example.invalid/diwall
+EOF
+chmod 700 ~/.local/bin/diwall-alert
+```
+
+dann, im Profil, mit ausgeschriebenem `$HOME` wie in Abschnitt 5: `"permissions": {"wait_s": 0, "notify_command":
+["$HOME/.local/bin/diwall-alert"]}`. Der Ursprung und die Kategorie verlassen den Rechner zu diesem Dienst: Ein eigener
+Dienst behält sie bei Ihnen.
 
 ### Was auf einer Seite mit Kartenfeld das Fenster öffnet
 
@@ -1181,22 +1254,25 @@ Erklärt das Modell `intent_category: submit` beim letzten Klick oder der letzte
 `upload_file` legt eine Datei Ihres Depots, des Verzeichnisses `depot/` des verschlüsselten Verzeichnisses (der Schlüssel `upload_dir`, Abschnitt 5), in ein Dateifeld einer Seite. Die Dateien legen Sie selbst dort ab: Kein Werkzeug schreibt hinein, das Modell liest nie eine Datei und erhält nie ihren Pfad. `status` listet unter `upload` die Namen und Größen des Depots auf, höchstens fünfzig. Jeder Aufruf öffnet ein Fenster, für jeden Ursprung, was auch immer das Profil sagt:
 
 ```
-Envoyer un fichier à un site
+Diwall MCP — Fichier qui quitte la machine
+Fichier qui quitte la machine — bouton « Joindre un CV »
+Site : https://jobs.example.invalid
+Pourquoi cette fenêtre : le modèle veut envoyer ce fichier de votre dépôt à ce site
 Fichier : cv-example.pdf
 Taille : 123456 octets
 Empreinte SHA-256 : 0123456789ab
-Site : https://jobs.example.invalid
 Destination du formulaire : https://apply.example.invalid
 Ce fichier quitte la machine.
+Raison donnée par le modèle (non vérifiée) : aucune
+Outil : upload_file — geste : envoi d'un fichier
 ```
 
 Lesen Sie den Namen, die Website und das Ziel des Formulars: Ein Ursprung, den Sie nicht erwarten, ist ein Grund zur Ablehnung. Eine Antwort gilt für eine Datei, einmal. Der Server berechnet den Fingerabdruck, wenn er das Fenster aufbaut, und berechnet ihn kurz vor der Übergabe der Datei an den Browser erneut: Eine Datei, die sich dazwischen geändert hat, wird abgelehnt (`changed`).
 
 Der Server lehnt ab, ohne Fenster und ohne dass ein Byte abgeht: einen Namen, der kein einfacher Name einer Datei des Depots ist, einen Link (oder eine Datei mit mehreren harten Links), eine Datei, die keine reguläre Datei ist, eine Datei von mehr als 10 485 760 Bytes (10 MB, eine Konstante des Codes), eine leere Datei, eine fehlende Datei und ein geschlossenes verschlüsseltes Verzeichnis (Abschnitt 11). Die Markierung ist ein Dateifeld oder die sichtbare Schaltfläche oder Beschriftung, die den Dateiauswahldialog der Seite öffnet. Bei der Schaltfläche oder der Beschriftung leitet der Server den Dateiauswahldialog auf sich um, drückt das Steuerelement, beantwortet den Dialog mit der Datei und hebt die Umleitung auf, sobald der Aufruf endet, was auch geschieht; ein Steuerelement, das keinen Dateiauswahldialog öffnet, wurde trotzdem gedrückt, und der Aufruf wird dann abgelehnt (`unsupported_element`). Der Browser liest die Datei, wenn das Formular gesendet wird, nicht wenn der Server sie ihm übergibt (gemessen auf Google Chrome 156.0.8078.79: Eine Datei, die dazwischen gewachsen war, kam mit ihrem neuen Inhalt bei der Website an); das Depot hat den Modus 700 und kein Werkzeug schreibt hinein, sodass weder das Modell noch eine Seite eine Datei zwischen Fenster und Versand ändern kann. Um die Messungen zu wiederholen: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
 
-Die echten `kdialog` und `zenity` haben die Fenster in einem virtuellen Bildschirm gezeigt, und Tastendrücke haben geantwortet (Eingabe, Escape und
-Pfeiltasten): Eingabe und Escape geben die Ablehnung. Eine Person hat das Fenster mit jedem der beiden Werkzeuge allein beantwortet (eine Ablehnung, eine Zustimmung und ein Ablauf: `README.md`). Die automatischen Tests verwenden an dessen
-Stelle Attrappenprogramme.
+Die echten `kdialog` und `zenity` haben die Fenster in einem virtuellen Bildschirm gezeigt, und Tastendrücke und der
+Schließen-Button haben geantwortet, wie oben. Die automatischen Tests verwenden an ihrer Stelle Attrappenprogramme.
 
 Das Fenster gehört dem Server, nicht dem MCP-Client: Der Client handelt für das Modell und könnte von
 selbst antworten, während das Fenster des Servers von einer Person beantwortet wird, außerhalb der
@@ -1377,11 +1453,17 @@ korrigieren Sie die Datei, wie Abschnitt 6 es sagt.
 
 `redlist_refused`: unter den Codes deklariert; kein Teil des Servers gibt ihn in dieser Revision zurück.
 
-`confirmation_denied`: `l'opérateur a refusé l'action : rien n'a été exécuté`. Sie haben abgelehnt; das
-Modell darf nicht erneut fragen.
+Jede der vier folgenden Meldungen beginnt mit der Kategorie, dem Element (seiner Art und seiner Markierung, nie seinem
+Namen), der Website und dem `label` des Profils: `paiement — bouton, repère 3 — sur https://shop.example.invalid — profil « perso » : …`.
 
-`confirmation_expired`: `la confirmation n'a pas été donnée dans le délai : rien n'a été exécuté`.
-Niemand antwortete innerhalb von 90 Sekunden.
+`confirmation_denied`: `l'opérateur a pressé « Refuser ce geste » : ce geste-ci est refusé, rien n'a été exécuté ; ne le redemande pas ; le reste de la tâche continue, ou demande à l'opérateur ce qu'il veut`.
+Sie haben abgelehnt; das Modell fragt nicht erneut.
+
+`confirmation_cancelled`: `l'opérateur n'a pas tranché (Annuler, Échap ou fenêtre fermée) : rien n'a été exécuté, ce n'est pas un refus ; dis dans la conversation ce que ce geste fait, et ne le redemande que lorsque l'opérateur te le dit`
+(`action_expected`: `operator_decides`). Sagen Sie dem Modell im Gespräch, ob es erneut fragen darf.
+
+`confirmation_expired`: `personne n'a répondu dans le délai réglé (600 s, permissions.wait_s) : rien n'a été exécuté, ce n'est pas un refus ; attends le retour de l'opérateur et dis-lui ce que ce geste fait`
+(`action_expected`: `operator_returns`). Niemand antwortete innerhalb von `permissions.wait_s` des Profils.
 
 `confirmation_unavailable`: `aucune fenêtre de confirmation ne peut être ouverte (kdialog ou zenity et un affichage sont requis) : rien n'a été exécuté`
 (`action_expected`: `operator_installs_kdialog_or_zenity`). Installieren Sie `kdialog` oder `zenity`
@@ -1507,7 +1589,8 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
   Daten ablegt.
 - Ein Serverprozess erlaubt standardmäßig 1000 Aktionen und 200 Seiten, mit mindestens 250 ms zwischen zwei Aktionen; ein Aufruf, der abgelehnt wird, bevor er den Browser erreicht, zählt nicht. Das Erhöhen einer Obergrenze im Profil wirkt beim nächsten Aufruf.
 - `upload_file` sendet eine Datei pro Aufruf, nur aus dem Depot, bis zu 10 485 760 Bytes, und ein Feld für mehrere Dateien verlangt mehrere Aufrufe mit je einem Fenster. Es wählt das Feld nicht: Die Markierung benennt das Feld oder das Steuerelement, das seinen Dateiauswahldialog öffnet, und eine Seite, die ihren Dateiauswahldialog anders als durch einen Klick auf eine Schaltfläche, einen Link oder eine Beschriftung öffnet, wird nicht erreicht. Der Browser liest die Datei, wenn das Formular gesendet wird.
-- Ein Bestätigungsfenster wartet 90 Sekunden und zählt dann als nicht beantwortet.
+- Ein Bestätigungsfenster wartet auf die Antwort des Bedieners, oder `permissions.wait_s` Sekunden, wenn das Profil es
+  einstellt; der Client des Modells kann den Aufruf vorher aufgeben (Abschnitt 9).
 - `intent` wird auf 500 Zeichen begrenzt.
 - Die beim Öffnen einer Sitzung angekündigte Version ist die des MCP-SDK; `status` gibt die des
   Servers an.

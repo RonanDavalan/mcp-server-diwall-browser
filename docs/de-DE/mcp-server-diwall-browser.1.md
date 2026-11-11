@@ -154,6 +154,12 @@ Die Datei enthält kein Geheimnis.
 `upload_dir`
 :   Das Depot der Dateien, die **upload_file** senden darf: ein absoluter Pfad innerhalb des verschlüsselten Verzeichnisses, standardmäßig `depot/` des Serververzeichnisses (optional).
 
+`label`
+:   Der Name des Profils, 1 bis 24 Kleinbuchstaben, Ziffern oder `-`, am Ende jedes Fenstertitels und in den Ablehnungen und **status** (optional).
+
+`permissions`
+:   `wait_s`, wie lange ein Bestätigungsfenster wartet, von 0 bis 86 400 Sekunden (0, der Standard: bis der Bediener antwortet); `notify_command`, ein Programm, das beim Öffnen eines Fensters gestartet wird, als Liste, deren erstes Element ein absoluter Pfad ist (optional). Das Programm muss dem Bediener oder root gehören, und weder es noch sein Verzeichnis darf für die Gruppe oder andere beschreibbar sein.
+
 Ein Schlüssel, der die gesperrten Aktionen (Zahlung, Löschung) konfigurieren würde, wird
 zurückgewiesen: Nur der Code entscheidet, was gesperrt ist. Ein vollständiges Beispiel steht im
 Bedienerhandbuch.
@@ -162,9 +168,13 @@ Bedienerhandbuch.
 
 Vor einer Zahlung, einer unwiderruflichen Löschung oder einer Änderung eines Geheimnisses, vor einem Versand, den das Modell erklärt (`submit`), vor jeder Datei, die **upload_file** sendet, und vor
 jeder Änderung auf einem Ursprung aus `confirm_each_change` öffnet der Server mit **kdialog** oder
-**zenity** ein Fenster mit dem Titel „Confirmation du serveur MCP“ und den Antworten
-„Refuser“ (die Standardantwort) und „Autoriser“. Das Fenster wartet 90 Sekunden und zählt dann als nicht beantwortet;
-eine Antwort gilt für genau eine Aktion. Es braucht eine Anzeige in der Umgebung des Servers
+**zenity** ein Fenster mit dem Titel „Diwall MCP — <Kategorie>“ (und dem `label` des Profils). Seine erste Zeile nennt die
+Kategorie, die Art des Elements und seinen Namen. Seine Antworten sind „Annuler (je décide plus tard)“ (die Standardantwort:
+Eingabe, Escape, ein geschlossenes Fenster; `confirmation_cancelled`), „Refuser ce geste“ (`confirmation_denied`) und
+„Autoriser ce geste“. Das Fenster wartet auf die Antwort des Bedieners, oder `permissions.wait_s` Sekunden, wenn das Profil es
+einstellt (`confirmation_expired`); ein Aufruf, den der Client aufgibt, schließt es. Eine Antwort gilt für genau eine Aktion.
+`permissions.notify_command` wird beim Öffnen eines Fensters gestartet, mit `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`,
+`DIWALL_MCP_CATEGORY` und `DIWALL_MCP_WAIT_S`. Es braucht eine Anzeige in der Umgebung des Servers
 (`DISPLAY` oder `WAYLAND_DISPLAY`); **status** nennt den Kanal in `confirmation_channel`.
 
 # IMPORT VON ZUGANGSDATEN

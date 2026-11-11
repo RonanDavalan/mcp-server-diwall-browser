@@ -155,6 +155,12 @@ aucun secret.
 `upload_dir`
 :   Le dépôt de fichiers que **upload_file** peut envoyer : un chemin absolu dans le répertoire chiffré, `depot/` du dossier du serveur par défaut (facultatif).
 
+`label`
+:   Le nom du profil, de 1 à 24 lettres minuscules, chiffres ou `-`, à la fin du titre de chaque fenêtre et dans les refus et **status** (facultatif).
+
+`permissions`
+:   `wait_s`, le temps d'attente d'une fenêtre de confirmation, de 0 à 86400 secondes (0, par défaut : jusqu'à la réponse de l'opérateur) ; `notify_command`, un programme lancé à l'ouverture d'une fenêtre, sous forme de liste dont le premier élément est un chemin absolu (facultatif). Le programme doit appartenir à l'opérateur ou à root, et ni lui ni son répertoire ne doivent être modifiables par le groupe ou les autres.
+
 Une clé qui configurerait les actions verrouillées (paiement, suppression) est refusée : seul le
 code décide de ce qui est verrouillé. Le guide de l'opérateur donne un exemple complet.
 
@@ -162,9 +168,12 @@ code décide de ce qui est verrouillé. Le guide de l'opérateur donne un exempl
 
 Avant un paiement, une suppression irréversible ou un changement de secret, avant un envoi que le modèle déclare (`submit`), avant chaque fichier qu'**upload_file** envoie, et avant chaque
 changement sur une origine de `confirm_each_change`, le serveur ouvre, par **kdialog** ou
-**zenity**, une fenêtre intitulée « Confirmation du serveur MCP » avec les réponses « Refuser » (la réponse par défaut) et
-« Autoriser ». La fenêtre attend 90 secondes, puis compte comme une absence de réponse ; une réponse
-couvre une seule action. Elle exige un affichage dans l'environnement du serveur (`DISPLAY` ou
+**zenity**, une fenêtre intitulée « Diwall MCP — <catégorie> » (et le `label` du profil). Sa première ligne dit la catégorie, la
+sorte d'élément et son nom. Ses réponses sont « Annuler (je décide plus tard) » (la réponse par défaut : Entrée, Échap, une
+fenêtre fermée ; `confirmation_cancelled`), « Refuser ce geste » (`confirmation_denied`) et « Autoriser ce geste ». La fenêtre
+attend la réponse de l'opérateur, ou `permissions.wait_s` secondes quand le profil le règle (`confirmation_expired`) ; un appel
+que le client abandonne la ferme. Une réponse couvre une seule action. `permissions.notify_command` est lancé à l'ouverture
+d'une fenêtre, avec `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY` et `DIWALL_MCP_WAIT_S`. Elle exige un affichage dans l'environnement du serveur (`DISPLAY` ou
 `WAYLAND_DISPLAY`) ; **status** indique le canal dans `confirmation_channel`.
 
 # IMPORT D'IDENTIFIANTS

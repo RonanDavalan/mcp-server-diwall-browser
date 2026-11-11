@@ -213,15 +213,25 @@ Tested:
 - The confirmation window, shown on the operator's workstation and answered by a person, with the operator's own gocryptfs volume mounted and a local payment page, in Opera
   138.0.6044.24, once with `kdialog` 25.04.0 and once with `zenity` 4.1.90 (the server found only that tool):
   with each, a refusal returned `confirmation_denied` and the page received nothing; an acceptance made the
-  click and the page received one request; with no answer, the request expired after 90.4 seconds
+  click and the page received one request; with no answer and a 90-second wait, the request expired after 90.4 s
   (`confirmation_expired`) and the page received nothing. The journal holds one `requested` line and one
   line with the outcome for each of the six requests.
 - Claude Code, started from a desktop terminal: `status` through Claude Code read
   `confirmation_channel: native`, so the display reached the server.
 - The server process over standard input and output: it writes nothing but the protocol on its
   standard output, holds no listening socket and runs with a core file limit of zero.
+- The confirmation window with its three answers, shown by the real `kdialog` 25.04.0 and `zenity` 4.1.90 in a virtual
+  screen: its first line in large type, an element name with markup shown as written; Enter, Escape and the close button
+  gave `Annuler`, and the keys of the guide (section 9) gave `Refuser ce geste` and `Autoriser ce geste`; a 5-second
+  `permissions.wait_s` expired at 5.0 s. Claude Code 2.1.322 and OpenCode 2.2.7, facing a window nobody answers, kept
+  the call open for the ten minutes of the measure; with their own deadline set to 45 seconds, each gave up the call at
+  45 seconds, the window closed, nothing was done and the journal said `abandoned`; a client that closes the input of
+  the server stops it within a second, window closed.
 
 Not tested:
+
+- A person answering the three answers of the confirmation window (`Annuler`, `Refuser ce geste`, `Autoriser ce
+  geste`) on a desktop.
 
 - A 64-bit ARM machine other than that Raspberry Pi 4 (a Raspberry Pi 5, another distribution), a Wayland desktop session, and a person answering the confirmation window there.
 - The setup assistant on a machine that has a swap area (its report is tested on a simulated list), and its

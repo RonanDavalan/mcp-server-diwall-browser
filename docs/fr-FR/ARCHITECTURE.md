@@ -124,8 +124,10 @@ sous une ligne de couche. Les couches se reconnaissent à partir du seul instant
 ## Pourquoi la confirmation est une fenêtre native
 
 Le client MCP agit pour le modèle et peut répondre seul à une demande. Une fenêtre `kdialog` ou `zenity`, lancée par le
-serveur sans shell, montre l'état lu dans le navigateur à cet instant et reçoit la réponse d'une personne, avec le refus
-comme bouton par défaut et l'absence de réponse après 90 secondes comptée comme un refus. La demande propre au client
+serveur sans shell, montre l'état lu dans le navigateur à cet instant et reçoit la réponse d'une personne. Sa première ligne
+dit ce qui est validé ; sa réponse par défaut, donnée par Entrée, Échap et une fenêtre fermée, est de décider plus tard, ce
+qui ne fait rien ; elle attend la réponse sauf si le profil de l'opérateur fixe un délai, et un appel que le client
+abandonne la ferme. La demande propre au client
 (élicitation) n'est employée que quand l'opérateur déclare que le client n'y répond jamais seul.
 
 ## Décisions écartées, et ce qui les rouvrirait
