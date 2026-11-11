@@ -21,6 +21,8 @@ class Ref:
     is_submit_like: bool = False
     form_backend_id: int | None = None
     others: tuple[str, ...] = ()
+    role: str = ""
+    href: str = ""
 
     @property
     def gate_texts(self) -> tuple[str, ...]:
@@ -489,3 +491,100 @@ async def test_an_upload_counts_as_an_action_and_not_as_a_page() -> None:
     pace, _time = pacer(Limits(min_action_delay_ms=0))
     await pace.before_action("upload_file")
     assert pace.counters()["actions"] == 1 and pace.counters()["pages"] == 0
+
+
+# --- le signal de champ de carte n'arme que ce qui peut envoyer ---------------------------------------
+
+CARD_PAGE = Snap(page_has_card_field=True)
+
+INPUT_ROLES = ("radio", "checkbox", "switch", "combobox", "listbox", "option", "textbox", "searchbox", "slider", "spinbutton", "tab")
+
+
+@pytest.mark.parametrize("role", INPUT_ROLES)
+def test_a_click_on_an_input_control_does_not_arm_on_a_page_with_a_card_field(role: str) -> None:
+    decision = classify(Ref("Oui", role=role), action_kind="click", intent_category=None, snapshot=CARD_PAGE)
+    assert decision == NOT_ARMED
+
+
+@pytest.mark.parametrize("role", ["button", "link", "menuitem", "generic", ""])
+def test_a_click_that_may_send_still_arms_on_a_page_with_a_card_field(role: str) -> None:
+    decision = classify(Ref("Confirmer", role=role), action_kind="click", intent_category=None, snapshot=CARD_PAGE)
+    assert decision == GateDecision(True, ("payment",), ("card_field_on_page",))
+
+
+def test_a_confirm_button_outside_any_form_arms_on_a_page_with_a_card_field() -> None:
+    ref = Ref("Confirmer", role="button", form_backend_id=None)
+    assert classify(ref, action_kind="click", intent_category=None, snapshot=CARD_PAGE).armed
+
+
+def test_the_submission_of_a_form_with_a_card_field_is_armed() -> None:
+    submit = Ref("Envoyer le formulaire", role="button", form_has_card_field=True, is_submit_like=True, form_backend_id=4)
+    decision = classify(submit, action_kind="click", intent_category=None, snapshot=CARD_PAGE)
+    assert decision.armed and set(decision.signals) == {"card_field_on_page", "card_field_in_form"}
+
+
+def test_enter_in_a_text_field_of_a_form_may_submit_and_arms_on_a_page_with_a_card_field() -> None:
+    field = Ref("Nom", role="textbox", form_backend_id=4)
+    assert classify(field, action_kind="enter_key", intent_category=None, snapshot=CARD_PAGE).armed
+    outside = Ref("Recherche", role="searchbox", form_backend_id=None)
+    assert classify(outside, action_kind="enter_key", intent_category=None, snapshot=CARD_PAGE) == NOT_ARMED
+
+
+def test_a_click_on_a_radio_inside_a_form_with_a_card_field_does_not_arm() -> None:
+    radio = Ref("Oui", role="radio", form_has_card_field=True, form_backend_id=4)
+    assert classify(radio, action_kind="click", intent_category=None, snapshot=CARD_PAGE) == NOT_ARMED
+
+
+# --- le vocabulaire de paiement sur un lien de navigation ---------------------------------------------
+
+
+def test_a_payment_link_with_an_https_address_is_noted_and_does_not_arm() -> None:
+    link = Ref("Déclarer et payer", role="link", href="https://shop.example.test/declaration")
+    decision = classify(link, action_kind="click", intent_category=None, snapshot=PLAIN_PAGE)
+    assert decision == GateDecision(False, (), ("vocabulary_payment_link",))
+
+
+def test_a_payment_link_with_a_relative_address_is_navigation_too() -> None:
+    link = Ref("Payer", role="link", href="/declaration/nouvelle")
+    assert not classify(link, action_kind="click", intent_category=None, snapshot=PLAIN_PAGE).armed
+
+
+@pytest.mark.parametrize("href", ["", "#", "#payer", "javascript:pay()", "  JavaScript:pay()", "java\tscript:pay()", "data:text/html,x"])
+def test_a_payment_link_without_a_navigation_address_arms(href: str) -> None:
+    link = Ref("Payer", role="link", href=href)
+    decision = classify(link, action_kind="click", intent_category=None, snapshot=PLAIN_PAGE)
+    assert decision == GateDecision(True, ("payment",), ("vocabulary_payment",))
+
+
+def test_the_same_word_on_a_button_arms() -> None:
+    button = Ref("Déclarer et payer", role="button", href="https://shop.example.test/declaration")
+    assert classify(button, action_kind="click", intent_category=None, snapshot=PLAIN_PAGE).armed
+
+
+def test_the_same_word_on_a_submission_arms_even_with_a_link_role() -> None:
+    link = Ref("Payer", role="link", href="https://shop.example.test/x", is_submit_like=True, form_backend_id=2)
+    assert classify(link, action_kind="click", intent_category=None, snapshot=PLAIN_PAGE).armed
+
+
+def test_a_payment_link_in_a_form_with_a_card_field_arms() -> None:
+    link = Ref("Payer", role="link", href="https://shop.example.test/x", form_has_card_field=True, form_backend_id=2)
+    assert classify(link, action_kind="click", intent_category=None, snapshot=CARD_PAGE).armed
+
+
+def test_a_payment_link_with_a_declared_category_arms() -> None:
+    link = Ref("Déclarer et payer", role="link", href="https://shop.example.test/x")
+    decision = classify(link, action_kind="click", intent_category="payment", snapshot=PLAIN_PAGE)
+    assert decision.armed and "declared_category" in decision.signals
+
+
+@pytest.mark.parametrize("label", ["Supprimer", "Delete account", "Révoquer"])
+def test_a_deletion_or_secret_link_arms(label: str) -> None:
+    link = Ref(label, role="link", href="https://admin.example.test/supprimer?id=3")
+    assert classify(link, action_kind="click", intent_category=None, snapshot=PLAIN_PAGE).armed
+
+
+def test_a_link_that_says_pay_and_delete_keeps_only_the_deletion() -> None:
+    link = Ref("Payer et supprimer", role="link", href="https://x.example.test/y")
+    decision = classify(link, action_kind="click", intent_category=None, snapshot=PLAIN_PAGE)
+    assert decision.categories == ("deletion",)
+    assert set(decision.signals) == {"vocabulary_deletion", "vocabulary_payment_link"}

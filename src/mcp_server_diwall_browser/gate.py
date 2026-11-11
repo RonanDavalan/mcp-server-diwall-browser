@@ -10,6 +10,7 @@ Pourquoi ce module existe :
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -92,6 +93,28 @@ VOCABULARY: Mapping[str, tuple[str, ...]] = MappingProxyType(
 )
 
 
+# Rôles d'un contrôle de saisie : un clic y règle une valeur, il n'envoie rien.
+INPUT_ROLES = frozenset(
+    {"radio", "checkbox", "switch", "combobox", "listbox", "option", "textbox", "searchbox", "slider", "spinbutton", "tab"}
+)
+
+_URL_NOISE_RE = re.compile(r"[\t\r\n]")
+_URL_SCHEME_RE = re.compile(r"^([a-z][a-z0-9+.-]*):")
+
+
+def is_navigation_address(href: str) -> bool:
+    """Une adresse que le navigateur charge : ``http``, ``https`` ou relative, jamais un fragment ni un autre schéma.
+
+    Un navigateur ignore les tabulations et sauts de ligne d'une adresse et les espaces de tête : ``java\\tscript:`` est
+    un schéma ``javascript``.
+    """
+    address = _URL_NOISE_RE.sub("", href).lstrip("\x00-\x20").lower()
+    if not address or address.startswith("#"):
+        return False
+    scheme = _URL_SCHEME_RE.match(address)
+    return scheme is None or scheme.group(1) in ("http", "https")
+
+
 def normalize(text: object) -> str:
     """Texte plié (minuscules, sans accents, lettres latines), tout ce qui n'est pas lettre ni chiffre devenu une espace."""
     if not isinstance(text, str):
@@ -125,6 +148,8 @@ class GateElement(Protocol):
     """Ce que la porte lit d'un élément repéré (rempli par la perception)."""
 
     name: str
+    role: str
+    href: str
     form_has_card_field: bool
     is_submit_like: bool
     form_backend_id: int | None
@@ -188,16 +213,28 @@ def classify(
         texts = (dialog_message,)
     else:
         texts = ref.gate_texts if ref is not None else ()
+    plain_link = (
+        ref is not None
+        and action_kind != "dialog_accept"
+        and ref.role == "link"
+        and is_navigation_address(ref.href)
+        and not ref.is_submit_like
+        and not ref.form_has_card_field
+    )
     for category in vocabulary_categories(texts):
-        add(category, f"vocabulary_{category}")
-    if snapshot is not None and snapshot.page_has_card_field:
+        if category == "payment" and plain_link:
+            add_signal("vocabulary_payment_link")
+        else:
+            add(category, f"vocabulary_{category}")
+    # Entrée dans n'importe quel champ d'un formulaire peut le soumettre ; un clic ne soumet que par un contrôle de soumission.
+    submit_possible = ref is not None and action_kind != "dialog_accept" and (
+        ref.is_submit_like or (action_kind == "enter_key" and ref.form_backend_id is not None)
+    )
+    sets_a_value = ref is not None and action_kind != "dialog_accept" and ref.role in INPUT_ROLES and not submit_possible
+    if snapshot is not None and snapshot.page_has_card_field and not sets_a_value:
         add("payment", "card_field_on_page")
-    if ref is not None and action_kind != "dialog_accept":
-        # Entrée dans n'importe quel champ d'un formulaire peut le soumettre ; un clic ne soumet que par
-        # un contrôle de soumission.
-        submits = ref.is_submit_like or (action_kind == "enter_key" and ref.form_backend_id is not None)
-        if ref.form_has_card_field and submits:
-            add("payment", "card_field_in_form")
+    if ref is not None and action_kind != "dialog_accept" and ref.form_has_card_field and submit_possible:
+        add("payment", "card_field_in_form")
     if intent_category in CATEGORIES:
         add(intent_category, "declared_category")
     submits = intent_category == "submit" and action_kind != "dialog_accept"

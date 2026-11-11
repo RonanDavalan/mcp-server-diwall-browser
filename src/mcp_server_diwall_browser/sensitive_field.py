@@ -32,6 +32,12 @@ SENSITIVE_WORDS = frozenset(
 )
 CARD_WORDS = frozenset({"cvv", "cvc", "iban", "bic"})
 
+# ``bic`` désigne aussi les bénéfices industriels et commerciaux : avec l'un de ces mots, il nomme une somme, pas un
+# identifiant bancaire.
+AMOUNT_WORDS = frozenset(
+    {"montant", "amount", "somme", "total", "prix", "price", "chiffre", "revenu", "revenue", "recette", "recettes", "tarif"}
+)
+
 SENSITIVE_SUBSTRINGS = (
     "password",
     "passwd",
@@ -126,6 +132,8 @@ def is_sensitive(
         if not text:
             continue
         words, compact = _normalize(text)
+        if "bic" in words and words & AMOUNT_WORDS:
+            words = words - {"bic"}
         matched_words = words & SENSITIVE_WORDS
         matched_substrings = [s for s in SENSITIVE_SUBSTRINGS if s in compact]
         word_hit = word_hit or bool(matched_words)

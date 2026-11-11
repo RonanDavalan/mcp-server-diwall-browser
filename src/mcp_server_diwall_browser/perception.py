@@ -63,6 +63,9 @@ MAX_MARKS = 150
 MAX_TREE_LINES = 400
 NAME_LIMIT = 200
 VALUE_LIMIT = 120
+HREF_LIMIT = 2048
+# Dit au modèle qu'un champ est masqué, pour qu'il ne prenne pas une valeur absente pour un champ vide.
+MASKED_FIELD_NOTICE = "champ masqué au modèle : valeur non lisible ; vérifie par le récapitulatif de la page ou demande à l'opérateur"
 # Un texte long (zone de texte, zone éditable) se lit en entier jusqu'à la limite de chaîne d'une page (output.PAGE_STRING_LIMIT).
 LONG_VALUE_LIMIT = 4000
 EDITABLE_VALUES = ("", "true", "plaintext-only")
@@ -183,6 +186,8 @@ class ElementRef:
     title: str = field(default="", repr=False)
     form_name: str = field(default="", repr=False)
     heading: str = field(default="", repr=False)
+    # Adresse d'un lien, lue par la porte seule : un lien qui mène à une page n'envoie rien.
+    href: str = field(default="", repr=False)
     # Zone éditable : un textbox à contenteditable, qui reçoit un texte comme un champ.
     editable: bool = False
 
@@ -799,11 +804,12 @@ def build(
             if item.covered:
                 element.public["covered"] = True
     counters["marks"] = len(elements)
+    masked_notices = [f"masked_field : {MASKED_FIELD_NOTICE}"] if any(element.sensitive for element in elements) else []
     page_has_card_field = any(
         fields[item.dom.index].card for item in full_walk.shown if item.dom.index in fields
     )
 
-    notices: list[str] = []
+    notices: list[str] = masked_notices
     try:
         tree_lines = (tree_builder or _tree)(walk.shown, walk.depths, counters)
     except Exception:  # noqa: BLE001 - un arbre en échec est retenu, jamais publié à moitié nettoyé
@@ -903,6 +909,8 @@ def _element(
         "name": redact_text(item.name),
         "value": value,
     }
+    if sensitive:
+        public["masked"] = True
     states = [state for state in STATES if _ax_property(item.ax, state) in (True, "true")]
     if states:
         public["state"] = states
@@ -956,6 +964,7 @@ def _with_gate_texts(element: ElementRef, item: _Shown, dom: Dom, walk: _Walk) -
         title=bounded_text(node.attributes.get("title", ""), NAME_LIMIT),
         form_name=form_name,
         heading=heading,
+        href=node.attributes.get("href", "")[:HREF_LIMIT] if node.tag in ("a", "area") else "",
     )
 
 

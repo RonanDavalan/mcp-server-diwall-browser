@@ -104,7 +104,15 @@ def test_the_hand_written_snapshot_is_read_as_the_browser_writes_it() -> None:
     result = build(data["ax"], Dom(data["snapshot"]), viewport, parse_origin(ORIGIN))
     assert result.tree_lines == ['RootWebArea "Login"', '  StaticText "Password"', '  textbox "Password"', '  button "Sign in"']
     password, sign_in = result.elements
-    assert password.public == {"mark": 1, "role": "textbox", "name": "Password", "value": "", "state": ["required"], "in_viewport": True}
+    assert password.public == {
+        "mark": 1,
+        "role": "textbox",
+        "name": "Password",
+        "value": "",
+        "masked": True,
+        "state": ["required"],
+        "in_viewport": True,
+    }
     assert password.sensitive and password.tag == "input" and password.input_type == "password"
     assert password.form_backend_id == 10 and sign_in.form_backend_id == 10
     assert sign_in.is_submit_like and not password.is_submit_like
@@ -1025,3 +1033,55 @@ def test_identities_of_simulated_nodes_survive_an_insertion() -> None:
     page.body.insert(1, button("Inserted", (10, 40, 80, 20)))
     page.prepare()
     assert second.backend_id == before and page.body[1].backend_id not in (first.backend_id, before)
+
+
+# --- le champ masqué se dit sur son élément, la notice une fois par observation ---------------------------
+
+MASKED_NOTICE = "champ masqué au modèle : valeur non lisible ; vérifie par le récapitulatif de la page ou demande à l'opérateur"
+
+
+def test_a_sensitive_field_says_it_is_masked_and_the_observation_carries_the_notice() -> None:
+    page = Page(
+        "Masked",
+        [
+            field_input("Code", (10, 10, 200, 20), attrs={"type": "text", "name": "bic"}, value="SECRETBIC"),
+            field_input("Password", (10, 40, 200, 20), attrs={"type": "password"}),
+            field_input("Comment", (10, 70, 200, 20), value="hello"),
+        ],
+    )
+    result = built(page)
+    code, password, comment = result.elements
+    assert code.public["masked"] is True and code.public["value"] == ""
+    assert password.public["masked"] is True
+    assert "masked" not in comment.public
+    assert [notice for notice in result.notices if MASKED_NOTICE in notice] != []
+    assert len([notice for notice in result.notices if "champ masqué" in notice]) == 1
+    assert "SECRETBIC" not in json.dumps([e.public for e in result.elements] + result.notices)
+
+
+def test_a_page_without_a_sensitive_field_carries_no_masked_notice() -> None:
+    result = built(Page("Plain", [field_input("Comment", (10, 10, 200, 20), value="hello")]))
+    assert not any("champ masqué" in notice for notice in result.notices)
+    assert all("masked" not in element.public for element in result.elements)
+
+
+def test_an_amount_field_named_after_a_tax_regime_is_read_and_not_masked() -> None:
+    page = Page(
+        "Declaration",
+        [
+            field_input("Montant BIC prestations", (10, 10, 200, 20), attrs={"type": "text", "name": "montant_bic"}, value="1200"),
+            field_input("Code BIC", (10, 40, 200, 20), attrs={"type": "text", "name": "bic"}),
+        ],
+    )
+    result = built(page)
+    amount, code = result.elements
+    assert not amount.sensitive and amount.public["value"] == "1200" and "masked" not in amount.public
+    assert code.sensitive and code.public["masked"] is True
+    assert result.page_has_card_field is True
+
+
+def test_a_link_carries_its_address_for_the_gate_only() -> None:
+    link = El("A", role="link", name="Déclarer et payer", box=(10, 10, 120, 20), attrs={"href": "https://shop.example.test/declaration"})
+    result = built(Page("Link", [link]))
+    assert result.elements[0].role == "link" and result.elements[0].href == "https://shop.example.test/declaration"
+    assert "href" not in result.elements[0].public

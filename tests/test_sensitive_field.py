@@ -53,6 +53,10 @@ FIELD_TABLE: list[tuple[dict[str, str], bool, bool, str | None]] = [
     ({"name": "bic"}, True, True, "name_token"),
     ({"name": "card_cvv"}, True, True, "name_token"),
     ({"element_id": "cvc"}, True, True, "name_token"),
+    ({"aria_label": "Code BIC"}, True, True, "name_token"),
+    ({"name": "bic_swift"}, True, True, "name_token"),
+    ({"placeholder": "BIC"}, True, True, "name_token"),
+    ({"aria_label": "IBAN"}, True, True, "name_token"),
     ({"placeholder": "Numéro de carte"}, True, True, "compact_substring"),
     ({"name": "cardNumber"}, True, True, "compact_substring"),
     ({"name": "credit-card"}, True, True, "compact_substring"),
@@ -72,6 +76,12 @@ FIELD_TABLE: list[tuple[dict[str, str], bool, bool, str | None]] = [
     ({"name": "shipping_address"}, False, False, None),
     ({"autocomplete": "username"}, False, False, None),
     ({"name": "spinner"}, False, False, None),
+    ({"name": "montant_bic"}, False, False, None),
+    ({"aria_label": "Montant BIC prestations"}, False, False, None),
+    ({"placeholder": "Montant BIC prestations"}, False, False, None),
+    ({"element_id": "totalBIC"}, False, False, None),
+    ({"name": "bic_amount"}, False, False, None),
+    ({"name": "chiffre_affaires_bic"}, False, False, None),
     ({}, False, False, None),
 ]
 
