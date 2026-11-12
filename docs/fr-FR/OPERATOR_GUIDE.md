@@ -1397,7 +1397,7 @@ Le serveur n'a pas pu lire `/proc/net/tcp`, ou `/proc/net/tcp6` sur un système 
 
 `browser_unreachable` : `le navigateur ne répond pas sur le port de débogage du profil : l'opérateur doit le lancer avec --remote-debugging-port=<port> et --user-data-dir=<profil dédié>`,
 ou `le navigateur ne répond pas : vérifier qu'il est lancé avec le port de débogage du profil`.
-Lancez le navigateur (section 3) avec le port de `browser.debug_port` : le répertoire chiffré étant ouvert, `mcp-server-diwall-browser-setup browser` le fait, et `status` nomme cette commande dans `next_command`, sous `browser`.
+Lancez le navigateur (section 3) avec le port de `browser.debug_port` : le répertoire chiffré étant ouvert, `mcp-server-diwall-browser-setup browser` le fait, et `status` nomme cette commande dans `next_command`, sous `browser`. `status` dit aussi `browser.state` : `stopped` quand le serveur avait joint ce navigateur et que sa connexion s'est fermée (`tabs_lost` compte les onglets du serveur partis avec lui), `never_launched` quand aucun navigateur n'a répondu sur ce port depuis le démarrage du serveur. Après la relance, le premier appel dit quels onglets sont perdus, et le modèle en ouvre un nouveau avec `open_tab`.
 
 `encrypted_dir_closed` et `encrypted_dir_undetermined` : le message nomme la commande qui lève l'état, et `status` la donne dans `next_command`, sous `encrypted_directory`. Pour un volume fermé (`action_expected` : `operator_opens_directory`) : `le répertoire chiffré est fermé : l'opérateur l'ouvre avec mcp-server-diwall-browser-setup open, puis relancer`.
 Quand le profil ne dit pas où est le volume sur le disque (`secrets_crypt_dir`), le serveur ne distingue pas un volume fermé d'un volume jamais créé (`action_expected` : `operator_opens_directory`) :
@@ -1432,7 +1432,7 @@ adresse `file:`, `javascript:` ou autre.
 
 `tab_not_owned` : `cet onglet n'existe pas, est fermé, ou n'a pas été ouvert par le serveur : utiliser un onglet de la liste du serveur ou en ouvrir un`.
 Le modèle doit appeler `list_tabs` ou `open_tab`. Le serveur ne travaille jamais dans un onglet que vous avez ouvert. Pour un
-onglet qu'une exécution antérieure a laissé ouvert, le message est `cet onglet a été laissé ouvert par une session précédente du serveur : il ne peut être que fermé (close_tab) ; pour travailler, ouvrir un onglet avec open_tab`.
+onglet qu'une exécution antérieure a laissé ouvert, le message est `cet onglet a été laissé ouvert par une session précédente du serveur : il ne peut être que fermé (close_tab) ; pour travailler, ouvrir un onglet avec open_tab`. Pour un onglet perdu quand le navigateur s'est arrêté, le message est `cet onglet a été perdu quand le navigateur s'est arrêté : le navigateur a été relancé depuis, ses onglets n'existent plus ; ouvrir un onglet avec open_tab`.
 
 `navigation_failed` : `la navigation a échoué (net::ERR_CONNECTION_REFUSED)` (l'erreur du navigateur, ici pour un port où
 rien n'écoute) ou `adresse refusée (…)`. Vérifiez l'adresse et votre réseau dans le navigateur dédié.
@@ -1452,7 +1452,7 @@ de nouveau.
 (`action_expected` : `handle_dialog`). Fermez ce qui recouvre l'élément (un bandeau, une fenêtre surgissante) ou laissez le
 modèle répondre à la boîte de dialogue. Un clic est aussi refusé de cette façon quand le navigateur
 ne donne aucune boîte pour l'élément (une erreur de protocole pendant sa lecture, avant ou après le déplacement du pointeur) ;
-le serveur ne réessaie pas de lui-même, le modèle observe de nouveau.
+le serveur ne réessaie pas de lui-même, le modèle observe de nouveau. `server.cause` dit pourquoi : `tab_in_background` (l'onglet est derrière un autre ou la fenêtre est réduite : le navigateur n'y peint rien et n'y retient aucune pression ; fermez l'onglet ouvert après lui, ouvrez la même adresse dans un onglet neuf, ou choisissez vous-même l'onglet), `page_moved` (la page a changé sous le pointeur à la pression), `covered` (quelque chose recouvre la cible ; `touched` dit quoi) ou `unreadable`.
 
 `unsupported_element` : l'action ne s'applique pas, par exemple
 `seule une liste de choix native (select) se règle ainsi`,
@@ -1585,6 +1585,8 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
   toujours refusé (`capture_unavailable`) : aucune capture ne peut être prise tant qu'une boîte de dialogue est ouverte.
   Répondez-y vous-même.
 - Tant qu'une boîte de dialogue est ouverte, toute autre action dans cet onglet est refusée aussitôt (`element_obscured`).
+- Dans un onglet derrière un autre, ou une fenêtre réduite, le navigateur ne peint rien : un clic y est refusé (`element_obscured`, `cause: tab_in_background`), `scroll` déplace la vue sans la molette (la page ne reçoit aucun évènement de molette ; l'avis `tab_in_background` le dit) et `observe` porte le même avis.
+- Une touche Entrée qui atteint l'élément et fait déplacer le focus par la page rend `ok` avec l'avis `page_changed_after_key` : la touche est arrivée, la page a réagi, la fin de la touche a été annulée, et le serveur ne constate pas l'effet ; observer pour le lire.
 - La visibilité est approximative : le serveur ne calcule ni le contraste ni le rognage par `overflow`, si bien qu'un texte
   que vous ne pouvez pas lire peut tout de même parvenir au modèle.
 - Une observation tient au plus 150 repères et 400 lignes d'arbre (`marks_truncated`, `tree_truncated`). Quand une page en

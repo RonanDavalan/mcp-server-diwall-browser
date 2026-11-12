@@ -117,6 +117,17 @@ def production_dependencies() -> Dependencies:
     )
 
 
+_STOPPED_MESSAGE = (
+    "le navigateur qui était rattaché s'est arrêté ({count} onglet(s) du serveur perdu(s) avec lui) : l'opérateur le relance "
+    "(mcp-server-diwall-browser-setup browser, même profil, même port) ; à la reprise, ouvrir un nouvel onglet avec open_tab"
+)
+_NEVER_LAUNCHED_MESSAGE = (
+    "aucun navigateur n'a répondu sur ce port depuis le démarrage du serveur : l'opérateur le lance "
+    "(mcp-server-diwall-browser-setup browser)"
+)
+MAX_LOST_TABS = 20
+
+
 @dataclass
 class BrowserSession:
     """Une connexion au navigateur et ce qui vit dessus ; une nouvelle connexion en reçoit de nouveaux."""
@@ -145,6 +156,10 @@ class ServerState:
         self._volumes: dict[tuple[str, str | None], Volume] = {}
         self._journals: dict[tuple[str, str | None], Journal] = {}
         self._attach_lock = asyncio.Lock()
+        # Les onglets que le dernier navigateur joint tenait quand il s'est arrêté (``None`` : aucun n'a été perdu), et ceux
+        # qu'une session précédente a perdus : ce que ``status`` et les refus disent d'un navigateur arrêté.
+        self._stopped_tabs: list[str] | None = None
+        self._lost_tabs: list[str] = []
         self._not_journaled = 0
         self._warned_not_journaled = False
         self._client_info: ClientInfo | None = None
@@ -335,14 +350,20 @@ class ServerState:
             if self._session is not None and self._session.alive:
                 return self._session
             if self._session is not None:
+                self._stopped_tabs = self._session.registry.tab_ids()
                 await self._close_session()
             profile = self.profile()
-            attachment = await BrowserAttachment.attach(
-                profile,
-                cdp_factory=self._deps.cdp_factory,
-                http_get=self._deps.http_get,
-                proc_net=self._deps.proc_net,
-            )
+            try:
+                attachment = await BrowserAttachment.attach(
+                    profile,
+                    cdp_factory=self._deps.cdp_factory,
+                    http_get=self._deps.http_get,
+                    proc_net=self._deps.proc_net,
+                )
+            except ToolError as exc:
+                if exc.code == "browser_unreachable":
+                    raise self._unreachable(exc) from None
+                raise
             volume = self.volume(profile)
             downloads = DownloadManager(volume, attachment.connection)
             # Tant qu'un geste ne l'ouvre pas, le réglage de téléchargement est fermé : un téléchargement de page
@@ -350,6 +371,10 @@ class ServerState:
             # hors du volume.
             await downloads.forbid()
             registry = TabRegistry(attachment.connection, state=TabState(volume))
+            if self._stopped_tabs is not None:
+                self._lost_tabs = [*self._lost_tabs, *self._stopped_tabs][-MAX_LOST_TABS:]
+                self._stopped_tabs = None
+            registry.note_lost(self._lost_tabs)
             perception = Perception(
                 registry,
                 admit=self.origin_policy.admit,
@@ -364,6 +389,19 @@ class ServerState:
                 volume=volume,
             )
             return self._session
+
+    def _unreachable(self, refusal: ToolError) -> ToolError:
+        """Le refus d'un navigateur qui ne répond pas, avec ce que le serveur sait de lui : arrêté ou jamais lancé, et la reprise."""
+        if self._stopped_tabs is not None:
+            lost = len(self._stopped_tabs)
+            return ToolError(
+                "browser_unreachable", _STOPPED_MESSAGE.format(count=lost), extra_server={"browser_state": "stopped", "tabs_lost": lost}
+            )
+        return ToolError(
+            "browser_unreachable",
+            f"{refusal.message} ; {_NEVER_LAUNCHED_MESSAGE}",
+            extra_server={"browser_state": "never_launched"},
+        )
 
     async def close(self) -> None:
         """Quand le serveur s'arrête : téléchargements rendus au réglage propre du navigateur, connexion fermée.

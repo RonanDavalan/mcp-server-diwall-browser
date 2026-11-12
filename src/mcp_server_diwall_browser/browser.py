@@ -106,6 +106,10 @@ _NOT_OWNED_MESSAGE = (
     "cet onglet n'existe pas, est fermé, ou n'a pas été ouvert par le serveur : "
     "utiliser un onglet de la liste du serveur ou en ouvrir un"
 )
+_LOST_MESSAGE = (
+    "cet onglet a été perdu quand le navigateur s'est arrêté : le navigateur a été relancé depuis, ses onglets n'existent plus ; "
+    "ouvrir un onglet avec open_tab"
+)
 _PREVIOUS_SESSION_MESSAGE = (
     "cet onglet a été laissé ouvert par une session précédente du serveur : il ne peut être que fermé "
     "(close_tab) ; pour travailler, ouvrir un onglet avec open_tab"
@@ -553,6 +557,7 @@ class TabRegistry:
         self._adopting: set[str] = set()
         self._adoptions_in_flight = 0
         self._notices: list[str] = []
+        self._lost: set[str] = set()
         connection.add_event_handler(self._on_event)
 
     # --- opérations publiques -----------------------------------------------------------------
@@ -580,11 +585,32 @@ class TabRegistry:
             await self.navigate(tab, url)
         return tab
 
+    def tab_ids(self) -> list[str]:
+        """Les identifiants des onglets que le serveur tient en ce moment."""
+        return list(self._tabs)
+
+    def note_lost(self, tab_ids: Iterable[str]) -> None:
+        """Dire que des onglets d'une connexion perdue n'existent plus : l'avis part au premier appel, ``get`` les nomme."""
+        lost = [tab_id for tab_id in tab_ids if tab_id not in self._lost]
+        self._lost.update(lost)
+        if lost:
+            self._notices.append(
+                f"le navigateur a été relancé : les onglets {', '.join(lost)} de la session précédente sont perdus "
+                "(tab_not_owned) ; ouvrir un nouvel onglet avec open_tab"
+            )
+
+    @property
+    def connected(self) -> bool:
+        """La connexion au navigateur tient-elle encore ?"""
+        return not self._connection.closed
+
     def get(self, tab_id: str) -> Tab:
         tab = self._tabs.get(tab_id) if isinstance(tab_id, str) else None
         if tab is None or tab.closed:
             if isinstance(tab_id, str) and tab_id in self._previous:
                 raise ToolError("tab_not_owned", _PREVIOUS_SESSION_MESSAGE)
+            if isinstance(tab_id, str) and tab_id in self._lost:
+                raise ToolError("tab_not_owned", _LOST_MESSAGE)
             raise ToolError("tab_not_owned", _NOT_OWNED_MESSAGE)
         return tab
 

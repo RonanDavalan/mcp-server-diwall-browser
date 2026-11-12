@@ -70,6 +70,10 @@ KEYS: dict[str, tuple[str, int]] = {
 # Un point hors de la vue : relâcher là un bouton pressé ailleurs que sur la cible ne clique aucun élément.
 OFF_VIEW = -10
 MAX_SCROLL = 5000
+HIDDEN = "hidden"
+# La levée de la garde de saisie dit ce qu'elle a refusé : rien, une entrée avant que la cible ait rien reçu, ou une
+# entrée après une touche que la cible a reçue.
+GUARD_NOTHING, GUARD_EARLY, GUARD_LATE = 0, 1, 2
 SCROLL_TO_ATTEMPTS = 20
 SETTLE_START_S = 0.5
 SETTLE_LOAD_S = 10.0
@@ -91,6 +95,20 @@ _STALE_SNAPSHOT = "la page a changé depuis l'observation : observer à nouveau 
 _STALE_ELEMENT = "cet élément n'est plus celui de l'observation : observer à nouveau avant d'agir"
 _UNKNOWN_MARK = "ce repère n'existe pas dans l'instantané : observer à nouveau avant d'agir"
 _OBSCURED = "un autre élément recouvre la cible à cet endroit : rien n'a été cliqué"
+_BACKGROUND = (
+    "l'onglet n'est pas au premier plan du navigateur (derrière un autre onglet, ou fenêtre réduite) : la page ne s'y peint pas "
+    "et le navigateur n'y retient aucun clic, rien n'a été cliqué ; ramener l'onglet devant : fermer l'onglet ouvert après "
+    "lui (close_tab), ouvrir la même adresse dans un onglet neuf (open_tab), ou demander à l'opérateur de choisir cet onglet"
+)
+_BACKGROUND_SCROLL_NOTICE = (
+    "tab_in_background : l'onglet est derrière un autre ou la fenêtre est réduite ; la vue a été déplacée sans la molette, la page "
+    "n'a reçu aucun évènement de défilement de la molette ; ce qu'elle charge au défilement viendra quand l'onglet reviendra devant "
+    "(close_tab de l'onglet ouvert après lui, ou open_tab)"
+)
+_PAGE_CHANGED_AFTER_KEY = (
+    "page_changed_after_key : la touche est arrivée sur la cible, puis le focus l'a quittée : la page a réagi à la touche ; "
+    "la fin de la touche (son relâchement) a été annulée, l'effet n'est pas constaté par le serveur, observer pour le lire"
+)
 _NO_OFFSET = "la position de la page n'a pas pu être lue : ce qui recouvre la cible n'est pas connu, rien n'a été cliqué"
 _PRESS_MISSED = (
     "la page a changé sous le pointeur au moment de la pression : le bouton pressé n'est pas la cible, aucun clic n'a été "
@@ -275,10 +293,41 @@ class Actions:
             verified = await self.verify_element(tab, snapshot, ref)
         await self._with_gate(run, context.downloads.prepare(run.operation_id))
         try:
-            await self._with_gate(run, self._click_at(run, tab, ref))
+            try:
+                await self._with_gate(run, self._click_at(run, tab, ref))
+            except ToolError as refusal:
+                if refusal.code == "element_obscured":
+                    raise await self._with_cause(tab, refusal) from None
+                raise
             return await self._finish(run, tab, mark=mark)
         finally:
             await context.downloads.forbid()
+
+    async def _with_cause(self, tab: Tab, refusal: ToolError) -> ToolError:
+        """Le même refus, avec la cause que le navigateur dit : onglet derrière, élément qui recouvre, page qui a bougé.
+
+        Un onglet que le navigateur ne peint pas ne retient aucune pression : la page y paraît avoir changé sous le pointeur
+        alors qu'elle n'a pas bougé. La visibilité du document est ce qui le distingue d'un vrai recouvrement.
+        """
+        extra = dict(refusal.extra_server)
+        message = refusal.message
+        if await self._in_background(tab):
+            extra["cause"], message = "tab_in_background", _BACKGROUND
+        elif message == _PRESS_MISSED:
+            extra["cause"] = "page_moved"
+        elif message == _NO_OFFSET:
+            extra["cause"] = "unreadable"
+        else:
+            extra["cause"] = "covered"
+        return ToolError("element_obscured", message, extra_server=extra)
+
+    async def _in_background(self, tab: Tab) -> bool:
+        """Le document de l'onglet est-il caché (onglet derrière un autre, fenêtre réduite) ? Illisible : non."""
+        try:
+            result = await self._script(tab, "tab_visibility")
+        except (CdpError, ToolError):
+            return False
+        return _script_value(result) == HIDDEN
 
     async def _click_at(self, run: _Run, tab: Tab, ref: ElementRef) -> None:
         backend = ref.click_backend_id
@@ -636,40 +685,44 @@ class Actions:
             await self._focus_into(tab, ref, verified.object_id, select=False)
         await self._with_gate(run, context.downloads.prepare(run.operation_id))
         try:
-            async with self._guard_input(tab, verified.object_id):
+            async with self._guard_input(tab, verified.object_id, run):
                 await self._with_gate(run, self._key(run, tab, key))
             return await self._finish(run, tab, mark=mark)
         finally:
             await context.downloads.forbid()
 
     @contextlib.asynccontextmanager
-    async def _guard_input(self, tab: Tab, object_id: str) -> AsyncIterator[None]:
+    async def _guard_input(self, tab: Tab, object_id: str, run: _Run | None = None) -> AsyncIterator[None]:
         """Ne laisser entrer dans la page que ce qui passe par l'élément vérifié, le temps d'une saisie.
 
         Le focus a été vérifié avant la porte, mais la page garde la main et peut le donner à un autre élément avant
         que la touche ou le texte arrive ; aucun état du navigateur ne retient la cible d'une saisie comme il retient
         celle d'une pression. Une garde posée dans la page pour la durée de la saisie annule donc ce qui n'est pas pour
-        la cible, et la saisie est refusée.
+        la cible, et la saisie est refusée. Quand la touche est déjà arrivée sur la cible et que seule la suite est
+        annulée (la page a réagi à la touche), ``run`` reçoit un avis au lieu d'un refus : la suite reste annulée.
         """
         installed = await self._script(tab, "guard_input", object_id=object_id)
         guard = (installed.get("result") or {}).get("objectId")
         if not isinstance(guard, str):
             raise ToolError("element_obscured", _FOCUS_MOVED)
-        blocked = False
+        refused = GUARD_NOTHING
         try:
             yield
         finally:
-            blocked = await self._release_input_guard(tab, guard)
-        if blocked:
+            refused = await self._release_input_guard(tab, guard)
+        if refused == GUARD_LATE and run is not None:
+            run.notices.append(_PAGE_CHANGED_AFTER_KEY)
+        elif refused != GUARD_NOTHING:
             raise ToolError("element_obscured", _INPUT_MISSED)
 
-    async def _release_input_guard(self, tab: Tab, guard: str) -> bool:
-        """Lever la garde et dire si elle a annulé une entrée ; une page qu'on ne joint plus la laisse s'éteindre seule."""
+    async def _release_input_guard(self, tab: Tab, guard: str) -> int:
+        """Lever la garde et dire ce qu'elle a annulé ; une page qu'on ne joint plus la laisse s'éteindre seule."""
         try:
             result = await self._script(tab, "release_input_guard", object_id=guard)
         except (CdpError, ToolError):
-            return False
-        return _script_value(result) is True
+            return GUARD_NOTHING
+        value = _script_value(result)
+        return value if isinstance(value, int) and not isinstance(value, bool) else GUARD_NOTHING
 
     async def _key(self, run: _Run, tab: Tab, key: str) -> None:
         code, virtual = KEYS[key]
@@ -690,6 +743,7 @@ class Actions:
         to: str | None = None,
         mark: int | None = None,
         snapshot_id: str | None = None,
+        intent: str = "",
     ) -> ActionOutcome:
         if sum(value is not None for value in (dy, to, mark)) != 1:
             raise ValueError("scroll takes exactly one of dy, to and mark")
@@ -698,7 +752,7 @@ class Actions:
         if to is not None and to not in ("top", "bottom"):
             raise ValueError("to is top or bottom")
         context = self._context
-        run = self._start("scroll", "")
+        run = self._start("scroll", intent)
         await context.pacer.before_action("scroll")
         tab = context.registry.get(tab_id)
         context.registry.ensure_no_dialog(tab)
@@ -721,12 +775,30 @@ class Actions:
         return await self._finish(run, tab, mark=mark, settle=False)
 
     async def _wheel(self, run: _Run, tab: Tab, dy: int) -> None:
+        if await self._in_background(tab):
+            await self._scroll_without_wheel(run, tab, dy)
+            return
         viewport = (await self._read(tab, "Page.getLayoutMetrics")).get("cssVisualViewport", {})
         x = round(float(viewport.get("clientWidth", 0)) / 2)
         y = round(float(viewport.get("clientHeight", 0)) / 2)
         await self._gesture(
             run, tab, [("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": x, "y": y, "deltaX": 0, "deltaY": dy})]
         )
+
+    async def _scroll_without_wheel(self, run: _Run, tab: Tab, dy: int) -> None:
+        """Déplacer la vue d'un onglet que le navigateur ne peint pas : la molette n'y reçoit jamais de réponse.
+
+        La page ne reçoit alors aucun événement de molette ; ce qu'elle charge au défilement se charge au prochain
+        affichage de l'onglet, et l'avis le dit.
+        """
+        window = (await self._script(tab, "window_object")).get("result", {}).get("objectId")
+        if not isinstance(window, str):
+            raise ToolError("element_obscured", _NO_OFFSET)
+        await self._script(tab, "scroll_window_by", object_id=window, arguments=[{"value": dy}])
+        if not run.dispatched:
+            run.gesture_sent(self._context.requests)
+        if _BACKGROUND_SCROLL_NOTICE not in run.notices:
+            run.notices.append(_BACKGROUND_SCROLL_NOTICE)
 
     async def _viewport(self, tab: Tab, *, strict: bool = False) -> tuple[float, float]:
         """Où la vue commence dans le document, en pixels CSS.

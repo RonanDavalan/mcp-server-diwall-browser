@@ -77,6 +77,7 @@ def launch_browser(
     home: str | None = None,
     arguments: Sequence[str] = (),
     preferences: dict[str, Any] | None = None,
+    headless: bool = True,
 ) -> LaunchedBrowser | None:
     """Start a headless browser on a free port and a fresh profile; None if none is installed.
 
@@ -86,6 +87,8 @@ def launch_browser(
     screen of another scale or size. ``preferences`` is written as the
     profile's preferences file before the start: the browser has no
     protocol method for the page zoom, only the default zoom of its profile.
+    ``headless=False`` opens a window on the screen the process sees (a virtual one in the measurements that
+    need a window).
     """
     executable = find_browser()
     if executable is None:
@@ -98,7 +101,7 @@ def launch_browser(
             json.dump(preferences, handle)
     command = [
         executable,
-        "--headless=new",
+        *(["--headless=new"] if headless else []),
         f"--remote-debugging-port={port}",
         f"--user-data-dir={profile_dir}",
         "--no-first-run",

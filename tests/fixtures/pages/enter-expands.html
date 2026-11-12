@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : une page qui se déplie à la touche Entrée</title>
+<style>body { margin: 0; font: 16px sans-serif; } main { padding: 20px; } #infos { display: none; } #infos.ouvert { display: block; height: 1500px; }</style>
+</head><body><main>
+<h1>Informations générales</h1>
+<button id="ouvrir" type="button" aria-expanded="false">Accéder aux informations générales sans renseigner ma situation</button>
+<section id="infos" aria-label="Informations générales">
+  <h2 id="titre-infos" tabindex="-1">Informations générales ouvertes</h2>
+  <p>Contenu qui apparaît.</p>
+</section>
+</main>
+<script>
+  // La page réagit à l'activation : elle se déplie et donne le focus au titre de la section ouverte.
+  var bouton = document.getElementById("ouvrir");
+  bouton.addEventListener("click", function () {
+    document.getElementById("infos").className = "ouvert";
+    bouton.setAttribute("aria-expanded", "true");
+    document.getElementById("titre-infos").focus();
+  });
+</script>
+</body></html>

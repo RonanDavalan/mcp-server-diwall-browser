@@ -66,7 +66,7 @@ Tools:
 | navigate | tab_id, url, intent | yes | no | no |
 | close_tab | tab_id | no | no | no |
 | observe | tab_id, include (image, tree, elements, text), region, contains | no | no | yes |
-| scroll | tab_id, dy or to or mark (with snapshot_id) | no | no | no |
+| scroll | tab_id, dy or to or mark (with snapshot_id), intent | no | no | no |
 | wait | tab_id, for (load, text, element), value, timeout_s | no | no | yes for text and element |
 | click | tab_id, snapshot_id, mark, intent, intent_category | yes | yes | yes |
 | fill | tab_id, snapshot_id, mark, text or credential_ref, intent | yes | operator setting only | yes |
@@ -84,7 +84,7 @@ Error codes:
 - debug_endpoint_not_loopback: the debugging port is reachable from outside this machine.
 - debug_endpoint_other_account: another account than the server's holds the debugging port; the server does not attach.
 - debug_endpoint_undetermined: whether the debugging port is local could not be established.
-- browser_unreachable: no browser answers on the debugging port of the profile.
+- browser_unreachable: no browser answers on the debugging port of the profile; status under browser says state stopped (the server had reached it, tabs_lost counts the tabs that went with it) or never_launched, and the step: the operator launches it with mcp-server-diwall-browser-setup browser, then you open a new tab with open_tab.
 - encrypted_dir_closed: the encrypted directory is closed; the operator opens it, then you retry.
 - encrypted_dir_undetermined: the state of the encrypted directory is not confirmed; it may be closed.
 - mount_not_gocryptfs: the directory is mounted, but not as the expected encrypted volume.
@@ -93,11 +93,11 @@ Error codes:
 - volume_path_refused: a path inside the volume leaves it or is not private.
 - origin_not_allowed: the origin of the page is not allowed by the operator's origin policy (strict: the listed sites only; discovery: the operator is asked in a window, once per origin; open: any public site, never a local address or name); nothing of it is read or acted on.
 - forbidden_scheme: only http and https addresses can be opened.
-- tab_not_owned: the tab was not opened by this run of the server, or is closed; a previous_session tab can only be closed.
+- tab_not_owned: the tab was not opened by this run of the server, or is closed, or was lost when the browser stopped (the message says so; open a new tab); a previous_session tab can only be closed.
 - navigation_failed: the page could not be loaded.
 - snapshot_stale: the page moved on since the observation; observe again.
 - element_stale: the marked element is gone or changed; observe again.
-- element_obscured: something covers the element, or a dialog is open (action_expected: handle_dialog).
+- element_obscured: the click or the key did not land; server.cause says why: tab_in_background (the tab is behind another or the window is reduced: the browser paints nothing there and keeps no press; close_tab the tab opened after it, or open_tab the same address, or the operator chooses the tab), page_moved (the page changed under the pointer at the press), covered (something covers the element; touched says what) or unreadable; or a dialog is open (action_expected: handle_dialog).
 - unsupported_element: this action does not apply to that element, key or state.
 - option_not_found: the list has no option with that text or value.
 - page_changed_during_capture: the page changed while being read; observe again.
@@ -124,6 +124,8 @@ Limits:
 - Accepting a confirm or a prompt dialog asks the operator in a window, whatever its message says, because accepting answers yes to a question whose consequence the page does not state; alert and beforeunload dialogs are accepted without one. Accepting a dialog whose message is a payment, a deletion or a secret change is always refused with capture_unavailable: while a dialog is open the page cannot be captured, and an irreversible action without evidence is refused. Dismissing it (accept false) stays possible; ask the operator to answer the dialog themselves.
 - A click is checked after the press: if the page changed what lies under the pointer at that instant, the press is released away from the page, no element receives the click and the answer is element_obscured. Enter and the text of fill are guarded the same way: if the page moved the focus to another element at the last instant, nothing is typed and no key is delivered, and the answer is element_obscured. Observe again before a second try.
 - While a dialog is open, every other action is refused at once with element_obscured and action_expected handle_dialog.
+- Enter that reaches the element and makes the page move the focus answers ok with the notice page_changed_after_key: the key arrived, the page reacted, the end of the key was cancelled and the server does not state the effect; observe to read it.
+- In a tab behind another, or a reduced window, the browser paints nothing: scroll moves the view without the wheel and the notice tab_in_background says the page got no wheel event; observe carries the same notice; a click there is refused with cause tab_in_background.
 - A download that a page starts more than half a second after a load ends, for example after a page fetched the file first, is refused; the operator downloads it themselves.
 - Downloads land in the encrypted directory under a safe name; no tool opens them.
 - One process allows 1000 actions and 200 pages, with at least 250 ms between two actions, unless the operator's profile says otherwise; a ceiling that is reached is lifted by the operator with one line of the profile, at the next call.

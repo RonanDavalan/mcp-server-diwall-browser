@@ -1435,7 +1435,7 @@ El servidor no pudo leer `/proc/net/tcp`, ni `/proc/net/tcp6` en un sistema con 
 
 `browser_unreachable`: `le navigateur ne répond pas sur le port de débogage du profil : l'opérateur doit le lancer avec --remote-debugging-port=<port> et --user-data-dir=<profil dédié>`,
 o `le navigateur ne répond pas : vérifier qu'il est lancé avec le port de débogage du profil`.
-Inicie el navegador (sección 3) con el puerto de `browser.debug_port`: con el directorio cifrado abierto, `mcp-server-diwall-browser-setup browser` lo hace, y `status` nombra ese comando en `next_command`, bajo `browser`.
+Inicie el navegador (sección 3) con el puerto de `browser.debug_port`: con el directorio cifrado abierto, `mcp-server-diwall-browser-setup browser` lo hace, y `status` nombra ese comando en `next_command`, bajo `browser`. `status` dice además `browser.state`: `stopped` cuando el servidor había alcanzado ese navegador y su conexión se cerró (`tabs_lost` cuenta las pestañas del servidor que se fueron con él), `never_launched` cuando ningún navegador ha respondido en ese puerto desde que arrancó el servidor. Tras el reinicio, la primera llamada dice qué pestañas se perdieron, y el modelo abre una nueva con `open_tab`.
 
 `encrypted_dir_closed` y `encrypted_dir_undetermined`: el mensaje nombra el comando que levanta el estado, y `status` lo da en `next_command`, bajo `encrypted_directory`. Para un volumen cerrado (`action_expected`: `operator_opens_directory`): `le répertoire chiffré est fermé : l'opérateur l'ouvre avec mcp-server-diwall-browser-setup open, puis relancer`.
 Cuando el perfil no dice dónde está el volumen en el disco (`secrets_crypt_dir`), el servidor no distingue un volumen cerrado de uno nunca creado (`action_expected`: `operator_opens_directory`):
@@ -1472,7 +1472,7 @@ servidor no abre ninguna dirección `file:`, `javascript:` ni de otro tipo.
 
 `tab_not_owned`: `cet onglet n'existe pas, est fermé, ou n'a pas été ouvert par le serveur : utiliser un onglet de la liste du serveur ou en ouvrir un`.
 El modelo debe llamar a `list_tabs` o `open_tab`. El servidor nunca trabaja en una pestaña que abrió usted. Para una pestaña
-que una ejecución anterior dejó abierta, el mensaje es `cet onglet a été laissé ouvert par une session précédente du serveur : il ne peut être que fermé (close_tab) ; pour travailler, ouvrir un onglet avec open_tab`.
+que una ejecución anterior dejó abierta, el mensaje es `cet onglet a été laissé ouvert par une session précédente du serveur : il ne peut être que fermé (close_tab) ; pour travailler, ouvrir un onglet avec open_tab`. Para una pestaña perdida cuando el navegador se detuvo, el mensaje es `cet onglet a été perdu quand le navigateur s'est arrêté : le navigateur a été relancé depuis, ses onglets n'existent plus ; ouvrir un onglet avec open_tab`.
 
 `navigation_failed`: `la navigation a échoué (net::ERR_CONNECTION_REFUSED)` (el error del navegador, aquí para un puerto en el que
 no escucha nada) o `adresse refusée (…)`. Compruebe la dirección y su red en el navegador
@@ -1493,7 +1493,7 @@ de nuevo.
 (`action_expected`: `handle_dialog`). Cierre lo que cubre el elemento (un banner, una ventana emergente) o deje que el
 modelo responda al diálogo. Un clic se rechaza también así cuando el navegador
 no da ningún cuadro para el elemento (un error de protocolo al leerlo, antes o después de que el puntero se mueva);
-el servidor no lo intenta de nuevo por sí mismo, el modelo observa de nuevo.
+el servidor no lo intenta de nuevo por sí mismo, el modelo observa de nuevo. `server.cause` dice por qué: `tab_in_background` (la pestaña está detrás de otra o la ventana está reducida: el navegador no pinta nada allí y no retiene ninguna pulsación; cierre la pestaña abierta después, abra la misma dirección en una pestaña nueva, o elija usted la pestaña), `page_moved` (la página cambió bajo el puntero en la pulsación), `covered` (algo cubre el objetivo; `touched` dice qué) o `unreadable`.
 
 `unsupported_element`: la acción no se aplica, por ejemplo
 `seule une liste de choix native (select) se règle ainsi`,
@@ -1628,6 +1628,8 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
   (`capture_unavailable`): no se puede tomar ninguna captura mientras hay un diálogo abierto. Responda a él
   usted mismo.
 - Mientras hay un diálogo abierto, toda otra acción en esa pestaña se rechaza de inmediato (`element_obscured`).
+- En una pestaña detrás de otra, o en una ventana reducida, el navegador no pinta nada: un clic se rechaza (`element_obscured`, `cause: tab_in_background`), `scroll` mueve la vista sin la rueda (la página no recibe ningún evento de rueda; el aviso `tab_in_background` lo dice) y `observe` lleva el mismo aviso.
+- Una tecla Entrar que llega al elemento y hace que la página mueva el foco devuelve `ok` con el aviso `page_changed_after_key`: la tecla llegó, la página reaccionó, el final de la tecla se canceló, y el servidor no constata el efecto; observar para leerlo.
 - La visibilidad es aproximada: el servidor no calcula el contraste ni el recorte por `overflow`, así que un texto
   que usted no puede leer puede llegar igualmente al modelo.
 - Una observación contiene como máximo 150 marcas y 400 líneas del árbol (`marks_truncated`,

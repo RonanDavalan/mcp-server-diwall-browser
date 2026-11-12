@@ -79,6 +79,11 @@ PAGE_NOT_PAINTED_NOTICE = (
     "(fenêtre du navigateur derrière une autre) ou elle ne porte aucun texte (image, canevas) ; attendre un texte "
     "avec wait puis observer de nouveau, sinon ouvrir la page dans un onglet neuf"
 )
+TAB_IN_BACKGROUND_NOTICE = (
+    "tab_in_background : l'onglet est derrière un autre ou la fenêtre est réduite : le navigateur ne peint pas la page, "
+    "l'image et l'arbre peuvent être vides ou en retard, un clic n'y est pas retenu et la molette n'y répond pas ; "
+    "ramener l'onglet devant (close_tab de l'onglet ouvert après lui, ou open_tab de la même adresse)"
+)
 MASKED_FIELD_NOTICE = "champ masqué au modèle : valeur non lisible ; vérifie par le récapitulatif de la page ou demande à l'opérateur"
 # Un texte long (zone de texte, zone éditable) se lit en entier jusqu'à la limite de chaîne d'une page (output.PAGE_STRING_LIMIT).
 LONG_VALUE_LIMIT = 4000
@@ -1410,15 +1415,37 @@ class Perception:
 
         ``region`` et ``contains`` réduisent l'arbre et les éléments rendus (``observation_filter``).
         ``text_limit`` demande aussi le texte entier de la page, sous ce nombre de caractères (``reading``)."""
-        for _attempt in range(2):
+        changed = 0
+        unreachable_retry = True
+        while True:
             try:
                 reading = await self._read(tab, image=image, full=True)
             except DialogBlocking:
                 return await self._dialog_observation(tab)
             except _PageChanged:
+                changed += 1
+                if changed >= 2:
+                    raise ToolError("page_changed_during_capture", _CHANGED_MESSAGE) from None
                 continue
-            return self._observation(tab, reading, image=image, region=region, contains=contains, text_limit=text_limit)
-        raise ToolError("page_changed_during_capture", _CHANGED_MESSAGE)
+            except ToolError as exc:
+                # Une lecture qui n'a pas abouti alors que la connexion tient : un seul nouvel essai ; un navigateur
+                # perdu se dit tout de suite, sans second essai.
+                if exc.code == "browser_unreachable" and unreachable_retry and self._registry.connected:
+                    unreachable_retry = False
+                    continue
+                raise
+            observation = self._observation(tab, reading, image=image, region=region, contains=contains, text_limit=text_limit)
+            if await self._in_background(tab):
+                observation.server.setdefault("notices", []).append(TAB_IN_BACKGROUND_NOTICE)
+            return observation
+
+    async def _in_background(self, tab: Tab) -> bool:
+        """Le document de l'onglet est-il caché ? Illisible : non."""
+        try:
+            result = await self._registry.run_script(tab, "tab_visibility")
+        except (DialogBlocking, ToolError, CdpError):
+            return False
+        return (result.get("result") or {}).get("value") == "hidden"
 
     def latest_snapshot(self, tab_id: str) -> Snapshot | None:
         """Le dernier instantané de l'onglet, s'il y en a un ; il peut décrire une page qui a bougé depuis."""

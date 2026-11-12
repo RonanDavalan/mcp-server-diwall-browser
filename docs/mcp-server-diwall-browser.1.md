@@ -89,7 +89,7 @@ The server offers fifteen tools to the model.
 :   Return the image with numbered marks, the accessibility tree and the list of elements. The marks hold for that observation only.
 
 **click**, **fill**, **select_option**, **press_key**, **scroll**, **handle_dialog**
-:   Act on an element named by its mark. A sensitive field is filled only from a credential file (**fill** with *credential_ref*), never from a text, and a password enters only a sensitive field. A click, a key and a text are cancelled if the page changes the target at the last instant. Accepting a **confirm** or **prompt** dialog asks the operator for confirmation. The *intent_category* `submit`, declared on the last click or Enter that sends something to a third party, opens the confirmation window too.
+:   Act on an element named by its mark. A sensitive field is filled only from a credential file (**fill** with *credential_ref*), never from a text, and a password enters only a sensitive field. A click, a key and a text are cancelled if the page changes the target at the last instant. Accepting a **confirm** or **prompt** dialog asks the operator for confirmation. The *intent_category* `submit`, declared on the last click or Enter that sends something to a third party, opens the confirmation window too. A refused click names its cause in *server.cause* (the tab is behind another or the window is reduced, the page moved under the pointer, something covers the element); in a tab behind another, **scroll** moves the view without the wheel and says so.
 
 **wait**
 :   Wait for the load of the page, a text or an element.

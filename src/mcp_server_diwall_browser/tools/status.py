@@ -120,6 +120,9 @@ async def run(ctx: ToolContext) -> ToolOutput:
         server["browser"] = {"attached": False, "code": code, "next_command": f"{SETUP_COMMAND} browser"}
         if isinstance(exc, ToolError):
             server["browser"]["message"] = exc.message
+            for key, name in (("browser_state", "state"), ("tabs_lost", "tabs_lost")):
+                if key in exc.extra_server:
+                    server["browser"][name] = exc.extra_server[key]
     else:
         described = session.attachment.describe()
         server["browser"] = {"attached": True, "product": described["product"], "version": described["version"]}

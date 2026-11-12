@@ -14,7 +14,7 @@ from pydantic import Field, model_validator
 
 from ..actions import MAX_SCROLL
 from ..output import ToolOutput, tool
-from ..server import ToolArguments
+from ..server import ToolArguments, intent_field
 
 if TYPE_CHECKING:
     from ..server import ToolContext
@@ -28,6 +28,7 @@ class Arguments(ToolArguments):
     to: Literal["top", "bottom"] | None = Field(default=None, description="Scroll to the top or the bottom.")
     mark: int | None = Field(default=None, ge=1, description="Bring this marked element into view.")
     snapshot_id: str | None = Field(default=None, description="The observation the mark comes from.")
+    intent: str = intent_field()
 
     @model_validator(mode="after")
     def _one_way(self) -> Arguments:
@@ -40,14 +41,15 @@ class Arguments(ToolArguments):
 
 @tool(NAME)
 async def run(
-    ctx: ToolContext, *, tab_id: str, dy: int | None, to: str | None, mark: int | None, snapshot_id: str | None
+    ctx: ToolContext, *, tab_id: str, dy: int | None, to: str | None, mark: int | None, snapshot_id: str | None, intent: str
 ) -> ToolOutput:
     """Scroll a tab: by dy CSS pixels (-5000 to 5000), to the top or bottom, or to a marked element.
 
     Exactly one of dy, to and mark; mark goes with its snapshot_id. Never asks for a confirmation and
-    depends on no list of sites. Refused at once while a dialog is open (element_obscured,
-    action_expected handle_dialog). Errors: element_stale, snapshot_stale, limit_reached, tab_not_owned.
+    depends on no list of sites. In a tab the browser does not paint (behind another tab, window reduced) the
+    view moves without the wheel and the notice tab_in_background says so. Refused at once while a dialog is open
+    (element_obscured, action_expected handle_dialog). Errors: element_stale, snapshot_stale, limit_reached, tab_not_owned.
     """
     actions = await ctx.actions()
-    outcome = await actions.scroll(tab_id, dy=dy, to=to, mark=mark, snapshot_id=snapshot_id)
+    outcome = await actions.scroll(tab_id, dy=dy, to=to, mark=mark, snapshot_id=snapshot_id, intent=intent)
     return ctx.outcome(outcome)

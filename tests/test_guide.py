@@ -322,3 +322,11 @@ def test_the_reference_names_each_notice_of_the_reading_of_a_page() -> None:
     reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)[1]
     for word in ("layer_not_in_tree", "page_not_painted", "text_area_unmarked", "text_areas_unmarked", "covered true", "display none"):
         assert word in reference, word
+
+
+def test_the_reference_says_the_cause_of_an_obscured_refusal_the_background_tab_and_the_stopped_browser() -> None:
+    reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)[1]
+    for word in ("tab_in_background", "page_moved", "covered", "unreadable", "page_changed_after_key", "stopped", "never_launched", "tabs_lost"):
+        assert word in reference, word
+    assert "| scroll | tab_id, dy or to or mark (with snapshot_id), intent |" in reference
+    assert "mcp-server-diwall-browser-setup browser" in reference

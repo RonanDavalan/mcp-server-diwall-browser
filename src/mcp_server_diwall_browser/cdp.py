@@ -144,24 +144,36 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
         ),
         "active_element": InternalScript("evaluate", "document.activeElement", by_value=False),
         "is_connected": InternalScript("call_function_on", "function() { return this.isConnected; }"),
-        # :active suit l'élément que la pression a atteint, et ses ancêtres : c'est ce que le navigateur a retenu, non ce
-        # que la page montre une fois la pression faite.
         # Garde d'une saisie : un écouteur de la fenêtre, le premier de la phase de capture, qui annule toute touche et
         # toute insertion dont le chemin ne passe pas par l'élément vérifié. Il tourne dans la tâche même qui remet
         # l'entrée à la page, là où le focus est lu pour de bon. Il retourne sa propre levée, et s'éteint seul si
-        # personne ne la lève.
+        # personne ne la lève ; la levée rend 0, 1 (une entrée refusée avant que la cible ait rien reçu) ou 2 (refusée
+        # après une touche que la cible a reçue : la page a réagi à la touche).
         "guard_input": InternalScript(
             "call_function_on",
-            "function() { const target = this; let blocked = false; "
+            "function() { const target = this; let early = false; let late = false; let delivered = false; "
             "const types = ['keydown', 'keypress', 'keyup', 'beforeinput']; "
-            "const guard = (event) => { if (!event.composedPath().includes(target)) { blocked = true; "
-            "event.preventDefault(); event.stopImmediatePropagation(); } }; "
+            "const guard = (event) => { if (!event.composedPath().includes(target)) { "
+            "if (delivered) { late = true; } else { early = true; } "
+            "event.preventDefault(); event.stopImmediatePropagation(); } "
+            "else if (event.type === 'keydown') { delivered = true; } }; "
             "const release = () => { clearTimeout(timer); for (const type of types) { window.removeEventListener(type, guard, true); } "
-            "return blocked; }; const timer = setTimeout(release, 3000); "
+            "return early ? 1 : late ? 2 : 0; }; const timer = setTimeout(release, 3000); "
             "for (const type of types) { window.addEventListener(type, guard, true); } return release; }",
             by_value=False,
         ),
         "release_input_guard": InternalScript("call_function_on", "function() { return this(); }"),
+        # La visibilité du document : ``hidden`` quand l'onglet est derrière un autre ou la fenêtre réduite. La page ne s'y
+        # peint pas : le navigateur n'y retient pas la pression d'un clic et ne répond pas à la molette.
+        "tab_visibility": InternalScript("evaluate", "document.visibilityState"),
+        # Défiler une page qui ne se peint pas : la molette n'y reçoit jamais de réponse, la fenêtre se déplace sans elle.
+        "window_object": InternalScript("evaluate", "window", by_value=False),
+        "scroll_window_by": InternalScript(
+            "call_function_on",
+            "function(delta) { this.scrollBy({ top: delta, left: 0, behavior: 'instant' }); return this.scrollY; }",
+        ),
+        # :active suit l'élément que la pression a atteint, et ses ancêtres : c'est ce que le navigateur a retenu, non ce
+        # que la page montre une fois la pression faite.
         "is_pressed": InternalScript("call_function_on", "function() { return this.matches(':active'); }"),
     }
 )

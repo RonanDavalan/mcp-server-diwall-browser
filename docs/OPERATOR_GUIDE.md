@@ -1490,7 +1490,7 @@ The server could not read `/proc/net/tcp`, or `/proc/net/tcp6` on a system with 
 `browser_unreachable`: `le navigateur ne répond pas sur le port de débogage du profil : l'opérateur doit le lancer avec --remote-debugging-port=<port> et --user-data-dir=<profil dédié>`,
 or `le navigateur ne répond pas : vérifier qu'il est lancé avec le port de débogage du profil`.
 Start the browser (section 3) with the port of `browser.debug_port`: with the encrypted directory open,
-`mcp-server-diwall-browser-setup browser` does it, and `status` names that command in `next_command` under `browser`.
+`mcp-server-diwall-browser-setup browser` does it, and `status` names that command in `next_command` under `browser`. `status` also tells `browser.state`: `stopped` when the server had reached that browser and its connection closed (`tabs_lost` counts the server's tabs that went with it), `never_launched` when no browser has answered on that port since the server started. After the relaunch, the first call says which tabs are lost, and the model opens a new one with `open_tab`.
 
 `encrypted_dir_closed` and `encrypted_dir_undetermined`: the message names the command that lifts the state, and
 `status` gives it in `next_command` under `encrypted_directory`. For a closed volume (`action_expected`:
@@ -1534,7 +1534,7 @@ server opens no `file:`, `javascript:` or other address.
 
 `tab_not_owned`: `cet onglet n'existe pas, est fermé, ou n'a pas été ouvert par le serveur : utiliser un onglet de la liste du serveur ou en ouvrir un`.
 The model should call `list_tabs` or `open_tab`. The server never works in a tab you opened. For a tab
-that an earlier run left open, the message is `cet onglet a été laissé ouvert par une session précédente du serveur : il ne peut être que fermé (close_tab) ; pour travailler, ouvrir un onglet avec open_tab`.
+that an earlier run left open, the message is `cet onglet a été laissé ouvert par une session précédente du serveur : il ne peut être que fermé (close_tab) ; pour travailler, ouvrir un onglet avec open_tab`. For a tab lost when the browser stopped, the message is `cet onglet a été perdu quand le navigateur s'est arrêté : le navigateur a été relancé depuis, ses onglets n'existent plus ; ouvrir un onglet avec open_tab`.
 
 `navigation_failed`: `la navigation a échoué (net::ERR_CONNECTION_REFUSED)` (the browser's error, here for a port where
 nothing listens) or `adresse refusée (…)`. Check the address and your network in the dedicated
@@ -1555,7 +1555,7 @@ again.
 (`action_expected`: `handle_dialog`). Close what covers the element (a banner, a pop-up) or let the
 model answer the dialog. A click is also refused this way when the browser
 gives no box for the element (a protocol error while reading it, before or after the pointer moves);
-the server does not try again by itself, the model observes again.
+the server does not try again by itself, the model observes again. `server.cause` says why: `tab_in_background` (the tab is behind another tab or the window is reduced: the browser paints nothing there and keeps no press; close the tab opened after it, open the same address in a new tab, or choose the tab yourself), `page_moved` (the page changed under the pointer at the press), `covered` (something covers the target; `touched` says what) or `unreadable`.
 
 `unsupported_element`: the action does not apply, for example
 `seule une liste de choix native (select) se règle ainsi`,
@@ -1718,6 +1718,8 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   refused (`capture_unavailable`): no evidence can be taken while a dialog is open. Answer it
   yourself.
 - While a dialog is open, every other action in that tab is refused at once (`element_obscured`).
+- In a tab behind another, or in a reduced window, the browser paints nothing: a click is refused (`element_obscured`, `cause: tab_in_background`), `scroll` moves the view without the wheel (the page gets no wheel event; the notice `tab_in_background` says so) and `observe` carries the same notice.
+- Enter that reaches the element and makes the page move the focus returns `ok` with the notice `page_changed_after_key`: the key arrived, the page reacted, the end of the key was cancelled, and the server does not state the effect; observe to read it.
 - Visibility is approximate: the server does not compute contrast or `overflow` clipping, so text
   you cannot read can still reach the model.
 - An observation holds at most 150 marks and 400 tree lines (`marks_truncated`,

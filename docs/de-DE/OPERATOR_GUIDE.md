@@ -1506,7 +1506,7 @@ Sie, dass `cat /proc/net/tcp /proc/net/tcp6` für Ihren Benutzer funktioniert.
 
 `browser_unreachable`: `le navigateur ne répond pas sur le port de débogage du profil : l'opérateur doit le lancer avec --remote-debugging-port=<port> et --user-data-dir=<profil dédié>`,
 oder `le navigateur ne répond pas : vérifier qu'il est lancé avec le port de débogage du profil`.
-Starten Sie den Browser (Abschnitt 3) mit dem Port aus `browser.debug_port`: Ist das verschlüsselte Verzeichnis geöffnet, tut es `mcp-server-diwall-browser-setup browser`, und `status` nennt diesen Befehl in `next_command`, unter `browser`.
+Starten Sie den Browser (Abschnitt 3) mit dem Port aus `browser.debug_port`: Ist das verschlüsselte Verzeichnis geöffnet, tut es `mcp-server-diwall-browser-setup browser`, und `status` nennt diesen Befehl in `next_command`, unter `browser`. `status` nennt außerdem `browser.state`: `stopped`, wenn der Server diesen Browser erreicht hatte und seine Verbindung sich geschlossen hat (`tabs_lost` zählt die Tabs des Servers, die mit ihm verschwunden sind), `never_launched`, wenn seit dem Start des Servers kein Browser auf diesem Port geantwortet hat. Nach dem Neustart sagt der erste Aufruf, welche Tabs verloren sind, und das Modell öffnet einen neuen mit `open_tab`.
 
 `encrypted_dir_closed` und `encrypted_dir_undetermined`: Die Meldung nennt den Befehl, der den Zustand löst, und `status` gibt ihn in `next_command` an, unter `encrypted_directory`. Bei einem geschlossenen Volume (`action_expected`: `operator_opens_directory`): `le répertoire chiffré est fermé : l'opérateur l'ouvre avec mcp-server-diwall-browser-setup open, puis relancer`.
 Sagt das Profil nicht, wo das Volume auf der Platte liegt (`secrets_crypt_dir`), kann der Server ein geschlossenes Volume nicht von einem nie angelegten unterscheiden (`action_expected`: `operator_opens_directory`):
@@ -1543,7 +1543,7 @@ Server öffnet weder `file:` noch `javascript:` noch eine andere Adresse.
 
 `tab_not_owned`: `cet onglet n'existe pas, est fermé, ou n'a pas été ouvert par le serveur : utiliser un onglet de la liste du serveur ou en ouvrir un`.
 Das Modell soll `list_tabs` oder `open_tab` aufrufen. Der Server arbeitet nie in einem Tab, den Sie
-geöffnet haben. Für einen Tab, den ein früherer Lauf offen ließ, lautet die Meldung `cet onglet a été laissé ouvert par une session précédente du serveur : il ne peut être que fermé (close_tab) ; pour travailler, ouvrir un onglet avec open_tab`.
+geöffnet haben. Für einen Tab, den ein früherer Lauf offen ließ, lautet die Meldung `cet onglet a été laissé ouvert par une session précédente du serveur : il ne peut être que fermé (close_tab) ; pour travailler, ouvrir un onglet avec open_tab`. Für einen Tab, der beim Anhalten des Browsers verloren ging, lautet die Meldung `cet onglet a été perdu quand le navigateur s'est arrêté : le navigateur a été relancé depuis, ses onglets n'existent plus ; ouvrir un onglet avec open_tab`.
 
 `navigation_failed`: `la navigation a échoué (net::ERR_CONNECTION_REFUSED)` (der Fehler des Browsers, hier für einen Port, an dem
 nichts lauscht) oder `adresse refusée (…)`. Prüfen Sie die Adresse und Ihr Netzwerk im eigenen
@@ -1564,7 +1564,7 @@ erneut.
 (`action_expected`: `handle_dialog`). Schließen Sie, was das Element verdeckt (ein Banner, ein Pop-up),
 oder lassen Sie das Modell den Dialog beantworten. Ein Klick wird auch dann auf diese Weise abgelehnt,
 wenn der Browser keinen Rahmen für das Element angibt (ein Protokollfehler beim Lesen, vor oder nach der
-Bewegung des Zeigers); der Server versucht es nicht von selbst erneut, das Modell beobachtet erneut.
+Bewegung des Zeigers); der Server versucht es nicht von selbst erneut, das Modell beobachtet erneut. `server.cause` sagt, warum: `tab_in_background` (der Tab liegt hinter einem anderen oder das Fenster ist verkleinert: der Browser malt dort nichts und behält keinen Tastendruck; schließen Sie den danach geöffneten Tab, öffnen Sie dieselbe Adresse in einem neuen Tab oder wählen Sie den Tab selbst), `page_moved` (die Seite hat sich beim Drücken unter dem Zeiger verändert), `covered` (etwas verdeckt das Ziel; `touched` sagt, was) oder `unreadable`.
 
 `unsupported_element`: die Aktion trifft nicht zu, zum Beispiel
 `seule une liste de choix native (select) se règle ainsi`,
@@ -1705,6 +1705,8 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
   kann keine Aufnahme gemacht werden. Beantworten Sie ihn selbst.
 - Solange ein Dialog offen ist, wird jede andere Aktion in diesem Tab sofort abgelehnt
   (`element_obscured`).
+- In einem Tab hinter einem anderen oder in einem verkleinerten Fenster malt der Browser nichts: Ein Klick wird abgelehnt (`element_obscured`, `cause: tab_in_background`), `scroll` bewegt die Ansicht ohne das Mausrad (die Seite erhält kein Mausrad-Ereignis; der Hinweis `tab_in_background` sagt es) und `observe` trägt denselben Hinweis.
+- Eine Eingabetaste, die das Element erreicht und die Seite den Fokus verschieben lässt, ergibt `ok` mit dem Hinweis `page_changed_after_key`: Die Taste ist angekommen, die Seite hat reagiert, das Ende der Taste wurde abgebrochen, und der Server stellt die Wirkung nicht fest; beobachten, um sie zu lesen.
 - Die Sichtbarkeit ist ungefähr: Der Server berechnet weder Kontrast noch das Abschneiden durch
   `overflow`, sodass Text, den Sie nicht lesen können, das Modell dennoch erreichen kann.
 - Eine Beobachtung enthält höchstens 150 Markierungen und 400 Baumzeilen (`marks_truncated`,

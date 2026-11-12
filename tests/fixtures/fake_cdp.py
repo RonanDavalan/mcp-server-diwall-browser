@@ -224,6 +224,9 @@ class FakeBrowser:
         self.pressed: dict[str, int | None] = {}
         self.before_input: Callable[[str], Any] | None = None
         self.input_guards: dict[str, Any] = {}
+        # Les onglets passés derrière : la page ne s'y peint pas, la pression n'y est pas retenue, la molette n'y répond pas.
+        self.hidden: set[str] = set()
+        self.window_scrolls: list[tuple[str, int]] = []
         self.dom_events: list[tuple[str, int, str]] = []
         self.download_behaviors: list[dict[str, Any]] = []
         self.on_click: Callable[[str, int | None], Any] | None = None
@@ -402,10 +405,17 @@ class FakeBrowser:
             value = page.find(this.backend_id) is this
         elif name == "release_input_guard":
             self.input_guards.pop(target_id, None)
-            value = this.blocked
+            value = this.outcome
         elif name == "is_pressed":
             pressed = page.find(self.pressed[target_id]) if self.pressed.get(target_id) is not None else None
             value = pressed is not None and (pressed is this or _descends(this, pressed))
+        elif name == "scroll_window_by":
+            delta = int(arguments[0].get("value"))
+            x, y, width, height = page.viewport
+            top = max(0, min(y + delta, page.content_size[1] - height))
+            page.viewport = (x, top, width, height)
+            self.window_scrolls.append((target_id, delta))
+            value = top
         elif name == "contains":
             other = self._object(arguments[0].get("objectId"))
             value = other is this or _descends(this, other)
@@ -429,7 +439,13 @@ class FakeBrowser:
         return {"result": {"type": "boolean", "value": value}}
 
     def _evaluate(self, target_id: str, page: Any, params: dict[str, Any]) -> Any:
-        if params.get("expression") != INTERNAL_SCRIPTS["active_element"].text:
+        expression = params.get("expression")
+        if expression == INTERNAL_SCRIPTS["tab_visibility"].text:
+            return {"result": {"type": "string", "value": "hidden" if target_id in self.hidden else "visible"}}
+        if expression == INTERNAL_SCRIPTS["window_object"].text:
+            self.objects["window-" + target_id] = _Window(target_id)
+            return {"result": {"type": "object", "objectId": "window-" + target_id}}
+        if expression != INTERNAL_SCRIPTS["active_element"].text:
             raise FakeCdpError(-32000, "a script the fake does not know")
         focused = self.focus.get(target_id)
         element = page.find(focused) if focused is not None else None
@@ -447,7 +463,7 @@ class FakeBrowser:
             return {}
         if params.get("type") == "mousePressed" and params.get("button") == "left":
             found = self.hit(page, params["x"], params["y"])
-            self.pressed[target_id] = found.backend_id if found is not None else None
+            self.pressed[target_id] = -1 if target_id in self.hidden else found.backend_id if found is not None else None
         if params.get("type") == "mouseReleased" and params.get("button") == "left":
             found = self.hit(page, params["x"], params["y"])
             hit_id = found.backend_id if found is not None else None
@@ -468,11 +484,13 @@ class FakeBrowser:
         if params.get("type") == "keyDown" and self.before_input is not None:
             self.before_input(target_id)
         guard = self.input_guards.get(target_id)
-        if params.get("type") == "keyDown" and guard is not None:
+        if params.get("type") in ("keyDown", "keyUp") and guard is not None:
             focused = page.find(self.focus[target_id]) if self.focus.get(target_id) is not None else None
             if focused is None or not (focused is guard.element or _descends(guard.element, focused)):
                 guard.blocked = True
                 return {}
+            if params.get("type") == "keyDown":
+                guard.delivered = True
         if params.get("type") == "keyDown" and self.on_key is not None:
             outcome = self.on_key(target_id, self.focus.get(target_id), params)
             if inspect.isawaitable(outcome):
@@ -598,6 +616,15 @@ class _KeyGuard:
     def __init__(self, element: Any) -> None:
         self.element = element
         self.blocked = False
+        # La touche est arrivée sur l'élément avant qu'une autre soit refusée : la page a réagi à la touche.
+        self.delivered = False
+
+    @property
+    def outcome(self) -> int:
+        """0 : rien refusé ; 1 : refusé avant que la cible ait rien reçu ; 2 : refusé après une touche reçue par la cible."""
+        if not self.blocked:
+            return 0
+        return 2 if self.delivered else 1
 
 
 def _descends(container: Any, inner: Any) -> bool:
@@ -608,6 +635,13 @@ def _text_of(element: Any) -> str:
     if element.tag == "#text":
         return element.text
     return "".join(_text_of(child) for child in element.children)
+
+
+class _Window:
+    """The window object of a page, the one a script scrolls."""
+
+    def __init__(self, target_id: str) -> None:
+        self.target_id = target_id
 
 
 class _Body:

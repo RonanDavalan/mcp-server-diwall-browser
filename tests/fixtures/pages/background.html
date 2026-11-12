@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : page d'un onglet d'arrière-plan</title>
+<style>body { margin: 0; font: 16px sans-serif; } main { padding: 20px; } .long { height: 3000px; background: linear-gradient(#fff, #ddd); } button { padding: 8px 16px; }</style>
+</head><body><main>
+<h1>Page d'arrière-plan</h1>
+<p id="visibilite">visibilité au chargement : <span id="etat"></span></p>
+<p><button id="compter" type="button">Compter</button> clics : <span id="compte">0</span></p>
+<div class="long"><p>Un long texte qui oblige à défiler.</p></div>
+<p id="bas">Bas de page</p>
+</main>
+<script>
+  document.getElementById("etat").textContent = document.visibilityState;
+  document.getElementById("compter").addEventListener("click", function () {
+    var c = document.getElementById("compte"); c.textContent = String(Number(c.textContent) + 1);
+  });
+</script>
+</body></html>
