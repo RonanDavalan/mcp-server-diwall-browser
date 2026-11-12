@@ -21,6 +21,7 @@ from mcp_server_diwall_browser.confirm import (
     OriginAnswer,
     RequestLog,
     UnavailableChannel,
+    acknowledgement_window,
     build_origin_text,
     build_text,
     build_window,
@@ -866,3 +867,12 @@ def test_the_messages_say_what_each_answer_means() -> None:
     assert "ce n'est pas un refus" in expired and "5 s" in expired
     upload = refusal(ConfirmationDecision.CANCELLED, request=upload_request()).message
     assert "fichier « cv.pdf »" in upload and "fichier qui quitte la machine" in upload
+
+
+def test_the_settings_window_asks_a_question_and_says_what_each_answer_does() -> None:
+    window = acknowledgement_window(["Partout : rien n'est demandé"])
+    assert "acceptez-vous" in window.headline
+    text = "\n".join(window.lines)
+    assert "pas la demande du modèle" in text and "la fenêtre du geste suit" in text
+    answers = [line for line in window.lines if line.startswith("Si vous répondez")]
+    assert len(answers) == 2 and "Refuser" in answers[0] and "Accepter" in answers[1]

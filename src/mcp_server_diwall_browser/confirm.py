@@ -324,10 +324,11 @@ def build_acknowledgement_text(lines: Sequence[str]) -> str:
     """Le texte de la fenêtre de réglage : ce qui passera sans fenêtre, site par site, lu dans le profil par le serveur."""
     return "\n".join(
         [
+            "Ce n'est pas la demande du modèle : c'est votre profil qui retire des fenêtres, et le serveur vous demande de le confirmer. Si vous acceptez, la fenêtre du geste suit.",
             "Ce que votre profil laisse passer sans fenêtre :",
             *lines,
-            f"« {ACK_REFUSE_LABEL} » (réponse par défaut) : le serveur reste en mode « chaque geste », une fenêtre par geste verrouillé.",
-            f"« {ACK_ACCEPT_LABEL} » : ce réglage s'applique, jusqu'à ce que vous le changiez.",
+            f"Si vous répondez « {ACK_REFUSE_LABEL} » (réponse par défaut) : le serveur reste en mode « chaque geste », une fenêtre par geste verrouillé.",
+            f"Si vous répondez « {ACK_ACCEPT_LABEL} » : ce réglage s'applique, jusqu'à ce que vous le changiez.",
         ]
     )
 
@@ -335,7 +336,7 @@ def build_acknowledgement_text(lines: Sequence[str]) -> str:
 def acknowledgement_window(lines: Sequence[str], label: str | None = None) -> WindowText:
     return WindowText(
         title=_title(ACK_TITLE, label),
-        headline=f"{ACK_TITLE} — ce qui passera sans fenêtre",
+        headline=f"{ACK_TITLE} — acceptez-vous ce réglage ?",
         lines=tuple(build_acknowledgement_text(lines).split("\n")),
         category="permissions",
         label=label,
