@@ -299,7 +299,7 @@ Limites connues :
   cookies), listé sous une ligne `overlay` dans l'arbre, puis ce qui est visible et dégagé, puis ce qui est
   visible sous une couche (`covered: true`, et un clic dessus est refusé), puis le reste. Une bannière qui ne
   recouvre rien de visible n'est pas une couche et peut encore être coupée.
-- Le contenu des cadres n'est jamais lu ; les cadres sont masqués dans l'image.
+- Le texte d'un cadre de la même origine se lit à part (`observe` avec `include: ["text"]`), jamais celui d'une autre origine ; les cadres sont masqués dans l'image et aucun geste ne s'y fait.
 - Ce que le fournisseur du modèle conserve de ce qu'il reçoit n'est pas confirmé par ce projet.
 
 ## Crédits

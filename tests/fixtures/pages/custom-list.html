@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : liste personnalisée</title>
+<style>
+  .select { position: relative; display: inline-block; min-width: 16rem; }
+  .courant { border: 1px solid #335; padding: .4rem; cursor: pointer; display: block; }
+  ul[role=listbox] { list-style: none; margin: 0; padding: 0; border: 1px solid #335; display: none; position: absolute; background: #fff; width: 100%; }
+  .ouvert ul[role=listbox] { display: block; }
+  li[role=option] { padding: .3rem; cursor: pointer; }
+  li[aria-selected=true] { background: #cde; }
+</style></head>
+<body><h1>Proposition</h1>
+
+<h2>Listes déjà choisies</h2>
+<p id="lbl-a">Piste (select2)</p>
+<span class="select2"><span class="selection"><span class="select2-selection" role="combobox" aria-haspopup="true" aria-expanded="false" tabindex="0" aria-labelledby="select2-a-container" aria-controls="select2-a-results" style="display:inline-block;border:1px solid #335;padding:.3rem;min-width:12rem"><span class="select2-selection__rendered" id="select2-a-container" role="textbox" aria-readonly="true" title="Main Track">Main Track</span></span></span>
+  <select id="natif-a" name="piste_a" tabindex="-1" aria-hidden="true" style="position:absolute;width:1px;height:1px;clip:rect(0 0 0 0);overflow:hidden"><option value="">---</option><option value="main" selected>Main Track</option></select></span>
+<p id="lbl-b">Piste (bouton)</p>
+<button type="button" id="b" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="lbl-b"><span>Lightning Talks</span></button>
+<p id="lbl-d">Piste (valeur à côté)</p>
+<div style="display:inline-block;border:1px solid #335;padding:.3rem;min-width:12rem"><div class="valeur">Developer Room</div><input role="combobox" aria-labelledby="lbl-d" aria-expanded="false" aria-autocomplete="list" readonly value="" style="width:1px;opacity:0"></div>
+<p id="lbl-e">Piste (liste fermée, option retenue)</p>
+<div id="e" role="combobox" tabindex="0" aria-labelledby="lbl-e" aria-expanded="false" aria-controls="lst-e" style="display:inline-block;border:1px solid #335;padding:.3rem;min-width:12rem">&#9662;</div>
+<ul id="lst-e" role="listbox" hidden><li role="option" aria-selected="false">Lightning Talks</li><li role="option" aria-selected="true">Main Track</li></ul>
+<form method="post" action="/recu">
+<p id="etiquette-piste">Piste à choisir</p>
+<div class="select" id="liste">
+  <span class="courant" role="combobox" tabindex="0" aria-labelledby="etiquette-piste" aria-expanded="false" aria-controls="options" id="piste"><span id="rendu">Choisir une piste</span></span>
+  <ul id="options" role="listbox" aria-labelledby="etiquette-piste">
+    <li role="option" aria-selected="false" data-v="main">Main Track</li>
+    <li role="option" aria-selected="false" data-v="lightning">Lightning Talks</li>
+    <li role="option" aria-selected="false" data-v="dev">Developer Room</li>
+  </ul>
+</div>
+<div id="apres" hidden>
+  <p><label for="resume">Résumé</label><br><textarea id="resume" name="resume" rows="3"></textarea></p>
+  <p><label for="notes">Notes de soumission</label><br><textarea id="notes" name="notes" rows="3"></textarea></p>
+</div>
+<p><span role="textbox" id="faux">Zone de texte sans éditeur</span></p>
+<div id="editeur" contenteditable="true" style="border:1px solid #333; min-height: 3rem;" aria-label="Éditeur sans rôle">Texte de l'éditeur</div>
+<p><textarea id="presentation" role="presentation" rows="2">Zone de texte au rôle retiré</textarea></p>
+<button type="submit">Envoyer</button>
+</form>
+<script>
+  var liste = document.getElementById('liste');
+  document.getElementById('piste').addEventListener('click', function () { liste.classList.toggle('ouvert'); });
+  document.querySelectorAll('li[role=option]').forEach(function (o) {
+    o.addEventListener('click', function () {
+      document.querySelectorAll('li[role=option]').forEach(function (x) { x.setAttribute('aria-selected', 'false'); });
+      o.setAttribute('aria-selected', 'true');
+      document.getElementById('rendu').textContent = o.textContent;
+      liste.classList.remove('ouvert');
+      document.getElementById('apres').hidden = false;
+    });
+  });
+</script>
+</body></html>

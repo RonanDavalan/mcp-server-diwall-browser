@@ -236,14 +236,15 @@ def test_a_transparent_wrapper_that_takes_the_pointer_covers_the_whole_view() ->
     assert covered and all(e.public["name"].startswith("Item") for e in covered)
 
 
-# --- under the caps nothing changes --------------------------------------------------------------
+# --- under the caps the order does not change, covered is still said ------------------------------
 
 
-def test_a_page_under_the_caps_gets_neither_covered_nor_an_overlay_line() -> None:
+def test_a_page_under_the_caps_says_covered_but_keeps_its_tree_order() -> None:
     page = Page("Small", [*grid("Item", 20, left=10, top=410, columns=10), banner()], viewport=VIEWPORT, content_size=(800, 600))
     result = built(page)
     assert result.counters["marks_truncated"] is False and result.counters["tree_truncated"] is False
-    assert not any("covered" in e.public for e in result.elements)
+    covered = [e for e in result.elements if e.public.get("covered")]
+    assert covered and all(e.public["name"].startswith("Item") for e in covered)
     assert not any(line.startswith("overlay") for line in result.tree_lines)
     # Document order, as before: the banner is last.
     assert names(result)[-1] == "Privacy"

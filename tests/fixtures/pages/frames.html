@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : cadres</title>
+<style>
+  body { margin: 0; font-family: sans-serif; }
+  iframe { border: 2px solid #357; }
+  .plein { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; border: 0; }
+  .cache { visibility: hidden; }
+  .transparent { opacity: 0; }
+  .sans-evenement { pointer-events: none; }
+  .petit { width: 28rem; height: 14rem; }
+</style></head>
+<body>
+<h1>Page avec des cadres</h1>
+<button type="button">Bouton de la page</button>
+<iframe id="meme" class="petit" title="Cadre de la même origine" src="/frame-content.html"></iframe>
+<iframe id="autre" class="petit" title="Cadre d'une autre origine" ></iframe>
+<iframe id="cache" class="plein cache" title="Cadre caché" src="/frame-content.html"></iframe>
+<script>var autre = new URLSearchParams(location.search).get("autre"); if (autre) document.getElementById("autre").src = autre + "/frame-content.html";</script></body></html>

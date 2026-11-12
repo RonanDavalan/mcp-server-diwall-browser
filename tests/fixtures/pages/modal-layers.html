@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : fenêtre modale au-dessus de la page</title>
+<style>
+  body { margin: 0; font-family: sans-serif; }
+  header.collant { position: sticky; top: 0; background: #ddd; padding: .5rem; z-index: 5; }
+  .fond button { margin: .3rem; }
+  .voile { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 50; display: none; }
+  .voile.ouvert { display: block; }
+  .voile .fenetre { background: #fff; margin: 6rem auto; width: 28rem; padding: 1rem; }
+</style></head>
+<body>
+<header class="collant"><a href="#accueil">Accueil</a> <a href="#aide">Aide</a></header>
+<div class="fond">
+  <h1>Page de fond</h1>
+  <p>Contenu de la page, avec des boutons derrière la fenêtre.</p>
+  <button type="button">Publier</button><button type="button">Enregistrer</button><button type="button">Partager</button>
+  <p><button id="ouvrir-natif" type="button" onclick="document.getElementById('natif').showModal()">Ouvrir la fenêtre native</button>
+  <button id="ouvrir-aria" type="button" onclick="document.getElementById('aria').classList.add('ouvert')">Ouvrir la fenêtre dessinée</button></p>
+</div>
+<dialog id="natif"><h2>Fenêtre native</h2><p>Voulez-vous continuer ?</p>
+  <button type="button" onclick="document.getElementById('natif').close()">Continuer</button>
+  <button type="button" onclick="document.getElementById('natif').close()">Annuler</button></dialog>
+<div class="voile" id="aria"><div class="fenetre" role="dialog" aria-modal="true" aria-label="Fenêtre dessinée"><h2>Fenêtre dessinée</h2><p>Choisissez une option.</p>
+  <button type="button" onclick="document.getElementById('aria').classList.remove('ouvert')">Valider</button>
+  <button type="button" onclick="document.getElementById('aria').classList.remove('ouvert')">Refuser</button></div></div>
+<script>
+  if (location.hash === '#natif') document.getElementById('natif').showModal();
+  if (location.hash === '#aria') document.getElementById('aria').classList.add('ouvert');
+</script>
+</body></html>

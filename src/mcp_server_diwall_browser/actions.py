@@ -281,7 +281,7 @@ class Actions:
             await context.downloads.forbid()
 
     async def _click_at(self, run: _Run, tab: Tab, ref: ElementRef) -> None:
-        backend = ref.backend_node_id
+        backend = ref.click_backend_id
         await self._read(tab, "DOM.scrollIntoViewIfNeeded", {"backendNodeId": backend})
         centre_x, centre_y = await self._centre(tab, backend)
         x, y = round(centre_x), round(centre_y)
@@ -326,13 +326,13 @@ class Actions:
         recherche de nœud, et c'est lui qui exécute le geste de la page. Seul ce cas est accepté, jamais un autre nœud.
         """
         try:
-            await self._require_target_at(tab, ref.backend_node_id, x, y)
+            await self._require_target_at(tab, ref.click_backend_id, x, y)
         except ToolError:
             alias = await self._interactive_alias(tab, ref, x, y)
             if alias is None:
                 raise
             return alias
-        return ref.backend_node_id
+        return ref.click_backend_id
 
     async def _interactive_alias(self, tab: Tab, ref: ElementRef, x: int, y: int) -> int | None:
         """Le contrôle qui entoure un ``span`` repéré et que le navigateur rend à sa place, ou ``None``.

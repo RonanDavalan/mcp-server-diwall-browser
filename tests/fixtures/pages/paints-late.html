@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : page qui se peint tard</title></head>
+<body>
+<script>
+  // Le chargement est fini, le contenu n'arrive que cinq secondes plus tard (page à composants, onglet non peint).
+  setTimeout(function () {
+    document.body.innerHTML = '<h1>Contenu arrivé</h1><button type="button">Continuer</button>';
+  }, 5000);
+</script>
+</body></html>

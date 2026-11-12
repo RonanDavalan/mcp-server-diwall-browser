@@ -463,7 +463,7 @@ cat > ~/.config/mcp-server-diwall-browser/profile.json <<EOF
     "profile_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome",
     "debug_port": 9222
   },
-  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200, "max_unprompted_per_hour": 30},
+  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200, "max_unprompted_per_hour": 30, "max_text_chars": 20000},
   "upload_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/depot",
   "label": "perso",
   "permissions": {"mode": "manual", "rules": [], "wait_s": 0, "notify_command": []}
@@ -507,8 +507,9 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `limits.max_pages_per_session`: páginas abiertas o a las que navega un proceso del servidor, de 1 a
   100 000 (por defecto 200).
 - `limits.max_unprompted_per_hour`: los gestos de categorías distintas de `edit` que un proceso del servidor deja pasar sin
-  ventana en una hora deslizante, de 1 a 100 000 (por defecto 30); pasado ese tope, la ventana vuelve a abrirse
-  («Los modos de permiso», más abajo).
+  ventana en una hora deslizante, de 1 a 100 000 (por defecto 30); pasado ese tope, la ventana vuelve a abrirse («Los modos de permiso», más abajo).
+- `limits.max_text_chars`: el tope del texto entero que `observe` devuelve con `include: ["text"]`, de 1000 a 200 000
+  caracteres (por defecto 20 000); se avisa al modelo cuando el texto se cortó («Leer el texto entero de una página», sección 7).
 - `upload_dir` (opcional): el depósito de archivos que `upload_file` puede enviar (sección 9): una ruta absoluta dentro del
   directorio cifrado, con los enlaces resueltos; `<secrets_dir>/mcp-server-diwall-browser/depot` cuando falta la clave. Se
   rechaza (`profile_invalid`) una ruta fuera del volumen o uno de los directorios que el servidor escribe él mismo
@@ -933,6 +934,36 @@ se leen unidos por un espacio. Repítalo con un navegador en su `PATH`:
 
 ```
 .venv/bin/python -m pytest -q -k editable
+```
+
+### Leer el texto entero de una página, y lo que una página no muestra
+
+El árbol corta un nombre a los 200 caracteres y da un bloque de código o una dirección en una sola línea. `observe` con
+`include: ["text"]` devuelve también `page_content.text`: todo el texto visible de la página, leído palabra por palabra en
+los nodos que una persona ve, como lista de bloques (un párrafo, las líneas de un bloque de código, una línea de una
+dirección; un bloque de más de 3900 caracteres llega en trozos consecutivos). El valor de un campo nunca figura en él, ni un
+texto que la página oculta (opacidad cero, visibilidad oculta, un cuadro fuera de la página). `region` conserva un punto de
+referencia de la página y `contains` conserva los bloques cuyo texto entero lo lleva: un texto muy pasado el carácter 200 se
+encuentra. El texto se detiene en `limits.max_text_chars` del perfil (20000 caracteres por defecto, de 1000 a 200000);
+`counters` añade entonces `text_chars`, `text_truncated` y `frames_read`. La cursiva y la negrita no tienen palabra propia en él.
+
+El texto de un marco del mismo origen que la página (mismo esquema, mismo host y mismo puerto), visible y sin atributo
+`sandbox`, llega aparte bajo `page_content.frames`. Del interior de un marco no viene ninguna marca, ningún campo ni ninguna
+imagen, y el marco sigue enmascarado en la imagen. Un marco de otro origen nunca se lee, sean cuales sean los orígenes
+permitidos: es contenido de un tercero (un anuncio, un módulo de pago o de inicio de sesión, un captcha), y un campo de tarjeta
+que contenga debe quedar fuera de la vista. Un marco que no pinta nada (oculto, transparente) no se enmascara ni se lee.
+
+Tres avisos y un contador dicen lo que una página no deja al modelo. `layer_not_in_tree`: una capa dibujada sobre la página
+(un banner de cookies que la página quita del árbol) cubre elementos, que llevan `covered: true`. `page_not_painted`: el árbol está vacío, la página aún se construye, su pestaña no está pintada o no lleva texto (una imagen, un lienzo); esperar un texto, observar de nuevo, y si no abrir la
+página en una pestaña nueva. `text_area_unmarked`, con `counters.text_areas_unmarked`: una zona de texto que una persona ve
+no tiene marca.
+
+Una elección cuyo botón de opción o casilla la página oculta tras una etiqueta con estilo (opacidad cero, un píxel, posición
+fuera de la pantalla) recibe una marca con el nombre de la etiqueta, colocada sobre ella, y un clic sobre la marca alcanza la
+etiqueta; un control que la página retira del diseño (`display: none`) no la tiene. El valor de una lista personalizada es la
+opción que retiene su componente, leída en la lista que controla, abierta o cerrada. Para repetirlo con un navegador en su `PATH`:
+```
+.venv/bin/python -m pytest -q -k "read_text or read_frames or hidden_frame or hidden_choice or covered or page_not_painted or custom_list"
 ```
 
 ### Marcas y máscaras a cualquier escala de pantalla
@@ -1607,12 +1638,14 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
   conserva lo que está a la vista y no está cubierto, después lo que está a la vista y cubierto, después el resto en el orden
   del documento. Un elemento a la vista bajo una capa lleva `covered: true`: la capa se lleva el clic, así que un
   clic sobre él se rechaza (`element_obscured`). Las marcas conservadas se numeran desde 1 en el orden
-  del documento. Una página por debajo de los topes se lee como antes, sin `covered` ni la línea *overlay*.
+  del documento. Una página por debajo de los topes conserva su árbol en el orden del documento, sin la línea *overlay*; `covered: true` también se dice allí.
   Lo que esto no resuelve: un banner que no solapa nada a la vista no es una capa, así que puede
   cortarse como cualquier elemento cuando la vista contiene más que el tope; una capa cubre por su cuadro, no por los
   píxeles que pinta, así que un elemento bajo una parte transparente del cuadro se señala como cubierto; y como
   máximo se examinan 100 nodos fijos o pegajosos de una página.
-- El texto dentro de los marcos nunca se lee; los marcos se enmascaran en la imagen.
+- El texto de un marco de otro origen nunca se lee, y no se actúa dentro de un marco: un marco del mismo origen da su texto bajo `page_content.frames` con `include: ["text"]`, nunca una marca, un campo ni un píxel; los marcos se enmascaran en la imagen.
+- Un control que la página retira del diseño (`display: none`) tras su etiqueta, y una lista cuyo control es invisible junto a su valor mostrado, no tienen marca: la etiqueta y el valor son texto en el árbol, y la elección es suya.
+- La cursiva y la negrita no tienen palabra propia en el texto; un texto del color de su fondo o recortado por un padre no se detecta (la visibilidad es aproximada, arriba).
 - Los campos que el servidor considera sensibles se enmascaran en la imagen y sus valores se retienen; el elemento de un campo así
   lleva `masked: true` y la observación añade un aviso, para que el modelo compruebe el valor en el resumen de la página o se lo
   pregunte a usted. Un campo que no reconoce como sensible se muestra.

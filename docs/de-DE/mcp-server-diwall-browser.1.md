@@ -76,7 +76,7 @@ Der Server bietet dem Modell fünfzehn Werkzeuge.
 :   Eine http- oder https-Adresse in einem seiner Tabs laden.
 
 **observe**
-:   Das Bild mit nummerierten Markierungen, den Barrierefreiheitsbaum und die Liste der Elemente liefern. Die Markierungen gelten nur für diese Beobachtung.
+:   Das Bild mit nummerierten Markierungen, den Barrierefreiheitsbaum und die Liste der Elemente liefern. Die Markierungen gelten nur für diese Beobachtung. Mit dem Teil `text` auch den gesamten sichtbaren Text der Seite mit seinen Zeilenumbrüchen liefern, unter der Obergrenze `limits.max_text_chars` des Profils.
 
 **click**, **fill**, **select_option**, **press_key**, **scroll**, **handle_dialog**
 :   Auf ein Element handeln, das durch seine Markierung bezeichnet ist. Ein sensibles Feld wird nur aus einer Zugangsdatendatei gefüllt (**fill** mit *credential_ref*), nie aus einem Text, und ein Passwort gelangt nur in ein sensibles Feld. Ein Klick, eine Taste und ein Text werden abgebrochen, wenn die Seite das Ziel im letzten Augenblick ändert. Das Annehmen eines **confirm**- oder **prompt**-Dialogs verlangt vom Bediener eine Bestätigung. Die *intent_category* `submit`, erklärt beim letzten Klick oder der letzten Eingabetaste, die etwas an einen Dritten sendet, öffnet ebenfalls das Bestätigungsfenster.

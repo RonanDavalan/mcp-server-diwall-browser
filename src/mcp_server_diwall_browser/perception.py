@@ -30,6 +30,7 @@ from typing import Any
 from PIL import Image, ImageDraw, ImageFile, ImageFont
 
 from . import observation_filter
+from . import reading as reading_module
 from .browser import DialogBlocking, FrameInfo, Tab, TabRegistry, origin_label
 from .origin import Origin, OriginError, origin_of_url
 from .origin_policy import origin_not_allowed
@@ -65,6 +66,19 @@ NAME_LIMIT = 200
 VALUE_LIMIT = 120
 HREF_LIMIT = 2048
 # Dit au modèle qu'un champ est masqué, pour qu'il ne prenne pas une valeur absente pour un champ vide.
+LAYER_NOT_IN_TREE_NOTICE = (
+    "layer_not_in_tree : une couche dessinée au-dessus de la page n'a aucune ligne dans l'arbre et recouvre des éléments "
+    "(covered) : un clic sur eux est refusé ; l'image montre ce qu'elle porte"
+)
+TEXT_AREA_UNMARKED_NOTICE = (
+    "text_area_unmarked : {count} zone(s) de texte visible(s) sans repère (retirée de l'arbre par la page, bloc inerte "
+    "ou plafond de repères) : l'image la montre, aucun fill ne la vise"
+)
+PAGE_NOT_PAINTED_NOTICE = (
+    "page_not_painted : l'arbre de la page est vide : elle se construit encore, son onglet n'est pas peint "
+    "(fenêtre du navigateur derrière une autre) ou elle ne porte aucun texte (image, canevas) ; attendre un texte "
+    "avec wait puis observer de nouveau, sinon ouvrir la page dans un onglet neuf"
+)
 MASKED_FIELD_NOTICE = "champ masqué au modèle : valeur non lisible ; vérifie par le récapitulatif de la page ou demande à l'opérateur"
 # Un texte long (zone de texte, zone éditable) se lit en entier jusqu'à la limite de chaîne d'une page (output.PAGE_STRING_LIMIT).
 LONG_VALUE_LIMIT = 4000
@@ -82,7 +96,7 @@ MAX_WAIT_S = 60.0
 # Pixels de l'appareil par pixel CSS : un facteur d'échelle d'écran, un zoom de page, ou les deux. Hors de
 # cette plage, les deux fenêtres d'affichage que le navigateur rapporte ne décrivent pas la même page.
 DEVICE_SCALE_RANGE = (0.1, 20.0)
-COMPUTED_STYLES = ("display", "visibility", "opacity", "font-size", "position", "pointer-events")
+COMPUTED_STYLES = ("display", "visibility", "opacity", "font-size", "position", "pointer-events", "white-space")
 SNAPSHOT_PARAMS = {"computedStyles": list(COMPUTED_STYLES), "includeDOMRects": True, "includePaintOrder": True}
 LIGHT_SNAPSHOT_PARAMS = {"computedStyles": list(COMPUTED_STYLES)}
 
@@ -190,6 +204,12 @@ class ElementRef:
     href: str = field(default="", repr=False)
     # Zone éditable : un textbox à contenteditable, qui reçoit un texte comme un champ.
     editable: bool = False
+    # Contrôle masqué derrière son libellé : le clic vise le libellé, que l'opérateur voit.
+    press_backend_id: int | None = None
+
+    @property
+    def click_backend_id(self) -> int:
+        return self.press_backend_id if self.press_backend_id is not None else self.backend_node_id
 
     @property
     def gate_texts(self) -> tuple[str, ...]:
@@ -270,14 +290,23 @@ class Dom:
     seulement pour un instantané pris à l'échelle 1.
     """
 
-    def __init__(self, raw: dict[str, Any], device_scale: float = 1.0) -> None:
+    def __init__(self, raw: dict[str, Any], device_scale: float = 1.0, document_index: int = 0) -> None:
         if not math.isfinite(device_scale) or not DEVICE_SCALE_RANGE[0] <= device_scale <= DEVICE_SCALE_RANGE[1]:
             raise SnapshotFormatError("device_scale")
+        self.raw = raw
+        self.device_scale = device_scale
+        self.document_url = ""
+        self._frames: dict[int, int] = {}
+        self._frame_documents: dict[int, Dom] = {}
         try:
             strings = raw["strings"]
-            document = raw["documents"][0]
+            document = raw["documents"][document_index]
             nodes = document["nodes"]
             layout = document["layout"]
+            url = document.get("documentURL")
+            self.document_url = strings[url] if isinstance(url, int) and url >= 0 else ""
+            frames = nodes.get("contentDocumentIndex") or {}
+            self._frames = dict(zip(frames.get("index", ()), frames.get("value", ()), strict=False))
             self.content_width = float(document.get("contentWidth", 0)) / device_scale
             self.content_height = float(document.get("contentHeight", 0)) / device_scale
             self.nodes = self._read_nodes(strings, nodes, layout, device_scale)
@@ -286,6 +315,8 @@ class Dom:
         self.by_backend = {node.backend_id: node for node in self.nodes}
         self._opacity: dict[int, float] = {}
         self._children: dict[int, list[int]] | None = None
+        self._ids: dict[str, DomNode] | None = None
+        self._labels: dict[str, list[DomNode]] | None = None
 
     @staticmethod
     def _read_nodes(strings: list[str], nodes: dict[str, Any], layout: dict[str, Any], device_scale: float) -> list[DomNode]:
@@ -386,6 +417,43 @@ class Dom:
             return False
         return not (box.x >= self.content_width or box.y >= self.content_height)
 
+    def paints(self, node: DomNode) -> bool:
+        """Vrai quand le nœud peut se peindre : ni caché par sa visibilité, ni transparent ; sa taille ne compte pas."""
+        if node.styles.get("visibility") in ("hidden", "collapse"):
+            return False
+        return round(self.effective_opacity(node), 9) > MIN_OPACITY
+
+    def by_id(self, identifier: str) -> DomNode | None:
+        if self._ids is None:
+            self._ids = {}
+            for node in self.nodes:
+                value = node.attributes.get("id")
+                if value and node.node_type == 1:
+                    self._ids.setdefault(value, node)
+        return self._ids.get(identifier)
+
+    def labels_for(self, identifier: str) -> list[DomNode]:
+        """Les ``label`` qui désignent un champ par son identifiant."""
+        if self._labels is None:
+            self._labels = {}
+            for node in self.nodes:
+                target = node.attributes.get("for")
+                if node.tag == "label" and node.node_type == 1 and target:
+                    self._labels.setdefault(target, []).append(node)
+        return self._labels.get(identifier, [])
+
+    def content_document(self, node: DomNode) -> Dom | None:
+        """Le document d'un cadre que le navigateur a mis dans le même instantané (même processus), sinon ``None``."""
+        index = self._frames.get(node.index)
+        if index is None:
+            return None
+        if node.index not in self._frame_documents:
+            try:
+                self._frame_documents[node.index] = Dom(self.raw, self.device_scale, document_index=index)
+            except (SnapshotFormatError, IndexError):
+                return None
+        return self._frame_documents[node.index]
+
     def enclosing(self, node: DomNode, tag: str) -> DomNode | None:
         for ancestor in self.ancestors(node):
             if ancestor.tag == tag and ancestor.node_type == 1:
@@ -467,10 +535,17 @@ class _Shown:
     name: str
     line: str | None
     in_viewport: bool
-    # Posé par _classify, seulement quand un plafond est atteint : fait partie d'une couche au-dessus de la page,
-    # et recouvert en son centre par une couche qui n'est pas la sienne.
+    # Posé par _classify : fait partie d'une couche au-dessus de la page, et recouvert en son centre
+    # par une couche qui n'est pas la sienne.
     layer: bool = False
     covered: bool = False
+    # Le libellé que l'opérateur voit à la place d'un contrôle masqué (bouton radio, case) : c'est lui qui prend le clic.
+    press: DomNode | None = None
+
+    @property
+    def target(self) -> DomNode:
+        """Le nœud dont la boîte est ce que l'opérateur voit : le libellé d'un contrôle masqué, sinon le nœud lui-même."""
+        return self.press if self.press is not None else self.dom
 
 
 @dataclass
@@ -553,8 +628,23 @@ def _walk(ax_raw: dict[str, Any], dom: Dom, viewport: Box) -> _Walk:
                     omitted_roots.add(dom_node.index)
             return
         if not dom.visible(dom_node):
-            omitted += 1
-            omitted_roots.add(dom_node.index)
+            label = _masked_choice_label(dom, dom_node, role, name)
+            if label is None:
+                omitted += 1
+                omitted_roots.add(dom_node.index)
+                return
+            shown.append(
+                _Shown(
+                    ax=node,
+                    dom=dom_node,
+                    role=role,
+                    name=name,
+                    line=_line(role, name, node, line_parent_name),
+                    in_viewport=bool(label.box and label.box.intersects(viewport)),
+                    press=label,
+                )
+            )
+            depths.append(depth)
             return
         line = _line(role, name, node, line_parent_name)
         shown.append(
@@ -571,6 +661,31 @@ def _walk(ax_raw: dict[str, Any], dom: Dom, viewport: Box) -> _Walk:
     return _Walk(shown=shown, depths=depths, omitted=omitted, root=ax[root_id], ax=ax)
 
 
+CHOICE_ROLES = frozenset({"radio", "checkbox", "switch"})
+CHOICE_TYPES = frozenset({"radio", "checkbox"})
+
+
+def _masked_choice_label(dom: Dom, node: DomNode, role: str, name: str) -> DomNode | None:
+    """Le libellé visible d'un bouton radio ou d'une case que la page rend invisible, ou ``None``.
+
+    Le contrôle reste le repère ; c'est le libellé qui prend le clic et que l'image montre. Le nom que voit le modèle
+    est celui du libellé : un contrôle dont le nom vient d'ailleurs (``aria-label``) est un texte que seul le modèle
+    lit, et reste omis. Un contrôle retiré de la mise en page (``display: none``) n'a pas de nœud d'accessibilité
+    et n'est pas repéré.
+    """
+    if role not in CHOICE_ROLES or node.tag != "input" or node.attributes.get("type", "").lower() not in CHOICE_TYPES or not name:
+        return None
+    labels = list(dom.labels_for(node.attributes["id"])) if node.attributes.get("id") else []
+    enclosing = dom.enclosing(node, "label")
+    if enclosing is not None:
+        labels.append(enclosing)
+    wanted = normalized_name(name)
+    for label in labels:
+        if label.box is not None and dom.visible(label) and normalized_name(dom.text_content(label, NAME_LIMIT)) == wanted:
+            return label
+    return None
+
+
 @dataclass(frozen=True)
 class _Cover:
     """Une boîte d'une couche qui prend le pointeur, et quand le navigateur la peint."""
@@ -585,36 +700,46 @@ def _paint_key(node: DomNode) -> int:
     return node.paint_order if node.paint_order is not None else node.index
 
 
-def _classify(walk: _Walk, dom: Dom, viewport: Box) -> None:
+def _classify(walk: _Walk, dom: Dom, viewport: Box) -> int:
     """Dire quels nœuds montrés appartiennent à une couche au-dessus de la page, et lesquels une telle couche recouvre.
 
     Une couche est une boîte de dialogue, un nœud modal, ou un nœud fixe ou collant qui peint par-dessus
     d'autre contenu en vue. Un nœud est recouvert quand le centre de sa boîte se trouve dans une boîte
     d'une couche qui prend le pointeur, peinte après lui et qui n'est pas la sienne. Tout vient du seul
-    instantané : aucun appel par nœud.
+    instantané : aucun appel par nœud. Rend le nombre de couches qui recouvrent quelque chose sans avoir
+    aucune ligne dans l'arbre (un bandeau que la page cache aux technologies d'assistance).
     """
     roots = _layer_roots(walk, dom, viewport)
     if not roots:
-        return
+        return 0
     members: set[int] = set()
+    members_of: dict[int, set[int]] = {}
     covers: list[_Cover] = []
     for root in roots:
         stack = [root]
+        own_members = members_of.setdefault(root.index, set())
         while stack:
             node = stack.pop()
             members.add(node.index)
+            own_members.add(node.index)
             stack.extend(dom.children(node))
         covers.extend(_covers(root, dom))
     root_ids = {root.index for root in roots}
+    covering: set[int] = set()
     for item in walk.shown:
-        node = item.dom
-        item.layer = node.index in members
+        node = item.target
+        item.layer = item.dom.index in members
         if not item.in_viewport or node.box is None:
             continue
-        own = {node.index, *(ancestor.index for ancestor in dom.ancestors(node))} & root_ids if item.layer else set()
+        own = {item.dom.index, *(ancestor.index for ancestor in dom.ancestors(item.dom))} & root_ids if item.layer else set()
         x, y = node.box.x + node.box.width / 2, node.box.y + node.box.height / 2
         paint = _paint_key(node)
-        item.covered = any(c.layer not in own and c.paint > paint and c.box.contains_point(x, y) for c in covers)
+        for cover in covers:
+            if cover.layer not in own and cover.paint > paint and cover.box.contains_point(x, y):
+                item.covered = True
+                covering.add(cover.layer)
+    listed = {item.dom.index for item in walk.shown}
+    return sum(1 for root in covering if not members_of[root] & listed)
 
 
 def _layer_roots(walk: _Walk, dom: Dom, viewport: Box) -> list[DomNode]:
@@ -634,7 +759,7 @@ def _layer_roots(walk: _Walk, dom: Dom, viewport: Box) -> list[DomNode]:
                 roots[node.index] = node
         elif node.styles.get("position") in LAYER_POSITIONS and len(positioned) < MAX_LAYER_CANDIDATES and in_view(node):
             positioned.append(node)
-    seen = [item.dom for item in walk.shown if item.in_viewport and item.role in CONTENT_ROLES]
+    seen = [item.target for item in walk.shown if item.in_viewport and item.role in CONTENT_ROLES]
     for node in positioned:
         if _paints_over_content(node, seen, dom):
             roots[node.index] = node
@@ -708,6 +833,7 @@ def mask_boxes(dom: Dom, viewport: Box, fields: dict[int, _Field]) -> tuple[list
         and node.box is not None
         and node.box.finite()
         and node.box.intersects(viewport)
+        and dom.paints(node)
     ]
     return sensitive, frames  # type: ignore[return-value]
 
@@ -773,8 +899,11 @@ def build(
         key=lambda item: item.dom.index,
     )
     lines_shown = sum(1 for item in walk.shown if item.line is not None)
-    if len(candidates) > MAX_MARKS or lines_shown > MAX_TREE_LINES:
-        _classify(walk, dom, viewport)
+    hidden_layers = _classify(walk, dom, viewport)
+    if len(candidates) <= MAX_MARKS and lines_shown <= MAX_TREE_LINES:
+        # Sous les plafonds, l'ordre de l'arbre ne change pas ; seul `covered` est dit.
+        for item in walk.shown:
+            item.layer = False
     counters: dict[str, Any] = {
         "omitted_not_visible": walk.omitted,
         "redacted_fields": 0,
@@ -798,11 +927,10 @@ def build(
         _with_gate_texts(_element(mark, item, dom, fields, origin, counters), item, dom, full_walk)
         for mark, item in enumerate(kept, start=1)
     ]
-    if counters["marks_truncated"]:
-        # Dit seulement quand il a fallu choisir : en vue, mais sous une couche qui prend le clic.
-        for element, item in zip(elements, kept, strict=True):
-            if item.covered:
-                element.public["covered"] = True
+    # En vue, mais sous une couche qui prend le clic : un clic sur lui est refusé.
+    for element, item in zip(elements, kept, strict=True):
+        if item.covered:
+            element.public["covered"] = True
     counters["marks"] = len(elements)
     masked_notices = [f"masked_field : {MASKED_FIELD_NOTICE}"] if any(element.sensitive for element in elements) else []
     page_has_card_field = any(
@@ -810,6 +938,8 @@ def build(
     )
 
     notices: list[str] = masked_notices
+    if hidden_layers:
+        notices.append(LAYER_NOT_IN_TREE_NOTICE)
     try:
         tree_lines = (tree_builder or _tree)(walk.shown, walk.depths, counters)
     except Exception:  # noqa: BLE001 - un arbre en échec est retenu, jamais publié à moitié nettoyé
@@ -817,6 +947,13 @@ def build(
         counters["tree_truncated"] = False
         notices.append("tree_unavailable : l'arbre de la page n'est pas publié, sa rédaction a échoué")
     counters["tree_lines"] = len(tree_lines)
+    if selection is None:
+        unmarked = _unmarked_text_areas(dom, {element.backend_node_id for element in elements})
+        if unmarked:
+            counters["text_areas_unmarked"] = unmarked
+            notices.append(TEXT_AREA_UNMARKED_NOTICE.format(count=unmarked))
+        if counters["tree_lines"] <= 1 and not elements and not walk.omitted:
+            notices.append(PAGE_NOT_PAINTED_NOTICE)
 
     sensitive_boxes, frame_boxes = mask_boxes(dom, viewport, fields)
     counters["frames_masked"] = len(frame_boxes)
@@ -887,6 +1024,8 @@ def _element(
     input_type = node.attributes.get("type", "").lower() if node.tag == "input" else None
     editable = item.role == "textbox" and node.attributes.get("contenteditable", "none").lower() in EDITABLE_VALUES
     raw_value = dom.text_content(node, LONG_VALUE_LIMIT) if editable else _raw_value(item, node, input_type)
+    if item.role == "combobox" and node.tag not in FIELD_TAGS:
+        raw_value = _chosen_option(dom, node) or raw_value
     if sensitive:
         if raw_value:
             counters["redacted_fields"] += 1
@@ -918,7 +1057,8 @@ def _element(
     clickable_generic = item.role == "generic" and node.clickable
     if clickable_generic:
         public["clickable_generic"] = True
-    assert node.box is not None
+    target = item.target
+    assert target.box is not None
     return ElementRef(
         mark=mark,
         backend_node_id=node.backend_id,
@@ -928,7 +1068,7 @@ def _element(
         tag=node.tag,
         input_type=input_type,
         sensitive=sensitive,
-        bounds=node.box,
+        bounds=target.box,
         in_viewport=in_viewport,
         form_backend_id=form.backend_id if form is not None else None,
         form_has_card_field=form_has_card,
@@ -936,7 +1076,44 @@ def _element(
         origin=origin,
         public=public,
         editable=editable,
+        press_backend_id=item.press.backend_id if item.press is not None else None,
     )
+
+
+def _chosen_option(dom: Dom, node: DomNode) -> str:
+    """Le texte de l'option retenue d'une liste personnalisée, lue dans la liste que le composant contrôle, ouverte ou non."""
+    owned = " ".join(node.attributes.get(name, "") for name in ("aria-controls", "aria-owns")).split()
+    for identifier in owned:
+        root = dom.by_id(identifier)
+        if root is None:
+            continue
+        stack = [root]
+        while stack:
+            current = stack.pop()
+            if current.attributes.get("aria-selected", "").lower() == "true" and (
+                current.attributes.get("role") == "option" or current.tag == "option"
+            ):
+                return dom.text_content(current, VALUE_LIMIT)
+            stack.extend(reversed(dom.children(current)))
+    return ""
+
+
+NON_TEXT_INPUT_TYPES = frozenset({"hidden", "checkbox", "radio", "button", "submit", "reset", "image", "file", "range", "color"})
+
+
+def _unmarked_text_areas(dom: Dom, marked: set[int]) -> int:
+    """Les zones de texte que l'opérateur voit et qui n'ont pas de repère : le modèle ne peut pas les viser."""
+    count = 0
+    for node in dom.nodes:
+        if node.node_type != 1 or node.backend_id in marked or not dom.visible(node):
+            continue
+        if node.tag == "textarea" or (node.tag == "input" and node.attributes.get("type", "").lower() not in NON_TEXT_INPUT_TYPES):
+            count += 1
+        elif node.attributes.get("contenteditable", "none").lower() in EDITABLE_VALUES:
+            parent = dom.parent(node)
+            if parent is None or parent.attributes.get("contenteditable", "none").lower() not in EDITABLE_VALUES:
+                count += 1
+    return count
 
 
 def _with_gate_texts(element: ElementRef, item: _Shown, dom: Dom, walk: _Walk) -> ElementRef:
@@ -1221,11 +1398,18 @@ class Perception:
     # --- opérations publiques -----------------------------------------------------------------
 
     async def observe(
-        self, tab: Tab, *, image: bool = True, region: str | None = None, contains: str | None = None
+        self,
+        tab: Tab,
+        *,
+        image: bool = True,
+        region: str | None = None,
+        contains: str | None = None,
+        text_limit: int | None = None,
     ) -> Observation:
         """Lit la page une fois, vérifie son origine avant et après, et construit ce que voit le modèle.
 
-        ``region`` et ``contains`` réduisent l'arbre et les éléments rendus (``observation_filter``)."""
+        ``region`` et ``contains`` réduisent l'arbre et les éléments rendus (``observation_filter``).
+        ``text_limit`` demande aussi le texte entier de la page, sous ce nombre de caractères (``reading``)."""
         for _attempt in range(2):
             try:
                 reading = await self._read(tab, image=image, full=True)
@@ -1233,7 +1417,7 @@ class Perception:
                 return await self._dialog_observation(tab)
             except _PageChanged:
                 continue
-            return self._observation(tab, reading, image=image, region=region, contains=contains)
+            return self._observation(tab, reading, image=image, region=region, contains=contains, text_limit=text_limit)
         raise ToolError("page_changed_during_capture", _CHANGED_MESSAGE)
 
     def latest_snapshot(self, tab_id: str) -> Snapshot | None:
@@ -1393,7 +1577,14 @@ class Perception:
     # --- construction des sorties -------------------------------------------------------------
 
     def _observation(
-        self, tab: Tab, reading: _Reading, *, image: bool, region: str | None = None, contains: str | None = None
+        self,
+        tab: Tab,
+        reading: _Reading,
+        *,
+        image: bool,
+        region: str | None = None,
+        contains: str | None = None,
+        text_limit: int | None = None,
     ) -> Observation:
         built = build(
             reading.ax,
@@ -1405,6 +1596,18 @@ class Perception:
             contains=contains,
         )
         notices = list(built.notices)
+        text_read: reading_module.TextRead | None = None
+        if text_limit is not None:
+            text_read = reading_module.read_text(
+                reading.dom,
+                limit=text_limit,
+                origin=reading.origin,
+                within=_region_within(reading.ax, reading.dom, region) if region is not None else None,
+                contains=contains,
+            )
+            built.counters.update(
+                {"text_chars": text_read.chars, "text_truncated": text_read.truncated, "frames_read": text_read.frames_read}
+            )
         published: bytes | None = None
         server_image: dict[str, Any] | None = None
         if not image:
@@ -1465,12 +1668,16 @@ class Perception:
         }
         if server_image is not None:
             server["image"] = server_image
-        page_content = {
+        page_content: dict[str, Any] = {
             "url": reading.frame.url,
             "title": built.title,
             "tree": list(built.tree_lines),
             "elements": [dict(element.public) for element in built.elements],
         }
+        if text_read is not None:
+            page_content["text"] = text_read.blocks
+            if text_read.frames:
+                page_content["frames"] = [{"title": frame.title, "text": frame.blocks} for frame in text_read.frames]
         return Observation(server=server, page_content=page_content, image_png=published, snapshot=snapshot)
 
     async def _dialog_observation(self, tab: Tab) -> Observation:
@@ -1496,6 +1703,23 @@ class Perception:
                 }
             }
         return Observation(server=server, page_content=page_content, image_png=None, snapshot=None)
+
+
+def _region_within(ax_raw: dict[str, Any], dom: Dom, region: str) -> set[int]:
+    """Les nœuds du document qui sont sous un repère de page de ce nom."""
+    ax, _root = _ax_nodes(ax_raw)
+    within: set[int] = set()
+    for node in ax.values():
+        if node.get("ignored") or _ax_value(node, "role") != region:
+            continue
+        backend = node.get("backendDOMNodeId")
+        start = dom.by_backend.get(backend) if isinstance(backend, int) else None
+        stack = [start] if start is not None else []
+        while stack:
+            current = stack.pop()
+            within.add(current.index)
+            stack.extend(dom.children(current))
+    return within
 
 
 def _viewport(metrics: dict[str, Any]) -> Box:

@@ -293,7 +293,7 @@ Known limits:
   `overlay` line in the tree, then what is in view and clear, then what is in view under a layer
   (`covered: true`, and a click on it is refused), then the rest. A banner that overlaps nothing in
   view is not a layer and can still be cut.
-- The content of frames is never read; frames are masked in the image.
+- The text of a frame of the same origin is read apart (`observe` with `include: ["text"]`), never that of another origin; frames are masked in the image and nothing is done inside them.
 - What the model provider keeps of what it receives is not confirmed by this project.
 
 ## Credits

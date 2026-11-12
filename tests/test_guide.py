@@ -304,6 +304,21 @@ def test_the_guide_never_gives_the_model_a_path_to_a_file() -> None:
     assert "never read the file" in reference or "never reads the file" in reference
 
 
-def test_the_reference_says_a_long_text_of_the_tree_is_cut_and_the_image_shows_it_whole() -> None:
+def test_the_reference_says_a_long_text_of_the_tree_is_cut_and_how_to_read_it_whole() -> None:
     reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)[1]
-    assert "cut at 200 characters" in reference and "the image shows the whole text" in reference
+    assert "cut at 200 characters" in reference
+    assert "include text" in reference and "limits.max_text_chars" in reference and "text_truncated" in reference
+    assert "never the value of a field" in reference
+
+
+def test_the_reference_says_what_is_read_of_a_frame_and_what_is_not() -> None:
+    reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)[1]
+    assert "page_content.frames" in reference
+    assert "of another origin" in reference and "never read" in reference
+    assert "Text inside frames is never read" not in reference
+
+
+def test_the_reference_names_each_notice_of_the_reading_of_a_page() -> None:
+    reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)[1]
+    for word in ("layer_not_in_tree", "page_not_painted", "text_area_unmarked", "text_areas_unmarked", "covered true", "display none"):
+        assert word in reference, word

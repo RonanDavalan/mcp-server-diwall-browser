@@ -59,6 +59,7 @@ rechazos que no dependen del criterio del modelo.
 | `browser` | comprobaciones de la conexión, pestañas que posee el servidor, navegación, diálogos |
 | `perception` | instantánea, marcas, árbol, imagen, máscaras, lo que se conserva bajo los topes, espera de un texto o de un elemento |
 | `observation_filter` | los parámetros opcionales `region` y `contains` de `observe`: reducen el árbol y los elementos, leyendo solo líneas ya censuradas |
+| `reading` | todo el texto visible de una página para `observe` con `include: ["text"]`: bloques con sus saltos de línea, nunca el valor de un campo, bajo el tope del perfil; el texto de los marcos del mismo origen |
 | `gate` | las categorías bloqueadas, su detección, los topes |
 | `confirm` | la confirmación: texto de la ventana, ventana nativa o petición del cliente |
 | `permissions` | lo que el servidor hace con un gesto que detecta: los seis modos, las reglas por sitio, el acuse de un ajuste, los permisos de la sesión y el tope de gestos sin ventana |
@@ -140,10 +141,7 @@ que el cliente nunca la responde por sí mismo.
 - Una herramienta que ejecute un script: evitaría las marcas, las comprobaciones de identidad, la compuerta y las máscaras, y
   leería todo lo que contiene una página. Lo reabriría: una tarea del operador que las herramientas no puedan hacer, y entonces como
   un script constante nuevo en el cliente, no como un script elegido por el modelo.
-- Leer dentro de los marcos: un marco de otro origen es otro sitio, a menudo de pago o
-  publicitario; leerlo enviaría al modelo una página fuera de los orígenes permitidos. Los marcos se
-  enmascaran. Lo reabriría: un sitio de los orígenes permitidos cuyo contenido necesario viva en un marco
-  del mismo origen.
+- Leer un marco de otro origen: es otro sitio, a menudo de pago o publicitario, y un campo de tarjeta que contenga debe quedar fuera de la vista; leerlo enviaría al modelo una página fuera de los orígenes permitidos, y la imagen no sabría colocar allí sus máscaras. Su zona sigue enmascarada y su contenido sin leer, sean cuales sean los orígenes permitidos. Leer el texto de un marco del mismo origen está hecho, aparte y sin marcas: en Chrome 157.0.8103.78, la instantánea del navegador contiene el documento de un marco del mismo sitio (incluso en otro puerto) y no contiene el de un marco de otro sitio, cuyo contenido es otro proceso. Actuar dentro de un marco (marcas, clics, entradas, máscaras colocadas con el desplazamiento del marco) no se hace. Lo que lo reabriría: un sitio de los orígenes permitidos cuya acción necesaria vive en un marco del mismo origen.
 - Un transporte de red: un puerto a la escucha puede ser alcanzado por cualquier proceso local; los flujos estándar atan
   el servidor al cliente que lo inició. Lo reabriría: un cliente MCP que el operador necesite y que
   solo alcance servidores por la red.

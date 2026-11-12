@@ -76,7 +76,7 @@ Le serveur offre quinze outils au modèle.
 :   Charger une adresse http ou https dans l'un de ses onglets.
 
 **observe**
-:   Rendre l'image aux repères numérotés, l'arbre d'accessibilité et la liste des éléments. Les repères ne valent que pour cette observation.
+:   Rendre l'image aux repères numérotés, l'arbre d'accessibilité et la liste des éléments. Les repères ne valent que pour cette observation. Avec la partie `text`, rendre aussi tout le texte visible de la page, avec ses sauts de ligne, sous le plafond `limits.max_text_chars` du profil.
 
 **click**, **fill**, **select_option**, **press_key**, **scroll**, **handle_dialog**
 :   Agir sur un élément désigné par son repère. Un champ sensible ne se remplit que depuis un fichier d'identifiants (**fill** avec *credential_ref*), jamais depuis un texte, et un mot de passe n'entre que dans un champ sensible. Un clic, une touche et un texte sont annulés si la page change la cible au dernier instant. Accepter une boîte de dialogue **confirm** ou **prompt** demande une confirmation à l'opérateur. L'*intent_category* `submit`, déclarée sur le dernier clic ou la dernière touche Entrée qui envoie quelque chose à un tiers, ouvre aussi la fenêtre de confirmation.

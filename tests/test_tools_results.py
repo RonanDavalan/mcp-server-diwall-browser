@@ -253,6 +253,28 @@ async def test_observe_filters_by_region_and_text_and_the_tool_list_stays_at_fif
     assert await holds(check_observe_filter, rig, create_server(rig.deps()))
 
 
+async def check_observe_text(rig: Rig, server: FastMCP) -> None:
+    from test_perception_filter import landmarks_page
+
+    async with client_of(server) as client:
+        opened = await client.call("open_tab", url=URL)
+        tab = opened["server"]["tab_id"]
+        rig.page_of(URL).body = landmarks_page().body
+        with_text = await client.call("observe", tab_id=tab, include=["text"])
+        without = await client.call("observe", tab_id=tab, include=["tree"])
+    assert with_text["ok"] and without["ok"]
+    assert isinstance(with_text["page_content"]["text"], list) and with_text["page_content"]["text"]
+    assert "tree" not in with_text["page_content"] and "elements" not in with_text["page_content"]
+    counters = with_text["server"]["counters"]
+    assert counters["text_chars"] == sum(len(block) for block in with_text["page_content"]["text"])
+    assert counters["text_truncated"] is False
+    assert "text" not in without["page_content"] and "text_chars" not in without["server"]["counters"]
+
+
+async def test_observe_gives_the_whole_text_when_asked(rig: Rig) -> None:
+    assert await holds(check_observe_text, rig, create_server(rig.deps()))
+
+
 async def observe_without_counters(ctx: Any, *, tab_id: str, include: list[str] | None) -> ToolOutput:
     # Défectueux : la vraie observation, avec les compteurs et l'identité du document laissés de côté.
     output = await observe.run.__wrapped__(ctx, tab_id=tab_id, include=include)

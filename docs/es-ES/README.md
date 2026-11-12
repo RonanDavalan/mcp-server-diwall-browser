@@ -293,7 +293,7 @@ Límites conocidos:
   `overlay` en el árbol, después lo que está a la vista y despejado, después lo que está a la vista bajo una capa
   (`covered: true`, y un clic sobre ello se rechaza), después el resto. Un banner que no solapa nada a la vista no
   es una capa y aún puede cortarse.
-- El contenido de los marcos nunca se lee; los marcos se enmascaran en la imagen.
+- El texto de un marco del mismo origen se lee aparte (`observe` con `include: ["text"]`), nunca el de otro origen; los marcos se enmascaran en la imagen y no se actúa dentro de ellos.
 - Lo que el proveedor del modelo conserva de lo que recibe no está confirmado por este proyecto.
 
 ## Créditos

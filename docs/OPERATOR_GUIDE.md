@@ -474,7 +474,7 @@ cat > ~/.config/mcp-server-diwall-browser/profile.json <<EOF
     "profile_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome",
     "debug_port": 9222
   },
-  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200, "max_unprompted_per_hour": 30},
+  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200, "max_unprompted_per_hour": 30, "max_text_chars": 20000},
   "upload_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/depot",
   "label": "perso",
   "permissions": {"mode": "manual", "rules": [], "wait_s": 0, "notify_command": []}
@@ -519,8 +519,9 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `limits.max_pages_per_session`: pages opened or navigated to by one server process, from 1 to
   100000 (default 200).
 - `limits.max_unprompted_per_hour`: gestures of the categories other than `edit` that one server process lets through
-  without a window in a sliding hour, from 1 to 100000 (default 30); past it, the window opens again ("The permission
-  modes", below).
+  without a window in a sliding hour, from 1 to 100000 (default 30); past it, the window opens again ("The permission modes", below).
+- `limits.max_text_chars`: the ceiling of the whole text that `observe` returns with `include: ["text"]`, from 1000 to
+  200000 characters (default 20000); the model is told when the text was cut ("Reading the whole text of a page", section 7).
 - `upload_dir` (optional): the deposit of files that `upload_file` may send (section 9): an absolute
   path inside the encrypted directory, links resolved; `<secrets_dir>/mcp-server-diwall-browser/depot`
   when the key is missing. A path outside the volume, or one of the directories the server writes itself
@@ -960,6 +961,36 @@ zone are read joined by one space. Replay it with a browser on your `PATH`:
 
 ```
 .venv/bin/python -m pytest -q -k editable
+```
+
+### Reading the whole text of a page, and what a page does not show
+
+The tree cuts a name at 200 characters and gives a code block or an address as one line. `observe` with
+`include: ["text"]` also returns `page_content.text`: the whole visible text of the page, read word for word
+from the nodes a person sees, as a list of blocks (a paragraph, the lines of a code block, a line of an address; a
+block of more than 3900 characters comes in consecutive pieces). The value of a field is never in it, nor a text that
+the page hides (an opacity of zero, a hidden visibility, a box off the page). `region` keeps one landmark and
+`contains` keeps the blocks whose whole text carries it, so a text far past the 200th character is found. The text
+stops at `limits.max_text_chars` of the profile (20000 characters by default, from 1000 to 200000); `counters` then
+adds `text_chars`, `text_truncated` and `frames_read`. Italic and bold have no word of their own in it.
+
+The text of a frame of the same origin as the page (the same scheme, host and port), visible and without a `sandbox`
+attribute, comes apart under `page_content.frames`. No mark, no field and no image comes from inside a frame, and the
+frame stays masked in the image. A frame of another origin is never read, whatever the allowed origins: it is the
+content of a third party (an advertisement, a payment or a sign-in widget, a captcha), and a card field inside it must
+stay out of sight. A frame that paints nothing (hidden, transparent) is neither masked nor read.
+
+Three notices and one counter say what a page keeps from the model. `layer_not_in_tree`: a layer drawn above the page
+(a cookie banner that the page takes out of the tree) covers elements, which carry `covered: true`. `page_not_painted`:
+the tree is empty, the page is still building, its tab is not painted or it holds no text (an image, a canvas); wait for a text, observe again, else open the
+page in a new tab. `text_area_unmarked`, with `counters.text_areas_unmarked`: a text area that a person sees has no mark.
+
+A choice whose radio button or checkbox the page hides behind a styled label (an opacity of zero, one pixel, a position
+off the screen) has a mark named by the label, placed on the label, and a click on it reaches the label; a control that
+the page removes from the layout (`display: none`) has none. The value of a custom list is the option its component
+holds, read in the list it controls, open or closed. Replay it with a browser on your `PATH`:
+```
+.venv/bin/python -m pytest -q -k "read_text or read_frames or hidden_frame or hidden_choice or covered or page_not_painted or custom_list"
 ```
 
 ### Marks and masks at any screen scale
@@ -1697,12 +1728,14 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   keeps what is in view and not covered, then what is in view and covered, then the rest in document
   order. An element in view under a layer carries `covered: true`: the layer takes the click, so a
   click on it is refused (`element_obscured`). The marks kept are numbered from 1 in document
-  order. A page under the caps is read as before, with neither `covered` nor the overlay line.
+  order. A page under the caps keeps its tree in document order, without the overlay line; `covered: true` is said there too.
   What is not decided by this: a banner that overlaps nothing in view is not a layer, so it can be
   cut like any element when the view holds more than the cap; a layer covers by its box, not by the
   pixels it paints, so an element under a transparent part of the box is flagged covered; and at
   most 100 fixed or sticky nodes of a page are examined.
-- The text inside frames is never read; frames are masked in the image.
+- The text of a frame of another origin is never read, and nothing is done inside a frame: a frame of the same origin gives its text under `page_content.frames` with `include: ["text"]`, never a mark, a field or a pixel; frames are masked in the image.
+- A control that a page removes from the layout (`display: none`) behind its label, and a list whose control is invisible beside its displayed value, have no mark: the label and the value are text in the tree, and the choice is yours.
+- Italic and bold have no word of their own in the text; a text of the colour of its background or clipped by a parent is not detected (visibility is approximate, above).
 - Fields the server deems sensitive are masked in the image and their values withheld; the element of
   such a field carries `masked: true` and the observation adds a notice, so that the model checks the value on
   the summary of the page or asks you. A field it does not recognise as sensitive is shown.

@@ -452,7 +452,7 @@ cat > ~/.config/mcp-server-diwall-browser/profile.json <<EOF
     "profile_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome",
     "debug_port": 9222
   },
-  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200, "max_unprompted_per_hour": 30},
+  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200, "max_unprompted_per_hour": 30, "max_text_chars": 20000},
   "upload_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/depot",
   "label": "perso",
   "permissions": {"mode": "manual", "rules": [], "wait_s": 0, "notify_command": []}
@@ -493,8 +493,9 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `limits.max_pages_per_session` : les pages ouvertes ou atteintes par navigation par un processus du serveur, de 1 à
   100 000 (200 par défaut).
 - `limits.max_unprompted_per_hour` : les gestes des catégories autres que `edit` qu'un processus du serveur laisse passer
-  sans fenêtre pendant une heure glissante, de 1 à 100 000 (30 par défaut) ; au-delà, la fenêtre s'ouvre de nouveau
-  (« Les modes de permission », ci-dessous).
+  sans fenêtre pendant une heure glissante, de 1 à 100 000 (30 par défaut) ; au-delà, la fenêtre s'ouvre de nouveau (« Les modes de permission », ci-dessous).
+- `limits.max_text_chars` : le plafond du texte entier que `observe` rend avec `include: ["text"]`, de 1 000 à 200 000
+  caractères (20 000 par défaut) ; le modèle est prévenu quand le texte a été coupé (« Lire le texte entier d'une page », section 7).
 - `upload_dir` (facultatif) : le dépôt de fichiers que `upload_file` peut envoyer (section 9) : un chemin absolu dans le
   répertoire chiffré, liens résolus ; `<secrets_dir>/mcp-server-diwall-browser/depot` quand la clé manque. Un chemin hors du
   volume, ou l'un des répertoires que le serveur écrit lui-même (`credentials`, `journal`, `evidence`, `downloads`, `run`,
@@ -905,6 +906,38 @@ blanc. Pour le rejouer, avec un navigateur dans votre `PATH` :
 
 ```
 .venv/bin/python -m pytest -q -k editable
+```
+
+### Lire le texte entier d'une page, et ce qu'une page ne montre pas
+
+L'arbre coupe un nom à 200 caractères et rend un bloc de code ou une adresse en une seule ligne. `observe` avec
+`include: ["text"]` rend aussi `page_content.text` : tout le texte visible de la page, lu mot pour mot dans les nœuds
+qu'une personne voit, en liste de blocs (un paragraphe, les lignes d'un bloc de code, une ligne d'adresse ; un bloc de
+plus de 3 900 caractères arrive en morceaux consécutifs). La valeur d'un champ n'y figure jamais, ni un texte que la page
+cache (opacité nulle, visibilité cachée, boîte hors de la page). `region` garde un repère de page et `contains` garde les
+blocs dont le texte entier le porte : un texte très au-delà du 200e caractère se trouve. Le texte s'arrête à
+`limits.max_text_chars` du profil (20 000 caractères par défaut, de 1 000 à 200 000) ; `counters` ajoute alors `text_chars`,
+`text_truncated` et `frames_read`. L'italique et le gras n'y ont pas de mot à eux.
+
+Le texte d'un cadre de la même origine que la page (mêmes schéma, hôte et port), visible et sans attribut `sandbox`, vient
+à part sous `page_content.frames`. Aucun repère, aucun champ et aucune image ne vient de l'intérieur d'un cadre, et le
+cadre reste masqué dans l'image. Un cadre d'une autre origine n'est jamais lu, quelles que soient les origines autorisées :
+c'est le contenu d'un tiers (une publicité, un module de paiement ou de connexion, un captcha), et un champ de carte qui
+s'y trouve doit rester hors de vue. Un cadre qui ne peint rien (caché, transparent) n'est ni masqué ni lu.
+
+Trois avis et un compteur disent ce qu'une page garde au modèle. `layer_not_in_tree` : une couche dessinée au-dessus de la
+page (un bandeau de cookies que la page retire de l'arbre) recouvre des éléments, qui portent `covered: true`.
+`page_not_painted` : l'arbre est vide, la page se construit encore, son onglet n'est pas peint ou elle ne porte aucun texte (image, canevas) ; attendre un texte,
+observer de nouveau, sinon ouvrir la page dans un onglet neuf. `text_area_unmarked`, avec `counters.text_areas_unmarked` :
+une zone de texte qu'une personne voit n'a pas de repère.
+
+Un choix dont le bouton radio ou la case à cocher est masqué par la page derrière un libellé stylé (opacité nulle, un pixel,
+position hors de l'écran) reçoit un repère nommé par le libellé, posé sur le libellé, et un clic dessus atteint le libellé ;
+un contrôle que la page retire de la mise en page (`display: none`) n'en a pas. La valeur d'une liste personnalisée est
+l'option que son composant retient, lue dans la liste qu'il contrôle, ouverte ou fermée. Pour le rejouer avec un navigateur
+dans votre `PATH` :
+```
+.venv/bin/python -m pytest -q -k "read_text or read_frames or hidden_frame or hidden_choice or covered or page_not_painted or custom_list"
 ```
 
 ### Repères et masques à toute échelle d'écran
@@ -1561,12 +1594,14 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
   premier sous `overlay "layer above the page"`. Il garde ensuite ce qui est en vue et non couvert, puis ce qui est en vue
   et couvert, puis le reste dans l'ordre du document. Un élément en vue sous une couche porte `covered: true` : la couche
   prend le clic, un clic dessus est donc refusé (`element_obscured`). Les repères gardés sont numérotés à partir de 1 dans
-  l'ordre du document. Une page sous les plafonds est lue comme avant, sans `covered` ni ligne de couche. Ce que cela ne
+  l'ordre du document. Une page sous les plafonds garde son arbre dans l'ordre du document, sans ligne de couche ; `covered: true` y est dit aussi. Ce que cela ne
   tranche pas : une bannière qui ne recouvre rien en vue n'est pas une couche, elle peut donc être coupée comme n'importe
   quel élément quand la vue en contient plus que le plafond ; une couche recouvre par sa boîte, pas par les pixels qu'elle
   peint, si bien qu'un élément sous une partie transparente de la boîte est signalé couvert ; et au plus 100 nœuds fixes ou
   collants d'une page sont examinés.
-- Le texte à l'intérieur des cadres n'est jamais lu ; les cadres sont masqués dans l'image.
+- Le texte d'un cadre d'une autre origine n'est jamais lu, et aucun geste ne se fait dans un cadre : un cadre de la même origine donne son texte sous `page_content.frames` avec `include: ["text"]`, jamais un repère, un champ ni un pixel ; les cadres sont masqués dans l'image.
+- Un contrôle que la page retire de la mise en page (`display: none`) derrière son libellé, et une liste dont le contrôle est invisible à côté de sa valeur affichée, n'ont pas de repère : le libellé et la valeur sont du texte dans l'arbre, et le choix est le vôtre.
+- L'italique et le gras n'ont pas de mot à eux dans le texte ; un texte de la couleur de son fond ou rogné par un parent n'est pas détecté (la visibilité est approximative, ci-dessus).
 - Les champs que le serveur juge sensibles sont masqués dans l'image et leurs valeurs retenues ; l'élément d'un tel champ
   porte `masked: true` et l'observation ajoute une notice, pour que le modèle vérifie la valeur sur le récapitulatif de la
   page ou vous la demande. Un champ qu'il ne reconnaît pas comme sensible est montré.

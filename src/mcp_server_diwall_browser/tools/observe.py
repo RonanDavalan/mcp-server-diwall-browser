@@ -20,12 +20,15 @@ if TYPE_CHECKING:
 
 NAME = "observe"
 PARTS = ("image", "tree", "elements")
+DEFAULT_PARTS = PARTS
 
 
 class Arguments(ToolArguments):
     tab_id: str = Field(description="A tab of this server, from open_tab or list_tabs.")
-    include: list[Literal["image", "tree", "elements"]] | None = Field(
-        default=None, description="Parts to return: image, tree, elements; all three by default."
+    include: list[Literal["image", "tree", "elements", "text"]] | None = Field(
+        default=None,
+        description="Parts to return: image, tree, elements; all three by default. text adds the whole visible text "
+        "of the page (or of region and contains) with its line breaks, under the ceiling limits.max_text_chars of the profile.",
     )
     region: Literal["banner", "navigation", "main", "contentinfo", "complementary", "form", "search", "dialog"] | None = Field(
         default=None, description="Render only the subtree of this landmark of the page (every landmark of that name)."
@@ -51,18 +54,32 @@ async def run(
     layer above the page, such as a banner or a dialog, is kept first and listed under an overlay line, then what
     is in view. An element in view under such a layer carries covered true: a click on it is refused.
     The result has server (tab_id, snapshot_id, origin, viewport, counters) and page_content (title, tree, elements).
+    The tree cuts a text at 200 characters and joins its lines; include text gives page_content.text, a list of blocks
+    (paragraphs, lines of a code block, one line per line break) read word for word from what a person sees, never the
+    value of a field. With contains, only the blocks whose whole text carries it; with region, only that landmark.
+    A long block comes in consecutive pieces. counters add text_chars, text_truncated (true when the ceiling cut the
+    text: narrow with region or contains, or ask the operator to raise limits.max_text_chars) and frames_read.
+    The text of a frame of the same origin as the page comes apart, under page_content.frames (title, text); a frame
+    of another origin is never read and its area is masked in the image.
     region and contains, which combine, shrink the tree and the elements before those caps; marks are then numbered
     from 1 among those that remain, for this snapshot only, and counters add lines_before_filter, lines_after_filter
     and, with region, region_found (false when the page has no such landmark: an empty tree, not an error).
     Errors: origin_not_allowed (with the origin only), page_changed_during_capture, tab_not_owned.
     """
-    parts = set(PARTS if include is None else include)
+    parts = set(DEFAULT_PARTS if include is None else include)
     session = await ctx.browser()
     tab = session.registry.get(tab_id)
-    observation = await session.perception.observe(tab, image="image" in parts, region=region, contains=contains)
+    text_limit = ctx.profile().limits.max_text_chars if "text" in parts else None
+    observation = await session.perception.observe(
+        tab, image="image" in parts, region=region, contains=contains, text_limit=text_limit
+    )
     page_content = observation.page_content
     if page_content is not None:
-        page_content = {key: value for key, value in page_content.items() if key in parts or key not in ("tree", "elements")}
+        page_content = {
+            key: value
+            for key, value in page_content.items()
+            if key in parts or key not in ("tree", "elements", "text", "frames") or (key == "frames" and "text" in parts)
+        }
     server = dict(observation.server)
     server["notices"] = [*server.get("notices", []), *session.registry.drain_notices()]
     return ToolOutput(server=server, page_content=page_content, image_png=observation.image_png if "image" in parts else None)

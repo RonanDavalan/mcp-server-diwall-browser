@@ -87,6 +87,7 @@ class Limits(_Strict):
     max_actions_per_session: StrictInt = Field(default=1000, ge=1, le=100000)
     max_pages_per_session: StrictInt = Field(default=200, ge=1, le=100000)
     max_unprompted_per_hour: StrictInt = Field(default=30, ge=1, le=100000)
+    max_text_chars: StrictInt = Field(default=20000, ge=1000, le=200000)
 
 
 def _as_tuple(value: Any, reason: str) -> Any:

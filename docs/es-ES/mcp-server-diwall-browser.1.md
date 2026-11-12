@@ -75,7 +75,7 @@ El servidor ofrece quince herramientas al modelo.
 :   Cargar una dirección http o https en una de sus pestañas.
 
 **observe**
-:   Devolver la imagen con marcas numeradas, el árbol de accesibilidad y la lista de elementos. Las marcas solo valen para esa observación.
+:   Devolver la imagen con marcas numeradas, el árbol de accesibilidad y la lista de elementos. Las marcas solo valen para esa observación. Con la parte `text`, devolver también todo el texto visible de la página, con sus saltos de línea, bajo el tope `limits.max_text_chars` del perfil.
 
 **click**, **fill**, **select_option**, **press_key**, **scroll**, **handle_dialog**
 :   Actuar sobre un elemento designado por su marca. Un campo sensible solo se rellena desde un archivo de credenciales (**fill** con *credential_ref*), nunca desde un texto, y una contraseña solo entra en un campo sensible. Un clic, una tecla y un texto se anulan si la página cambia el objetivo en el último instante. Aceptar un diálogo **confirm** o **prompt** pide una confirmación al operador. La *intent_category* `submit`, declarada en el último clic o la última tecla Intro que envía algo a un tercero, abre también la ventana de confirmación.

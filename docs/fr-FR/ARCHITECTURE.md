@@ -57,6 +57,7 @@ du jugement du modèle.
 | `browser` | contrôles d'attachement, onglets que le serveur possède, navigation, boîtes de dialogue |
 | `perception` | instantané, repères, arbre, image, masques, ce qui est gardé sous les plafonds, attente d'un texte ou d'un élément |
 | `observation_filter` | les paramètres facultatifs `region` et `contains` de `observe` : ils réduisent l'arbre et les éléments, en ne lisant que des lignes déjà expurgées |
+| `reading` | tout le texte visible d'une page pour `observe` avec `include: ["text"]` : des blocs avec leurs sauts de ligne, jamais la valeur d'un champ, sous le plafond du profil ; le texte des cadres de la même origine |
 | `gate` | les catégories verrouillées, leur détection, les plafonds |
 | `confirm` | la confirmation : texte de la fenêtre, fenêtre native ou demande du client |
 | `permissions` | ce que le serveur fait d'un geste qu'il détecte : les six modes, les règles par site, l'accusé d'un réglage, les accords de la séance et le plafond des gestes sans fenêtre |
@@ -138,9 +139,7 @@ abandonne la ferme. La demande propre au client
 - Un outil qui exécute un script : il contournerait les repères, les contrôles d'identité, le garde-fou et les masques, et
   lirait tout ce qu'une page contient. Ce qui le rouvrirait : une tâche de l'opérateur que les outils ne peuvent pas faire,
   et alors sous la forme d'un nouveau script constant dans le client, non d'un script choisi par le modèle.
-- Lire à l'intérieur des cadres : un cadre d'une autre origine est un autre site, souvent de paiement ou de publicité ; le
-  lire enverrait au modèle une page hors des origines autorisées. Les cadres sont masqués. Ce qui le rouvrirait : un site des
-  origines autorisées dont le contenu nécessaire vit dans un cadre de la même origine.
+- Lire un cadre d'une autre origine : c'est un autre site, souvent de paiement ou de publicité, et un champ de carte qui s'y trouve doit rester hors de vue ; le lire enverrait au modèle une page hors des origines autorisées, et l'image ne saurait pas y placer ses masques. Sa zone reste masquée et son contenu non lu, quelles que soient les origines autorisées. Lire le texte d'un cadre de la même origine est fait, à part et sans repères : sur Chrome 157.0.8103.78, l'instantané du navigateur contient le document d'un cadre du même site (même sur un autre port) et ne contient pas celui d'un cadre d'un autre site, dont le contenu est un autre processus. Agir à l'intérieur d'un cadre (repères, clics, saisies, masques placés avec le décalage du cadre) n'est pas fait. Ce qui le rouvrirait : un site des origines autorisées dont l'action nécessaire vit dans un cadre de la même origine.
 - Un transport par le réseau : un port en écoute peut être atteint par n'importe quel processus local ; les flux standard
   lient le serveur au client qui l'a lancé. Ce qui le rouvrirait : un client MCP dont l'opérateur a besoin et qui n'atteint
   les serveurs que par le réseau.

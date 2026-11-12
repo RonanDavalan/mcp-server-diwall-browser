@@ -475,7 +475,7 @@ cat > ~/.config/mcp-server-diwall-browser/profile.json <<EOF
     "profile_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome",
     "debug_port": 9222
   },
-  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200, "max_unprompted_per_hour": 30},
+  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200, "max_unprompted_per_hour": 30, "max_text_chars": 20000},
   "upload_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/depot",
   "label": "perso",
   "permissions": {"mode": "manual", "rules": [], "wait_s": 0, "notify_command": []}
@@ -521,8 +521,9 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `limits.max_pages_per_session`: die Seiten, die ein Serverprozess öffnet oder zu denen er navigiert,
   von 1 bis 100 000 (Standard 200).
 - `limits.max_unprompted_per_hour`: die Gesten der anderen Kategorien als `edit`, die ein Serverprozess in einer gleitenden
-  Stunde ohne Fenster durchlässt, von 1 bis 100 000 (Standard 30); darüber öffnet sich das Fenster wieder
-  („Die Berechtigungsmodi“, unten).
+  Stunde ohne Fenster durchlässt, von 1 bis 100 000 (Standard 30); darüber öffnet sich das Fenster wieder („Die Berechtigungsmodi“, unten).
+- `limits.max_text_chars`: die Obergrenze des gesamten Textes, den `observe` mit `include: ["text"]` liefert, von 1000 bis
+  200 000 Zeichen (Standard 20 000); das Modell erfährt, wenn der Text abgeschnitten wurde („Den ganzen Text einer Seite lesen“, Abschnitt 7).
 - `upload_dir` (optional): das Depot der Dateien, die `upload_file` senden darf (Abschnitt 9): ein absoluter Pfad innerhalb des
   verschlüsselten Verzeichnisses, Links aufgelöst; `<secrets_dir>/mcp-server-diwall-browser/depot`, wenn der Schlüssel fehlt. Ein
   Pfad außerhalb des Volumes oder eines der Verzeichnisse, die der Server selbst schreibt (`credentials`, `journal`, `evidence`,
@@ -970,6 +971,40 @@ auf Ihrem `PATH`:
 
 ```
 .venv/bin/python -m pytest -q -k editable
+```
+
+### Den ganzen Text einer Seite lesen, und was eine Seite nicht zeigt
+
+Der Baum schneidet einen Namen bei 200 Zeichen ab und gibt einen Codeblock oder eine Adresse als eine einzige Zeile wieder.
+`observe` mit `include: ["text"]` liefert zusätzlich `page_content.text`: den gesamten sichtbaren Text der Seite, Wort für
+Wort aus den Knoten gelesen, die ein Mensch sieht, als Liste von Blöcken (ein Absatz, die Zeilen eines Codeblocks, eine
+Zeile einer Adresse; ein Block von mehr als 3900 Zeichen kommt in aufeinanderfolgenden Stücken). Der Wert eines Feldes
+steht nie darin, ebenso wenig ein Text, den die Seite verbirgt (Deckkraft null, versteckte Sichtbarkeit, ein Kasten
+außerhalb der Seite). `region` behält ein Seitenmerkmal, `contains` behält die Blöcke, deren ganzer Text es enthält: Ein
+Text weit hinter dem 200. Zeichen wird gefunden. Der Text endet bei `limits.max_text_chars` des Profils (standardmäßig 20000
+Zeichen, von 1000 bis 200000); `counters` ergänzt dann `text_chars`, `text_truncated` und `frames_read`. Kursiv und fett haben
+darin kein eigenes Wort.
+
+Der Text eines Frames desselben Ursprungs wie die Seite (gleiches Schema, gleicher Host und gleicher Port), sichtbar und ohne
+`sandbox`-Attribut, kommt getrennt unter `page_content.frames`. Aus dem Inneren eines Frames kommt keine Markierung, kein Feld
+und kein Bild, und der Frame bleibt im Bild verdeckt. Ein Frame eines anderen Ursprungs wird nie gelesen, welche Ursprünge
+auch erlaubt sind: Es ist der Inhalt eines Dritten (eine Werbung, ein Zahlungs- oder Anmeldemodul, ein Captcha), und ein
+Kartenfeld darin muss außer Sicht bleiben. Ein Frame, der nichts zeichnet (versteckt, transparent), wird weder verdeckt noch
+gelesen.
+
+Drei Hinweise und ein Zähler sagen, was eine Seite dem Modell vorenthält. `layer_not_in_tree`: Eine über die Seite gezeichnete
+Ebene (ein Cookie-Banner, das die Seite aus dem Baum nimmt) verdeckt Elemente, die `covered: true` tragen. `page_not_painted`:
+Der Baum ist leer, die Seite baut sich noch auf, ihr Tab wird nicht gezeichnet oder sie enthält keinen Text (Bild, Canvas); auf einen Text warten, erneut beobachten,
+sonst die Seite in einem neuen Tab öffnen. `text_area_unmarked`, mit `counters.text_areas_unmarked`: Ein Textfeld, das ein
+Mensch sieht, hat keine Markierung.
+
+Eine Auswahl, deren Radiobutton oder Kontrollkästchen die Seite hinter einem gestalteten Etikett verbirgt (Deckkraft null,
+ein Pixel, Position außerhalb des Bildschirms), erhält eine nach dem Etikett benannte Markierung, auf dem Etikett platziert,
+und ein Klick darauf trifft das Etikett; ein Steuerelement, das die Seite aus dem Layout nimmt (`display: none`), hat keine.
+Der Wert einer eigenen Liste ist die Option, die ihre Komponente hält, gelesen in der Liste, die sie steuert, offen oder
+geschlossen. Zum Wiederholen mit einem Browser in Ihrem `PATH`:
+```
+.venv/bin/python -m pytest -q -k "read_text or read_frames or hidden_frame or hidden_choice or covered or page_not_painted or custom_list"
 ```
 
 ### Markierungen und Masken bei jeder Bildschirmskalierung
@@ -1681,13 +1716,15 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
   in der Ansicht und verdeckt ist, dann den Rest in Dokumentreihenfolge. Ein Element in der Ansicht
   unter einer Ebene trägt `covered: true`: Die Ebene nimmt den Klick entgegen, ein Klick darauf wird
   also abgelehnt (`element_obscured`). Die behaltenen Markierungen werden ab 1 in Dokumentreihenfolge
-  nummeriert. Eine Seite unter den Obergrenzen wird wie zuvor gelesen, weder mit `covered` noch mit der
-  Overlay-Zeile. Was dadurch nicht entschieden wird: Ein Banner, das nichts in der Ansicht überlappt,
+  nummeriert. Eine Seite unter den Obergrenzen behält ihren Baum in Dokumentreihenfolge, ohne Overlay-Zeile;
+  `covered: true` wird dort ebenfalls gesagt. Was dadurch nicht entschieden wird: Ein Banner, das nichts in der Ansicht überlappt,
   ist keine Ebene und kann daher wie jedes Element abgeschnitten werden, wenn die Ansicht mehr als die
   Obergrenze enthält; eine Ebene deckt über ihren Rahmen ab, nicht über die Pixel, die sie zeichnet,
   sodass ein Element unter einem transparenten Teil des Rahmens als verdeckt markiert wird; und es
   werden höchstens 100 feste oder klebende Knoten einer Seite untersucht.
-- Der Text in Frames wird nie gelesen; Frames werden im Bild verdeckt.
+- Der Text eines Frames eines anderen Ursprungs wird nie gelesen, und in einem Frame wird nicht gehandelt: Ein Frame desselben Ursprungs liefert seinen Text unter `page_content.frames` mit `include: ["text"]`, nie eine Markierung, ein Feld oder ein Pixel; Frames werden im Bild verdeckt.
+- Ein Steuerelement, das die Seite hinter seinem Etikett aus dem Layout nimmt (`display: none`), und eine Liste, deren Steuerelement neben ihrem angezeigten Wert unsichtbar ist, haben keine Markierung: Das Etikett und der Wert sind Text im Baum, und die Auswahl treffen Sie.
+- Kursiv und fett haben im Text kein eigenes Wort; ein Text in der Farbe seines Hintergrunds oder von einem Elternelement beschnitten wird nicht erkannt (die Sichtbarkeit ist näherungsweise, oben).
 - Felder, die der Server für sensibel hält, werden im Bild verdeckt und ihre Werte zurückgehalten; das Element eines
   solchen Feldes trägt `masked: true`, und die Beobachtung fügt einen Hinweis hinzu, damit das Modell den Wert in der Zusammenfassung der
   Seite prüft oder Sie fragt. Ein Feld, das er nicht als sensibel erkennt, wird gezeigt.

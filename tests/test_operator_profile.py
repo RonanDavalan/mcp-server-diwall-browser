@@ -688,3 +688,13 @@ def test_a_directory_named_as_the_alert_program_is_refused(tmp_path: Path) -> No
     directory.mkdir(mode=0o700)
     error = load_error(tmp_path, permissions={"notify_command": [str(directory)]})
     assert error.code == "profile_invalid" and error.extra_server["reason"] == "notify_command_unsafe"
+
+
+def test_the_text_ceiling_has_a_default_and_a_range() -> None:
+    from mcp_server_diwall_browser.operator_profile import Limits
+
+    assert Limits().max_text_chars == 20000
+    assert Limits(max_text_chars=200000).max_text_chars == 200000
+    for value in (999, 200001, True, "20000"):
+        with pytest.raises(ValueError):
+            Limits(max_text_chars=value)

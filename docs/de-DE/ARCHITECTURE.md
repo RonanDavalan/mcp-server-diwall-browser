@@ -62,6 +62,7 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `browser` | Prüfungen der Anbindung, Tabs, die dem Server gehören, Navigation, Dialoge |
 | `perception` | Snapshot, Markierungen, Baum, Bild, Masken, was unter den Obergrenzen behalten wird, Warten auf einen Text oder ein Element |
 | `observation_filter` | das optionale `region` und `contains` von `observe`: Sie verkleinern den Baum und die Elemente und lesen nur bereits geschwärzte Zeilen |
+| `reading` | der gesamte sichtbare Text einer Seite für `observe` mit `include: ["text"]`: Blöcke mit ihren Zeilenumbrüchen, nie ein Feldwert, unter der Obergrenze des Profils; der Text der Frames desselben Ursprungs |
 | `gate` | die gesperrten Kategorien, ihre Erkennung, die Obergrenzen |
 | `confirm` | die Bestätigung: Text des Fensters, natives Fenster oder Anfrage des Clients |
 | `permissions` | was der Server mit einer erkannten Geste tut: die sechs Modi, die Regeln je Seite, die Quittung einer Einstellung, die Zusagen der Sitzung und die Obergrenze der Gesten ohne Fenster |
@@ -155,10 +156,7 @@ beantwortet.
   Masken umgehen und alles lesen, was eine Seite enthält. Würde es wieder öffnen: eine Aufgabe des
   Bedieners, die die Werkzeuge nicht erledigen können, und dann als neues konstantes Skript im Client,
   nicht als ein vom Modell gewähltes Skript.
-- Lesen innerhalb von Frames: Ein Frame eines anderen Ursprungs ist eine andere Website, oft eine für
-  Zahlungen oder Werbung; ihn zu lesen würde dem Modell eine Seite außerhalb der erlaubten Ursprünge
-  schicken. Frames werden verdeckt. Würde es wieder öffnen: eine Website der erlaubten Ursprünge, deren
-  benötigter Inhalt in einem Frame desselben Ursprungs liegt.
+- Einen Frame eines anderen Ursprungs lesen: Er ist eine andere Website, oft für Zahlungen oder Werbung, und ein Kartenfeld darin muss außer Sicht bleiben; ihn zu lesen würde dem Modell eine Seite außerhalb der erlaubten Ursprünge schicken, und das Bild könnte seine Masken dort nicht platzieren. Seine Fläche bleibt verdeckt und sein Inhalt ungelesen, welche Ursprünge auch erlaubt sind. Der Text eines Frames desselben Ursprungs wird gelesen, getrennt und ohne Markierungen: Auf Chrome 157.0.8103.78 enthält der Snapshot des Browsers das Dokument eines Frames derselben Website (auch auf einem anderen Port) und nicht das eines Frames einer anderen Website, dessen Inhalt ein anderer Prozess ist. In einem Frame zu handeln (Markierungen, Klicks, Eingaben, mit dem Versatz des Frames platzierte Masken) geschieht nicht. Würde es wieder öffnen: eine Website der erlaubten Ursprünge, deren nötige Handlung in einem Frame desselben Ursprungs liegt.
 - Ein Netzwerktransport: Ein lauschender Port kann von jedem lokalen Prozess erreicht werden;
   Standardströme binden den Server an den Client, der ihn gestartet hat. Würde ihn wieder öffnen: ein
   MCP-Client, den der Bediener braucht und der Server nur über das Netzwerk erreicht.

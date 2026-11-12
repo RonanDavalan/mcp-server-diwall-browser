@@ -302,7 +302,7 @@ Bekannte Grenzen:
   `overlay`-Zeile aufgeführt, dann was sichtbar und frei ist, dann was sichtbar unter einer Ebene liegt
   (`covered: true`, und ein Klick darauf wird abgelehnt), dann den Rest. Ein Banner, das nichts Sichtbares
   überlappt, ist keine Ebene und kann dennoch abgeschnitten werden.
-- Der Inhalt von Frames wird nie gelesen; Frames werden im Bild verdeckt.
+- Der Text eines Frames desselben Ursprungs wird getrennt gelesen (`observe` mit `include: ["text"]`), nie der eines anderen Ursprungs; Frames werden im Bild verdeckt und in ihnen wird nicht gehandelt.
 - Was der Anbieter des Modells von dem behält, was er erhält, ist von diesem Projekt nicht bestätigt.
 
 ## Danksagungen

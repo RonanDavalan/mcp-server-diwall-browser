@@ -59,6 +59,7 @@ refusals that do not depend on the model's judgement.
 | `browser` | attachment checks, tabs the server owns, navigation, dialogs |
 | `perception` | snapshot, marks, tree, image, masks, what is kept under the caps, waiting for a text or an element |
 | `observation_filter` | the optional `region` and `contains` of `observe`: they shrink the tree and the elements, reading only lines already redacted |
+| `reading` | the whole visible text of a page for `observe` with `include: ["text"]`: blocks with their line breaks, never a field value, under the profile ceiling; the text of the frames of the same origin |
 | `gate` | the locked categories, their detection, the ceilings |
 | `confirm` | the confirmation: text of the window, native window or client's request |
 | `permissions` | what the server does with a gesture it detects: the six modes, the rules by site, the acknowledgement of a setting, the accords of the session and the ceiling of gestures without a window |
@@ -140,10 +141,7 @@ that the client never answers it by itself.
 - A tool that runs a script: it would bypass marks, identity checks, the gate and the masks, and
   read anything a page holds. Would reopen it: an operator task the tools cannot do, and then as a
   new constant script in the client, not as a script chosen by the model.
-- Reading inside frames: a frame of another origin is another site, often a payment or an
-  advertising one; reading it would send the model a page outside the allowed origins. Frames are
-  masked. Would reopen it: a site of the allowed origins whose needed content lives in a frame of
-  the same origin.
+- Reading a frame of another origin: it is another site, often a payment or an advertising one, and a card field inside it must stay out of sight; reading it would send the model a page outside the allowed origins, and the image could not place its masks. Its area stays masked and its content unread, whatever the allowed origins. Reading the text of a frame of the same origin is done, apart and without marks: on Chrome 157.0.8103.78, the snapshot of the browser holds the document of a frame of the same site (even on another port) and does not hold that of a frame of another site, whose content is another process. Acting inside a frame (marks, clicks, fills, masks placed with the frame's offset) is not done. Would reopen it: a site of the allowed origins whose needed action lives in a frame of the same origin.
 - A network transport: a listening port can be reached by any local process; standard streams tie
   the server to the client that started it. Would reopen it: an MCP client the operator needs that
   reaches servers over the network only.
