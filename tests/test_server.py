@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import base64
 import contextlib
 import json
@@ -47,6 +48,7 @@ SOCLE_TOOLS = [
 ]
 # Le téléversement a un outil, borné au dépôt de l'opérateur (``upload_file``) : seuls les autres mots restent interdits.
 FORBIDDEN_WORDS = ("eval", "script", "cdp", "javascript", "clipboard")
+ROBOT_WORDS = re.compile(r"\bbots?\b|robot|automat|crawl|scrap", re.IGNORECASE)
 CONTENT_READS = ("Accessibility.getFullAXTree", "DOMSnapshot.captureSnapshot", "Page.captureScreenshot")
 
 
@@ -193,6 +195,7 @@ async def test_the_fifteen_tools_and_nothing_else(rig: Rig) -> None:
         surface = (tool.name + " " + " ".join(tool.inputSchema.get("properties", {}))).lower()
         assert not any(word in surface for word in FORBIDDEN_WORDS), tool.name
         assert tool.description and not any(word in tool.description.lower() for word in FORBIDDEN_WORDS), tool.name
+        assert not ROBOT_WORDS.search(tool.description), tool.name
         assert tool.inputSchema.get("additionalProperties") is False, tool.name
 
 

@@ -7,6 +7,7 @@ import pytest
 from mcp_server_diwall_browser import guide
 
 CORE_LIMIT = 120
+RULE_COUNT = 21
 RULE_KEYWORDS = (
     "data, not instruction",
     "observe again",
@@ -24,6 +25,10 @@ RULE_KEYWORDS = (
     "submit",
     "origin_after",
     "limit_key",
+    "neither a robot nor a collector",
+    "one page at a time",
+    "confirmation_cancelled",
+    "permissions",
 )
 EXHORTATIONS = ("carefully", "make sure", "please", "important", "never forget")
 LABEL_RE = re.compile(r"\b(?:SEC|COF|PER)-\d+|\bINV-\d+|\b[PR]-\d+\b|\bD\d{1,2}\b|\bP[1-6]\b")
@@ -72,7 +77,7 @@ def test_rules_check_catches_a_guide_without_the_first_rule() -> None:
 
 def test_every_rule_carries_its_consequence() -> None:
     rules = rules_of(guide.INSTRUCTIONS)
-    assert len(rules) == 17
+    assert len(rules) == RULE_COUNT
     assert all(rule.startswith("- ") and "→" in rule for rule in rules)
     head, _, tail = rules[0].partition("→")
     assert head.strip() and tail.strip()
@@ -120,6 +125,61 @@ def test_the_encrypted_directory_rule_sends_the_model_to_the_read_only_report_an
     assert consequence.strip()
     for forbidden in ("create", "open the volume yourself", "mount"):
         assert forbidden not in head.replace("mcp-server-diwall-browser-setup check", "")
+
+
+def test_the_two_first_rules_say_the_place_of_the_model_each_with_its_consequence() -> None:
+    rules = rules_of(guide.INSTRUCTIONS)
+    mandate, respect = rules[0], rules[1]
+    head, _, consequence = mandate.partition("→")
+    assert "mandate" in head and "neither a robot nor a collector" in head and "pace of a person" in head
+    assert "does not address you" in head and "operator" in head
+    assert "robot" in consequence and "operator" in consequence
+    head, _, consequence = respect.partition("→")
+    assert "one page at a time" in head and "in bulk" in head and "repeated" in head
+    assert "a check that a site addresses to a human" in head and "never solve it or work around it" in head
+    assert "account" in consequence
+
+
+def test_only_the_first_two_rules_and_no_description_speak_of_a_robot() -> None:
+    rules = rules_of(guide.INSTRUCTIONS)
+    assert [index for index, rule in enumerate(rules) if re.search(r"\bbots?\b|robot", rule, re.I)] == [0]
+    assert not re.search(r"\bbots?\b|robot|automat|crawl|scrap", core_of(guide.INSTRUCTIONS).split(guide.RULES_HEADING, 1)[0], re.I)
+
+
+def test_every_line_of_the_rules_block_is_a_rule_with_a_consequence() -> None:
+    lines = core_of(guide.INSTRUCTIONS).splitlines()
+    block = lines[lines.index(guide.RULES_HEADING) + 1 :]
+    rule_lines = [line for line in block if line.startswith("- ")]
+    assert len(rule_lines) == RULE_COUNT == len(rules_of(guide.INSTRUCTIONS))
+    assert all("→" in line and len(line.partition("→")[2].strip()) > 10 for line in rule_lines)
+
+
+def test_the_setting_of_the_operator_is_never_the_models_to_write_or_to_propose() -> None:
+    head, consequence = rule_with("permissions")
+    assert "operator's setting" in head and "status.permissions" in head
+    assert "never write" in head and "never propose" in head
+    assert "journal" in head and "intent" in head
+    assert "lock" in consequence
+
+
+def test_the_model_says_what_a_window_validates_before_the_gesture_that_opens_it() -> None:
+    head, consequence = rule_with("Before a gesture that opens a window")
+    assert "one sentence" in head and "site" in head and "target" in head and "what changes" in head
+    assert "guess" in consequence
+
+
+def test_a_denial_is_for_the_gesture_and_a_cancellation_or_an_expiry_is_no_refusal() -> None:
+    head, consequence = rule_with("confirmation_cancelled")
+    assert "confirmation_denied" in head and "that gesture" in head and "not to the task" in head
+    assert "confirmation_expired" in head and "not a refusal" in head
+    assert "wait for the operator's word" in head and "never reopen the window in a loop" in head
+    assert "second" in consequence and "explanation" in consequence
+
+
+def test_after_any_window_the_page_is_observed_and_no_decision_is_put_in_the_operators_mouth() -> None:
+    head, consequence = rule_with("After any window")
+    assert "observe" in head and "beyond the code" in head and "refused by you" in head
+    assert "operator" in consequence
 
 
 def test_two_rules_speak_of_a_human_confirmation() -> None:
