@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : champs dans des racines d'ombre ouvertes</title>
+<style>body { font-family: sans-serif; margin: 1.5rem; } textarea, input { display: block; width: 24rem; margin: .4rem 0; }</style></head>
+<body><h1>Réglages du profil</h1>
+<button type="button" id="ouvrir">Ouvrir la description</button>
+<div id="hote-simple"></div>
+<div id="hote-imbrique"></div>
+<p id="lu-simple">simple : vide</p>
+<p id="lu-imbrique">imbriqué : vide</p>
+<script>
+  var simple = document.getElementById('hote-simple').attachShadow({ mode: 'open' });
+  simple.innerHTML = '<label>Description <textarea id="decrit" aria-label="Description du profil" rows="3"></textarea></label>';
+  simple.getElementById('decrit').addEventListener('input', function (e) {
+    document.getElementById('lu-simple').textContent = 'simple : ' + e.target.value;
+  });
+  var externe = document.getElementById('hote-imbrique').attachShadow({ mode: 'open' });
+  var milieu = document.createElement('div');
+  externe.appendChild(milieu);
+  var interne = milieu.attachShadow({ mode: 'open' });
+  interne.innerHTML = '<input id="titre" type="text" aria-label="Titre imbriqué">';
+  interne.getElementById('titre').addEventListener('input', function (e) {
+    document.getElementById('lu-imbrique').textContent = 'imbriqué : ' + e.target.value;
+  });
+</script></body></html>

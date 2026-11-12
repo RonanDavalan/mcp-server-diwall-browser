@@ -24,8 +24,11 @@ NAME = "press_key"
 class Arguments(ToolArguments):
     tab_id: str = Field(description="A tab of this server, from open_tab or list_tabs.")
     key: str = Field(description="Enter, Tab, Escape, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, PageUp, PageDown, Home or End.")
-    snapshot_id: str | None = Field(default=None, description="With mark, required for Enter.")
-    mark: int | None = Field(default=None, ge=1, description="The field Enter is pressed in, required for Enter.")
+    snapshot_id: str | None = Field(default=None, description="With mark, required for Enter unless at_focus.")
+    mark: int | None = Field(default=None, ge=1, description="The field Enter is pressed in, required for Enter unless at_focus.")
+    at_focus: bool = Field(
+        default=False, description="Enter only: press it in the element that has the focus in the main document when no mark exists."
+    )
     intent: str = intent_field()
     intent_category: Literal["read", "edit", "submit", "payment", "deletion", "secret_change"] | None = Field(
         default=None,
@@ -35,13 +38,23 @@ class Arguments(ToolArguments):
 
 @tool(NAME)
 async def run(
-    ctx: ToolContext, *, tab_id: str, key: str, snapshot_id: str | None, mark: int | None, intent: str, intent_category: str | None
+    ctx: ToolContext,
+    *,
+    tab_id: str,
+    key: str,
+    snapshot_id: str | None,
+    mark: int | None,
+    at_focus: bool,
+    intent: str,
+    intent_category: str | None,
 ) -> ToolOutput:
     """Press one key in a tab of an allowed site: Enter, Tab, Escape, the arrows, PageUp, PageDown, Home, End.
 
     Enter needs a mark: the field gets the focus after its identity is checked, and Enter in a payment
     form waits for the operator's confirmation, like a click; Enter that sends something to a third party is
-    declared with intent_category submit, which opens the confirmation window. Other keys need no mark. No shortcut, no
+    declared with intent_category submit, which opens the confirmation window. at_focus replaces the mark with the element
+    that has the focus in the main document (never a frame); the server identifies it, and the gate and the permissions
+    apply as for a mark. Other keys need no mark. No shortcut, no
     character typing. If the page moves the focus to another element at the last instant, the key is
     cancelled (element_obscured). Refused at once while a dialog is open (element_obscured, action_expected
     handle_dialog). Errors: unsupported_element (with the allowed keys), element_stale, snapshot_stale,
@@ -49,6 +62,6 @@ async def run(
     """
     actions = await ctx.actions()
     outcome = await actions.press_key(
-        tab_id, key, snapshot_id=snapshot_id, mark=mark, intent=intent, intent_category=intent_category
+        tab_id, key, snapshot_id=snapshot_id, mark=mark, intent=intent, intent_category=intent_category, at_focus=at_focus
     )
     return ctx.outcome(outcome)

@@ -729,6 +729,7 @@ OPERATOR_COMMAND = "credential_import.py"
 OPERATOR_COMMAND_OPTIONS = frozenset({"--source", "--name", "--origin", "--source-dir"})
 OPERATOR_COMMANDS = {
     OPERATOR_COMMAND: OPERATOR_COMMAND_OPTIONS,
+    "credential_create.py": frozenset({"--name", "--origin", "--username", "--generate-password", "--help"}),
     # Les trois dernières sont les options du navigateur dédié, que l'assistant lance et dont il reconnaît les processus.
     SETUP_MODULE: frozenset(
         {"--json", "--temporary", "--crypt-dir", "--mount-dir", "--browser", "--port", "--show", "--mode", "--user-data-dir=", "--remote-debugging-port=", "--type="}

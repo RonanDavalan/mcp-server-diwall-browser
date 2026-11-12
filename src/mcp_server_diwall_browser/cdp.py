@@ -142,7 +142,32 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "this.dispatchEvent(new Event('input', { bubbles: true })); "
             "this.dispatchEvent(new Event('change', { bubbles: true })); return true; }",
         ),
-        "active_element": InternalScript("evaluate", "document.activeElement", by_value=False),
+        # L'élément qui a le focus, descendu à travers les racines d'ombre ouvertes : l'élément actif du document est l'hôte
+        # de la racine, jamais le champ qui s'y trouve.
+        "active_element": InternalScript(
+            "evaluate",
+            "(function() { let active = document.activeElement; "
+            "while (active && active.shadowRoot && active.shadowRoot.activeElement) { active = active.shadowRoot.activeElement; } "
+            "return active; })()",
+            by_value=False,
+        ),
+        # Le champ de fichier qu'un contrôle sert : le premier ancêtre qui en contient un seul ; plusieurs ou aucun, rien.
+        "file_input_near": InternalScript(
+            "call_function_on",
+            "function() { for (let node = this.parentElement; node; node = node.parentElement) { "
+            "const found = node.querySelectorAll('input[type=\"file\"]'); "
+            "if (found.length === 1) { return found[0]; } if (found.length > 1) { return null; } } return null; }",
+            by_value=False,
+        ),
+        # Ce qui explique un contrôle d'envoi qui n'ouvre rien : désactivé, page occupée, nombre de champs de fichier.
+        "upload_diagnosis": InternalScript(
+            "call_function_on",
+            "function() { const disabled = !!(this.disabled || this.getAttribute('aria-disabled') === 'true'); "
+            "let busy = !!document.querySelector('[role=\"progressbar\"]'); "
+            "for (let node = this; node && !busy; node = node.parentElement) { "
+            "if (node.getAttribute && node.getAttribute('aria-busy') === 'true') { busy = true; } } "
+            "return { disabled: disabled, busy: busy, fields: document.querySelectorAll('input[type=\"file\"]').length }; }",
+        ),
         "is_connected": InternalScript("call_function_on", "function() { return this.isConnected; }"),
         # Garde d'une saisie : un écouteur de la fenêtre, le premier de la phase de capture, qui annule toute touche et
         # toute insertion dont le chemin ne passe pas par l'élément vérifié. Il tourne dans la tâche même qui remet

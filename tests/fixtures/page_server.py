@@ -24,6 +24,9 @@ PAGES_DIR = Path(__file__).resolve().parent / "pages"
 SLOW_FILE = "/slow.bin"
 SLOW_FILE_SIZE = 20000
 SLOW_FILE_PAUSE_S = 1.5
+# A download still running well after the settle wait of a click: its second half arrives four seconds later.
+SLOWER_FILE = "/slower.bin"
+SLOWER_FILE_PAUSE_S = 4.0
 # A file whose response begins a moment after the click, far longer than a
 # round trip to the browser and far shorter than the wait for a download to begin.
 LATE_FILE = "/late.bin"
@@ -77,20 +80,21 @@ class _QuietHandler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(LATE_FILE_BODY)
             return
-        if self.path != SLOW_FILE:
+        if self.path not in (SLOW_FILE, SLOWER_FILE):
             super().do_GET()
             return
         # A download that is still running a moment after the click that started it.
         half = SLOW_FILE_SIZE // 2
+        pause = SLOW_FILE_PAUSE_S if self.path == SLOW_FILE else SLOWER_FILE_PAUSE_S
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
-        self.send_header("Content-Disposition", 'attachment; filename="slow.bin"')
+        self.send_header("Content-Disposition", f'attachment; filename="{self.path[1:]}"')
         self.send_header("Content-Length", str(SLOW_FILE_SIZE))
         self.end_headers()
         try:
             self.wfile.write(b"a" * half)
             self.wfile.flush()
-            time.sleep(SLOW_FILE_PAUSE_S)
+            time.sleep(pause)
             self.wfile.write(b"b" * (SLOW_FILE_SIZE - half))
         except (BrokenPipeError, ConnectionResetError):
             pass

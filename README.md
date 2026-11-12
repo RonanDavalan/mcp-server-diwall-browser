@@ -137,13 +137,20 @@ The image above was produced by `scripts/smoke_test.py` from the local demo page
 by its mark. The password field, which the page filled itself, is masked by a solid rectangle, and
 its value is withheld from the text the model receives (`redacted_fields` is 1).
 
+The model writes where a page expects it: a field in an open shadow root, an editor that saves only after real key
+presses (`typing` set to `keys`), the element that has the focus when no mark exists for it (`at_focus`, never inside a
+frame), a custom list chosen by the path the refusal names, a button the page draws only on hover (`hover`), a file sent
+through the hidden field of a button that opens no file chooser; a download that outlives the click is reported with its
+state. `mcp-server-diwall-browser-credential-create` writes a credential file with a generated password that is shown
+nowhere. The details are in sections 6, 7 and 9 of [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).
+
 ## What is tested, what is not
 
 Tested:
 
 - The full suite, on Debian 13 with Python 3.12.11 and the dependencies of `requirements.lock`: without a
-  browser, 2624 tests pass, 1 is skipped (a test that runs as root only) and the 632 that need a browser are
-  deselected; with Google Chrome 156.0.8078.79 (headless, blank temporary profile), 3256 tests pass and 1 is
+  browser, 2716 tests pass, 1 is skipped (a test that runs as root only) and the 693 that need a browser are
+  deselected; with Google Chrome 157.0.8103.78 (headless, blank temporary profile), 3409 tests pass and 1 is
   skipped, with no expected failure.
 - Download tests: two failed at random, 7 and 8 times in 30 runs of each alone, because the server
   closed the download setting before the browser had chosen what to do with the download. After the
@@ -212,6 +219,10 @@ Tested:
   (Google Chrome 155.0.8059.84 without a screen, attached, `profile_encrypted: true`), `close` (no volume left in
   memory, no file of the browser profile on the disk), then `create`, `close` and `open` of a durable volume; and
   in a clean Debian 13 container, where `check` gave `sudo apt install gocryptfs fuse3`, which succeeded.
+- Writing, choosing and attaching, on local pages kept in `tests/fixtures/pages/`: 23 tests with a real browser (open and
+  nested shadow roots, an editor that arms on real key presses, the element at the focus, a custom list, buttons drawn only on
+  hover, a hidden file field, downloads still running and an address that downloads); the command that creates a credential
+  file, 34 tests, one for each refusal and one that looks for the generated password in every output and every file.
 - The command that carries an old credential file over (see the operator guide): on files of the
   test suite in a simulated volume, with a refusal tested for each way out, and no value in
   anything it prints. It was not tried on a real gocryptfs volume.

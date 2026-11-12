@@ -13,7 +13,8 @@ from typing import TYPE_CHECKING, Any
 from pydantic import Field
 
 from ..browser import DialogBlocking, check_navigable, origin_label
-from ..output import ToolOutput, tool
+from ..evidence import navigate_or_download
+from ..output import ToolOutput, current_operation_id, new_operation_id, tool
 from ..server import ToolArguments, intent_field
 
 if TYPE_CHECKING:
@@ -32,7 +33,9 @@ async def run(ctx: ToolContext, *, url: str | None, intent: str) -> ToolOutput:
     """Open a new tab, blank or on an http or https address, and wait for its load (never for a quiet network).
 
     Returns tab_id, the origin the browser reports, and loaded (false when the load did not end in time).
-    Does not read the page: observe does. Counts against the action and page ceilings.
+    Does not read the page: observe does. Counts against the action and page ceilings. An address that downloads a file
+    is a download, not a failed navigation: the result is ok with loaded false, server.downloads (state, file) and a notice;
+    the file lands in the encrypted directory, which must be open.
     Errors: forbidden_scheme, navigation_failed, limit_reached, not_configured, browser_unreachable.
     """
     session = await ctx.browser()
@@ -42,13 +45,18 @@ async def run(ctx: ToolContext, *, url: str | None, intent: str) -> ToolOutput:
     registry = session.registry
     tab = await registry.open_tab()
     loaded = True
+    downloads: list[dict[str, str]] = []
+    notices: list[str] = []
     if url is not None:
-        loaded = (await registry.navigate(tab, url)).loaded
+        navigation = await navigate_or_download(registry, session.downloads, tab, url, current_operation_id() or new_operation_id())
+        loaded, downloads, notices = navigation.loaded, navigation.downloads, navigation.notices
     server: dict[str, Any] = {"tab_id": tab.tab_id, "loaded": loaded}
+    if downloads:
+        server["downloads"] = downloads
     try:
         server["origin"] = origin_label(await registry.main_frame_info(tab, stop_on_dialog=True))
     except DialogBlocking:
         server["origin"] = None
         server["dialog_open"] = True
-    server["notices"] = registry.drain_notices()
+    server["notices"] = [*notices, *registry.drain_notices()]
     return ToolOutput(server=server)

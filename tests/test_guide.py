@@ -328,5 +328,5 @@ def test_the_reference_says_the_cause_of_an_obscured_refusal_the_background_tab_
     reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)[1]
     for word in ("tab_in_background", "page_moved", "covered", "unreadable", "page_changed_after_key", "stopped", "never_launched", "tabs_lost"):
         assert word in reference, word
-    assert "| scroll | tab_id, dy or to or mark (with snapshot_id), intent |" in reference
+    assert "| scroll | tab_id, dy or to or mark (with snapshot_id) and hover, intent |" in reference
     assert "mcp-server-diwall-browser-setup browser" in reference

@@ -306,6 +306,8 @@ class ServerState:
             key=fields.get("key") if isinstance(fields.get("key"), str) else None,
             target_role=fields.get("target_role") if isinstance(fields.get("target_role"), str) else None,
             target_digest=fields.get("target_digest") if isinstance(fields.get("target_digest"), str) else None,
+            at_focus=fields.get("at_focus") if isinstance(fields.get("at_focus"), bool) else None,
+            typing=fields.get("typing") if isinstance(fields.get("typing"), str) else None,
             category=_text_or_none(gate.get("category")),
             decision=_text_or_none(gate.get("decision")),
             mode=_text_or_none(gate.get("mode")),

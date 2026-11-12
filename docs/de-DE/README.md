@@ -137,14 +137,22 @@ nummerierten Markierungen zeichnet der Server: Eine Aktion benennt ein Element �
 die Seite selbst ausgefüllt hat, wird durch ein ausgefülltes Rechteck verdeckt, und sein Wert wird dem Text
 vorenthalten, den das Modell erhält (`redacted_fields` ist 1).
 
+Das Modell schreibt dort, wo eine Seite es erwartet: ein Feld in einer offenen Schattenwurzel, ein Editor, der erst nach echten
+Tastendrücken speichert (`typing` auf `keys`), das Element mit dem Fokus, wenn für es keine Markierung existiert (`at_focus`,
+nie in einem Frame), eine benutzerdefinierte Liste, die über den Weg gewählt wird, den die Ablehnung nennt, eine Schaltfläche,
+die die Seite nur beim Überfahren zeichnet (`hover`), eine Datei, die über das versteckte Feld einer Schaltfläche gesendet
+wird, die keinen Dateiauswahldialog öffnet; ein Download, der den Klick überdauert, wird mit seinem Zustand gemeldet.
+`mcp-server-diwall-browser-credential-create` schreibt eine Zugangsdatendatei mit einem erzeugten Passwort, das es nirgends
+zeigt. Die Einzelheiten stehen in den Abschnitten 6, 7 und 9 von [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
+
 ## Was getestet ist, was nicht
 
 Getestet:
 
 - Die vollständige Suite unter Debian 13 mit Python 3.12.11 und den Abhängigkeiten aus `requirements.lock`: ohne
-  Browser bestehen 2624 Tests, 1 wird übersprungen (ein Test, der nur als root läuft) und die 632, die einen
-  Browser brauchen, sind abgewählt; mit Google Chrome 156.0.8078.79 (ohne Oberfläche, leeres temporäres Profil)
-  bestehen 3256 Tests und 1 wird übersprungen, ohne erwarteten Fehlschlag.
+  Browser bestehen 2716 Tests, 1 wird übersprungen (ein Test, der nur als root läuft) und die 693, die einen
+  Browser brauchen, sind abgewählt; mit Google Chrome 157.0.8103.78 (ohne Oberfläche, leeres temporäres Profil)
+  bestehen 3409 Tests und 1 wird übersprungen, ohne erwarteten Fehlschlag.
 - Download-Tests: Zwei scheiterten zufällig, 7- und 8-mal in je 30 Einzelläufen, weil der Server die
   Download-Einstellung schloss, bevor der Browser entschieden hatte, was er mit dem Download tut. Nach der
   Änderung scheiterten sie 3- und 1-mal in je 130 Einzelläufen; die 3 waren ein Lesen, im Test selbst, einer
@@ -214,6 +222,11 @@ Getestet:
   (Google Chrome 155.0.8059.84 ohne Bildschirm, angebunden, `profile_encrypted: true`), `close` (kein Volume mehr im
   Arbeitsspeicher, keine Datei des Browserprofils auf der Platte), dann `create`, `close` und `open` eines dauerhaften
   Volumes; und in einem sauberen Debian-13-Container, wo `check` `sudo apt install gocryptfs fuse3` gab, was gelang.
+- Schreiben, Wählen und Anhängen, auf lokalen Seiten, die in `tests/fixtures/pages/` liegen: 23 Tests mit einem echten Browser
+  (offene und verschachtelte Schattenwurzeln, ein Editor, der bei echten Tastendrücken scharf wird, das Element mit dem Fokus,
+  eine benutzerdefinierte Liste, nur beim Überfahren gezeichnete Schaltflächen, ein verstecktes Dateifeld, noch laufende
+  Downloads und eine Adresse, die herunterlädt); der Befehl, der eine Zugangsdatendatei anlegt, 34 Tests, einer je Ablehnung
+  und einer, der das erzeugte Passwort in jeder Ausgabe und jeder Datei sucht.
 - Der Befehl, der eine alte Zugangsdatei übernimmt (siehe Bedienerhandbuch): an Dateien der Testsuite in einem
   simulierten Volume, mit einer getesteten Ablehnung für jeden Ausgang und ohne einen Wert in irgendetwas, das er
   ausgibt. Er wurde an keinem echten gocryptfs-Volume ausprobiert.

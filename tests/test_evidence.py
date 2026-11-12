@@ -134,7 +134,7 @@ async def test_a_closed_volume_denies_downloads_and_creates_nothing(tmp_path: Pa
     before = files_under(tmp_path)
     manager = DownloadManager(volume, connection)
     assert await manager.prepare("op1") == "deny"
-    assert fake.received[-1]["params"] == {"behavior": "deny"}
+    assert fake.received[-1]["params"] == {"behavior": "deny", "eventsEnabled": True}
     assert not (paths.project / "downloads").exists()
     assert files_under(tmp_path) == before
 
@@ -181,7 +181,7 @@ async def test_forbidding_clears_the_directory_and_sends_deny(tmp_path: Path, fa
     manager = DownloadManager(volume, connection)
     await manager.prepare("op1")
     await manager.forbid()
-    assert fake.received[-1]["params"] == {"behavior": "deny"}
+    assert fake.received[-1]["params"] == {"behavior": "deny", "eventsEnabled": True}
     await fake.emit("Browser.downloadWillBegin", {"frameId": "F", "guid": "late", "url": "https://example.test/f", "suggestedFilename": "a.txt"})
     await settle()
     assert await manager.wait_begin(0.05) is False, "a download that begins after the setting is closed is not tracked"

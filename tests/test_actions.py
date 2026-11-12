@@ -1312,7 +1312,7 @@ async def test_a_click_prepares_downloads_into_the_volume(bench: Bench) -> None:
     await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"))
     behaviour, closing = bench.browser.download_behaviors
     assert behaviour["behavior"] == "allowAndName" and behaviour["eventsEnabled"] is True
-    assert closing == {"behavior": "deny"}
+    assert closing == {"behavior": "deny", "eventsEnabled": True}
     directory = Path(behaviour["downloadPath"])
     assert directory.is_absolute() and directory.parent == bench.paths.project / "downloads"
     assert stat.S_IMODE(directory.stat().st_mode) == 0o700
@@ -1322,7 +1322,7 @@ async def test_a_click_with_the_volume_closed_forbids_downloads(bench: Bench) ->
     tab, snapshot = await bench.show(neutral_page())
     bench.close_volume()
     await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"))
-    assert bench.browser.download_behaviors == [{"behavior": "deny"}, {"behavior": "deny"}]
+    assert bench.browser.download_behaviors == [{"behavior": "deny", "eventsEnabled": True}, {"behavior": "deny", "eventsEnabled": True}]
     assert not (bench.paths.project / "downloads").exists()
 
 
@@ -1331,7 +1331,7 @@ async def test_downloads_are_forbidden_again_when_the_action_ends(bench: Bench) 
     # réglage laissé ouvert enverrait le fichier là où le navigateur crée lui-même le répertoire : hors du volume, en clair.
     tab, snapshot = await bench.show(neutral_page())
     await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"))
-    assert bench.browser.download_behaviors[-1] == {"behavior": "deny"}
+    assert bench.browser.download_behaviors[-1] == {"behavior": "deny", "eventsEnabled": True}
 
 
 async def test_downloads_are_forbidden_again_when_the_gesture_is_refused(bench: Bench) -> None:

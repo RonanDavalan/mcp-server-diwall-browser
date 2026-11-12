@@ -12,7 +12,8 @@ from typing import TYPE_CHECKING, Any
 from pydantic import Field
 
 from ..browser import BLANK, DialogBlocking, origin_label
-from ..output import ToolOutput, tool
+from ..evidence import navigate_or_download
+from ..output import ToolOutput, current_operation_id, new_operation_id, tool
 from ..server import ToolArguments, intent_field
 
 if TYPE_CHECKING:
@@ -32,7 +33,9 @@ async def run(ctx: ToolContext, *, tab_id: str, url: str, intent: str) -> ToolOu
     """Load an http or https address in a tab of this server and wait for its load.
 
     Returns the origin the browser reports and loaded (false when the load did not end in time). When the
-    tab was on another site before, origin_before and origin_after name the two origins.
+    tab was on another site before, origin_before and origin_after name the two origins. An address that downloads a file
+    is a download, not a failed navigation: the result is ok with loaded false, server.downloads (state, file) and a notice;
+    the file lands in the encrypted directory, which must be open.
     Every mark of the tab becomes stale. Counts against the action and page ceilings.
     Refused at once while a dialog is open (element_obscured, action_expected handle_dialog).
     Errors: forbidden_scheme, navigation_failed, tab_not_owned, limit_reached.
@@ -43,8 +46,10 @@ async def run(ctx: ToolContext, *, tab_id: str, url: str, intent: str) -> ToolOu
     tab = registry.get(tab_id)
     registry.ensure_no_dialog(tab)
     origin_before = origin_label(await registry.main_frame_info(tab, stop_on_dialog=True))
-    result = await registry.navigate(tab, url)
-    server: dict[str, Any] = {"tab_id": tab.tab_id, "loaded": result.loaded}
+    navigation = await navigate_or_download(registry, session.downloads, tab, url, current_operation_id() or new_operation_id())
+    server: dict[str, Any] = {"tab_id": tab.tab_id, "loaded": navigation.loaded}
+    if navigation.downloads:
+        server["downloads"] = navigation.downloads
     try:
         server["origin"] = origin_label(await registry.main_frame_info(tab, stop_on_dialog=True))
     except DialogBlocking:
@@ -54,5 +59,5 @@ async def run(ctx: ToolContext, *, tab_id: str, url: str, intent: str) -> ToolOu
     if origin_before not in (None, BLANK) and server["origin"] not in (None, origin_before):
         server["origin_before"] = origin_before
         server["origin_after"] = server["origin"]
-    server["notices"] = registry.drain_notices()
+    server["notices"] = [*navigation.notices, *registry.drain_notices()]
     return ToolOutput(server=server)

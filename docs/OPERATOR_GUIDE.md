@@ -220,7 +220,7 @@ Output on the code of this revision, with Python 3.12.11 (632 of its tests
 need a browser):
 
 ```
-2624 passed, 1 skipped, 632 deselected, 1 warning in 534.65s (0:08:54)
+2716 passed, 1 skipped, 693 deselected, 1 warning in 548.18s (0:09:08)
 ```
 
 The warning is an `IncompleteFieldDefinitionWarning` of `pydantic_settings`, a library the MCP SDK
@@ -256,7 +256,7 @@ each starts the browser headless on a blank temporary profile. On the same day, 
 Chrome 156.0.8078.79 found on the `PATH`:
 
 ```
-3256 passed, 1 skipped, 1 warning in 857.39s (0:14:17)
+3409 passed, 1 skipped, 1 warning in 1235.88s (0:20:35)
 ```
 
 Then connect the server to your MCP client, as the next part describes.
@@ -783,6 +783,23 @@ recognises as sensitive (a `password` type, an `autocomplete` value or a name it
 field it is refused (`sensitive_value_refused`), because what is typed there stays readable in the page
 and in the image. A user name goes into any field.
 
+### Creating a credential file with a generated password
+
+To open an account on a site, the password must exist before the model sees it. `mcp-server-diwall-browser-credential-create`
+writes the file for you: it generates a 32-character password in its own process, writes it in mode 600 in `credentials/` of
+the open encrypted directory, and shows it nowhere, neither on the screen, nor in an error, nor in the journal. It opens no
+connection and refuses a name that is already taken (`name_taken`).
+
+```
+mcp-server-diwall-browser-credential-create --name account --origin https://account.example.invalid --username alice --generate-password
+```
+
+`--origin` is repeated for several sites, each exact (scheme, host and port, no path). The command prints `created: account`
+and exits with 0; a refusal prints `error: <code>` (`invalid_name`, `invalid_origin`, `invalid_username`,
+`generate_password_required`, `name_taken`, `invalid_arguments`, or the code of the volume, for example `encrypted_dir_closed`)
+and exits with 1. The model then fills the form with `credential_ref`, as above; neither you nor the model ever reads the
+password. `--help` gives the usage.
+
 ### Carrying over a credential file of another format
 
 If your credentials already sit in a file of an older format, do not retype them: that would pass
@@ -962,6 +979,19 @@ zone are read joined by one space. Replay it with a browser on your `PATH`:
 ```
 .venv/bin/python -m pytest -q -k editable
 ```
+
+### Typing as key presses, the focused element, the hover and the shadow roots
+
+An editor can refuse what `fill` inserts because it saves only after real key presses (measured with a test page: after `fill`
+it answered `Something is wrong and we cannot save your story`, after `typing` set to `keys` it answered `Enregistré`). With
+`typing` set to `keys`, `fill` sends each character as a key press, down then up, 2000 characters at most per call; a line break
+is inserted and never pressed as the Enter key, so nothing is sent, and a sensitive field refuses it as it refuses any text.
+A field that has the focus but no mark is reached with `at_focus` on `fill`, and on `press_key` for Enter: the server asks the
+browser what that element is (its tag, its role and its name) and applies the same sensitive-field test, the same gate and the
+same permissions as for a mark; it refuses the page itself and every frame (`unsupported_element`), because a frame holds
+another document. `scroll` with `hover` rests the pointer on a marked element without clicking: the buttons that a page draws
+only on hover then have a mark in the next observation. A field in an open shadow root is typed into like any other, the server
+following the focus into the root; a closed root cannot be read and its field is refused (`element_obscured`).
 
 ### Reading the whole text of a page, and what a page does not show
 
@@ -1411,7 +1441,9 @@ the code), an empty file, a file that is not there, and a closed encrypted direc
 field, or the visible button or label that opens the file chooser of the page. For the button or the label the
 server redirects the file chooser to itself, presses the control, answers the chooser with the file, and removes the
 redirection as soon as the call ends, whatever happens; a control that opens no file chooser has been pressed all the
-same, and the call is then refused (`unsupported_element`). The browser reads the file when the form is sent, not when
+same; the server then looks for the hidden file field that the control serves, the only one of its zone, and puts the file there
+(the notice says so), after the same window; with none, or with several, the call is refused (`unsupported_element`) and the
+message says why: the control is disabled, the page says it is busy, the number of file fields of the page, the tab is hidden. The browser reads the file when the form is sent, not when
 the server hands it over (measured on Google Chrome 156.0.8078.79: a file that grew between the two reached the site
 with its new content); the deposit is in mode 700 and no tool writes in it, so neither the model nor a page can change a
 file between the window and the send. To replay the measures: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
@@ -1538,7 +1570,8 @@ that an earlier run left open, the message is `cet onglet a été laissé ouvert
 
 `navigation_failed`: `la navigation a échoué (net::ERR_CONNECTION_REFUSED)` (the browser's error, here for a port where
 nothing listens) or `adresse refusée (…)`. Check the address and your network in the dedicated
-browser.
+browser. An address that downloads a file is not a failed navigation: `open_tab` and `navigate` answer ok with `loaded` false,
+`server.downloads` and a notice, and the file lands in the encrypted directory.
 
 `snapshot_stale`: `la page a changé depuis l'observation : observer à nouveau avant d'agir`, or
 `cet instantané n'existe plus ou n'est pas le dernier : observer à nouveau la page`. The model
@@ -1558,10 +1591,10 @@ gives no box for the element (a protocol error while reading it, before or after
 the server does not try again by itself, the model observes again. `server.cause` says why: `tab_in_background` (the tab is behind another tab or the window is reduced: the browser paints nothing there and keeps no press; close the tab opened after it, open the same address in a new tab, or choose the tab yourself), `page_moved` (the page changed under the pointer at the press), `covered` (something covers the target; `touched` says what) or `unreadable`.
 
 `unsupported_element`: the action does not apply, for example
-`seule une liste de choix native (select) se règle ainsi`,
+`seule une liste de choix native (select) se règle ainsi ; une liste personnalisée se choisit par son chemin : click sur son repère pour l'ouvrir, observer, click sur le repère de l'option ; ou au clavier : press_key ArrowDown puis Enter avec le repère de l'option`,
 `cet élément ne se remplit pas : un champ de texte ou une zone de texte est attendu`,
 `une zone éditable ne reçoit aucun identifiant : un secret n'entre que dans un champ de saisie`,
-`la touche Entrée exige un repère (snapshot_id et mark)`,
+`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus`,
 `aucune boîte de dialogue n'est ouverte dans cet onglet`. The model chooses another way.
 
 `upload_file_refused`: nothing was sent; `server.error.reason` says why. `outside_dir`: `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé`
@@ -1569,7 +1602,7 @@ the server does not try again by itself, the model observes again. `server.cause
 `too_large`: over 10485760 bytes; `empty`; `not_found`; `changed`: the file changed after the window. Put the right file in the deposit
 (`depot/` of the encrypted directory, section 9), then ask the model again. An element that is neither a file field nor a control that opens the
 file chooser is refused with `unsupported_element`: `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`,
-and a control that opens none: `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`.
+and a control that opens none, when no hidden field of its zone can receive the file: `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`, followed by what the server read (the control is disabled, the page is busy, the number of file fields, the tab is hidden).
 
 `option_not_found`: `aucune option de cette liste ne porte ce texte ou cette valeur`. The model
 observes the list again.
@@ -1707,8 +1740,13 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - The encrypted directory protects as much as its password does: whoever has the password reads its content, and a weak or reused password protects little.
 - The safeguards are those measured on the date of this version, by the tests and measurements this document names. A model more recent than the ones tried can find a way around them that no trial has seen.
 - While the server is attached, the browser refuses every download, in your own tabs too, except
-  around one of the server's clicks or Enter keys; stop the server or the MCP client to download
+  around one of the server's clicks, Enter keys or navigations; stop the server or the MCP client to download
   yourself.
+- A download still running when a click returns is reported `in_progress`, with the name the page proposes; the file takes
+  its final name when it ends, `status` lists the last ten downloads with their state, and a file is read only once it is
+  `completed`.
+- A field in a closed shadow root, a field inside a frame and an element the browser does not describe cannot be typed into at
+  the focus; a container that has no mark cannot be hovered, hover a marked element of the same area.
 - A download that a page starts more than half a second after a load ends is refused; download it
   yourself.
 - Accepting a `confirm` or a `prompt` dialog asks for a confirmation whatever its message says, since

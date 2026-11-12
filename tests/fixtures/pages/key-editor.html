@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : éditeur qui arme son enregistrement aux vraies touches</title>
+<style>body { font-family: sans-serif; margin: 1.5rem; } #corps { border: 1px solid #333; min-height: 5rem; padding: .4rem; } #etat { font-weight: bold; }</style></head>
+<body><h1>Nouvelle histoire</h1>
+<div id="titre" role="textbox" aria-label="Titre de l'histoire" contenteditable="true" style="border:1px solid #333;padding:.4rem"></div>
+<div id="corps" role="textbox" aria-label="Corps de l'histoire" contenteditable="true"></div>
+<p id="etat">Rien à enregistrer</p>
+<p id="touches">0 touches</p>
+<script>
+  var armes = new WeakSet(), touches = 0; window.recus = [];
+  function suivre(zone) {
+    zone.addEventListener('keydown', function (e) { window.recus.push(e.key); if (e.key.length === 1) { armes.add(zone); touches++; document.getElementById('touches').textContent = touches + ' touches'; } });
+    zone.addEventListener('input', function () {
+      document.getElementById('etat').textContent = armes.has(zone) ? 'Enregistré' : "Something is wrong and we cannot save your story";
+    });
+  }
+  suivre(document.getElementById('titre')); suivre(document.getElementById('corps'));
+</script></body></html>

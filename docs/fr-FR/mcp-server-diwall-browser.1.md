@@ -10,6 +10,8 @@ mcp-server-diwall-browser - serveur MCP qui donne à un modèle de langage les y
 
 **mcp-server-diwall-browser**
 
+**mcp-server-diwall-browser-credential-create** **\--name** *NOM* **\--origin** *ORIGINE*... **\--username** *VALEUR* **\--generate-password**
+
 **mcp-server-diwall-browser-credential-import** **\--source** *FICHIER* **\--name** *NOM* [**\--origin** *ORIGINE*...]
 
 **mcp-server-diwall-browser-credential-import** **\--source-dir** *RÉPERTOIRE*
@@ -79,7 +81,7 @@ Le serveur offre quinze outils au modèle.
 :   Rendre l'image aux repères numérotés, l'arbre d'accessibilité et la liste des éléments. Les repères ne valent que pour cette observation. Avec la partie `text`, rendre aussi tout le texte visible de la page, avec ses sauts de ligne, sous le plafond `limits.max_text_chars` du profil.
 
 **click**, **fill**, **select_option**, **press_key**, **scroll**, **handle_dialog**
-:   Agir sur un élément désigné par son repère. Un champ sensible ne se remplit que depuis un fichier d'identifiants (**fill** avec *credential_ref*), jamais depuis un texte, et un mot de passe n'entre que dans un champ sensible. Un clic, une touche et un texte sont annulés si la page change la cible au dernier instant. Accepter une boîte de dialogue **confirm** ou **prompt** demande une confirmation à l'opérateur. L'*intent_category* `submit`, déclarée sur le dernier clic ou la dernière touche Entrée qui envoie quelque chose à un tiers, ouvre aussi la fenêtre de confirmation. Un clic refusé dit sa cause dans *server.cause* (l'onglet est derrière un autre ou la fenêtre est réduite, la page a bougé sous le pointeur, quelque chose recouvre l'élément) ; dans un onglet derrière un autre, **scroll** déplace la vue sans la molette et le dit.
+:   Agir sur un élément désigné par son repère. Un champ sensible ne se remplit que depuis un fichier d'identifiants (**fill** avec *credential_ref*), jamais depuis un texte, et un mot de passe n'entre que dans un champ sensible. Un clic, une touche et un texte sont annulés si la page change la cible au dernier instant. Accepter une boîte de dialogue **confirm** ou **prompt** demande une confirmation à l'opérateur. L'*intent_category* `submit`, déclarée sur le dernier clic ou la dernière touche Entrée qui envoie quelque chose à un tiers, ouvre aussi la fenêtre de confirmation. Un clic refusé dit sa cause dans *server.cause* (l'onglet est derrière un autre ou la fenêtre est réduite, la page a bougé sous le pointeur, quelque chose recouvre l'élément) ; dans un onglet derrière un autre, **scroll** déplace la vue sans la molette et le dit. **fill** avec *typing* `keys` envoie chaque caractère comme une touche, pour un éditeur qui n'enregistre qu'après de vraies touches ; *at_focus*, sur **fill** et sur **press_key** avec Entrée, vise l'élément qui a le focus quand aucun repère n'existe pour lui (jamais un cadre) ; **scroll** avec *hover* pose le pointeur sur un élément repéré pour que ce que la page dessine au survol reçoive des repères.
 
 **wait**
 :   Attendre le chargement de la page, un texte ou un élément.
@@ -181,6 +183,28 @@ que le client abandonne la ferme. `Autoriser ce type de geste sur ce site jusqu'
 d'une fenêtre, avec `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY` et `DIWALL_MCP_WAIT_S`. Elle exige un affichage dans l'environnement du serveur (`DISPLAY` ou
 `WAYLAND_DISPLAY`) ; **status** indique le canal dans `confirmation_channel`.
 
+# CRÉATION D'IDENTIFIANTS
+
+**mcp-server-diwall-browser-credential-create** écrit un fichier d'identifiants dont il génère le mot de passe, dans son
+propre processus, et ne le montre nulle part. Lancez-le vous-même, dans votre shell, avec le répertoire chiffré ouvert.
+
+**\--name** *NOM*
+:   Nom du nouveau fichier, qui devient `NOM.json` dans le répertoire `credentials/`. Un nom déjà pris est refusé.
+
+**\--origin** *ORIGINE*
+:   Une origine complète et exacte (`https://hôte`, avec un port s'il n'est pas celui par défaut, sans chemin). Obligatoire ; peut être répétée.
+
+**\--username** *VALEUR*
+:   L'identifiant du compte.
+
+**\--generate-password**
+:   Obligatoire. Génère un mot de passe de 32 caractères. Aucun mot de passe n'est jamais donné sur la ligne de commande.
+
+**\--help**
+:   Affiche l'usage et se termine avec 0.
+
+Il écrit `created: NOM` sur sa sortie standard, n'ouvre aucune connexion et écrit le fichier en mode 600.
+
 # IMPORT D'IDENTIFIANTS
 
 **mcp-server-diwall-browser-credential-import** convertit un fichier d'identifiants d'un autre
@@ -237,8 +261,8 @@ L'installation, le démarrage du serveur par un compte ordinaire et le retrait s
 
 # FICHIERS
 
-`/usr/bin/mcp-server-diwall-browser`, `/usr/bin/mcp-server-diwall-browser-credential-import`, `/usr/bin/mcp-server-diwall-browser-setup`
-:   Les trois commandes.
+`/usr/bin/mcp-server-diwall-browser`, `/usr/bin/mcp-server-diwall-browser-credential-create`, `/usr/bin/mcp-server-diwall-browser-credential-import`, `/usr/bin/mcp-server-diwall-browser-setup`
+:   Les quatre commandes.
 
 `/usr/lib/mcp-server-diwall-browser`
 :   Le programme et son environnement virtuel Python, créé par le paquet à l'installation, qui demande une connexion au réseau pour cette étape.
@@ -259,6 +283,9 @@ L'installation, le démarrage du serveur par un compte ordinaire et le retrait s
 
 **mcp-server-diwall-browser** se termine avec 0 quand le client MCP ferme son entrée. Le refus d'un
 outil est un résultat rendu au client, avec un code, et non un code de sortie.
+
+**mcp-server-diwall-browser-credential-create** se termine avec 0 quand le fichier est écrit et avec 1 sinon, après avoir écrit
+une ligne `error: CODE` sur sa sortie d'erreur.
 
 **mcp-server-diwall-browser-credential-import** se termine avec 0 quand chaque fichier est repris et
 avec 1 sinon, après avoir écrit une ligne `error: CODE` sur sa sortie d'erreur.

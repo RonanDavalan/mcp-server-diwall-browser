@@ -17,7 +17,7 @@ import math
 import re
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from . import credentials
@@ -37,7 +37,7 @@ from .confirm import (
     request_acknowledgement,
     request_confirmation,
 )
-from .evidence import DownloadManager, EvidenceWriter
+from .evidence import DOWNLOAD_FINISH_WAIT_S, IN_PROGRESS, IN_PROGRESS_NOTICE, DownloadManager, EvidenceWriter
 from .gate import NOT_ARMED, GateDecision, Pacer, classify
 from .journal import Journal, JournalEntry, call_fields
 from .mount import Volume, safe_name
@@ -47,7 +47,8 @@ from .origin import Origin, OriginError, form_target_origin, origin_of_url
 from .origin_policy import OriginPolicy, origin_not_allowed
 from .output import ToolError, bounded_text, current_operation_id, new_operation_id
 from .permissions import Choice, PermissionGuard
-from .perception import LIGHT_SNAPSHOT_PARAMS, NAME_LIMIT, Dom, ElementRef, Perception, Snapshot, name_hash
+from .perception import EDITABLE_VALUES, LIGHT_SNAPSHOT_PARAMS, NAME_LIMIT, Box, Dom, ElementRef, Perception, Snapshot, name_hash
+from .sensitive_field import ATTRIBUTE_ARGUMENTS, is_sensitive
 from .upload import NAME_LIMIT as FILE_NAME_LIMIT
 from .upload import DepositFile, inspect_deposit_file, recheck
 
@@ -75,6 +76,15 @@ HIDDEN = "hidden"
 # entrée après une touche que la cible a reçue.
 GUARD_NOTHING, GUARD_EARLY, GUARD_LATE = 0, 1, 2
 SCROLL_TO_ATTEMPTS = 20
+# La saisie par touches : combien de caractères un appel tape au plus, et combien sous une même garde de saisie (qui s'éteint seule
+# au bout de trois secondes).
+# Les rôles d'une liste personnalisée : le contrôle que ``select_option`` ne règle pas, et le chemin qu'il nomme.
+CUSTOM_LIST_ROLES = frozenset({"combobox", "listbox", "menu", "button", "textbox", "searchbox", "generic"})
+KEYS_LIMIT = 2000
+KEYS_PER_GUARD = 100
+# Les éléments qui ne sont pas une cible de saisie : le document lui-même, et ce qui porte un autre document.
+NO_FOCUS_TAGS = frozenset({"body", "html", "#document"})
+FRAME_TAGS = frozenset({"iframe", "frame", "object", "embed"})
 SETTLE_START_S = 0.5
 SETTLE_LOAD_S = 10.0
 # Un chargement que le geste a lancé peut devenir un téléchargement ; il commence au plus tard ce laps de
@@ -131,6 +141,30 @@ _EDITABLE_NO_SECRET = "une zone éditable ne reçoit aucun identifiant : un secr
 _NOT_UPLOAD_CONTROL = "cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé"
 _NO_FILE_CHOOSER = (
     "ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu"
+)
+_HIDDEN_FIELD = (
+    "le contrôle n'a ouvert aucun sélecteur de fichiers : le fichier est passé par le champ de fichier caché que ce contrôle sert, "
+    "le seul de sa zone"
+)
+_NOT_A_NATIVE_LIST = "seule une liste de choix native (select) se règle ainsi"
+_CUSTOM_LIST_PATH = (
+    " ; une liste personnalisée se choisit par son chemin : click sur son repère pour l'ouvrir, observer, click sur le repère de "
+    "l'option ; ou au clavier : press_key ArrowDown puis Enter avec le repère de l'option"
+)
+_HOVERED = (
+    "survolé : le pointeur est sur le repère, rien n'a été cliqué ; observer pour repérer ce que la page a dessiné au survol"
+)
+_NO_FOCUS = (
+    "aucun élément du document principal n'a le focus : rien n'a été fait ; donner le focus à un champ (click, Tab) ou viser un repère"
+)
+_FOCUS_IN_FRAME = (
+    "le focus est dans un cadre ou sur un objet intégré : un cadre porte un autre document, dont le serveur ne lit ni n'écrit rien ; "
+    "rien n'a été fait"
+)
+_UNIDENTIFIED = "le navigateur ne dit ni rôle ni nature pour l'élément qui a le focus : rien n'a été fait"
+_FOCUS_CHANGED = "l'élément qui a le focus n'est plus celui qui avait été identifié : rien n'a été fait"
+_KEYS_TOO_LONG = (
+    "la saisie par touches est limitée à 2000 caractères par appel : rien n'a été saisi, découper le texte en plusieurs appels"
 )
 
 
@@ -201,6 +235,8 @@ class _Run:
     # Le fichier d'un envoi, tel que la fenêtre l'a montré : nom sûr, taille, douze caractères d'empreinte, destination.
     upload: dict[str, Any] | None = None
     mark: int | None = None
+    # L'élément au focus qu'un geste sans repère a identifié : son rôle, et s'il avait un repère dans l'observation.
+    focused: dict[str, Any] | None = None
     # La demande de fenêtre de cet appel, dans la trace que ``status`` rend, et ce que le journal dira de sa fin.
     request_entry: dict[str, Any] | None = None
     asked: bool = False
@@ -486,24 +522,49 @@ class Actions:
     async def fill(
         self,
         tab_id: str,
-        snapshot_id: str,
-        mark: int,
+        snapshot_id: str | None = None,
+        mark: int | None = None,
         *,
         text: str | None = None,
         credential_ref: dict[str, Any] | None = None,
         clear: bool = True,
         intent: str = "",
+        typing: str = "insert",
+        at_focus: bool = False,
     ) -> ActionOutcome:
         if (text is None) == (credential_ref is None):
             raise ValueError("fill takes either text or credential_ref, never both, never none")
+        if typing not in ("insert", "keys"):
+            raise ValueError("typing is insert or keys")
+        if typing == "keys" and credential_ref is not None:
+            raise ValueError("typing by keys takes text, never credential_ref")
+        if at_focus == (snapshot_id is not None or mark is not None) or (not at_focus and (snapshot_id is None or mark is None)):
+            raise ValueError("fill takes a mark with its snapshot_id, or at_focus, never both, never none")
         context = self._context
         run = self._start("fill", intent)
         await context.pacer.before_action("fill")
-        tab, snapshot, ref = self._target(tab_id, snapshot_id, mark)
-        run.mark = mark
+        if typing == "keys":
+            call_fields()["typing"] = "keys"
+            if len(text or "") > KEYS_LIMIT:
+                raise ToolError("unsupported_element", _KEYS_TOO_LONG)
         profile = context.profile()
-        verified = await self.verify_element(tab, snapshot, ref)
-        run.origin = await self._require_allowed(verified.frame)
+        again: Callable[[], Awaitable[Verified]]
+        if at_focus:
+            tab, snapshot, ref, verified = await self._focus_target(tab_id, run)
+
+            async def again() -> Verified:
+                return await self._focus_again(tab, run, ref)
+
+        else:
+            assert snapshot_id is not None and mark is not None
+            tab, snapshot, ref = self._target(tab_id, snapshot_id, mark)
+            run.mark = mark
+            verified = await self.verify_element(tab, snapshot, ref)
+            run.origin = await self._require_allowed(verified.frame)
+
+            async def again() -> Verified:
+                return await self.verify_element(tab, snapshot, ref)
+
         if ref.editable:
             if credential_ref is not None:
                 raise ToolError("unsupported_element", _EDITABLE_NO_SECRET)
@@ -521,7 +582,7 @@ class Actions:
             self._resolve(await self._frame(tab), key, name)
         await self._guard(run, tab, profile, "fill", ref, verified, NOT_ARMED)
         if run.gate["confirmation"] in WINDOW_GRANTS:
-            verified = await self.verify_element(tab, snapshot, ref)
+            verified = await again()
         await self._with_gate(run, self._focus_into(tab, ref, verified.object_id, select=clear))
         if key is not None:
             # L'origine lue dans le navigateur au moment de la frappe, pas celle de l'instantané ni celle que le modèle nomme.
@@ -532,11 +593,132 @@ class Actions:
             del secret
             marker = f"<secret:{key}>"
         else:
-            async with self._guard_input(tab, verified.object_id):
-                await self._with_gate(run, self._read(tab, "Input.insertText", {"text": text}))
-                run.gesture_sent(context.requests)
+            assert text is not None
+            if typing == "keys":
+                await self._type_keys(run, tab, text, verified.object_id)
+            else:
+                async with self._guard_input(tab, verified.object_id):
+                    await self._with_gate(run, self._read(tab, "Input.insertText", {"text": text}))
+                    run.gesture_sent(context.requests)
             marker = "<typed>"
         return await self._finish(run, tab, mark=mark, typed_marker=marker)
+
+    async def _type_keys(self, run: _Run, tab: Tab, text: str, object_id: str) -> None:
+        """Taper un texte caractère par caractère, comme des touches : ce que certains éditeurs attendent pour enregistrer.
+
+        Un saut de ligne ou une tabulation n'est jamais la touche Entrée ou Tab : il part par l'insertion de texte, que la page lit
+        comme un nouveau paragraphe ou une nouvelle ligne et qui n'envoie aucun formulaire. La garde de saisie est reposée tous les cent caractères.
+        """
+        plain = re.sub(r"\r\n?", "\n", text)
+        for start in range(0, len(plain), KEYS_PER_GUARD):
+            async with self._guard_input(tab, object_id):
+                for character in plain[start : start + KEYS_PER_GUARD]:
+                    for method, params in _character_events(character):
+                        await self._with_gate(run, self._read(tab, method, params))
+                    if not run.dispatched:
+                        run.gesture_sent(self._context.requests)
+
+    # --- l'élément au focus, quand aucun repère n'existe --------------------------------------
+
+    async def _focus_target(self, tab_id: str, run: _Run) -> tuple[Tab, Snapshot, ElementRef, Verified]:
+        """Identifier l'élément qui a le focus dans le document principal, pour un geste qui ne vise aucun repère.
+
+        Une observation fraîche dit s'il a un repère (alors tout ce que la porte sait d'un repère s'applique) ; sinon le navigateur
+        le dit : balise, attributs, rôle et nom, et le prédicat de champ sensible les lit. Jamais un cadre, jamais le document lui-même.
+        """
+        context = self._context
+        tab = context.registry.get(tab_id)
+        context.registry.ensure_no_dialog(tab)
+        frame = await self._frame(tab)
+        run.origin = await self._require_allowed(frame)
+        object_id, backend, tag, attributes = await self._active_node(tab)
+        observation = await context.perception.observe(tab, image=False)
+        snapshot = observation.snapshot
+        if snapshot is None:
+            raise dialog_refusal()
+        ref = next((element for element in snapshot.elements if element.backend_node_id == backend), None)
+        marked = ref is not None
+        if ref is None:
+            ref = await self._unmarked_reference(tab, snapshot, backend, tag, attributes)
+        elif not ref.editable and attributes.get("contenteditable", "none").lower() in EDITABLE_VALUES and "contenteditable" in attributes:
+            # Une zone éditable sans rôle de champ est repérée comme un élément générique : l'attribut dit ce qu'elle est.
+            ref = replace(ref, editable=True)
+        run.focused = {"role": ref.role, "marked": marked}
+        call_fields().update({"at_focus": True, **_target_fields(ref.role, ref.name)})
+        return tab, snapshot, ref, Verified(frame=frame, role=ref.role, name=ref.name, object_id=object_id)
+
+    async def _focus_again(self, tab: Tab, run: _Run, ref: ElementRef) -> Verified:
+        """Après une fenêtre : le focus est-il toujours sur l'élément que la fenêtre a montré ?"""
+        frame = await self._frame(tab)
+        object_id, backend, _tag, _attributes = await self._active_node(tab)
+        if backend != ref.backend_node_id:
+            raise ToolError("element_stale", _FOCUS_CHANGED)
+        return Verified(frame=frame, role=ref.role, name=ref.name, object_id=object_id)
+
+    async def _active_node(self, tab: Tab) -> tuple[str, int, str, dict[str, str]]:
+        active = await self._script(tab, "active_element")
+        object_id = (active.get("result") or {}).get("objectId")
+        if not isinstance(object_id, str):
+            raise ToolError("unsupported_element", _NO_FOCUS)
+        try:
+            node = (await self._read(tab, "DOM.describeNode", {"objectId": object_id})).get("node") or {}
+        except CdpError:
+            raise ToolError("element_stale", _STALE_ELEMENT) from None
+        tag = str(node.get("nodeName", "")).lower()
+        if tag in FRAME_TAGS:
+            raise ToolError("unsupported_element", _FOCUS_IN_FRAME)
+        backend = node.get("backendNodeId")
+        if tag in NO_FOCUS_TAGS or not tag:
+            raise ToolError("unsupported_element", _NO_FOCUS)
+        if not isinstance(backend, int) or isinstance(backend, bool):
+            raise ToolError("element_stale", _STALE_ELEMENT)
+        flat = node.get("attributes") or []
+        attributes = {str(flat[i]): str(flat[i + 1]) for i in range(0, len(flat) - 1, 2)}
+        return object_id, backend, tag, attributes
+
+    async def _unmarked_reference(
+        self, tab: Tab, snapshot: Snapshot, backend: int, tag: str, attributes: dict[str, str]
+    ) -> ElementRef:
+        """Un élément qui a le focus sans repère : ce que le navigateur en dit, et la porte regarde la page entière.
+
+        Le formulaire n'est pas connu : Entrée peut l'envoyer (forme d'envoi inconnue), et un champ de carte de la page arme la porte.
+        """
+        role = name = ""
+        try:
+            tree = await self._read(tab, "Accessibility.getPartialAXTree", {"backendNodeId": backend, "fetchRelatives": False})
+        except CdpError:
+            tree = {}
+        node = next((item for item in tree.get("nodes", ()) if item.get("backendDOMNodeId") == backend and not item.get("ignored")), None)
+        if node is not None:
+            role = str((node.get("role") or {}).get("value") or "")
+            name = bounded_text((node.get("name") or {}).get("value"), NAME_LIMIT)
+        editable = "contenteditable" in attributes and attributes["contenteditable"].lower() in EDITABLE_VALUES
+        if not role and (tag in ("input", "textarea") or editable):
+            role = "textbox"
+        if not role:
+            raise ToolError("unsupported_element", _UNIDENTIFIED)
+        arguments = {keyword: attributes.get(attribute) for attribute, keyword in ATTRIBUTE_ARGUMENTS.items()}
+        sensitive = is_sensitive(tag=tag, role=role, **arguments).sensitive or (
+            bool(name) and is_sensitive(tag=tag, role=role, aria_label=name).sensitive
+        )
+        return ElementRef(
+            mark=0,
+            backend_node_id=backend,
+            role=role,
+            name=name,
+            name_hash=name_hash(name),
+            tag=tag,
+            input_type=attributes.get("type", "").lower() if tag == "input" else None,
+            sensitive=sensitive,
+            bounds=Box(0, 0, 0, 0),
+            in_viewport=True,
+            form_backend_id=-1,
+            form_has_card_field=snapshot.page_has_card_field,
+            is_submit_like=False,
+            origin=snapshot.origin,
+            public={},
+            editable=editable,
+        )
 
     async def select_option(self, tab_id: str, snapshot_id: str, mark: int, option: str, *, intent: str = "") -> ActionOutcome:
         if not isinstance(option, str):
@@ -550,7 +732,8 @@ class Actions:
         verified = await self.verify_element(tab, snapshot, ref)
         run.origin = await self._require_allowed(verified.frame)
         if ref.tag != "select":
-            raise ToolError("unsupported_element", "seule une liste de choix native (select) se règle ainsi")
+            custom = ref.role in CUSTOM_LIST_ROLES
+            raise ToolError("unsupported_element", _NOT_A_NATIVE_LIST + (_CUSTOM_LIST_PATH if custom else ""))
         await self._guard(run, tab, profile, "select_option", ref, verified, NOT_ARMED)
         if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await self.verify_element(tab, snapshot, ref)
@@ -627,23 +810,65 @@ class Actions:
         await registry.intercept_file_chooser(tab, True)
         try:
             waiter = registry.watch_file_chooser(tab, timeout=FILE_CHOOSER_WAIT_S)
+            node: Any = None
             try:
                 await self._click_at(run, tab, ref)
                 try:
                     _method, params, _session = await waiter
+                    node = params.get("backendNodeId")
                 except TimeoutError:
-                    raise ToolError("unsupported_element", _NO_FILE_CHOOSER) from None
+                    node = None
             finally:
                 waiter.cancel()
-            node = params.get("backendNodeId")
             if not isinstance(node, int) or isinstance(node, bool):
-                raise ToolError("unsupported_element", _NO_FILE_CHOOSER)
+                # Le bouton visible n'ouvre rien : le champ de fichier caché qu'il sert, quand il est le seul de sa zone.
+                node = await self._hidden_file_field(tab, ref)
+                if node is None:
+                    raise ToolError("unsupported_element", await self._no_chooser_message(tab, ref))
+                run.notices.append(_HIDDEN_FIELD)
             await registry.set_input_files(tab, node, str(found.path))
             run.gesture_sent(self._context.requests)
         finally:
             # Une interception laissée en place privait la page de son sélecteur au geste suivant.
             with contextlib.suppress(CdpError, ToolError):
                 await registry.intercept_file_chooser(tab, False)
+
+    async def _hidden_file_field(self, tab: Tab, ref: ElementRef) -> int | None:
+        """Le champ de fichier que le contrôle sert, quand sa zone n'en contient qu'un."""
+        try:
+            found = await self._script(tab, "file_input_near", object_id=await self._object(tab, ref.backend_node_id))
+            field = (found.get("result") or {}).get("objectId")
+            if not isinstance(field, str):
+                return None
+            backend = ((await self._read(tab, "DOM.describeNode", {"objectId": field})).get("node") or {}).get("backendNodeId")
+        except (CdpError, ToolError):
+            return None
+        return backend if isinstance(backend, int) and not isinstance(backend, bool) else None
+
+    async def _no_chooser_message(self, tab: Tab, ref: ElementRef) -> str:
+        """Pourquoi le contrôle n'a rien ouvert, tel que la page le dit : désactivé, occupée, aucun champ ou plusieurs, onglet caché."""
+        facts: dict[str, Any] = {}
+        with contextlib.suppress(CdpError, ToolError):
+            facts = _script_value(await self._script(tab, "upload_diagnosis", object_id=await self._object(tab, ref.backend_node_id))) or {}
+        reasons: list[str] = []
+        if facts.get("disabled") is True:
+            reasons.append("le contrôle est désactivé")
+        if facts.get("busy") is True:
+            reasons.append("la page se dit occupée (chargement en cours)")
+        fields = facts.get("fields")
+        if fields == 0:
+            reasons.append("la page n'a aucun champ de fichier")
+        elif isinstance(fields, int) and fields > 1:
+            reasons.append(f"la page a {fields} champs de fichier et aucun n'est le seul de la zone de ce contrôle")
+        with contextlib.suppress(CdpError, ToolError):
+            if await self._in_background(tab):
+                reasons.append("l'onglet est derrière un autre ou la fenêtre est réduite")
+        detail = " ; ".join(reasons)
+        return (
+            _NO_FILE_CHOOSER
+            + (f" ({detail})" if detail else "")
+            + " ; le site ou le navigateur peut refuser d'ouvrir le sélecteur, sans que le serveur en soit cause"
+        )
 
     # --- touches ------------------------------------------------------------------------------
 
@@ -656,6 +881,7 @@ class Actions:
         mark: int | None = None,
         intent: str = "",
         intent_category: str | None = None,
+        at_focus: bool = False,
     ) -> ActionOutcome:
         context = self._context
         run = self._start("press_key", intent)
@@ -670,18 +896,32 @@ class Actions:
             run.origin = await self._require_allowed(await self._frame(tab))
             await self._with_gate(run, self._key(run, tab, key))
             return await self._finish(run, tab, mark=None)
-        if snapshot_id is None or mark is None:
-            raise ToolError("unsupported_element", "la touche Entrée exige un repère (snapshot_id et mark)")
-        tab, snapshot, ref = self._target(tab_id, snapshot_id, mark)
-        run.mark = mark
-        verified = await self.verify_element(tab, snapshot, ref)
+        again: Callable[[], Awaitable[Verified]]
+        if at_focus:
+            if snapshot_id is not None or mark is not None:
+                raise ToolError("unsupported_element", "at_focus vise l'élément qui a le focus : ni snapshot_id ni mark")
+            tab, snapshot, ref, verified = await self._focus_target(tab_id, run)
+
+            async def again() -> Verified:
+                return await self._focus_again(tab, run, ref)
+
+        else:
+            if snapshot_id is None or mark is None:
+                raise ToolError("unsupported_element", "la touche Entrée exige un repère (snapshot_id et mark), ou at_focus")
+            tab, snapshot, ref = self._target(tab_id, snapshot_id, mark)
+            run.mark = mark
+            verified = await self.verify_element(tab, snapshot, ref)
+            run.origin = await self._require_allowed(verified.frame)
+
+            async def again() -> Verified:
+                return await self.verify_element(tab, snapshot, ref)
+
         call_fields().update(_target_fields(verified.role, verified.name))
-        run.origin = await self._require_allowed(verified.frame)
         await self._focus_into(tab, ref, verified.object_id, select=False)
         decision = classify(ref, action_kind="enter_key", intent_category=intent_category, snapshot=snapshot)
         await self._guard(run, tab, profile, "enter_key", ref, verified, decision)
         if run.gate["confirmation"] in WINDOW_GRANTS:
-            verified = await self.verify_element(tab, snapshot, ref)
+            verified = await again()
             await self._focus_into(tab, ref, verified.object_id, select=False)
         await self._with_gate(run, context.downloads.prepare(run.operation_id))
         try:
@@ -744,9 +984,12 @@ class Actions:
         mark: int | None = None,
         snapshot_id: str | None = None,
         intent: str = "",
+        hover: bool = False,
     ) -> ActionOutcome:
         if sum(value is not None for value in (dy, to, mark)) != 1:
             raise ValueError("scroll takes exactly one of dy, to and mark")
+        if hover and mark is None:
+            raise ValueError("hover goes with a mark")
         if dy is not None and (isinstance(dy, bool) or not isinstance(dy, int) or not -MAX_SCROLL <= dy <= MAX_SCROLL):
             raise ValueError("dy is a whole number of CSS pixels from -5000 to 5000")
         if to is not None and to not in ("top", "bottom"):
@@ -760,8 +1003,18 @@ class Actions:
             if snapshot_id is None:
                 raise ValueError("scrolling to a mark needs its snapshot_id")
             tab, snapshot, ref = self._target(tab_id, snapshot_id, mark)
-            await self.verify_element(tab, snapshot, ref)
+            verified = await self.verify_element(tab, snapshot, ref)
+            if hover:
+                run.origin = await self._require_allowed(verified.frame)
             await self._read(tab, "DOM.scrollIntoViewIfNeeded", {"backendNodeId": ref.backend_node_id})
+            if hover:
+                centre_x, centre_y = await self._centre(tab, ref.backend_node_id)
+                await self._gesture(
+                    run,
+                    tab,
+                    [("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": round(centre_x), "y": round(centre_y), "button": "none", "clickCount": 0})],
+                )
+                run.notices.append(_HOVERED)
         elif dy is not None:
             await self._wheel(run, tab, dy)
         else:
@@ -1228,6 +1481,7 @@ class Actions:
             started_a_load = await self._settle(run, tab)
             if started_a_load:
                 await context.downloads.wait_begin(context.settle_download_start_s)
+            await context.downloads.wait_finished(DOWNLOAD_FINISH_WAIT_S)
             if run.tool in ARRIVAL_TOOLS:
                 await context.registry.wait_adoptions(context.settle_start_s)
                 origin_after = await self._origin_after(run, tab)
@@ -1239,6 +1493,9 @@ class Actions:
                 run.notices.append("la capture « après » n'a pas pu être enregistrée")
         run.notices.extend(context.registry.drain_notices())
         run.notices.extend(context.downloads.drain_notices())
+        downloads = context.downloads.drain_report()
+        if any(item["state"] == IN_PROGRESS for item in downloads):
+            run.notices.append(IN_PROGRESS_NOTICE)
         server: dict[str, Any] = {
             "tab_id": tab.tab_id,
             "action": run.tool,
@@ -1248,6 +1505,10 @@ class Actions:
         }
         if mark is not None:
             server["mark"] = mark
+        if run.focused is not None:
+            server["focused"] = run.focused
+        if downloads:
+            server["downloads"] = downloads
         if run.origin is not None:
             server["origin"] = run.origin
         if origin_after is not None:
@@ -1370,6 +1631,26 @@ class Actions:
         if frame.origin is None:
             raise ToolError("credential_not_bound", "la page n'a pas d'origine web : aucun identifiant n'y est saisi")
         return credentials.resolve(self._context.volume, frame.origin, key, name)
+
+
+def _character_events(character: str) -> list[tuple[str, dict[str, Any]]]:
+    """Les évènements d'un caractère tapé : une touche enfoncée avec son texte, puis relâchée ; un caractère de contrôle part en insertion."""
+    if ord(character) < 32 or ord(character) == 127:
+        return [("Input.insertText", {"text": character})]
+    code, virtual = "", 0
+    if character.isascii() and character.isalpha():
+        code, virtual = "Key" + character.upper(), ord(character.upper())
+    elif character.isascii() and character.isdigit():
+        code, virtual = "Digit" + character, ord(character)
+    elif character == " ":
+        code, virtual = "Space", 32
+    return [
+        (
+            "Input.dispatchKeyEvent",
+            {"type": "keyDown", "key": character, "code": code, "text": character, "unmodifiedText": character, "windowsVirtualKeyCode": virtual},
+        ),
+        ("Input.dispatchKeyEvent", {"type": "keyUp", "key": character, "code": code, "windowsVirtualKeyCode": virtual}),
+    ]
 
 
 def _credential_reference(reference: dict[str, Any]) -> tuple[str, str | None]:

@@ -136,14 +136,22 @@ L'image ci-dessus a été produite par `scripts/smoke_test.py` à partir de la p
 élément par son repère. Le champ de mot de passe, que la page a rempli elle-même, est masqué par un
 rectangle plein, et sa valeur est retenue dans le texte que reçoit le modèle (`redacted_fields` vaut 1).
 
+Le modèle écrit là où une page l'attend : un champ dans une racine d'ombre ouverte, un éditeur qui n'enregistre qu'après de
+vraies touches (`typing` réglé à `keys`), l'élément qui a le focus quand aucun repère n'existe pour lui (`at_focus`, jamais
+dans un cadre), une liste personnalisée choisie par le chemin que le refus nomme, un bouton que la page ne dessine qu'au
+survol (`hover`), un fichier envoyé par le champ caché d'un bouton qui n'ouvre aucun sélecteur de fichiers ; un
+téléchargement qui dépasse le clic est rapporté avec son état. `mcp-server-diwall-browser-credential-create` écrit un fichier
+d'identifiants avec un mot de passe généré qu'il ne montre nulle part. Le détail est dans les sections 6, 7 et 9 de
+[docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
+
 ## Ce qui est testé, ce qui ne l'est pas
 
 Testé :
 
 - La suite complète, sous Debian 13 avec Python 3.12.11 et les dépendances de `requirements.lock` : sans
-  navigateur, 2 624 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 632 qui exigent un
-  navigateur sont désélectionnés ; avec Google Chrome 156.0.8078.79 (sans interface, profil temporaire vierge),
-  3 256 tests passent et 1 est ignoré, sans échec attendu.
+  navigateur, 2 716 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 693 qui exigent un
+  navigateur sont désélectionnés ; avec Google Chrome 157.0.8103.78 (sans interface, profil temporaire vierge),
+  3 409 tests passent et 1 est ignoré, sans échec attendu.
 - Tests de téléchargement : deux échouaient au hasard, 7 et 8 fois sur 30 exécutions de chacun seul, parce
   que le serveur refermait le réglage de téléchargement avant que le navigateur ait choisi quoi faire du
   téléchargement. Après la modification, ils ont échoué 3 et 1 fois sur 130 exécutions de chacun seul ; les 3
@@ -215,6 +223,11 @@ Testé :
   `browser` (Google Chrome 155.0.8059.84 sans écran, rattaché, `profile_encrypted: true`), `close` (plus de volume en
   mémoire, aucun fichier du profil du navigateur sur le disque), puis `create`, `close` et `open` d'un volume durable ; et
   dans un conteneur Debian 13 propre, où `check` a donné `sudo apt install gocryptfs fuse3`, qui a réussi.
+- Écrire, choisir et joindre, sur des pages locales gardées dans `tests/fixtures/pages/` : 23 essais avec un vrai navigateur
+  (racines d'ombre ouvertes et imbriquées, un éditeur qui s'arme à de vraies touches, l'élément au focus, une liste
+  personnalisée, des boutons dessinés au seul survol, un champ de fichier caché, des téléchargements encore en cours et une
+  adresse qui télécharge) ; la commande qui crée un fichier d'identifiants, 34 essais, un par refus et un qui cherche le mot de
+  passe généré dans toute sortie et dans tout fichier.
 - La commande qui reprend un ancien fichier d'identifiants (voir le guide de l'opérateur) : sur des fichiers
   de la suite de tests dans un volume simulé, avec un refus testé pour chaque issue, et aucune valeur dans ce
   qu'elle affiche. Elle n'a pas été essayée sur un vrai volume gocryptfs.

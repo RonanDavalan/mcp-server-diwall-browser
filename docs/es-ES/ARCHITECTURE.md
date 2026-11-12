@@ -48,6 +48,7 @@ rechazos que no dependen del criterio del modelo.
 | `confusables` | el plegado único de un texto de la página antes de compararlo con una palabra: minúsculas, sin acentos, las letras de otro alfabeto que se parecen a una letra latina leídas como esa letra |
 | `mount` | si el directorio cifrado está montado como se espera, y cada ruta dentro de él |
 | `credentials` | lectura de los archivos de credenciales, resolución de uno para un origen exacto, y el esquema que otro código puede pedir |
+| `credential_create` | un comando del operador, fuera del servidor: escribe un archivo de credenciales cuya contraseña genera, sin mostrarla en ningún sitio |
 | `credential_import` | un comando del operador, fuera del servidor: convierte un archivo de credenciales antiguo, o un directorio de ellos, al esquema, sin mostrar ningún valor |
 | `setup` | un programa del operador, fuera del servidor e importado por ninguno de sus módulos: lee la máquina, crea o abre el volumen gocryptfs, escribe el perfil del operador, ajusta sus modos de permiso, inicia el navegador sobre su perfil y cierra ambos; la terminal pasa a gocryptfs, que es el único que lee la contraseña |
 | `isolation` | una parte del programa del operador `setup`, fuera del servidor: prueba desde la cuenta del modelo, de solo lectura, las diez vías hacia un secreto y da el nivel alcanzado |

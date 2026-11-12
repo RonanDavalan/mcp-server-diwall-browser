@@ -371,12 +371,14 @@ async def test_call_internal_refuses_malformed_arguments(
 
 
 def test_production_script_table_holds_the_action_scripts_and_is_read_only() -> None:
-    assert set(INTERNAL_SCRIPTS) == {"contains", "select_text", "set_select_option", "active_element", "is_connected", "is_pressed", "guard_input", "release_input_guard", "tab_visibility", "window_object", "scroll_window_by"}
+    assert set(INTERNAL_SCRIPTS) == {"contains", "select_text", "set_select_option", "active_element", "file_input_near", "upload_diagnosis", "is_connected", "is_pressed", "guard_input", "release_input_guard", "tab_visibility", "window_object", "scroll_window_by"}
     assert {name: script.kind for name, script in INTERNAL_SCRIPTS.items()} == {
         "contains": "call_function_on",
         "select_text": "call_function_on",
         "set_select_option": "call_function_on",
         "active_element": "evaluate",
+        "file_input_near": "call_function_on",
+        "upload_diagnosis": "call_function_on",
         "is_connected": "call_function_on",
         "is_pressed": "call_function_on",
         "guard_input": "call_function_on",
@@ -387,6 +389,7 @@ def test_production_script_table_holds_the_action_scripts_and_is_read_only() -> 
     }
     assert INTERNAL_SCRIPTS["active_element"].by_value is False
     assert INTERNAL_SCRIPTS["window_object"].by_value is False
+    assert INTERNAL_SCRIPTS["file_input_near"].by_value is False and INTERNAL_SCRIPTS["upload_diagnosis"].by_value is True
     with pytest.raises(TypeError):
         INTERNAL_SCRIPTS["x"] = TITLE  # type: ignore[index]
     connection = CdpConnection()
@@ -404,7 +407,8 @@ async def test_a_script_that_returns_an_element_asks_for_a_reference(fake: FakeC
     finally:
         await connection.close()
     evaluate, function_call = fake.received
-    assert evaluate["params"] == {"expression": "document.activeElement", "returnByValue": False}
+    assert evaluate["params"] == {"expression": INTERNAL_SCRIPTS["active_element"].text, "returnByValue": False}
+    assert "shadowRoot.activeElement" in evaluate["params"]["expression"]
     assert function_call["params"]["arguments"] == [{"value": "France"}]
     assert function_call["params"]["functionDeclaration"] == INTERNAL_SCRIPTS["set_select_option"].text
     assert function_call["params"]["returnByValue"] is True

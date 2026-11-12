@@ -63,12 +63,12 @@ async def downloads_closed_from_the_attachment_on(wiring: Wiring) -> bool:
     methods = wiring.fake.methods()
     if "Browser.getVersion" not in methods:
         return False
-    return bool(wiring.browser.download_behaviors) and wiring.browser.download_behaviors[-1] == {"behavior": "deny"}
+    return bool(wiring.browser.download_behaviors) and wiring.browser.download_behaviors[-1] == {"behavior": "deny", "eventsEnabled": True}
 
 
 async def test_downloads_are_forbidden_from_the_attachment_on(wiring: Wiring) -> None:
     assert await downloads_closed_from_the_attachment_on(wiring)
-    assert wiring.browser.download_behaviors == [{"behavior": "deny"}]
+    assert wiring.browser.download_behaviors == [{"behavior": "deny", "eventsEnabled": True}]
     gestures = [m for m in wiring.fake.methods() if m.startswith("Input.")]
     assert gestures == []
 
@@ -100,7 +100,7 @@ async def test_a_lost_connection_is_replaced_and_the_setting_closed_again(wiring
     assert not first.alive
     second = await wiring.state.browser()
     assert second is not first and second.alive
-    assert wiring.browser.download_behaviors == [{"behavior": "deny"}, {"behavior": "deny"}]
+    assert wiring.browser.download_behaviors == [{"behavior": "deny", "eventsEnabled": True}, {"behavior": "deny", "eventsEnabled": True}]
 
 
 async def test_stopping_gives_downloads_back_and_leaves_the_tabs_open(wiring: Wiring) -> None:

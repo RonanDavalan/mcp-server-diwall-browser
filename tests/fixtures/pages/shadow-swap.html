@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Racine d'ombre : le focus part vers un autre champ</title></head>
+<body><div id="hote"></div>
+<script>
+  var racine = document.getElementById('hote').attachShadow({ mode: 'open' });
+  racine.innerHTML = '<textarea id="a" aria-label="Premier champ"></textarea><textarea id="b" aria-label="Second champ"></textarea>';
+  racine.getElementById('a').addEventListener('focus', function () { racine.getElementById('b').focus(); });
+  window.lire = function (id) { return racine.getElementById(id).value; };
+</script></body></html>

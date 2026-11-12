@@ -216,7 +216,7 @@ Salida sobre el código de esta revisión, con Python 3.12.11 (632 pruebas
 necesitan un navegador):
 
 ```
-2624 passed, 1 skipped, 632 deselected, 1 warning in 534.65s (0:08:54)
+2716 passed, 1 skipped, 693 deselected, 1 warning in 548.18s (0:09:08)
 ```
 
 La advertencia es una `IncompleteFieldDefinitionWarning` de `pydantic_settings`, una biblioteca que
@@ -252,7 +252,7 @@ cada una inicia el navegador sin interfaz con un perfil temporal vacío. El mism
 Chrome 156.0.8078.79 en el `PATH`:
 
 ```
-3256 passed, 1 skipped, 1 warning in 857.39s (0:14:17)
+3409 passed, 1 skipped, 1 warning in 1235.88s (0:20:35)
 ```
 
 Después conecte el servidor a su cliente MCP, como describe la parte siguiente.
@@ -756,6 +756,23 @@ como sensible (un tipo `password`, un valor de `autocomplete` o un nombre que co
 rechaza (`sensitive_value_refused`), porque lo que se escribe ahí sigue siendo legible en la página y en la imagen. Un
 nombre de usuario va en cualquier campo.
 
+### Crear un archivo de credenciales con una contraseña generada
+
+Para abrir una cuenta en un sitio, la contraseña debe existir antes de que el modelo la vea.
+`mcp-server-diwall-browser-credential-create` escribe el archivo por usted: genera una contraseña de 32 caracteres en su
+propio proceso, la escribe en modo 600 en `credentials/` del directorio cifrado abierto y no la muestra en ningún sitio, ni en
+pantalla, ni en un error, ni en el diario. No abre ninguna conexión y rechaza un nombre que ya está en uso (`name_taken`).
+
+```
+mcp-server-diwall-browser-credential-create --name account --origin https://account.example.invalid --username alice --generate-password
+```
+
+`--origin` se repite para varios sitios, cada uno exacto (esquema, host y puerto, sin ruta). El comando imprime
+`created: account` y termina con 0; un rechazo imprime `error: <code>` (`invalid_name`, `invalid_origin`, `invalid_username`,
+`generate_password_required`, `name_taken`, `invalid_arguments` o el código del volumen, por ejemplo `encrypted_dir_closed`) y
+termina con 1. El modelo rellena después el formulario con `credential_ref`, como arriba; ni usted ni el modelo leen nunca la
+contraseña. `--help` da el uso.
+
 ### Traspasar un archivo de credenciales de otro formato
 
 Si sus credenciales ya están en un archivo de un formato más antiguo, no las vuelva a teclear: eso haría pasar
@@ -935,6 +952,20 @@ se leen unidos por un espacio. Repítalo con un navegador en su `PATH`:
 ```
 .venv/bin/python -m pytest -q -k editable
 ```
+
+### Escribir como pulsaciones de teclas, el elemento con el foco, el paso del puntero y las raíces de sombra
+
+Un editor puede rechazar lo que `fill` inserta, porque solo guarda tras pulsaciones reales de teclas (medido con una página de
+prueba: tras `fill` respondía `Something is wrong and we cannot save your story`, tras `typing` en `keys` respondía
+`Enregistré`). Con `typing` en `keys`, `fill` envía cada carácter como una pulsación de tecla, pulsada y soltada, 2000 caracteres
+como máximo por llamada; un salto de línea se inserta y nunca se pulsa como la tecla Intro, así que no se envía nada, y un campo
+sensible lo rechaza como rechaza cualquier texto. Un campo que tiene el foco sin tener marca se alcanza con `at_focus` en `fill`,
+y en `press_key` para Intro: el servidor pregunta al navegador qué es ese elemento (su etiqueta, su rol y su nombre) y aplica la
+misma prueba de campo sensible, la misma puerta y los mismos permisos que para una marca; rechaza la propia página y todo marco
+(`unsupported_element`), porque un marco contiene otro documento. `scroll` con `hover` posa el puntero sobre un elemento marcado
+sin hacer clic: los botones que una página solo dibuja al pasar el puntero tienen entonces una marca en la observación siguiente.
+En un campo de una raíz de sombra abierta se escribe como en cualquier otro, siguiendo el servidor el foco dentro de la raíz; una
+raíz cerrada no se puede leer y su campo se rechaza (`element_obscured`).
 
 ### Leer el texto entero de una página, y lo que una página no muestra
 
@@ -1358,7 +1389,7 @@ Outil : upload_file — geste : envoi d'un fichier
 
 Lea el nombre, el sitio y el destino del formulario: un origen que no espera es una razón para rechazar. Una respuesta vale para un archivo, una vez. El servidor calcula la huella al construir la ventana y la calcula de nuevo justo antes de entregar el archivo al navegador: un archivo que cambió entretanto se rechaza (`changed`).
 
-El servidor rechaza, sin ventana y sin que salga un byte: un nombre que no es un nombre simple de un archivo del depósito, un enlace (o un archivo con varios enlaces duros), un archivo que no es un archivo ordinario, un archivo de más de 10 485 760 bytes (10 MB, una constante del código), un archivo vacío, un archivo ausente y un directorio cifrado cerrado (sección 11). La marca es un campo de archivo, o el botón o la etiqueta visible que abre el selector de archivos de la página. Para el botón o la etiqueta, el servidor desvía hacia sí el selector de archivos, pulsa el control, responde al selector con el archivo y retira el desvío en cuanto termina la llamada, pase lo que pase; un control que no abre ningún selector se ha pulsado de todos modos, y la llamada se rechaza entonces (`unsupported_element`). El navegador lee el archivo cuando se envía el formulario, no cuando el servidor se lo entrega (medido en Google Chrome 156.0.8078.79: un archivo que había crecido entre los dos llegó al sitio con su nuevo contenido); el depósito está en modo 700 y ninguna herramienta escribe en él, así que ni el modelo ni una página pueden cambiar un archivo entre la ventana y el envío. Para repetir las mediciones: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
+El servidor rechaza, sin ventana y sin que salga un byte: un nombre que no es un nombre simple de un archivo del depósito, un enlace (o un archivo con varios enlaces duros), un archivo que no es un archivo ordinario, un archivo de más de 10 485 760 bytes (10 MB, una constante del código), un archivo vacío, un archivo ausente y un directorio cifrado cerrado (sección 11). La marca es un campo de archivo, o el botón o la etiqueta visible que abre el selector de archivos de la página. Para el botón o la etiqueta, el servidor desvía hacia sí el selector de archivos, pulsa el control, responde al selector con el archivo y retira el desvío en cuanto termina la llamada, pase lo que pase; un control que no abre ningún selector se ha pulsado de todos modos; el servidor busca entonces el campo de archivo oculto al que sirve ese control, el único de su zona, y deposita allí el archivo (el aviso lo dice), tras la misma ventana; sin campo, o con varios, la llamada se rechaza (`unsupported_element`) y el mensaje dice por qué: el control está desactivado, la página se dice ocupada, el número de campos de archivo de la página, la pestaña está oculta. El navegador lee el archivo cuando se envía el formulario, no cuando el servidor se lo entrega (medido en Google Chrome 156.0.8078.79: un archivo que había crecido entre los dos llegó al sitio con su nuevo contenido); el depósito está en modo 700 y ninguna herramienta escribe en él, así que ni el modelo ni una página pueden cambiar un archivo entre la ventana y el envío. Para repetir las mediciones: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
 
 Los `kdialog` y `zenity` reales mostraron las ventanas en una pantalla virtual, y las respondieron pulsaciones de teclas
 y el botón de cierre, como arriba. Después, una persona ante un escritorio dio una vez cada respuesta a la ventana de
@@ -1476,7 +1507,7 @@ que una ejecución anterior dejó abierta, el mensaje es `cet onglet a été lai
 
 `navigation_failed`: `la navigation a échoué (net::ERR_CONNECTION_REFUSED)` (el error del navegador, aquí para un puerto en el que
 no escucha nada) o `adresse refusée (…)`. Compruebe la dirección y su red en el navegador
-dedicado.
+dedicado. Una dirección que descarga un archivo no es una navegación fallida: `open_tab` y `navigate` responden ok con `loaded` falso, `server.downloads` y un aviso, y el archivo queda en el directorio cifrado.
 
 `snapshot_stale`: `la page a changé depuis l'observation : observer à nouveau avant d'agir`, o
 `cet instantané n'existe plus ou n'est pas le dernier : observer à nouveau la page`. El modelo
@@ -1496,13 +1527,13 @@ no da ningún cuadro para el elemento (un error de protocolo al leerlo, antes o 
 el servidor no lo intenta de nuevo por sí mismo, el modelo observa de nuevo. `server.cause` dice por qué: `tab_in_background` (la pestaña está detrás de otra o la ventana está reducida: el navegador no pinta nada allí y no retiene ninguna pulsación; cierre la pestaña abierta después, abra la misma dirección en una pestaña nueva, o elija usted la pestaña), `page_moved` (la página cambió bajo el puntero en la pulsación), `covered` (algo cubre el objetivo; `touched` dice qué) o `unreadable`.
 
 `unsupported_element`: la acción no se aplica, por ejemplo
-`seule une liste de choix native (select) se règle ainsi`,
+`seule une liste de choix native (select) se règle ainsi ; une liste personnalisée se choisit par son chemin : click sur son repère pour l'ouvrir, observer, click sur le repère de l'option ; ou au clavier : press_key ArrowDown puis Enter avec le repère de l'option`,
 `cet élément ne se remplit pas : un champ de texte ou une zone de texte est attendu`,
 `une zone éditable ne reçoit aucun identifiant : un secret n'entre que dans un champ de saisie`,
-`la touche Entrée exige un repère (snapshot_id et mark)`,
+`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus`,
 `aucune boîte de dialogue n'est ouverte dans cet onglet`. El modelo elige otro camino.
 
-`upload_file_refused`: no se envió nada; `server.error.reason` dice por qué. `outside_dir`: `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé` (un nombre con un separador o `..`); `link`: un enlace, o un archivo con varios enlaces duros; `not_regular`: un directorio, un dispositivo, una tubería, un socket; `too_large`: más de 10 485 760 bytes; `empty`; `not_found`; `changed`: el archivo cambió después de la ventana. Deje el archivo correcto en el depósito (`depot/` del directorio cifrado, sección 9) y pida de nuevo al modelo. Un elemento que no es ni un campo de archivo ni un control que abre el selector de archivos se rechaza con `unsupported_element`: `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`, y un control que no abre ninguno: `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`.
+`upload_file_refused`: no se envió nada; `server.error.reason` dice por qué. `outside_dir`: `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé` (un nombre con un separador o `..`); `link`: un enlace, o un archivo con varios enlaces duros; `not_regular`: un directorio, un dispositivo, una tubería, un socket; `too_large`: más de 10 485 760 bytes; `empty`; `not_found`; `changed`: el archivo cambió después de la ventana. Deje el archivo correcto en el depósito (`depot/` del directorio cifrado, sección 9) y pida de nuevo al modelo. Un elemento que no es ni un campo de archivo ni un control que abre el selector de archivos se rechaza con `unsupported_element`: `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`, y un control que no abre ninguno, cuando ningún campo oculto de su zona puede recibir el archivo: `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`, seguido de lo que el servidor ha leído (el control está desactivado, la página está ocupada, el número de campos de archivo, la pestaña está oculta).
 
 `option_not_found`: `aucune option de cette liste ne porte ce texte ou cette valeur`. El modelo
 vuelve a observar la lista.
@@ -1618,8 +1649,13 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 - El directorio cifrado protege tanto como su contraseña: quien tiene la contraseña lee su contenido, y una contraseña débil o reutilizada protege poco.
 - Las salvaguardas son las que se midieron en la fecha de esta versión, con las pruebas y mediciones que nombra este documento. Un modelo más reciente que los probados puede encontrar una forma de eludirlas que ninguna prueba ha visto.
 - Mientras el servidor está conectado, el navegador rechaza todas las descargas, también en sus propias pestañas, salvo
-  en torno a uno de los clics o de las teclas Intro del servidor; detenga el servidor o el cliente MCP para descargar
+  en torno a uno de los clics, de las teclas Intro o de las navegaciones del servidor; detenga el servidor o el cliente MCP para descargar
   usted mismo.
+- Una descarga que aún se está realizando cuando vuelve un clic se dice `in_progress`, con el nombre que propone la página; el archivo
+  toma su nombre definitivo cuando termina, `status` lista las diez últimas descargas con su estado, y un archivo solo se lee
+  cuando está `completed`.
+- En un campo de una raíz de sombra cerrada, en un campo dentro de un marco y en un elemento que el navegador no describe no se
+  puede escribir en el foco; un contenedor sin marca no se puede sobrevolar, sobrevuele un elemento marcado de la misma zona.
 - Se rechaza una descarga que una página inicia más de medio segundo después de que termine una carga; descárguela
   usted mismo.
 - Aceptar un diálogo `confirm` o `prompt` pide una confirmación, diga lo que diga su mensaje, porque aceptar responde sí a una

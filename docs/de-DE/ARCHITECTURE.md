@@ -51,6 +51,7 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `confusables` | die einzige Normalisierung eines Seitentexts, bevor er mit einem Wort verglichen wird: Kleinbuchstaben, ohne Akzente, Buchstaben eines anderen Alphabets, die einem lateinischen Buchstaben gleichen, als dieser Buchstabe gelesen |
 | `mount` | ob das verschlüsselte Verzeichnis wie erwartet eingehängt ist, und jeder Pfad darin |
 | `credentials` | Lesen von Zugangsdatendateien, Auflösen einer für einen genauen Ursprung und das Schema, das anderer Code erfragen darf |
+| `credential_create` | ein Bedienerbefehl, außerhalb des Servers: schreibt eine Zugangsdatendatei, deren Passwort er erzeugt und nirgends zeigt |
 | `credential_import` | ein Bedienerbefehl, außerhalb des Servers: wandelt eine alte Zugangsdatendatei oder ein Verzeichnis davon in das Schema um, ohne einen Wert zu zeigen |
 | `setup` | ein Bedienerprogramm, außerhalb des Servers und von keinem seiner Module importiert: liest den Rechner, legt das gocryptfs-Volume an oder öffnet es, schreibt das Bedienerprofil, stellt dessen Berechtigungsmodi ein, startet den Browser auf seinem Profil und schließt beides; das Terminal geht an gocryptfs, das allein das Passwort liest |
 | `isolation` | ein Teil des Bedienerprogramms `setup`, außerhalb des Servers: versucht vom Konto des Modells aus, nur lesend, die zehn Wege zu einem Geheimnis und gibt die erreichte Stufe an |

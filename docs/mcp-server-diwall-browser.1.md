@@ -10,6 +10,8 @@ mcp-server-diwall-browser - MCP server that gives a language model the eyes and 
 
 **mcp-server-diwall-browser**
 
+**mcp-server-diwall-browser-credential-create** **\--name** *NAME* **\--origin** *ORIGIN*... **\--username** *VALUE* **\--generate-password**
+
 **mcp-server-diwall-browser-credential-import** **\--source** *FILE* **\--name** *NAME* [**\--origin** *ORIGIN*...]
 
 **mcp-server-diwall-browser-credential-import** **\--source-dir** *DIR*
@@ -89,7 +91,7 @@ The server offers fifteen tools to the model.
 :   Return the image with numbered marks, the accessibility tree and the list of elements. The marks hold for that observation only.
 
 **click**, **fill**, **select_option**, **press_key**, **scroll**, **handle_dialog**
-:   Act on an element named by its mark. A sensitive field is filled only from a credential file (**fill** with *credential_ref*), never from a text, and a password enters only a sensitive field. A click, a key and a text are cancelled if the page changes the target at the last instant. Accepting a **confirm** or **prompt** dialog asks the operator for confirmation. The *intent_category* `submit`, declared on the last click or Enter that sends something to a third party, opens the confirmation window too. A refused click names its cause in *server.cause* (the tab is behind another or the window is reduced, the page moved under the pointer, something covers the element); in a tab behind another, **scroll** moves the view without the wheel and says so.
+:   Act on an element named by its mark. A sensitive field is filled only from a credential file (**fill** with *credential_ref*), never from a text, and a password enters only a sensitive field. A click, a key and a text are cancelled if the page changes the target at the last instant. Accepting a **confirm** or **prompt** dialog asks the operator for confirmation. The *intent_category* `submit`, declared on the last click or Enter that sends something to a third party, opens the confirmation window too. A refused click names its cause in *server.cause* (the tab is behind another or the window is reduced, the page moved under the pointer, something covers the element); in a tab behind another, **scroll** moves the view without the wheel and says so. **fill** with *typing* `keys` sends each character as a key press, for an editor that saves only after real keys; *at_focus*, on **fill** and on **press_key** with Enter, targets the element that has the focus when no mark exists for it (never a frame); **scroll** with *hover* rests the pointer on a marked element so that what the page draws on hover gets marks.
 
 **wait**
 :   Wait for the load of the page, a text or an element.
@@ -227,6 +229,28 @@ without showing any value. Run it yourself, in your shell, with the encrypted di
 It prints one line of JSON per file on its standard output. Only the user name and the password
 are carried over; a second factor is not. It overwrites nothing and deletes nothing.
 
+# CREDENTIAL CREATION
+
+**mcp-server-diwall-browser-credential-create** writes a credential file whose password it generates, inside its own
+process, and shows it nowhere. Run it yourself, in your shell, with the encrypted directory open.
+
+**\--name** *NAME*
+:   Label of the new file, which becomes `NAME.json` in the `credentials/` directory. A name already taken is refused.
+
+**\--origin** *ORIGIN*
+:   A full and exact origin (`https://host`, with a port if it is not the default one, no path). Required; may be repeated.
+
+**\--username** *VALUE*
+:   The user name of the account.
+
+**\--generate-password**
+:   Required. Generates a 32-character password. No password is ever given on the command line.
+
+**\--help**
+:   Prints the usage and exits with 0.
+
+It prints `created: NAME` on its standard output, opens no connection and writes the file in mode 600.
+
 # ENVIRONMENT
 
 `MCP_DIWALL_BROWSER_PROFILE`
@@ -261,8 +285,8 @@ Installation, the start of the server by an ordinary account and removal are val
 
 # FILES
 
-`/usr/bin/mcp-server-diwall-browser`, `/usr/bin/mcp-server-diwall-browser-credential-import`, `/usr/bin/mcp-server-diwall-browser-setup`
-:   The three commands.
+`/usr/bin/mcp-server-diwall-browser`, `/usr/bin/mcp-server-diwall-browser-credential-create`, `/usr/bin/mcp-server-diwall-browser-credential-import`, `/usr/bin/mcp-server-diwall-browser-setup`
+:   The four commands.
 
 `/usr/lib/mcp-server-diwall-browser`
 :   The program and its Python virtual environment, created by the package at installation, which needs a network connection for that step.
@@ -280,6 +304,9 @@ Installation, the start of the server by an ordinary account and removal are val
 
 **mcp-server-diwall-browser** exits with 0 when the MCP client closes its input. A refusal of a
 tool is a result returned to the client, with a code, not an exit status.
+
+**mcp-server-diwall-browser-credential-create** exits with 0 when the file is written and with 1 otherwise, after printing
+one line `error: CODE` on its error output.
 
 **mcp-server-diwall-browser-credential-import** exits with 0 when every file is carried over and
 with 1 otherwise, after printing one line `error: CODE` on its error output.

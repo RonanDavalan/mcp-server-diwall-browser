@@ -14,8 +14,9 @@ import asyncio
 import datetime
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from .cdp import CdpConnection, CdpError
 from .mount import Volume, safe_name
@@ -26,6 +27,21 @@ DOWNLOADS_DIR = "downloads"
 BEFORE = "before"
 AFTER = "after"
 MANUAL_PREFIX = "manual-"
+# Combien de téléchargements ``status`` rend, et combien de temps un geste attend qu'un téléchargement qu'il a lancé finisse.
+RECENT_DOWNLOADS = 10
+DOWNLOAD_FINISH_WAIT_S = 2.0
+DOWNLOAD_BEGIN_WAIT_S = 0.5
+IN_PROGRESS = "in_progress"
+COMPLETED = "completed"
+CANCELED = "canceled"
+
+IN_PROGRESS_NOTICE = (
+    "un téléchargement est encore en cours : le fichier arrivera dans le répertoire chiffré sous son nom final quand il sera fini, "
+    "il ne se lit pas avant ; status donne son état"
+)
+
+if TYPE_CHECKING:
+    from .browser import Tab, TabRegistry
 
 _log = logging.getLogger(__name__)
 
@@ -68,6 +84,10 @@ class DownloadManager:
         self._begun = asyncio.Event()
         # Téléchargements que le navigateur a annoncés et pour lesquels il n'a pas encore rapporté de première progression.
         self._unacknowledged: set[str] = set()
+        # Chaque téléchargement annoncé : son état et son nom (celui que la page propose, puis le nom final), dans l'ordre.
+        self._reports: dict[str, dict[str, str]] = {}
+        # Ceux que le geste en cours a lancés, pour le résultat de ce geste.
+        self._operation: list[str] = []
         self._acknowledged = asyncio.Event()
         self._acknowledged.set()
         connection.add_event_handler(self._on_event)
@@ -78,11 +98,12 @@ class DownloadManager:
         self._begun.clear()
         self._unacknowledged.clear()
         self._acknowledged.set()
+        self._operation = []
         try:
             directory = self._volume.ensure_dir(*parts)
         except ToolError:
             self._directory = None
-            await self._connection.send("Browser.setDownloadBehavior", {"behavior": "deny"})
+            await self._connection.send("Browser.setDownloadBehavior", {"behavior": "deny", "eventsEnabled": True})
             return "deny"
         self._directory = parts
         await self._connection.send(
@@ -111,6 +132,24 @@ class DownloadManager:
             _log.warning("a download was announced and not taken up by the browser in time")
         return True
 
+    async def wait_finished(self, timeout_s: float) -> None:
+        """Attendre, au plus ``timeout_s``, que les téléchargements du geste en cours aient fini : un petit fichier revient fini."""
+        deadline = asyncio.get_running_loop().time() + timeout_s
+        while asyncio.get_running_loop().time() < deadline and any(
+            self._reports[guid]["state"] == IN_PROGRESS for guid in self._operation
+        ):
+            await asyncio.sleep(0.05)
+
+    def drain_report(self) -> list[dict[str, str]]:
+        """L'état des téléchargements que le geste en cours a lancés, une seule fois : état et nom, jamais un chemin."""
+        report = [dict(self._reports[guid]) for guid in self._operation]
+        self._operation = []
+        return report
+
+    def recent(self) -> list[dict[str, str]]:
+        """Les derniers téléchargements de la session avec leur état, du plus ancien au plus récent."""
+        return [dict(item) for item in list(self._reports.values())[-RECENT_DOWNLOADS:]]
+
     async def forbid(self) -> None:
         """Fermer la fenêtre qu'un geste a ouverte : aucun téléchargement ne démarre entre deux actions.
 
@@ -123,7 +162,9 @@ class DownloadManager:
         """
         self._directory = None
         try:
-            await self._connection.send("Browser.setDownloadBehavior", {"behavior": "deny"})
+            # Les évènements restent ouverts : un téléchargement commencé finit après la fermeture, et c'est son évènement de fin
+            # qui lui donne son nom final ; sans eux il resterait sous son identifiant, sans extension.
+            await self._connection.send("Browser.setDownloadBehavior", {"behavior": "deny", "eventsEnabled": True})
         except (ToolError, CdpError) as exc:
             _log.warning("the download setting could not be closed (%s)", type(exc).__name__)
 
@@ -143,6 +184,8 @@ class DownloadManager:
             if isinstance(guid, str) and self._directory is not None:
                 suggested = params.get("suggestedFilename")
                 self._pending[guid] = (self._directory, suggested if isinstance(suggested, str) else "")
+                self._reports[guid] = {"state": IN_PROGRESS, "file": safe_name(suggested) if isinstance(suggested, str) else ""}
+                self._operation.append(guid)
                 self._unacknowledged.add(guid)
                 self._acknowledged.clear()
                 self._begun.set()
@@ -159,6 +202,7 @@ class DownloadManager:
                 return
             directory, suggested = self._pending.pop(guid)
             if state == "canceled":
+                self._reports[guid]["state"] = CANCELED
                 self._notices.append("un téléchargement a été annulé")
                 return
             self._settle(directory, guid, suggested)
@@ -169,7 +213,50 @@ class DownloadManager:
             final = self._volume.settle_file(*directory, source=safe_name(guid), wanted=wanted)
         except (ToolError, OSError, ValueError) as exc:
             _log.warning("a downloaded file could not be settled (%s)", type(exc).__name__)
+            self._reports[guid]["state"] = CANCELED
             self._notices.append("un fichier téléchargé n'a pas pu être rangé dans le répertoire chiffré")
             return
+        self._reports[guid].update(state=COMPLETED, file=final.name)
         # Seul le nom réduit est dit ; le fichier lui-même est une donnée de page, jamais ouvert.
         self._notices.append(f"fichier téléchargé dans le répertoire chiffré : {final.name}")
+
+
+_DOWNLOAD_ADDRESS = (
+    "l'adresse a lancé un téléchargement et non une page : le fichier est dans le répertoire chiffré (downloads/{operation_id}/), "
+    "l'onglet n'a pas changé de page"
+)
+
+
+@dataclass(frozen=True)
+class NavigationOutcome:
+    """Ce qu'une navigation a donné : une page chargée ou non, les téléchargements qu'elle a lancés, ce que le serveur en dit."""
+
+    loaded: bool
+    downloads: list[dict[str, str]] = field(default_factory=list)
+    notices: list[str] = field(default_factory=list)
+
+
+async def navigate_or_download(
+    registry: TabRegistry, downloads: DownloadManager, tab: Tab, url: str, operation_id: str
+) -> NavigationOutcome:
+    """Charger une adresse ; si elle télécharge, c'est un téléchargement, rangé dans le volume, et non une navigation ratée.
+
+    Le réglage de téléchargement est posé comme pour un clic (le volume monté, sinon refus) et refermé après. Une
+    adresse refusée sans qu'un téléchargement ait commencé reste ``navigation_failed``.
+    """
+    await downloads.prepare(operation_id)
+    try:
+        try:
+            result = await registry.navigate(tab, url)
+        except ToolError as exc:
+            if exc.code != "navigation_failed" or not await downloads.wait_begin(DOWNLOAD_BEGIN_WAIT_S):
+                raise
+            await downloads.wait_finished(DOWNLOAD_FINISH_WAIT_S)
+            report = downloads.drain_report()
+            notices = [_DOWNLOAD_ADDRESS.format(operation_id=safe_name(operation_id))]
+            if any(item["state"] == IN_PROGRESS for item in report):
+                notices.append(IN_PROGRESS_NOTICE)
+            return NavigationOutcome(loaded=False, downloads=report, notices=notices)
+        return NavigationOutcome(loaded=result.loaded)
+    finally:
+        await downloads.forbid()

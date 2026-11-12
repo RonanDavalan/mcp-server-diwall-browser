@@ -211,7 +211,7 @@ Sortie sur le code de cette révision, avec Python 3.12.11 (632 tests exigent un
 navigateur) :
 
 ```
-2624 passed, 1 skipped, 632 deselected, 1 warning in 534.65s (0:08:54)
+2716 passed, 1 skipped, 693 deselected, 1 warning in 548.18s (0:09:08)
 ```
 
 L'avertissement est un `IncompleteFieldDefinitionWarning` de `pydantic_settings`, une bibliothèque que le SDK MCP
@@ -246,7 +246,7 @@ démarre le navigateur sans interface sur un profil temporaire vierge. Le même 
 156.0.8078.79 trouvé dans le `PATH` :
 
 ```
-3256 passed, 1 skipped, 1 warning in 857.39s (0:14:17)
+3409 passed, 1 skipped, 1 warning in 1235.88s (0:20:35)
 ```
 
 Branchez ensuite le serveur à votre client MCP, comme le décrit la partie suivante.
@@ -735,6 +735,23 @@ dans un champ que le serveur reconnaît comme sensible (un type `password`, une 
 connaît) : dans un champ de texte ordinaire il est refusé (`sensitive_value_refused`), parce que ce qui y est saisi reste
 lisible dans la page et dans l'image. Un nom d'utilisateur va dans n'importe quel champ.
 
+### Créer un fichier d'identifiants avec un mot de passe généré
+
+Pour ouvrir un compte sur un site, le mot de passe doit exister avant que le modèle le voie.
+`mcp-server-diwall-browser-credential-create` écrit le fichier pour vous : il génère un mot de passe de 32 caractères dans
+son propre processus, l'écrit en mode 600 dans `credentials/` du répertoire chiffré ouvert, et ne le montre nulle part, ni à
+l'écran, ni dans une erreur, ni dans le journal. Il n'ouvre aucune connexion et refuse un nom déjà pris (`name_taken`).
+
+```
+mcp-server-diwall-browser-credential-create --name account --origin https://account.example.invalid --username alice --generate-password
+```
+
+`--origin` se répète pour plusieurs sites, chacun exact (schéma, hôte et port, sans chemin). La commande imprime
+`created: account` et se termine par 0 ; un refus imprime `error: <code>` (`invalid_name`, `invalid_origin`,
+`invalid_username`, `generate_password_required`, `name_taken`, `invalid_arguments`, ou le code du volume, par exemple
+`encrypted_dir_closed`) et se termine par 1. Le modèle remplit ensuite le formulaire avec `credential_ref`, comme
+ci-dessus ; ni vous ni le modèle ne lisez jamais le mot de passe. `--help` donne l'usage.
+
 ### Reprendre un fichier d'identifiants d'un autre format
 
 Si vos identifiants se trouvent déjà dans un fichier d'un format plus ancien, ne les retapez pas : chaque valeur passerait
@@ -907,6 +924,20 @@ blanc. Pour le rejouer, avec un navigateur dans votre `PATH` :
 ```
 .venv/bin/python -m pytest -q -k editable
 ```
+
+### Saisir comme des touches, l'élément au focus, le survol et les racines d'ombre
+
+Un éditeur peut refuser ce que `fill` insère, parce qu'il n'enregistre qu'après de vraies touches (mesuré avec une page
+d'essai : après `fill` elle répondait `Something is wrong and we cannot save your story`, après `typing` réglé à `keys` elle
+répondait `Enregistré`). Avec `typing` réglé à `keys`, `fill` envoie chaque caractère comme une touche, enfoncée puis relâchée,
+2000 caractères au plus par appel ; un saut de ligne est inséré et jamais pressé comme la touche Entrée, donc rien n'est
+envoyé, et un champ sensible le refuse comme il refuse tout texte. Un champ qui a le focus sans avoir de repère s'atteint
+par `at_focus` sur `fill`, et sur `press_key` pour Entrée : le serveur demande au navigateur ce qu'est cet élément (sa
+balise, son rôle et son nom) et applique le même test de champ sensible, la même porte et les mêmes permissions que pour un
+repère ; il refuse la page elle-même et tout cadre (`unsupported_element`), parce qu'un cadre porte un autre document.
+`scroll` avec `hover` pose le pointeur sur un élément repéré sans cliquer : les boutons qu'une page ne dessine qu'au survol
+ont alors un repère dans l'observation suivante. Un champ dans une racine d'ombre ouverte reçoit la saisie comme un autre,
+le serveur suivant le focus dans la racine ; une racine fermée ne se lit pas et son champ est refusé (`element_obscured`).
 
 ### Lire le texte entier d'une page, et ce qu'une page ne montre pas
 
@@ -1325,7 +1356,7 @@ Outil : upload_file — geste : envoi d'un fichier
 
 Lisez le nom, le site et la destination du formulaire : une origine que vous n'attendez pas est une raison de refuser. Une réponse vaut pour un fichier, une fois. Le serveur calcule l'empreinte quand il construit la fenêtre et la calcule de nouveau juste avant de remettre le fichier au navigateur : un fichier qui a changé entre-temps est refusé (`changed`).
 
-Le serveur refuse, sans fenêtre et sans qu'un octet parte : un nom qui n'est pas un nom simple d'un fichier du dépôt, un lien (ou un fichier à plusieurs liens physiques), un fichier qui n'est pas un fichier ordinaire, un fichier de plus de 10 485 760 octets (10 Mo, une constante du code), un fichier vide, un fichier absent, et un répertoire chiffré fermé (section 11). Le repère est un champ de fichier, ou le bouton ou l'étiquette visible qui ouvre le sélecteur de fichiers de la page. Pour le bouton ou l'étiquette, le serveur détourne vers lui le sélecteur de fichiers, presse le contrôle, répond au sélecteur avec le fichier, et retire le détournement dès que l'appel finit, quoi qu'il arrive ; un contrôle qui n'ouvre aucun sélecteur a quand même été pressé, et l'appel est alors refusé (`unsupported_element`). Le navigateur lit le fichier quand le formulaire part, non quand le serveur le lui remet (mesuré sur Google Chrome 156.0.8078.79 : un fichier qui avait grossi entre les deux est arrivé au site avec son nouveau contenu) ; le dépôt est en mode 700 et aucun outil n'y écrit, donc ni le modèle ni une page ne peut changer un fichier entre la fenêtre et l'envoi. Pour rejouer les mesures : `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
+Le serveur refuse, sans fenêtre et sans qu'un octet parte : un nom qui n'est pas un nom simple d'un fichier du dépôt, un lien (ou un fichier à plusieurs liens physiques), un fichier qui n'est pas un fichier ordinaire, un fichier de plus de 10 485 760 octets (10 Mo, une constante du code), un fichier vide, un fichier absent, et un répertoire chiffré fermé (section 11). Le repère est un champ de fichier, ou le bouton ou l'étiquette visible qui ouvre le sélecteur de fichiers de la page. Pour le bouton ou l'étiquette, le serveur détourne vers lui le sélecteur de fichiers, presse le contrôle, répond au sélecteur avec le fichier, et retire le détournement dès que l'appel finit, quoi qu'il arrive ; un contrôle qui n'ouvre aucun sélecteur a quand même été pressé ; le serveur cherche alors le champ de fichier caché que ce contrôle sert, le seul de sa zone, et y dépose le fichier (l'avis le dit), après la même fenêtre ; sans champ, ou avec plusieurs, l'appel est refusé (`unsupported_element`) et le message dit pourquoi : le contrôle est désactivé, la page se dit occupée, le nombre de champs de fichier de la page, l'onglet est caché. Le navigateur lit le fichier quand le formulaire part, non quand le serveur le lui remet (mesuré sur Google Chrome 156.0.8078.79 : un fichier qui avait grossi entre les deux est arrivé au site avec son nouveau contenu) ; le dépôt est en mode 700 et aucun outil n'y écrit, donc ni le modèle ni une page ne peut changer un fichier entre la fenêtre et l'envoi. Pour rejouer les mesures : `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
 
 Les vrais `kdialog` et `zenity` ont montré les fenêtres dans un écran virtuel, et des frappes et le bouton de fermeture
 y ont répondu, comme ci-dessus. Une personne devant un bureau a ensuite donné une fois chaque réponse à la fenêtre
@@ -1435,7 +1466,7 @@ Le modèle doit appeler `list_tabs` ou `open_tab`. Le serveur ne travaille jamai
 onglet qu'une exécution antérieure a laissé ouvert, le message est `cet onglet a été laissé ouvert par une session précédente du serveur : il ne peut être que fermé (close_tab) ; pour travailler, ouvrir un onglet avec open_tab`. Pour un onglet perdu quand le navigateur s'est arrêté, le message est `cet onglet a été perdu quand le navigateur s'est arrêté : le navigateur a été relancé depuis, ses onglets n'existent plus ; ouvrir un onglet avec open_tab`.
 
 `navigation_failed` : `la navigation a échoué (net::ERR_CONNECTION_REFUSED)` (l'erreur du navigateur, ici pour un port où
-rien n'écoute) ou `adresse refusée (…)`. Vérifiez l'adresse et votre réseau dans le navigateur dédié.
+rien n'écoute) ou `adresse refusée (…)`. Vérifiez l'adresse et votre réseau dans le navigateur dédié. Une adresse qui télécharge un fichier n'est pas une navigation ratée : `open_tab` et `navigate` répondent ok avec `loaded` faux, `server.downloads` et un avis, et le fichier se range dans le répertoire chiffré.
 
 `snapshot_stale` : `la page a changé depuis l'observation : observer à nouveau avant d'agir`, ou
 `cet instantané n'existe plus ou n'est pas le dernier : observer à nouveau la page`. Le modèle
@@ -1455,13 +1486,13 @@ ne donne aucune boîte pour l'élément (une erreur de protocole pendant sa lect
 le serveur ne réessaie pas de lui-même, le modèle observe de nouveau. `server.cause` dit pourquoi : `tab_in_background` (l'onglet est derrière un autre ou la fenêtre est réduite : le navigateur n'y peint rien et n'y retient aucune pression ; fermez l'onglet ouvert après lui, ouvrez la même adresse dans un onglet neuf, ou choisissez vous-même l'onglet), `page_moved` (la page a changé sous le pointeur à la pression), `covered` (quelque chose recouvre la cible ; `touched` dit quoi) ou `unreadable`.
 
 `unsupported_element` : l'action ne s'applique pas, par exemple
-`seule une liste de choix native (select) se règle ainsi`,
+`seule une liste de choix native (select) se règle ainsi ; une liste personnalisée se choisit par son chemin : click sur son repère pour l'ouvrir, observer, click sur le repère de l'option ; ou au clavier : press_key ArrowDown puis Enter avec le repère de l'option`,
 `cet élément ne se remplit pas : un champ de texte ou une zone de texte est attendu`,
 `une zone éditable ne reçoit aucun identifiant : un secret n'entre que dans un champ de saisie`,
-`la touche Entrée exige un repère (snapshot_id et mark)`,
+`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus`,
 `aucune boîte de dialogue n'est ouverte dans cet onglet`. Le modèle choisit une autre voie.
 
-`upload_file_refused` : rien n'a été envoyé ; `server.error.reason` dit pourquoi. `outside_dir` : `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé` (un nom avec un séparateur ou `..`) ; `link` : un lien, ou un fichier à plusieurs liens physiques ; `not_regular` : un répertoire, un périphérique, un tube, un socket ; `too_large` : plus de 10 485 760 octets ; `empty` ; `not_found` ; `changed` : le fichier a changé après la fenêtre. Posez le bon fichier dans le dépôt (`depot/` du répertoire chiffré, section 9), puis redemandez au modèle. Un élément qui n'est ni un champ de fichier ni un contrôle qui ouvre le sélecteur de fichiers est refusé par `unsupported_element` : `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`, et un contrôle qui n'en ouvre aucun : `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`.
+`upload_file_refused` : rien n'a été envoyé ; `server.error.reason` dit pourquoi. `outside_dir` : `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé` (un nom avec un séparateur ou `..`) ; `link` : un lien, ou un fichier à plusieurs liens physiques ; `not_regular` : un répertoire, un périphérique, un tube, un socket ; `too_large` : plus de 10 485 760 octets ; `empty` ; `not_found` ; `changed` : le fichier a changé après la fenêtre. Posez le bon fichier dans le dépôt (`depot/` du répertoire chiffré, section 9), puis redemandez au modèle. Un élément qui n'est ni un champ de fichier ni un contrôle qui ouvre le sélecteur de fichiers est refusé par `unsupported_element` : `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`, et un contrôle qui n'en ouvre aucun, quand aucun champ caché de sa zone ne peut recevoir le fichier : `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`, suivi de ce que le serveur a lu (le contrôle est désactivé, la page est occupée, le nombre de champs de fichier, l'onglet est caché).
 
 `option_not_found` : `aucune option de cette liste ne porte ce texte ou cette valeur`. Le modèle
 observe de nouveau la liste.
@@ -1575,7 +1606,12 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 - Le répertoire chiffré protège autant que son mot de passe : qui a le mot de passe en lit le contenu, et un mot de passe faible ou réutilisé protège peu.
 - Les garde-fous sont ceux mesurés à la date de cette version, par les essais et les mesures que ce document nomme. Un modèle plus récent que ceux essayés peut trouver un contournement qu'aucun essai n'a vu.
 - Tant que le serveur est attaché, le navigateur refuse tous les téléchargements, dans vos propres onglets aussi, sauf
-  autour d'un clic ou d'une touche Entrée du serveur ; arrêtez le serveur ou le client MCP pour télécharger vous-même.
+  autour d'un clic, d'une touche Entrée ou d'une navigation du serveur ; arrêtez le serveur ou le client MCP pour télécharger vous-même.
+- Un téléchargement encore en cours quand un clic revient est dit `in_progress`, avec le nom que la page propose ; le fichier prend
+  son nom final quand il se termine, `status` liste les dix derniers téléchargements avec leur état, et un fichier ne se lit
+  qu'une fois `completed`.
+- Un champ dans une racine d'ombre fermée, un champ dans un cadre et un élément que le navigateur ne décrit pas ne se saisissent
+  pas au focus ; un conteneur sans repère ne se survole pas, survolez un élément repéré de la même zone.
 - Un téléchargement qu'une page lance plus d'une demi-seconde après la fin d'un chargement est refusé ; téléchargez-le
   vous-même.
 - Accepter une boîte de dialogue `confirm` ou `prompt` demande une confirmation, quel que soit son message, puisqu'accepter

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : bouton d'envoi d'image qui n'ouvre aucun sélecteur</title>
+<style>#vrai { display: none; } button { padding: .4rem 1rem; }</style></head>
+<body><h1>Publication</h1>
+<form method="post" action="/receive" enctype="multipart/form-data">
+  <p id="zone">
+    <button type="button" id="ajouter">Ajouter une image</button>
+    <input id="vrai" type="file" name="image" accept="image/*">
+  </p>
+  <p id="choisi">Aucune image</p>
+  <button type="submit">Publier</button>
+</form>
+<script>
+  var vrai = document.getElementById('vrai');
+  vrai.addEventListener('change', function () { document.getElementById('choisi').textContent = vrai.files.length ? 'Image : ' + vrai.files[0].name : 'Aucune image'; });
+</script></body></html>

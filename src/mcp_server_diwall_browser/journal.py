@@ -120,6 +120,9 @@ class JournalEntry:
     key: str | None = None
     target_role: str | None = None
     target_digest: str | None = None
+    # Un geste sans repère, sur l'élément qui a le focus ; une saisie par touches (jamais le texte).
+    at_focus: bool | None = None
+    typing: str | None = None
     # La décision des permissions pour un geste soumis à décision : catégorie, décision, mode en vigueur, règle qui l'a donnée.
     category: str | None = None
     decision: str | None = None
@@ -239,6 +242,10 @@ class Journal:
             record["target_role"] = entry.target_role if entry.target_role in TARGET_ROLES else "other"
         if isinstance(entry.target_digest, str) and _DIGEST_RE.fullmatch(entry.target_digest):
             record["target_digest"] = entry.target_digest
+        if entry.at_focus is True:
+            record["at_focus"] = True
+        if entry.typing == "keys":
+            record["typing"] = "keys"
         for name, allowed in (("category", DECISION_CATEGORIES), ("decision", DECISIONS), ("mode", DECISION_MODES)):
             value = getattr(entry, name)
             if value in allowed:

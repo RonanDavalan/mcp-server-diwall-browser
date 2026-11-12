@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : gestes dessinés au seul survol</title>
+<style>
+  body { font-family: sans-serif; margin: 1.5rem; }
+  .tour { border: 1px solid #99a; padding: .8rem; margin: 1rem 0; position: relative; width: 28rem; }
+  .actions { display: none; position: absolute; top: .3rem; right: .3rem; gap: .3rem; }
+  .tour:hover .actions { display: flex; }
+</style></head>
+<body><h1>Conversation</h1>
+<div class="tour" id="tour"><p><a id="titre" href="#tour">Tour 1</a></p><p>Les tortues marines pondent sur les plages où elles sont nées.</p>
+  <div class="actions"><button type="button" id="editer">Modifier</button><button type="button" id="relancer">Relancer ce tour</button></div></div>
+<p id="resultat">Aucun geste</p>
+<script>
+  ['editer', 'relancer'].forEach(function (id) {
+    document.getElementById(id).addEventListener('click', function () { document.getElementById('resultat').textContent = 'Geste : ' + id; });
+  });
+</script></body></html>

@@ -218,7 +218,7 @@ Ausgabe auf dem Code dieser Revision, mit Python 3.12.11 (632 Tests brauchen
 einen Browser):
 
 ```
-2624 passed, 1 skipped, 632 deselected, 1 warning in 534.65s (0:08:54)
+2716 passed, 1 skipped, 693 deselected, 1 warning in 548.18s (0:09:08)
 ```
 
 Die Warnung ist eine `IncompleteFieldDefinitionWarning` von `pydantic_settings`, einer Bibliothek,
@@ -255,7 +255,7 @@ aus; jeder startet den Browser ohne Oberfläche auf einem leeren temporären Pro
 Chrome 156.0.8078.79 auf dem `PATH`:
 
 ```
-3256 passed, 1 skipped, 1 warning in 857.39s (0:14:17)
+3409 passed, 1 skipped, 1 warning in 1235.88s (0:20:35)
 ```
 
 Verbinden Sie den Server dann mit Ihrem MCP-Client, wie der nächste Teil beschreibt.
@@ -777,6 +777,24 @@ Server als sensibel erkennt (ein Typ `password`, ein `autocomplete`-Wert oder ei
 gewöhnlichen Textfeld wird es abgelehnt (`sensitive_value_refused`), weil das, was dort getippt wird, in der Seite und im
 Bild lesbar bleibt. Ein Benutzername geht in jedes Feld.
 
+### Eine Zugangsdatendatei mit erzeugtem Passwort anlegen
+
+Um ein Konto auf einer Website zu eröffnen, muss das Passwort existieren, bevor das Modell es sieht.
+`mcp-server-diwall-browser-credential-create` schreibt die Datei für Sie: Es erzeugt ein Passwort von 32 Zeichen im eigenen
+Prozess, schreibt es im Modus 600 in `credentials/` des geöffneten verschlüsselten Verzeichnisses und zeigt es nirgends, weder
+auf dem Bildschirm noch in einem Fehler noch im Journal. Es öffnet keine Verbindung und lehnt einen schon vergebenen Namen ab
+(`name_taken`).
+
+```
+mcp-server-diwall-browser-credential-create --name account --origin https://account.example.invalid --username alice --generate-password
+```
+
+`--origin` wiederholt man für mehrere Websites, jede genau (Schema, Host und Port, ohne Pfad). Der Befehl gibt `created: account`
+aus und endet mit 0; eine Ablehnung gibt `error: <code>` aus (`invalid_name`, `invalid_origin`, `invalid_username`,
+`generate_password_required`, `name_taken`, `invalid_arguments` oder den Code des Volumes, zum Beispiel `encrypted_dir_closed`)
+und endet mit 1. Das Modell füllt das Formular danach mit `credential_ref`, wie oben; weder Sie noch das Modell lesen je das
+Passwort. `--help` gibt die Verwendung aus.
+
 ### Eine Zugangsdatendatei eines anderen Formats übernehmen
 
 Liegen Ihre Zugangsdaten schon in einer Datei eines älteren Formats, tippen Sie sie nicht neu: Das
@@ -972,6 +990,21 @@ auf Ihrem `PATH`:
 ```
 .venv/bin/python -m pytest -q -k editable
 ```
+
+### Als Tastendrücke tippen, das Element mit dem Fokus, das Überfahren und die Schattenwurzeln
+
+Ein Editor kann ablehnen, was `fill` einfügt, weil er erst nach echten Tastendrücken speichert (mit einer Testseite gemessen:
+nach `fill` antwortete sie `Something is wrong and we cannot save your story`, nach `typing` auf `keys` antwortete sie
+`Enregistré`). Mit `typing` auf `keys` sendet `fill` jedes Zeichen als Tastendruck, gedrückt und wieder losgelassen, höchstens
+2000 Zeichen pro Aufruf; ein Zeilenumbruch wird eingefügt und nie als Eingabetaste gedrückt, sodass nichts gesendet wird, und
+ein sensibles Feld lehnt ihn ab wie jeden Text. Ein Feld, das den Fokus hat, aber keine Markierung, erreicht man mit `at_focus`
+bei `fill` und bei `press_key` für die Eingabetaste: Der Server fragt den Browser, was dieses Element ist (sein Tag, seine
+Rolle und sein Name), und wendet denselben Test für sensible Felder, dasselbe Tor und dieselben Berechtigungen an wie bei einer
+Markierung; er lehnt die Seite selbst und jeden Frame ab (`unsupported_element`), weil ein Frame ein anderes Dokument enthält.
+`scroll` mit `hover` setzt den Zeiger auf ein markiertes Element, ohne zu klicken: Die Schaltflächen, die eine Seite nur beim
+Überfahren zeichnet, haben dann in der nächsten Beobachtung eine Markierung. In ein Feld einer offenen Schattenwurzel wird wie in
+jedes andere getippt, der Server folgt dem Fokus in die Wurzel; eine geschlossene Wurzel ist nicht lesbar, und ihr Feld wird
+abgelehnt (`element_obscured`).
 
 ### Den ganzen Text einer Seite lesen, und was eine Seite nicht zeigt
 
@@ -1427,7 +1460,7 @@ Outil : upload_file — geste : envoi d'un fichier
 
 Lesen Sie den Namen, die Website und das Ziel des Formulars: Ein Ursprung, den Sie nicht erwarten, ist ein Grund zur Ablehnung. Eine Antwort gilt für eine Datei, einmal. Der Server berechnet den Fingerabdruck, wenn er das Fenster aufbaut, und berechnet ihn kurz vor der Übergabe der Datei an den Browser erneut: Eine Datei, die sich dazwischen geändert hat, wird abgelehnt (`changed`).
 
-Der Server lehnt ab, ohne Fenster und ohne dass ein Byte abgeht: einen Namen, der kein einfacher Name einer Datei des Depots ist, einen Link (oder eine Datei mit mehreren harten Links), eine Datei, die keine reguläre Datei ist, eine Datei von mehr als 10 485 760 Bytes (10 MB, eine Konstante des Codes), eine leere Datei, eine fehlende Datei und ein geschlossenes verschlüsseltes Verzeichnis (Abschnitt 11). Die Markierung ist ein Dateifeld oder die sichtbare Schaltfläche oder Beschriftung, die den Dateiauswahldialog der Seite öffnet. Bei der Schaltfläche oder der Beschriftung leitet der Server den Dateiauswahldialog auf sich um, drückt das Steuerelement, beantwortet den Dialog mit der Datei und hebt die Umleitung auf, sobald der Aufruf endet, was auch geschieht; ein Steuerelement, das keinen Dateiauswahldialog öffnet, wurde trotzdem gedrückt, und der Aufruf wird dann abgelehnt (`unsupported_element`). Der Browser liest die Datei, wenn das Formular gesendet wird, nicht wenn der Server sie ihm übergibt (gemessen auf Google Chrome 156.0.8078.79: Eine Datei, die dazwischen gewachsen war, kam mit ihrem neuen Inhalt bei der Website an); das Depot hat den Modus 700 und kein Werkzeug schreibt hinein, sodass weder das Modell noch eine Seite eine Datei zwischen Fenster und Versand ändern kann. Um die Messungen zu wiederholen: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
+Der Server lehnt ab, ohne Fenster und ohne dass ein Byte abgeht: einen Namen, der kein einfacher Name einer Datei des Depots ist, einen Link (oder eine Datei mit mehreren harten Links), eine Datei, die keine reguläre Datei ist, eine Datei von mehr als 10 485 760 Bytes (10 MB, eine Konstante des Codes), eine leere Datei, eine fehlende Datei und ein geschlossenes verschlüsseltes Verzeichnis (Abschnitt 11). Die Markierung ist ein Dateifeld oder die sichtbare Schaltfläche oder Beschriftung, die den Dateiauswahldialog der Seite öffnet. Bei der Schaltfläche oder der Beschriftung leitet der Server den Dateiauswahldialog auf sich um, drückt das Steuerelement, beantwortet den Dialog mit der Datei und hebt die Umleitung auf, sobald der Aufruf endet, was auch geschieht; ein Steuerelement, das keinen Dateiauswahldialog öffnet, wurde trotzdem gedrückt; der Server sucht dann das versteckte Dateifeld, dem das Steuerelement dient, das einzige seiner Zone, und legt die Datei dort ab (der Hinweis sagt es), nach demselben Fenster; ohne Feld oder mit mehreren wird der Aufruf abgelehnt (`unsupported_element`), und die Meldung sagt warum: Das Steuerelement ist deaktiviert, die Seite meldet sich als beschäftigt, die Zahl der Dateifelder der Seite, der Tab ist verdeckt. Der Browser liest die Datei, wenn das Formular gesendet wird, nicht wenn der Server sie ihm übergibt (gemessen auf Google Chrome 156.0.8078.79: Eine Datei, die dazwischen gewachsen war, kam mit ihrem neuen Inhalt bei der Website an); das Depot hat den Modus 700 und kein Werkzeug schreibt hinein, sodass weder das Modell noch eine Seite eine Datei zwischen Fenster und Versand ändern kann. Um die Messungen zu wiederholen: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
 
 Die echten `kdialog` und `zenity` haben die Fenster in einem virtuellen Bildschirm gezeigt, und Tastendrücke und der
 Schließen-Button haben geantwortet, wie oben. Eine Person an einem Desktop gab danach dem `kdialog`-Fenster jede Antwort
@@ -1547,7 +1580,7 @@ geöffnet haben. Für einen Tab, den ein früherer Lauf offen ließ, lautet die 
 
 `navigation_failed`: `la navigation a échoué (net::ERR_CONNECTION_REFUSED)` (der Fehler des Browsers, hier für einen Port, an dem
 nichts lauscht) oder `adresse refusée (…)`. Prüfen Sie die Adresse und Ihr Netzwerk im eigenen
-Browser.
+Browser. Eine Adresse, die eine Datei herunterlädt, ist keine gescheiterte Navigation: `open_tab` und `navigate` antworten ok mit `loaded` falsch, `server.downloads` und einem Hinweis, und die Datei landet im verschlüsselten Verzeichnis.
 
 `snapshot_stale`: `la page a changé depuis l'observation : observer à nouveau avant d'agir` oder
 `cet instantané n'existe plus ou n'est pas le dernier : observer à nouveau la page`. Das Modell
@@ -1567,13 +1600,13 @@ wenn der Browser keinen Rahmen für das Element angibt (ein Protokollfehler beim
 Bewegung des Zeigers); der Server versucht es nicht von selbst erneut, das Modell beobachtet erneut. `server.cause` sagt, warum: `tab_in_background` (der Tab liegt hinter einem anderen oder das Fenster ist verkleinert: der Browser malt dort nichts und behält keinen Tastendruck; schließen Sie den danach geöffneten Tab, öffnen Sie dieselbe Adresse in einem neuen Tab oder wählen Sie den Tab selbst), `page_moved` (die Seite hat sich beim Drücken unter dem Zeiger verändert), `covered` (etwas verdeckt das Ziel; `touched` sagt, was) oder `unreadable`.
 
 `unsupported_element`: die Aktion trifft nicht zu, zum Beispiel
-`seule une liste de choix native (select) se règle ainsi`,
+`seule une liste de choix native (select) se règle ainsi ; une liste personnalisée se choisit par son chemin : click sur son repère pour l'ouvrir, observer, click sur le repère de l'option ; ou au clavier : press_key ArrowDown puis Enter avec le repère de l'option`,
 `cet élément ne se remplit pas : un champ de texte ou une zone de texte est attendu`,
 `une zone éditable ne reçoit aucun identifiant : un secret n'entre que dans un champ de saisie`,
-`la touche Entrée exige un repère (snapshot_id et mark)`,
+`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus`,
 `aucune boîte de dialogue n'est ouverte dans cet onglet`. Das Modell wählt einen anderen Weg.
 
-`upload_file_refused`: Es wurde nichts gesendet; `server.error.reason` sagt warum. `outside_dir`: `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé` (ein Name mit einem Trennzeichen oder `..`); `link`: ein Link oder eine Datei mit mehreren harten Links; `not_regular`: ein Verzeichnis, ein Gerät, eine Pipe, ein Socket; `too_large`: mehr als 10 485 760 Bytes; `empty`; `not_found`; `changed`: Die Datei hat sich nach dem Fenster geändert. Legen Sie die richtige Datei im Depot ab (`depot/` des verschlüsselten Verzeichnisses, Abschnitt 9) und bitten Sie das Modell erneut. Ein Element, das weder ein Dateifeld noch ein Steuerelement ist, das den Dateiauswahldialog öffnet, wird mit `unsupported_element` abgelehnt: `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`, und ein Steuerelement, das keinen öffnet: `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`.
+`upload_file_refused`: Es wurde nichts gesendet; `server.error.reason` sagt warum. `outside_dir`: `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé` (ein Name mit einem Trennzeichen oder `..`); `link`: ein Link oder eine Datei mit mehreren harten Links; `not_regular`: ein Verzeichnis, ein Gerät, eine Pipe, ein Socket; `too_large`: mehr als 10 485 760 Bytes; `empty`; `not_found`; `changed`: Die Datei hat sich nach dem Fenster geändert. Legen Sie die richtige Datei im Depot ab (`depot/` des verschlüsselten Verzeichnisses, Abschnitt 9) und bitten Sie das Modell erneut. Ein Element, das weder ein Dateifeld noch ein Steuerelement ist, das den Dateiauswahldialog öffnet, wird mit `unsupported_element` abgelehnt: `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`, und ein Steuerelement, das keinen öffnet, wenn kein verstecktes Feld seiner Zone die Datei aufnehmen kann: `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`, gefolgt von dem, was der Server gelesen hat (das Steuerelement ist deaktiviert, die Seite ist beschäftigt, die Zahl der Dateifelder, der Tab ist verdeckt).
 
 `option_not_found`: `aucune option de cette liste ne porte ce texte ou cette valeur`. Das Modell
 beobachtet die Liste erneut.
@@ -1693,8 +1726,14 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
 - Das verschlüsselte Verzeichnis schützt so viel wie sein Passwort: Wer das Passwort hat, liest seinen Inhalt, und ein schwaches oder mehrfach verwendetes Passwort schützt wenig.
 - Die Schutzmaßnahmen sind die, die zum Datum dieser Version gemessen wurden, mit den Tests und Messungen, die dieses Dokument nennt. Ein Modell, das neuer ist als die erprobten, kann einen Weg um sie herum finden, den kein Versuch gesehen hat.
 - Solange der Server verbunden ist, lehnt der Browser jeden Download ab, auch in Ihren eigenen Tabs,
-  außer um einen Klick oder eine Eingabetaste des Servers; halten Sie den Server oder den MCP-Client
+  außer um einen Klick, eine Eingabetaste oder eine Navigation des Servers; halten Sie den Server oder den MCP-Client
   an, um selbst herunterzuladen.
+- Ein Download, der noch läuft, wenn ein Klick zurückkehrt, wird `in_progress` gemeldet, mit dem Namen, den die Seite vorschlägt;
+  die Datei erhält ihren endgültigen Namen, wenn er endet, `status` listet die letzten zehn Downloads mit ihrem Zustand auf, und
+  eine Datei wird erst gelesen, wenn sie `completed` ist.
+- In ein Feld einer geschlossenen Schattenwurzel, ein Feld in einem Frame und ein Element, das der Browser nicht beschreibt,
+  kann am Fokus nicht getippt werden; ein Container ohne Markierung lässt sich nicht überfahren, überfahren Sie ein markiertes
+  Element derselben Zone.
 - Ein Download, den eine Seite mehr als eine halbe Sekunde nach dem Ende eines Ladevorgangs startet,
   wird abgelehnt; laden Sie ihn selbst herunter.
 - Das Annehmen eines `confirm`- oder `prompt`-Dialogs verlangt eine Bestätigung, was immer seine Meldung sagt, denn

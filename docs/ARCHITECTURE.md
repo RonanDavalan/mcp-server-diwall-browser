@@ -49,6 +49,7 @@ refusals that do not depend on the model's judgement.
 | `confusables` | the one folding of a text of the page before it is compared with a word: lowercase, no accents, the letters of another alphabet that look like a Latin letter read as that letter |
 | `mount` | whether the encrypted directory is mounted as expected, and every path inside it |
 | `credentials` | reading credential files, resolving one for an exact origin, and the schema other code may ask |
+| `credential_create` | an operator command, outside the server: writes a credential file whose password it generates, showing it nowhere |
 | `credential_import` | an operator command, outside the server: converts an old credential file, or a directory of them, to the schema, showing no value |
 | `setup` | an operator program, outside the server and imported by none of its modules: reads the machine, creates or opens the gocryptfs volume, writes the operator profile, sets its permission modes, starts the browser on its profile and closes both; the terminal goes to gocryptfs, which alone reads the password |
 | `isolation` | part of the operator program `setup`, outside the server: tries from the account of the model, read-only, the ten routes to a secret and gives the level reached |

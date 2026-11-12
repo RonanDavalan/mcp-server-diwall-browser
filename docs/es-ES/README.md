@@ -134,13 +134,21 @@ La imagen de arriba la produjo `scripts/smoke_test.py` a partir de la página de
 marca. El campo de contraseña, que la propia página rellenó, queda oculto bajo un rectángulo macizo, y su valor
 se retiene del texto que recibe el modelo (`redacted_fields` vale 1).
 
+El modelo escribe donde una página lo espera: un campo en una raíz de sombra abierta, un editor que solo guarda tras pulsaciones
+reales de teclas (`typing` en `keys`), el elemento que tiene el foco cuando no existe marca para él (`at_focus`, nunca en un
+marco), una lista personalizada elegida por el camino que nombra el rechazo, un botón que la página solo dibuja al pasar el
+puntero (`hover`), un archivo enviado por el campo oculto de un botón que no abre ningún selector de archivos; una descarga que
+sobrevive al clic se informa con su estado. `mcp-server-diwall-browser-credential-create` escribe un archivo de credenciales con
+una contraseña generada que no muestra en ningún sitio. El detalle está en las secciones 6, 7 y 9 de
+[docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
+
 ## Lo que está probado y lo que no
 
 Probado:
 
 - La batería completa, en Debian 13 con Python 3.12.11 y las dependencias de `requirements.lock`: sin navegador
-  pasan 2624 pruebas, 1 se omite (una prueba que solo se ejecuta como root) y las 632 que necesitan un navegador
-  quedan deseleccionadas; con Google Chrome 156.0.8078.79 (sin interfaz, perfil temporal vacío) pasan 3256
+  pasan 2716 pruebas, 1 se omite (una prueba que solo se ejecuta como root) y las 693 que necesitan un navegador
+  quedan deseleccionadas; con Google Chrome 157.0.8103.78 (sin interfaz, perfil temporal vacío) pasan 3409
   pruebas y 1 se omite, sin fallo esperado.
 - Pruebas de descarga: dos fallaban al azar, 7 y 8 veces en 30 ejecuciones de cada una por separado, porque el
   servidor cerraba el ajuste de descarga antes de que el navegador hubiera elegido qué hacer con la descarga.
@@ -209,6 +217,11 @@ Probado:
   `mounted`, `browser` (Google Chrome 155.0.8059.84 sin pantalla, conectado, `profile_encrypted: true`), `close` (ningún
   volumen queda en memoria, ningún archivo del perfil del navegador en el disco), después `create`, `close` y `open` de un
   volumen duradero; y en un contenedor Debian 13 limpio, donde `check` dio `sudo apt install gocryptfs fuse3`, que funcionó.
+- Escribir, elegir y adjuntar, en páginas locales guardadas en `tests/fixtures/pages/`: 23 pruebas con un navegador real
+  (raíces de sombra abiertas y anidadas, un editor que se arma con pulsaciones reales, el elemento con el foco, una lista
+  personalizada, botones dibujados solo al pasar el puntero, un campo de archivo oculto, descargas aún en curso y una dirección
+  que descarga); el comando que crea un archivo de credenciales, 34 pruebas, una por rechazo y una que busca la contraseña
+  generada en toda salida y en todo archivo.
 - El comando que traspasa un archivo de credenciales antiguo (véase la guía del operador): sobre archivos de la
   batería de pruebas en un volumen simulado, con un rechazo probado para cada salida, y sin ningún valor en nada de
   lo que imprime. No se probó en un volumen gocryptfs real.

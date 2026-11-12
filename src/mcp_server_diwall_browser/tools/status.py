@@ -128,6 +128,9 @@ async def run(ctx: ToolContext) -> ToolOutput:
         server["browser"] = {"attached": True, "product": described["product"], "version": described["version"]}
         notices.extend(session.registry.drain_notices())
         notices.extend(session.downloads.drain_notices())
+        recent = session.downloads.recent()
+        if recent:
+            server["downloads"] = recent
     server["upload"] = describe_deposit(state.volume(profile), profile.deposit_dir)
     server["profile_encrypted"] = state.volume(profile).holds(profile.browser.profile_dir)
     server["profile_encrypted_note"] = PROFILE_ENCRYPTED_NOTE

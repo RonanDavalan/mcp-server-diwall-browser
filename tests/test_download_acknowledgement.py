@@ -107,7 +107,7 @@ async def test_the_setting_stays_open_until_the_browser_has_taken_the_download_u
     manager = DownloadManager(volume, connection)
     assert await gesture(manager, browser, "guid-1") is True
     assert saved(paths.project / "downloads" / "op1") == ["report.txt"]
-    assert fake.received[-1]["params"] == {"behavior": "deny"}, "the setting is closed once the download is taken up"
+    assert fake.received[-1]["params"] == {"behavior": "deny", "eventsEnabled": True}, "the setting is closed once the download is taken up"
 
 
 async def test_counter_proof_a_manager_that_closes_the_setting_at_the_announcement_loses_the_download(
@@ -147,7 +147,7 @@ async def test_a_browser_that_never_takes_the_download_up_does_not_hold_the_sett
     assert await manager.wait_begin(0.1) is True
     assert time.monotonic() - started < 0.5
     await manager.forbid()
-    assert fake.received[-1]["params"] == {"behavior": "deny"}
+    assert fake.received[-1]["params"] == {"behavior": "deny", "eventsEnabled": True}
 
 
 async def test_a_download_left_unanswered_by_an_earlier_gesture_is_not_waited_for_again(
