@@ -137,7 +137,7 @@ iproute2:
 git:
   Candidate: 1:2.47.3-0+deb13u1
 chromium:
-  Candidate: 156.0.8078.47-1~deb13u1
+  Candidate: 156.0.8078.79-1~deb13u1
 ```
 
 La commande d'installation, rejouée dans un conteneur Debian 13 propre et dans un conteneur Ubuntu 24.04 propre :
@@ -211,7 +211,7 @@ Sortie sur le code de cette révision, avec Python 3.12.11 (632 tests exigent un
 navigateur) :
 
 ```
-2276 passed, 1 skipped, 632 deselected, 1 warning in 108.89s (0:01:48)
+2624 passed, 1 skipped, 632 deselected, 1 warning in 534.65s (0:08:54)
 ```
 
 L'avertissement est un `IncompleteFieldDefinitionWarning` de `pydantic_settings`, une bibliothèque que le SDK MCP
@@ -246,7 +246,7 @@ démarre le navigateur sans interface sur un profil temporaire vierge. Le même 
 156.0.8078.79 trouvé dans le `PATH` :
 
 ```
-2908 passed, 1 skipped, 1 warning in 441.15s (0:07:21)
+3256 passed, 1 skipped, 1 warning in 857.39s (0:14:17)
 ```
 
 Branchez ensuite le serveur à votre client MCP, comme le décrit la partie suivante.

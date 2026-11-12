@@ -141,9 +141,9 @@ rectangle plein, et sa valeur est retenue dans le texte que reçoit le modèle (
 Testé :
 
 - La suite complète, sous Debian 13 avec Python 3.12.11 et les dépendances de `requirements.lock` : sans
-  navigateur, 2 276 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 632 qui exigent un
+  navigateur, 2 624 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 632 qui exigent un
   navigateur sont désélectionnés ; avec Google Chrome 156.0.8078.79 (sans interface, profil temporaire vierge),
-  2 908 tests passent et 1 est ignoré, sans échec attendu.
+  3 256 tests passent et 1 est ignoré, sans échec attendu.
 - Tests de téléchargement : deux échouaient au hasard, 7 et 8 fois sur 30 exécutions de chacun seul, parce
   que le serveur refermait le réglage de téléchargement avant que le navigateur ait choisi quoi faire du
   téléchargement. Après la modification, ils ont échoué 3 et 1 fois sur 130 exécutions de chacun seul ; les 3

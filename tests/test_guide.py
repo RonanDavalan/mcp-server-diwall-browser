@@ -302,3 +302,8 @@ def test_the_reference_says_the_ceilings_the_upload_and_its_refusals() -> None:
 def test_the_guide_never_gives_the_model_a_path_to_a_file() -> None:
     reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)[1]
     assert "never read the file" in reference or "never reads the file" in reference
+
+
+def test_the_reference_says_a_long_text_of_the_tree_is_cut_and_the_image_shows_it_whole() -> None:
+    reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)[1]
+    assert "cut at 200 characters" in reference and "the image shows the whole text" in reference

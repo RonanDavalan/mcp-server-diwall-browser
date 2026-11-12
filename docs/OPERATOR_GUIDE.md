@@ -140,7 +140,7 @@ iproute2:
 git:
   Candidate: 1:2.47.3-0+deb13u1
 chromium:
-  Candidate: 156.0.8078.47-1~deb13u1
+  Candidate: 156.0.8078.79-1~deb13u1
 ```
 
 The installation command, replayed in a clean Debian 13 container and in a clean Ubuntu 24.04 container:
@@ -220,7 +220,7 @@ Output on the code of this revision, with Python 3.12.11 (632 of its tests
 need a browser):
 
 ```
-2276 passed, 1 skipped, 632 deselected, 1 warning in 108.89s (0:01:48)
+2624 passed, 1 skipped, 632 deselected, 1 warning in 534.65s (0:08:54)
 ```
 
 The warning is an `IncompleteFieldDefinitionWarning` of `pydantic_settings`, a library the MCP SDK
@@ -256,7 +256,7 @@ each starts the browser headless on a blank temporary profile. On the same day, 
 Chrome 156.0.8078.79 found on the `PATH`:
 
 ```
-2908 passed, 1 skipped, 1 warning in 441.15s (0:07:21)
+3256 passed, 1 skipped, 1 warning in 857.39s (0:14:17)
 ```
 
 Then connect the server to your MCP client, as the next part describes.

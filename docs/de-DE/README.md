@@ -142,9 +142,9 @@ vorenthalten, den das Modell erhält (`redacted_fields` ist 1).
 Getestet:
 
 - Die vollständige Suite unter Debian 13 mit Python 3.12.11 und den Abhängigkeiten aus `requirements.lock`: ohne
-  Browser bestehen 2276 Tests, 1 wird übersprungen (ein Test, der nur als root läuft) und die 632, die einen
+  Browser bestehen 2624 Tests, 1 wird übersprungen (ein Test, der nur als root läuft) und die 632, die einen
   Browser brauchen, sind abgewählt; mit Google Chrome 156.0.8078.79 (ohne Oberfläche, leeres temporäres Profil)
-  bestehen 2908 Tests und 1 wird übersprungen, ohne erwarteten Fehlschlag.
+  bestehen 3256 Tests und 1 wird übersprungen, ohne erwarteten Fehlschlag.
 - Download-Tests: Zwei scheiterten zufällig, 7- und 8-mal in je 30 Einzelläufen, weil der Server die
   Download-Einstellung schloss, bevor der Browser entschieden hatte, was er mit dem Download tut. Nach der
   Änderung scheiterten sie 3- und 1-mal in je 130 Einzelläufen; die 3 waren ein Lesen, im Test selbst, einer

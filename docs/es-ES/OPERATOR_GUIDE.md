@@ -140,7 +140,7 @@ iproute2:
 git:
   Candidate: 1:2.47.3-0+deb13u1
 chromium:
-  Candidate: 156.0.8078.47-1~deb13u1
+  Candidate: 156.0.8078.79-1~deb13u1
 ```
 
 El comando de instalación, repetido en un contenedor Debian 13 limpio y en un contenedor Ubuntu 24.04 limpio:
@@ -216,7 +216,7 @@ Salida sobre el código de esta revisión, con Python 3.12.11 (632 pruebas
 necesitan un navegador):
 
 ```
-2276 passed, 1 skipped, 632 deselected, 1 warning in 108.89s (0:01:48)
+2624 passed, 1 skipped, 632 deselected, 1 warning in 534.65s (0:08:54)
 ```
 
 La advertencia es una `IncompleteFieldDefinitionWarning` de `pydantic_settings`, una biblioteca que
@@ -252,7 +252,7 @@ cada una inicia el navegador sin interfaz con un perfil temporal vacío. El mism
 Chrome 156.0.8078.79 en el `PATH`:
 
 ```
-2908 passed, 1 skipped, 1 warning in 441.15s (0:07:21)
+3256 passed, 1 skipped, 1 warning in 857.39s (0:14:17)
 ```
 
 Después conecte el servidor a su cliente MCP, como describe la parte siguiente.

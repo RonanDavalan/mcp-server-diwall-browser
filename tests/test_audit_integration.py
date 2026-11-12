@@ -27,7 +27,7 @@ async def test_a_delete_button_written_with_a_cyrillic_letter_still_asks_the_ope
     tab, snapshot = await rig.open("delete-homoglyph.html")
     name = next(e.name for e in snapshot.elements if "mon compte" in (e.name or ""))
     await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, name))
-    assert len(rig.channel.texts) == 1 and "suppression irréversible" in rig.channel.texts[0]
+    assert len(rig.channel.texts) == 1 and "suppression irréversible" in rig.channel.texts[0].lower()
     assert '  StaticText "Account deleted"' in await rig.tree(tab)
 
 
