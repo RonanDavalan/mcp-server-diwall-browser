@@ -53,6 +53,10 @@ wirkt erst nach Ihrer Quittung, und `mcp-server-diwall-browser-setup permissions
 Zahlungen, Löschungen und Änderungen von Geheimnissen ohne Fenster abgehen; er ist gemacht für einen Container, eine virtuelle Maschine, einen Prüfstand oder eine Website, die Sie
 abgewogen haben (Abschnitt 5 des Handbuchs).
 
+## Das Modell handelt für Sie
+
+Das Modell steuert Ihren Browser in Ihrem Auftrag: in den Sitzungen, in denen Sie angemeldet sind, für die Aufgabe, die Sie ihm gegeben haben, im Tempo eines Menschen. Es ist kein Roboter. Was der Server tut, damit die Navigation die eines Menschen bleibt: Er bindet sich an Ihren Browser an und startet keinen eigenen; er ändert weder die Identität noch die Header dieses Browsers; er wartet mindestens 250 ms zwischen zwei Aktionen und hält einen Prozess bei 1000 Aktionen und 200 Seiten an, Obergrenzen, die Sie erhöhen können; standardmäßig fragt er Sie vor einer Zahlung, einer Löschung, einer Änderung eines Geheimnisses, einem Versand oder einer Datei, die den Rechner verlässt. Die Anleitung, die der Server dem Modell gibt, sagt dasselbe: eine Seite nach der anderen, nichts in Masse gesammelt, keine Anfrage, die an einen Menschen oder einen Dienst wiederholt wird. Der Server besteht keine Prüfung an Ihrer Stelle: Eine Bildaufgabe oder ein Code, der an Sie geschickt wird, ist Ihre, und das Modell hält an und sagt es ([Abschnitt 8 des Bedienerhandbuchs](OPERATOR_GUIDE.md#das-modell-handelt-für-sie)).
+
 ## Installieren
 
 Unter Linux wird der Server als natives Paket geliefert. Laden Sie das Paket Ihres Systems von der Seite

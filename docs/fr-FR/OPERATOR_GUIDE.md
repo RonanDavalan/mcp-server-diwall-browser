@@ -1099,6 +1099,18 @@ configuration du client (section 2.1) : donnez les outils à un agent dont le s
 écrire le fichier `run/permissions-ack.json` comme il peut modifier le profil ; les niveaux normal et intransigeant, qui mettent le
 profil et le volume sous un autre compte, ferment cette voie.
 
+### Le modèle agit pour vous
+
+Le modèle qui pilote le serveur agit pour vous : dans votre navigateur, dans les sessions où vous êtes connecté, sur la tâche que vous lui avez confiée. Ce n'est pas un robot, et une règle qu'un site écrit pour des programmes qui tournent sans personne ne s'adresse pas à lui. Ce que fait le serveur pour que la navigation reste celle d'une personne :
+
+- Il travaille dans votre navigateur, sur le profil qui lui est dédié ; il n'en lance aucun de son côté.
+- Il travaille sous votre identité : vos sessions, et l'identité et les en-têtes de votre navigateur. Il ne fixe aucun agent utilisateur et n'ajoute aucun en-tête.
+- Il tient un rythme : au moins 250 ms entre deux actions (`limits.min_action_delay_ms`), 1 000 actions et 200 pages par processus, et 30 gestes par heure qui passent sans fenêtre, la saisie d'un champ exceptée (`limits.max_unprompted_per_hour`). La section 5 donne les plafonds, et une ligne du profil les relève.
+- Il vous demande, par défaut, avant un paiement, une suppression irréversible, un changement de secret, un envoi, une question de la page et un fichier qui part. La section 9 décrit la fenêtre, la section 5 les modes qui la retirent.
+- Le guide qu'il donne au modèle à l'ouverture de la session met d'abord la place du modèle : il agit pour vous, une page à la fois, rien de collecté en masse, aucune demande ni aucun message répétés à une personne ou à un service ; et une épreuve qu'un site adresse à un humain, un défi visuel ou un code envoyé à vous, est la vôtre, jamais à résoudre ni à contourner.
+
+Ce que le serveur ne fait pas : il ne passe aucune épreuve qu'un site adresse à une personne. Il n'a aucun outil qui résolve un défi visuel, lise un code envoyé à vous ou recommence jusqu'à ce qu'un site le laisse passer ; quand une page montre une telle épreuve, le modèle s'arrête, le dit et vous rend la main. Les conditions de chaque site restent celles de son exploitant, et vous répondez de ce qui est fait dans votre session.
+
 ### Les onglets qu'un serveur arrêté a laissés ouverts
 
 Les onglets du serveur restent ouverts quand il s'arrête : vous voudrez peut-être regarder ce qu'une tâche a laissé. Un

@@ -1135,6 +1135,18 @@ puede editar el diario. Lo que limita a ese modelo es la configuración del clie
 escribir el archivo `run/permissions-ack.json` como puede editar el perfil; los niveles normal e intransigente, que ponen el
 perfil y el volumen bajo otra cuenta, cierran esa vía.
 
+### El modelo actúa por usted
+
+El modelo que maneja el servidor actúa por usted: en su navegador, en las sesiones en las que usted ha iniciado sesión, en la tarea que usted le ha dado. No es un robot, y una regla que un sitio escribe para programas que funcionan sin una persona no se dirige a él. Lo que hace el servidor para que la navegación siga siendo la de una persona:
+
+- Trabaja en su navegador, con el perfil que le está dedicado; no inicia ningún navegador propio.
+- Trabaja con su identidad: sus sesiones, y la identidad y las cabeceras de su navegador. No fija ningún agente de usuario y no añade ninguna cabecera.
+- Mantiene un ritmo: al menos 250 ms entre dos acciones (`limits.min_action_delay_ms`), 1000 acciones y 200 páginas por proceso, y 30 gestos por hora que pasan sin ventana, salvo rellenar un campo (`limits.max_unprompted_per_hour`). La sección 5 da los topes, y una línea del perfil los sube.
+- Le pregunta, por defecto, antes de un pago, una eliminación irreversible, un cambio de secreto, un envío, una pregunta de la página y un archivo que sale. La sección 9 describe la ventana, la sección 5 los modos que la quitan.
+- La guía que da al modelo al abrir la sesión pone primero el lugar del modelo: actúa por usted, una página a la vez, nada recogido en masa, ninguna petición ni mensaje repetidos a una persona o a un servicio; y una prueba que un sitio dirige a un humano, un desafío visual o un código enviado a usted, es suya, nunca para resolver ni para eludir.
+
+Lo que el servidor no hace: no pasa ninguna prueba que un sitio dirija a una persona. No tiene ninguna herramienta que resuelva un desafío visual, lea un código enviado a usted o lo intente de nuevo hasta que un sitio lo deje pasar; cuando una página muestra una prueba así, el modelo se detiene, lo dice y le devuelve la mano. Las condiciones de cada sitio siguen siendo las de su responsable, y usted responde de lo que se hace en su sesión.
+
 ### Las pestañas que dejó abiertas un servidor detenido
 
 Las pestañas del servidor quedan abiertas cuando se detiene: puede que quiera ver lo que dejó una tarea. Un modelo que

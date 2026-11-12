@@ -53,6 +53,10 @@ n'agit qu'après votre accusé, et `mcp-server-diwall-browser-setup permissions`
 paiements, suppressions et changements de secret sans fenêtre ; il est fait pour un conteneur, une machine virtuelle, un banc d'essai, ou un site que vous avez
 pesé (section 5 du guide).
 
+## Le modèle agit pour vous
+
+Le modèle pilote votre navigateur pour votre compte : dans les sessions où vous êtes connecté, sur la tâche que vous lui avez confiée, au rythme d'une personne. Ce n'est pas un robot. Ce que fait le serveur pour que la navigation reste celle d'une personne : il se rattache à votre navigateur et n'en lance aucun ; il ne change ni l'identité ni les en-têtes de ce navigateur ; il attend au moins 250 ms entre deux actions et arrête un processus à 1 000 actions et 200 pages, des plafonds que vous relevez ; par défaut, il vous demande avant un paiement, une suppression, un changement de secret, un envoi ou un fichier qui part. Le guide que le serveur donne au modèle dit la même chose : une page à la fois, rien de collecté en masse, aucune demande répétée à une personne ou à un service. Le serveur ne passe aucune épreuve à votre place : une épreuve visuelle ou un code envoyé à vous est le vôtre, et le modèle s'arrête et le dit ([section 8 du guide de l'opérateur](OPERATOR_GUIDE.md#le-modèle-agit-pour-vous)).
+
 ## Installer
 
 Sous Linux, le serveur est livré en paquets natifs. Téléchargez celui de votre système sur la page

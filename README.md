@@ -53,6 +53,10 @@ acts only after you acknowledge it, and `mcp-server-diwall-browser-setup permiss
 payments, deletions and changes of secret leave without a window; it is made for a container, a virtual machine, a test bench, or a site you have
 weighed (section 5 of the guide).
 
+## The model acts for you
+
+The model drives your browser on your behalf: in the sessions you signed in to, on the task you gave it, at the pace of a person. It is not a robot. What the server does so that the navigation stays a person's: it attaches to your browser and starts none of its own; it changes neither the identity nor the headers of that browser; it waits at least 250 ms between two actions and stops a process at 1000 actions and 200 pages, ceilings you can raise; by default it asks you before a payment, a deletion, a change of secret, a send or a file that leaves. The guide that the server gives the model says the same: one page at a time, nothing collected in bulk, no request repeated to a person or a service. The server passes no check for you: a visual challenge or a code sent to you is yours, and the model stops and says so ([section 8 of the operator guide](docs/OPERATOR_GUIDE.md#the-model-acts-for-you)).
+
 ## Install
 
 On Linux the server ships as native packages. Download the one of your system from the

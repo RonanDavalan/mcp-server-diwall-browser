@@ -1189,6 +1189,18 @@ Clients (Abschnitt 2.1): Geben Sie die Werkzeuge einem Agenten, dessen Shell nac
 `run/permissions-ack.json` schreiben, wie es das Profil bearbeiten kann; die Stufen normal und kompromisslos, die Profil und
 Volume unter ein anderes Konto stellen, schließen diesen Weg.
 
+### Das Modell handelt für Sie
+
+Das Modell, das den Server steuert, handelt für Sie: in Ihrem Browser, in den Sitzungen, in denen Sie angemeldet sind, für die Aufgabe, die Sie ihm gegeben haben. Es ist kein Roboter, und eine Regel, die eine Website für Programme schreibt, die ohne einen Menschen laufen, richtet sich nicht an es. Was der Server tut, damit die Navigation die eines Menschen bleibt:
+
+- Er arbeitet in Ihrem Browser, auf dem Profil, das ihm gewidmet ist; er startet keinen eigenen Browser.
+- Er arbeitet unter Ihrer Identität: Ihre Sitzungen sowie die Identität und die Header Ihres Browsers. Er setzt keinen User-Agent und fügt keinen Header hinzu.
+- Er hält ein Tempo ein: mindestens 250 ms zwischen zwei Aktionen (`limits.min_action_delay_ms`), 1000 Aktionen und 200 Seiten pro Prozess und 30 Gesten pro Stunde, die ohne Fenster durchgehen, das Ausfüllen eines Felds ausgenommen (`limits.max_unprompted_per_hour`). Abschnitt 5 nennt die Obergrenzen, und eine Zeile des Profils erhöht sie.
+- Er fragt Sie standardmäßig vor einer Zahlung, einer unwiderruflichen Löschung, einer Änderung eines Geheimnisses, einem Versand, einer Frage der Seite und einer Datei, die den Rechner verlässt. Abschnitt 9 beschreibt das Fenster, Abschnitt 5 die Modi, die es entfernen.
+- Die Anleitung, die er dem Modell beim Öffnen der Sitzung gibt, nennt zuerst den Platz des Modells: Es handelt für Sie, eine Seite nach der anderen, nichts in Masse gesammelt, keine Anfrage und keine Nachricht, die an einen Menschen oder einen Dienst wiederholt wird; und eine Prüfung, die eine Website an einen Menschen richtet, eine Bildaufgabe oder ein Code, der an Sie geschickt wird, ist Ihre, nie zu lösen und nie zu umgehen.
+
+Was der Server nicht tut: Er besteht keine Prüfung, die eine Website an eine Person richtet. Er hat kein Werkzeug, das eine Bildaufgabe löst, einen an Sie geschickten Code liest oder es so lange wieder versucht, bis eine Website ihn durchlässt; zeigt eine Seite eine solche Prüfung, hält das Modell an, sagt es und übergibt an Sie. Die Bedingungen jeder Website bleiben die ihres Betreibers, und Sie stehen für das ein, was in Ihrer Sitzung getan wird.
+
 ### Die Tabs, die ein angehaltener Server offen ließ
 
 Die Tabs des Servers bleiben offen, wenn er anhält: Sie möchten vielleicht ansehen, was eine Aufgabe

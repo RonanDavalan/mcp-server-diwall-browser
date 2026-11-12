@@ -1171,6 +1171,18 @@ fact, and the same actor can edit the journal. What bounds that model is the cli
 write the file `run/permissions-ack.json` as it can edit the profile; the normal and uncompromising levels, which put the
 profile and the volume under another account, close that route.
 
+### The model acts for you
+
+The model that drives the server acts for you: in your browser, in the sessions you signed in to, on the task you gave it. It is not a robot, and a rule that a site writes for programs that run without a person does not address it. What the server does so that the navigation stays a person's:
+
+- It works in your browser, on the profile dedicated to it; it starts no browser of its own.
+- It works under your identity: your sessions, and the identity and headers of your browser. It sets no user agent and adds no header.
+- It keeps a pace: at least 250 ms between two actions (`limits.min_action_delay_ms`), 1000 actions and 200 pages per process, and 30 gestures an hour that pass without a window, filling a field excepted (`limits.max_unprompted_per_hour`). Section 5 gives the ceilings, and one line of the profile raises them.
+- It asks you, by default, before a payment, an irreversible deletion, a change of secret, a send, a question of the page and a file that leaves. Section 9 describes the window, section 5 the modes that remove it.
+- The guide it gives the model when the session opens puts the model's place first: it acts for you, one page at a time, nothing collected in bulk, no request or message repeated to a person or a service; and a check that a site addresses to a human, a visual challenge or a code sent to you, is yours, never to solve or to work around.
+
+What the server does not do: it passes no check that a site addresses to a person. It has no tool that solves a visual challenge, reads a code sent to you or tries again until a site lets it through; when a page shows such a check, the model stops, says so and hands over to you. The conditions of each site stay those of its operator, and you answer for what is done in your session.
+
 ### The tabs a stopped server left open
 
 The server's tabs stay open when it stops: you may want to look at what a task left. A model that
