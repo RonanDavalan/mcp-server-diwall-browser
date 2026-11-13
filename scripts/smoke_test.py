@@ -14,6 +14,7 @@ import argparse
 import asyncio
 import base64
 import functools
+import secrets
 import http.client
 import json
 import os
@@ -36,8 +37,7 @@ from mcp.client.stdio import stdio_client
 REPOSITORY = Path(__file__).resolve().parent.parent
 DEMO_DIR = REPOSITORY / "docs" / "demo"
 BROWSERS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "brave-browser")
-EXIT_OK, EXIT_DIFFERENT, EXIT_NO_BROWSER = 0, 1, 3
-WAITING_STATES = {"closed", "closed_or_absent", "never_initialized"}
+EXIT_OK, EXIT_DIFFERENT, EXIT_NO_BROWSER, EXIT_NO_GOCRYPTFS = 0, 1, 3, 4
 
 
 def find_browser() -> str | None:
@@ -123,15 +123,39 @@ def throw_away_browser(executable: str, profile_dir: Path) -> Iterator[tuple[int
             process.wait(timeout=10)
 
 
-def write_operator_profile(work: Path, origin: str, profile_dir: Path, port: int) -> Path:
+def find_gocryptfs() -> tuple[str, str] | None:
+    gocryptfs = shutil.which("gocryptfs")
+    fusermount = shutil.which("fusermount3") or shutil.which("fusermount")
+    return (gocryptfs, fusermount) if gocryptfs and fusermount else None
+
+
+@contextmanager
+def throw_away_encrypted_directory(work: Path, tools: tuple[str, str]) -> Iterator[tuple[Path, Path]]:
+    """Un répertoire chiffré neuf, monté pour la durée du test : le serveur n'agit sur aucune page sans journal à écrire."""
+    gocryptfs, fusermount = tools
+    crypt, mount, password = work / "encrypted-directory.enc", work / "encrypted-directory", work / "passfile"
+    crypt.mkdir(mode=0o700)
+    mount.mkdir(mode=0o700)
+    fd = os.open(password, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w") as handle:
+        handle.write(secrets.token_hex(16))
+    subprocess.run([gocryptfs, "-q", "-init", "-scryptn", "10", "-passfile", str(password), str(crypt)], check=True, capture_output=True)
+    subprocess.run([gocryptfs, "-q", "-passfile", str(password), str(crypt), str(mount)], check=True, capture_output=True)
+    try:
+        (mount / "mcp-server-diwall-browser").mkdir(mode=0o700)
+        yield mount, crypt
+    finally:
+        subprocess.run([fusermount, "-u", str(mount)], check=False, capture_output=True)
+
+
+def write_operator_profile(work: Path, origin: str, profile_dir: Path, port: int, secrets_dir: Path, crypt_dir: Path) -> Path:
     """Un profil d'opérateur temporaire : mode 600 dans un répertoire 700, l'origine de la démonstration autorisée."""
     directory = work / "config"
     directory.mkdir(mode=0o700)
-    secrets_dir = work / "encrypted-directory-not-mounted"
-    secrets_dir.mkdir(mode=0o700)
     profile = {
         "schema_version": 1,
         "secrets_dir": str(secrets_dir),
+        "secrets_crypt_dir": str(crypt_dir),
         "allowed_origins": [origin],
         "browser": {"family": "chromium", "profile_dir": str(profile_dir), "debug_port": port},
     }
@@ -181,7 +205,7 @@ def summary(status: dict[str, Any], opened: dict[str, Any], observed: dict[str, 
         (
             "encrypted directory",
             f"{volume.get('state', '?')} ({volume.get('code', 'no code')}), action expected: {volume.get('action_expected', 'none')}",
-            volume.get("state") in WAITING_STATES,
+            volume.get("state") == "mounted",
         ),
         ("tab origin", str(opened.get("server", {}).get("origin")), opened.get("server", {}).get("origin") == origin),
         ("marks", str(counters.get("marks")), isinstance(counters.get("marks"), int) and counters.get("marks", 0) >= 3),
@@ -203,15 +227,20 @@ def main() -> int:
         sys.stderr.write("smoke test: no Chromium-family browser found (looked for: " + ", ".join(BROWSERS) + ")\n")
         return EXIT_NO_BROWSER
 
+    tools = find_gocryptfs()
+    if tools is None:
+        sys.stderr.write("smoke test: gocryptfs or fusermount3 not found; the server acts on no page without an encrypted directory for its journal\n")
+        return EXIT_NO_GOCRYPTFS
+
     work = Path(tempfile.mkdtemp(prefix="diwall-smoke-"))
     os.chmod(work, 0o700)
     try:
         home = work / "home"
         home.mkdir(mode=0o700)
         browser_profile = work / "browser-profile"
-        with demo_site() as url, throw_away_browser(executable, browser_profile) as (port, version):
+        with demo_site() as url, throw_away_browser(executable, browser_profile) as (port, version), throw_away_encrypted_directory(work, tools) as (mount, crypt):
             origin = url.split("/index.html")[0]
-            profile = write_operator_profile(work, origin, browser_profile, port)
+            profile = write_operator_profile(work, origin, browser_profile, port, mount, crypt)
             status, opened, observed, image = asyncio.run(run_server(profile, home, url))
         lines = summary(status, opened, observed, image, origin)
         width = max(len(label) for label, _, _ in lines)
