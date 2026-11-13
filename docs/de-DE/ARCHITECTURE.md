@@ -22,7 +22,7 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 
 ## Ein Schritt
 
-1. `open_tab` oder `navigate` lädt eine Seite in einem Tab, der dem Server gehört.
+1. `open_tab` oder `navigate` lädt eine Seite in einem Tab, der dem Server gehört, sobald die Richtlinie der Ursprünge die Adresse zugelassen hat.
 2. `observe` liest die Seite: Der Server erstellt einen Snapshot, nummeriert die Elemente, auf denen er
    handeln kann, mit Markierungen, zeichnet die Markierungen und die Masken auf das Bild und gibt das
    Bild, den Baum, die Elemente und eine `snapshot_id` zurück.
@@ -50,14 +50,14 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `sensitive_field` | das Prädikat, das sagt, dass ein Feld sensibel ist |
 | `confusables` | die einzige Normalisierung eines Seitentexts, bevor er mit einem Wort verglichen wird: Kleinbuchstaben, ohne Akzente, Buchstaben eines anderen Alphabets, die einem lateinischen Buchstaben gleichen, als dieser Buchstabe gelesen |
 | `mount` | ob das verschlüsselte Verzeichnis wie erwartet eingehängt ist, und jeder Pfad darin |
-| `credentials` | Lesen von Zugangsdatendateien, Auflösen einer für einen genauen Ursprung und das Schema, das anderer Code erfragen darf |
+| `credentials` | Lesen von Zugangsdatendateien, Auflösen einer für einen genauen Ursprung, die Ursprünge, an die ein Wert gehen darf, und das Schema, das anderer Code erfragen darf |
 | `credential_create` | ein Bedienerbefehl, außerhalb des Servers: schreibt eine Zugangsdatendatei, deren Passwort er erzeugt und nirgends zeigt |
 | `credential_import` | ein Bedienerbefehl, außerhalb des Servers: wandelt eine alte Zugangsdatendatei oder ein Verzeichnis davon in das Schema um, ohne einen Wert zu zeigen |
 | `setup` | ein Bedienerprogramm, außerhalb des Servers und von keinem seiner Module importiert: liest den Rechner, legt das gocryptfs-Volume an oder öffnet es, schreibt das Bedienerprofil, stellt dessen Berechtigungsmodi ein, startet den Browser auf seinem Profil und schließt beides; das Terminal geht an gocryptfs, das allein das Passwort liest |
 | `isolation` | ein Teil des Bedienerprogramms `setup`, außerhalb des Servers: versucht vom Konto des Modells aus, nur lesend, die zehn Wege zu einem Geheimnis und gibt die erreichte Stufe an |
 | `journal` | das Prüfprotokoll, eine JSON-Zeile je Aufruf |
 | `operator_profile` | Lesen des Bedienerprofils; zusammen mit `confirm` die einzigen Module des Servers, die die Umgebung lesen |
-| `origin_policy` | die eine Stelle, die entscheidet, ob ein Ursprung gelesen wird und darauf gehandelt wird: die Liste, die Richtlinie `strict`, `discovery` oder `open`, das Fenster für einen Ursprung, den die Liste nicht enthält, was eine Sitzung zugelassen oder abgelehnt hat |
+| `origin_policy` | die eine Stelle, die entscheidet, ob ein Ursprung gelesen wird, darauf gehandelt wird oder er besucht wird: die Liste, die Richtlinie `strict`, `discovery` oder `open`, das Fenster für einen Ursprung, den die Liste nicht enthält, was eine Sitzung zugelassen oder abgelehnt hat |
 | `profile_watch` | die Spur einer Änderung der Ursprungslisten, der Ursprungsrichtlinie oder der Berechtigungen des Profils: der Vergleich, die zuletzt gesehenen Ursprünge, der Hinweis |
 | `cdp` | der DevTools-Client, seine Liste erlaubter Methoden und seine konstanten Skripte |
 | `browser` | Prüfungen der Anbindung, Tabs, die dem Server gehören, Navigation, Dialoge |
@@ -71,7 +71,7 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `tab_state` | die Datei der Tabs, die der Server hält, damit der nächste Lauf die schließen kann, die ein angehaltener Lauf offen ließ |
 | `evidence` | Aufnahmen und Downloads, ins verschlüsselte Verzeichnis geschrieben |
 | `upload` | das Depot der Dateien, die `upload_file` senden darf: sein Verzeichnis, seine Prüfungen, seine Liste |
-| `write_guard` | hält die Anfragen eines Tabs für die Dauer einer Geste fest, damit entschieden wird, was die Geste die Seite abschicken lässt: Die Schreibvorgänge warten, die Lesevorgänge gehen weiter |
+| `write_guard` | hält die Anfragen eines Tabs für die Dauer einer Geste fest, damit entschieden wird, was die Geste die Seite abschicken lässt: Die Schreibvorgänge warten, die Lesevorgänge gehen weiter; und solange in einem Dokument Zugangsdaten getippt sind, lässt er jeden Schreibvorgang dieses Dokuments an einen Ursprung scheitern, den die Datei nicht nennt |
 | `guide` | der Text, den das Modell beim Öffnen der Sitzung liest |
 | `server` | die Fabrik des Servers, seine Abhängigkeiten, die Browser-Sitzung, das Journal jedes Aufrufs |
 | `tools/` | eine Datei je Werkzeug, jedes über die Ausgabestelle |
@@ -84,7 +84,7 @@ auf. Tests prüfen das und dass kein Werkzeug die Ausgabestelle umgeht.
 - Loopback: Der Server verbindet sich nur, wenn jeder Socket am Debugging-Port auf Loopback lauscht
   (bei jeder Anbindung in `/proc/net` gelesen), wenn das deklarierte Profil nicht das Standardprofil des
   Browsers ist und wenn der Browser eine Debugging-Adresse auf demselben Loopback-Port ankündigt.
-- Erlaubte Ursprünge und Ursprungsrichtlinie: Mit `strict` wird eine Seite außerhalb der Liste weder gelesen noch wird darauf gehandelt;
+- Erlaubte Ursprünge und Ursprungsrichtlinie: Mit `strict` wird eine Adresse außerhalb der Liste nicht geöffnet, und eine Seite außerhalb der Liste weder gelesen noch wird darauf gehandelt;
   nur ihr Ursprung wird zurückgegeben. Mit `discovery` beantwortet der Bediener für jeden neuen Ursprung ein Fenster, und mit `open` wird
   jeder öffentliche Ursprung zugelassen, lokale Adressen und Namen ausgenommen. Ein Eintrag ist ein Ursprung oder ein Subdomain-Platzhalter
   (`https://*.example.invalid`), vom Bediener geschrieben; ein Platzhalter weitet Lesen und Handeln aus,

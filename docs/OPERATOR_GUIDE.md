@@ -553,24 +553,28 @@ locked.
 
 ### The origin policy
 
-The list of sites bounds what the model reads and acts on, never where it navigates: the model can
-open a page of any site, and of a site that is not admitted it receives the origin and nothing else
-(`origin_not_allowed`). `origin_policy` chooses how an origin that the list does not hold is treated.
-It is your choice, written in the profile; the server reads it again on every call, and no tool of
-the model changes it.
+The list of sites bounds what the model reads, what it acts on and where it goes: `open_tab` and `navigate`
+do not open or load an address of a site that is not admitted, nothing is requested from that site, and the
+model receives the origin and nothing else (`origin_not_allowed`). A navigation that a page starts itself, a
+redirection or a link that the model clicked, is not the model's choice and is not stopped: the page of the
+other site loads, and what the model reads of it is refused the same way. `origin_policy` chooses how an origin
+that the list does not hold is treated. It is your choice, written in the profile; the server reads it again on
+every call, and no tool of the model changes it.
 
 | Policy | An origin that is not in the list | What it exposes |
 |---|---|---|
-| `strict` (the default, and what a profile without the key does) | Refused: `origin_not_allowed` | Only the sites you listed |
-| `discovery` | The server asks you in a window, once per origin | The sites you listed, and those you answer for |
-| `open` | Read and acted on, except this machine and its network | Every public site the model visits |
+| `strict` (the default, and what a profile without the key does) | Not opened, not read: `origin_not_allowed` | Only the sites you listed |
+| `discovery` | The server asks you in a window, once per origin, before anything leaves | The sites you listed, and those you answer for |
+| `open` | Opened, read and acted on, except this machine and its network | Every public site the model visits |
 
-**`discovery`.** When the server meets an origin that the list does not hold, to read it or act on it
-(after a link or a redirection too), it opens a window on your screen with `kdialog` or `zenity`.
-The window is the server's: the client and the model cannot answer it. It holds the origin and
-three fixed sentences, and nothing that a page or the model wrote. Three answers:
+**`discovery`.** When the model asks to open an address of an origin that the list does not hold, or the server
+meets such an origin to read it or act on it (after a link or a redirection), it opens a window on your screen
+with `kdialog` or `zenity`; for an address the window comes before any request leaves. The window is the
+server's: the client and the model cannot answer it. It holds the origin and three fixed sentences, and nothing
+that a page or the model wrote, the address asked for included. Three answers:
 
-- `Refuser`: the default answer, and the one a closed window gives; nothing of the origin is read.
+- `Refuser`: the default answer, and the one a closed window gives; nothing of the origin is opened or read,
+  and the refusal says that the origin is refused for the session.
 - `Cette séance`: the origin is read and acted on until the server stops; nothing is written.
 - `Ajouter à la liste`: the server writes that exact origin, with no wildcard, at the end of
   `allowed_origins`. It writes the profile in mode 600 through a file next to it, put in place in one
@@ -587,7 +591,7 @@ moment gets a window, and answering by habit admits it. That is why the default 
 the origin written is exact, the window never holds a word of a page, and the locked actions keep
 their confirmation on every admitted origin.
 
-**`open`.** Every `http` or `https` origin is read and acted on, those you never listed included. It is
+**`open`.** Every `http` or `https` origin is opened, read and acted on, those you never listed included. It is
 the freest policy and the riskiest, and it is yours to choose: the content of every page the model
 visits goes to the provider of the model, and a page can carry a text written for the model. What
 stays on the list even then: this machine and its network, that is `localhost`, the names that end in
@@ -802,6 +806,16 @@ value is typed by the server and never appears in a result. A password enters on
 recognises as sensitive (a `password` type, an `autocomplete` value or a name it knows): in a plain text
 field it is refused (`sensitive_value_refused`), because what is typed there stays readable in the page
 and in the image. A user name goes into any field.
+
+A credential also leaves only toward its origin. `fill` with `credential_ref` is refused
+(`credential_origin_mismatch`; no window can allow it) when the form of the field sends to an origin that the
+file does not name. And as long as the document of the tab lasts, every write that this document makes toward an
+origin that the file does not name fails in the browser, with a gesture or without, in every mode, declared or
+not: a page that changes the action of its form after the fill, or that sends the field when it changes, reaches
+nothing. When the page sends a measure to a third party together with the login, only that write fails and the
+result says so; when it has nothing else to send, the gesture is refused with the same code. A request that only
+reads, an image asked for with a value in its address, is not held. A new document in the tab, or another tab,
+carries no binding.
 
 ### Creating a credential file with a generated password
 

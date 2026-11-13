@@ -22,7 +22,7 @@ du jugement du modèle.
 
 ## Un pas
 
-1. `open_tab` ou `navigate` charge une page dans un onglet que le serveur possède.
+1. `open_tab` ou `navigate` charge une page dans un onglet que le serveur possède, une fois l'adresse admise par la politique d'origines.
 2. `observe` lit la page : le serveur prend un instantané, numérote avec des repères les éléments sur lesquels il peut
    agir, dessine les repères et les masques sur l'image, et rend l'image, l'arbre, les éléments et un `snapshot_id`.
 3. Le modèle nomme un repère de cet instantané dans `click`, `fill`, `select_option` ou `press_key`.
@@ -45,14 +45,14 @@ du jugement du modèle.
 | `sensitive_field` | le prédicat qui dit qu'un champ est sensible |
 | `confusables` | le pliage unique d'un texte de la page avant qu'on le compare à un mot : minuscules, sans accents, lettres d'un autre alphabet qui ressemblent à une lettre latine lues comme cette lettre |
 | `mount` | si le répertoire chiffré est monté comme attendu, et chaque chemin à l'intérieur |
-| `credentials` | lecture des fichiers d'identifiants, résolution de l'un d'eux pour une origine exacte, et le schéma que le reste du code peut interroger |
+| `credentials` | lecture des fichiers d'identifiants, résolution de l'un d'eux pour une origine exacte, les origines vers lesquelles une valeur peut partir, et le schéma que le reste du code peut interroger |
 | `credential_create` | une commande de l'opérateur, hors du serveur : écrit un fichier d'identifiants dont elle génère le mot de passe, sans le montrer nulle part |
 | `credential_import` | une commande de l'opérateur, hors du serveur : convertit un ancien fichier d'identifiants, ou un répertoire de tels fichiers, vers le schéma, sans montrer aucune valeur |
 | `setup` | un programme de l'opérateur, hors du serveur et importé par aucun de ses modules : lit la machine, crée ou ouvre le volume gocryptfs, écrit le profil de l'opérateur, règle ses modes de permission, lance le navigateur sur son profil et ferme les deux ; le terminal va à gocryptfs, qui seul lit le mot de passe |
 | `isolation` | une partie du programme de l'opérateur `setup`, hors du serveur : essaie depuis le compte du modèle, en lecture seule, les dix voies vers un secret et donne le niveau atteint |
 | `journal` | le journal d'audit, une ligne JSON par appel |
 | `operator_profile` | lecture du profil de l'opérateur ; avec `confirm`, les seuls modules du serveur qui lisent l'environnement |
-| `origin_policy` | l'unique endroit qui décide si une origine est lue et agie : la liste, la politique `strict`, `discovery` ou `open`, la fenêtre d'une origine que la liste ne contient pas, ce qu'une séance a admis ou refusé |
+| `origin_policy` | l'unique endroit qui décide si une origine est lue, agie ou visitée : la liste, la politique `strict`, `discovery` ou `open`, la fenêtre d'une origine que la liste ne contient pas, ce qu'une séance a admis ou refusé |
 | `profile_watch` | la trace d'un changement des listes d'origines, de la politique d'origines ou des permissions du profil : la comparaison, les origines vues en dernier, l'avis |
 | `cdp` | le client DevTools, sa liste de méthodes autorisées et ses scripts constants |
 | `browser` | contrôles d'attachement, onglets que le serveur possède, navigation, boîtes de dialogue |
@@ -66,7 +66,7 @@ du jugement du modèle.
 | `tab_state` | le fichier des onglets que le serveur tient, pour que l'exécution suivante puisse fermer ceux qu'une exécution arrêtée a laissés ouverts |
 | `evidence` | captures et téléchargements écrits dans le répertoire chiffré |
 | `upload` | le dépôt de fichiers que `upload_file` peut envoyer : son répertoire, ses contrôles, sa liste |
-| `write_guard` | retient les requêtes d'un onglet le temps d'un geste, pour que ce que le geste fait partir de la page soit décidé une fois : les écritures attendent, les lectures repartent |
+| `write_guard` | retient les requêtes d'un onglet le temps d'un geste, pour que ce que le geste fait partir de la page soit décidé une fois : les écritures attendent, les lectures repartent ; et, tant qu'un identifiant est saisi dans un document, fait échouer toute écriture de ce document vers une origine que le fichier ne nomme pas |
 | `guide` | le texte que lit le modèle à l'ouverture de la session |
 | `server` | la fabrique du serveur, ses dépendances, la session de navigateur, le journal de chaque appel |
 | `tools/` | un fichier par outil, chacun par le point de sortie |
@@ -79,7 +79,7 @@ tests vérifient cela, et qu'aucun outil ne contourne le point de sortie.
 - Boucle locale : le serveur ne s'attache que si chaque socket du port de débogage écoute sur la boucle locale (lu dans
   `/proc/net` à chaque attachement), si le profil déclaré n'est pas celui par défaut du navigateur, et si le navigateur
   annonce une adresse de débogage sur ce même port de la boucle locale.
-- Origines autorisées et politique d'origines : avec `strict`, une page hors de la liste n'est ni lue ni touchée par une action ; seule
+- Origines autorisées et politique d'origines : avec `strict`, une adresse hors de la liste n'est pas ouverte, et une page hors de la liste n'est ni lue ni touchée par une action ; seule
   son origine est rendue. Avec `discovery`, l'opérateur répond à une fenêtre pour chaque origine nouvelle, et avec `open` toute origine
   publique est admise, adresses et noms locaux exceptés. Une
   entrée est une origine ou un joker de sous-domaine (`https://*.example.invalid`), écrit par l'opérateur ; un joker élargit

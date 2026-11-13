@@ -34,17 +34,19 @@ Abschnitt „Erster Start“ von [docs/de-DE/OPERATOR_GUIDE.md](OPERATOR_GUIDE.m
 
 ## Welche Websites das Modell liest
 
-Die Liste der Websites im Profil des Bedieners begrenzt, was das Modell liest und worauf es handelt, nie, wohin es navigiert. Der Schlüssel
-`origin_policy` wählt, was der Server mit einem Ursprung tut, den die Liste nicht enthält:
+Die Liste der Websites im Profil des Bedieners begrenzt, was das Modell liest, worauf es handelt und wohin es geht: Eine Adresse einer Website, die die
+Liste nicht enthält, wird vom Modell weder geöffnet noch geladen, und von dieser Website wird nichts angefordert. Der Schlüssel `origin_policy` wählt,
+was der Server mit einem solchen Ursprung tut:
 
 - `strict` (der Standard, auch wenn der Schlüssel fehlt): Der Ursprung wird abgelehnt, und nur der Ursprung wird zurückgegeben.
-- `discovery`: Der Server fragt Sie in einem Fenster, einmal je Ursprung: `Refuser` (die Standardantwort), `Cette séance` oder
-  `Ajouter à la liste`, was genau diesen Ursprung in Ihr Profil schreibt.
-- `open`: Jede öffentliche Website wird gelesen und darauf gehandelt, und ihr Inhalt geht an den Anbieter des Modells; lokale Adressen und Namen
+- `discovery`: Der Server fragt Sie in einem Fenster, einmal je Ursprung, bevor das Modell dorthin geht oder ihn liest: `Refuser` (die
+  Standardantwort, die für die Sitzung gilt), `Cette séance` oder `Ajouter à la liste`, was genau diesen Ursprung in Ihr Profil schreibt.
+- `open`: Jede öffentliche Website wird geöffnet, gelesen und darauf gehandelt, und ihr Inhalt geht an den Anbieter des Modells; lokale Adressen und Namen
   bleiben auf der Liste. Es ist die freieste Richtlinie und die riskanteste, und die Wahl liegt bei Ihnen.
 
-Zahlungen, unwiderrufliche Löschungen und Änderungen eines Geheimnisses behalten ihre Bestätigung standardmäßig, und Zugangsdaten werden in allen drei
-Richtlinien nur auf dem genauen Ursprung getippt, an den sie gebunden sind. Die Einzelheiten stehen in Abschnitt 5 von
+Eine Navigation, die die Seite selbst auslöst, eine Weiterleitung oder ein Link, wird nicht angehalten; was das Modell von der erreichten Seite liest,
+folgt derselben Regel. Zahlungen, unwiderrufliche Löschungen und Änderungen eines Geheimnisses behalten ihre Bestätigung standardmäßig, und Zugangsdaten werden in
+allen drei Richtlinien nur auf dem genauen Ursprung getippt, an den sie gebunden sind, und gehen nur an diesen Ursprung. Die Einzelheiten stehen in Abschnitt 5 von
 [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
 Was der Server mit einer erkannten Geste tut, stellen Sie ein, für alle Websites oder eine nach der anderen: sechs Berechtigungsmodi, von `read_only` bis `bypass`.
@@ -266,7 +268,7 @@ Getestet:
   `false`, `false`, `true`, `false`.
 - Die Schutzwache der Schreibvorgänge (was eine Geste die Seite abschicken lässt): `tests/test_write_guard.py` auf einem simulierten Browser (die Reihenfolge der Suspendierungsaufrufe, eine Anfrage, die festgehalten und dann
   fortgesetzt oder zum Scheitern gebracht wird, eine Suspendierung, die sich nicht setzen lässt) und `tests/test_write_guard_integration.py` auf einem echten Browser (ein `fetch` per `POST` nach `Continuer`, festgehalten und abgelehnt, ein Formular, ein Signal,
-  ein um 300 ms verschobener Schreibvorgang, eine Seite, die ohne Ende schreibt, ein Schreibvorgang zu einer Website außerhalb der Liste mit `accept_submits` und `bypass`, die Obergrenze, ein geschlossener Tab oder eine abgestürzte Seite, während eine Anfrage festgehalten wird).
+  ein um 300 ms verschobener Schreibvorgang, eine Seite, die ohne Ende schreibt, ein Schreibvorgang zu einer Website außerhalb der Liste mit `accept_submits` und `bypass`, die Obergrenze, ein geschlossener Tab oder eine abgestürzte Seite, während eine Anfrage festgehalten wird).
 - Die Berechtigungsmodi: `tests/test_permissions.py` (die Tabelle der sechs Modi Zelle für Zelle, die Regeln, der Platzhalter, die restriktivste
   Liste, die Quittung, das Schema), `tests/test_permissions_server.py` (der Server auf lokalen Seiten, mit falschen Fensterprogrammen: `read_only`
   lehnt eine Eingabe ab und lässt einen Lese-Klick durch, `accept_submits` lässt einen erklärten Versand ohne Fenster abgehen und verlangt ein Fenster für eine Zahlung, `session` mit seiner

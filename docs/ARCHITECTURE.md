@@ -22,7 +22,7 @@ refusals that do not depend on the model's judgement.
 
 ## One step
 
-1. `open_tab` or `navigate` loads a page in a tab the server owns.
+1. `open_tab` or `navigate` loads a page in a tab the server owns, once the origin policy has admitted the address.
 2. `observe` reads the page: the server takes a snapshot, numbers the elements it can act on with
    marks, draws the marks and the masks on the image, and returns the image, the tree, the
    elements and a `snapshot_id`.
@@ -43,12 +43,12 @@ refusals that do not depend on the model's judgement.
 | `__main__` | entry point: hardening, logging to standard error through redaction, the server over standard streams |
 | `hardening` | core files off, umask 077 |
 | `origin` | parsing, normalising and comparing addresses and origins; the subdomain wildcard, a type of its own |
-| `origin_policy` | the one place that decides whether an origin is read and acted on: the list, the `strict`, `discovery` or `open` policy, the window of an origin the list does not hold, what a session admitted or refused |
+| `origin_policy` | the one place that decides whether an origin is read, acted on or gone to: the list, the `strict`, `discovery` or `open` policy, the window of an origin the list does not hold, what a session admitted or refused |
 | `output` | the single exit point: redaction, envelope, `server` and `page_content` kept apart |
 | `sensitive_field` | the predicate that says a field is sensitive |
 | `confusables` | the one folding of a text of the page before it is compared with a word: lowercase, no accents, the letters of another alphabet that look like a Latin letter read as that letter |
 | `mount` | whether the encrypted directory is mounted as expected, and every path inside it |
-| `credentials` | reading credential files, resolving one for an exact origin, and the schema other code may ask |
+| `credentials` | reading credential files, resolving one for an exact origin, the origins a value may leave toward, and the schema other code may ask |
 | `credential_create` | an operator command, outside the server: writes a credential file whose password it generates, showing it nowhere |
 | `credential_import` | an operator command, outside the server: converts an old credential file, or a directory of them, to the schema, showing no value |
 | `setup` | an operator program, outside the server and imported by none of its modules: reads the machine, creates or opens the gocryptfs volume, writes the operator profile, sets its permission modes, starts the browser on its profile and closes both; the terminal goes to gocryptfs, which alone reads the password |
@@ -68,7 +68,7 @@ refusals that do not depend on the model's judgement.
 | `tab_state` | the file of the tabs the server holds, so that the next run can close those a stopped run left open |
 | `evidence` | captures and downloads written in the encrypted directory |
 | `upload` | the deposit of files that `upload_file` may send: its directory, its checks, its listing |
-| `write_guard` | holds the requests of a tab for the time of a gesture, so that what the gesture makes the page send is decided once: the writes wait, the reads go on |
+| `write_guard` | holds the requests of a tab for the time of a gesture, so that what the gesture makes the page send is decided once: the writes wait, the reads go on; and, while a credential is typed in a document, fails every write of that document toward an origin the file does not name |
 | `guide` | the text the model reads when the session opens |
 | `server` | the factory of the server, its dependencies, the browser session, the journal of every call |
 | `tools/` | one file per tool, each through the exit point |
@@ -81,7 +81,7 @@ Tests check this, and that no tool bypasses the exit point.
 - Loopback: the server attaches only if every socket on the debugging port listens on loopback
   (read in `/proc/net` at each attachment), if the declared profile is not the browser's default
   one, and if the browser announces a debugging address on that same loopback port.
-- Allowed origins and origin policy: under `strict`, a page outside the list is neither read nor acted on; only its
+- Allowed origins and origin policy: under `strict`, an address outside the list is not opened, and a page outside it is neither read nor acted on; only its
   origin is returned. Under `discovery` the operator answers a window for each new origin, and under `open` every
   public origin is admitted, local addresses and names excepted. An entry is an origin or a subdomain wildcard (`https://*.example.invalid`), written by the
   operator; a wildcard widens reading and acting, never typing. A credential is typed only on the

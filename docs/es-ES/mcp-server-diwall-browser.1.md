@@ -73,7 +73,7 @@ El servidor ofrece quince herramientas al modelo.
 :   Las pestañas de este servidor. El servidor solo trabaja en las pestañas que ha abierto, nunca en una pestaña del operador.
 
 **navigate**
-:   Cargar una dirección http o https en una de sus pestañas.
+:   Cargar una dirección http o https en una de sus pestañas. La dirección de un sitio que la política de orígenes no admite se rechaza antes de que salga una petición (`origin_not_allowed`); con `discovery`, se pregunta primero al operador.
 
 **observe**
 :   Devolver la imagen con marcas numeradas, el árbol de accesibilidad y la lista de elementos. Las marcas solo valen para esa observación. Con la parte `text`, devolver también todo el texto visible de la página, con sus saltos de línea, bajo el tope `limits.max_text_chars` del perfil.
@@ -139,10 +139,10 @@ archivo no contiene ningún secreto.
 :   El directorio cifrado en el disco (opcional).
 
 `allowed_origins`
-:   Los sitios que el servidor lee y en los que actúa: orígenes, o comodines de subdominio como `https://*.example.invalid`. Con la política `strict`, de cualquier otra página solo se devuelve el origen.
+:   Los sitios que el servidor lee, en los que actúa y a los que va: orígenes, o comodines de subdominio como `https://*.example.invalid`. Con la política `strict`, no se abre ninguna otra dirección, y de cualquier otra página solo se devuelve el origen.
 
 `origin_policy`
-:   `strict` (el valor por defecto), `discovery` (el operador responde a una ventana por cada origen que la lista no contiene: `Refuser`, `Cette séance` o `Ajouter à la liste`) u `open` (todo sitio público; las direcciones y los nombres locales siguen en la lista). Cualquier otro valor se rechaza.
+:   `strict` (el valor por defecto), `discovery` (el operador responde a una ventana por cada origen que la lista no contiene: `Refuser`, `Cette séance` o `Ajouter à la liste`) u `open` (todo sitio público; las direcciones y los nombres locales siguen en la lista). Con `discovery`, la ventana precede a la llegada del modelo a una dirección, y un rechazo vale para la sesión. Cualquier otro valor se rechaza.
 
 `confirm_each_change`
 :   Orígenes de `allowed_origins` en los que cada cambio pide una confirmación.

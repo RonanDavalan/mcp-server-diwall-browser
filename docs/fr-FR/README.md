@@ -34,17 +34,19 @@ section « Premier lancement » de [docs/fr-FR/OPERATOR_GUIDE.md](OPERATOR_GUI
 
 ## Les sites que le modèle lit
 
-La liste des sites du profil de l'opérateur borne ce que le modèle lit et sur quoi il agit, jamais où il navigue. La clé `origin_policy`
-choisit ce que fait le serveur d'une origine que la liste ne contient pas :
+La liste des sites du profil de l'opérateur borne ce que le modèle lit, ce sur quoi il agit et où il va : une adresse d'un site que la liste
+ne contient pas n'est ni ouverte ni chargée par le modèle, et rien n'est demandé à ce site. La clé `origin_policy` choisit ce que fait le
+serveur d'une telle origine :
 
 - `strict` (le défaut, aussi quand la clé manque) : l'origine est refusée, et seule l'origine est rendue.
-- `discovery` : le serveur vous interroge dans une fenêtre, une fois par origine : `Refuser` (la réponse par défaut), `Cette séance` ou
-  `Ajouter à la liste`, qui écrit cette origine exacte dans votre profil.
-- `open` : tout site public est lu et agi, et son contenu part chez le fournisseur du modèle ; les adresses et les noms locaux restent sur la
-  liste. C'est la politique la plus libre et la plus risquée, et le choix vous appartient.
+- `discovery` : le serveur vous interroge dans une fenêtre, une fois par origine, avant que le modèle y aille ou la lise : `Refuser` (la
+  réponse par défaut, qui vaut pour la séance), `Cette séance` ou `Ajouter à la liste`, qui écrit cette origine exacte dans votre profil.
+- `open` : tout site public est ouvert, lu et agi, et son contenu part chez le fournisseur du modèle ; les adresses et les noms locaux restent
+  sur la liste. C'est la politique la plus libre et la plus risquée, et le choix vous appartient.
 
-Les paiements, les suppressions irréversibles et les changements de secret gardent leur confirmation par défaut, et un identifiant n'est saisi que sur
-l'origine exacte à laquelle il est lié, dans les trois politiques. Le détail est dans la section 5 de
+Une navigation que la page lance elle-même, une redirection ou un lien, n'est pas arrêtée ; ce que le modèle lit de la page atteinte suit la
+même règle. Les paiements, les suppressions irréversibles et les changements de secret gardent leur confirmation par défaut, et un identifiant
+n'est saisi que sur l'origine exacte à laquelle il est lié et ne part que vers cette origine, dans les trois politiques. Le détail est dans la section 5 de
 [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
 Ce que le serveur fait d'un geste qu'il détecte, c'est à vous de le régler, pour tous les sites ou un à un : six modes de permission, de `read_only` à `bypass`.
@@ -320,7 +322,7 @@ Limites connues :
   cookies), listé sous une ligne `overlay` dans l'arbre, puis ce qui est visible et dégagé, puis ce qui est
   visible sous une couche (`covered: true`, et un clic dessus est refusé), puis le reste. Une bannière qui ne
   recouvre rien de visible n'est pas une couche et peut encore être coupée.
-- Le texte d'un cadre de la même origine se lit à part (`observe` avec `include: ["text"]`), jamais celui d'une autre origine ; les cadres sont masqués dans l'image et aucun geste ne s'y fait.
+- Le texte d'un cadre de la même origine se lit à part (`observe` avec `include: ["text"]`), jamais celui d'une autre origine ; les cadres sont masqués dans l'image et aucun geste ne s'y fait.
 - Ce que le fournisseur du modèle conserve de ce qu'il reçoit n'est pas confirmé par ce projet.
 
 ## Crédits

@@ -74,7 +74,7 @@ Le serveur offre quinze outils au modèle.
 :   Les onglets de ce serveur. Le serveur ne travaille que dans les onglets qu'il a ouverts, jamais dans un onglet de l'opérateur.
 
 **navigate**
-:   Charger une adresse http ou https dans l'un de ses onglets.
+:   Charger une adresse http ou https dans l'un de ses onglets. L'adresse d'un site que la politique d'origines n'admet pas est refusée avant qu'une requête parte (`origin_not_allowed`) ; avec `discovery`, l'opérateur est interrogé d'abord.
 
 **observe**
 :   Rendre l'image aux repères numérotés, l'arbre d'accessibilité et la liste des éléments. Les repères ne valent que pour cette observation. Avec la partie `text`, rendre aussi tout le texte visible de la page, avec ses sauts de ligne, sous le plafond `limits.max_text_chars` du profil.
@@ -141,10 +141,10 @@ aucun secret.
 :   Le répertoire chiffré sur le disque (facultatif).
 
 `allowed_origins`
-:   Les sites que le serveur lit et sur lesquels il agit : des origines, ou des jokers de sous-domaine comme `https://*.example.invalid`. Avec la politique `strict`, d'une autre page seule l'origine est rendue.
+:   Les sites que le serveur lit, sur lesquels il agit et où il va : des origines, ou des jokers de sous-domaine comme `https://*.example.invalid`. Avec la politique `strict`, aucune autre adresse n'est ouverte, et d'une autre page seule l'origine est rendue.
 
 `origin_policy`
-:   `strict` (le défaut), `discovery` (l'opérateur répond à une fenêtre pour chaque origine que la liste ne contient pas : `Refuser`, `Cette séance` ou `Ajouter à la liste`) ou `open` (tout site public ; les adresses et les noms locaux restent sur la liste). Toute autre valeur est refusée.
+:   `strict` (le défaut), `discovery` (l'opérateur répond à une fenêtre pour chaque origine que la liste ne contient pas : `Refuser`, `Cette séance` ou `Ajouter à la liste`) ou `open` (tout site public ; les adresses et les noms locaux restent sur la liste). Avec `discovery`, la fenêtre précède l'arrivée du modèle à une adresse, et un refus vaut pour la séance. Toute autre valeur est refusée.
 
 `confirm_each_change`
 :   Origines de `allowed_origins` où chaque changement demande une confirmation.

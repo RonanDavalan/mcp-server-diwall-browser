@@ -550,23 +550,27 @@ Nur der Code entscheidet, was gesperrt ist.
 
 ### Die Ursprungsrichtlinie
 
-Die Liste der Websites begrenzt, was das Modell liest und worauf es handelt, nie, wohin es navigiert: Das Modell kann eine Seite jeder
-Website öffnen, und von einer Website, die nicht zugelassen ist, erhält es den Ursprung und sonst nichts (`origin_not_allowed`).
+Die Liste der Websites begrenzt, was das Modell liest, worauf es handelt und wohin es geht: `open_tab` und `navigate` öffnen oder laden die Adresse
+einer Website, die nicht zugelassen ist, nicht, von dieser Website wird nichts angefordert, und das Modell erhält den Ursprung und sonst nichts
+(`origin_not_allowed`). Eine Navigation, die die Seite selbst auslöst, eine Weiterleitung oder ein Link, den das Modell angeklickt hat, ist nicht die
+Wahl des Modells und wird nicht angehalten: Die Seite der anderen Website lädt, und was das Modell davon liest, wird auf dieselbe Weise abgelehnt.
 `origin_policy` wählt, wie ein Ursprung behandelt wird, den die Liste nicht enthält. Es ist Ihre Wahl, im Profil geschrieben; der Server
 liest sie bei jedem Aufruf neu, und kein Werkzeug des Modells ändert sie.
 
 | Richtlinie | Ein Ursprung, der nicht in der Liste steht | Was sie preisgibt |
 |---|---|---|
-| `strict` (der Standard, und was ein Profil ohne den Schlüssel tut) | Abgelehnt: `origin_not_allowed` | Nur die Websites, die Sie aufgeführt haben |
-| `discovery` | Der Server fragt Sie in einem Fenster, einmal je Ursprung | Die aufgeführten Websites und die, für die Sie antworten |
-| `open` | Gelesen und darauf gehandelt, außer diesem Rechner und seinem Netz | Jede öffentliche Website, die das Modell besucht |
+| `strict` (der Standard, und was ein Profil ohne den Schlüssel tut) | Weder geöffnet noch gelesen: `origin_not_allowed` | Nur die Websites, die Sie aufgeführt haben |
+| `discovery` | Der Server fragt Sie in einem Fenster, einmal je Ursprung, bevor etwas abgeschickt wird | Die aufgeführten Websites und die, für die Sie antworten |
+| `open` | Geöffnet, gelesen und darauf gehandelt, außer diesem Rechner und seinem Netz | Jede öffentliche Website, die das Modell besucht |
 
-**`discovery`.** Trifft der Server auf einen Ursprung, den die Liste nicht enthält, um ihn zu lesen oder darauf zu handeln (auch nach einem
-Link oder einer Weiterleitung), öffnet er mit `kdialog` oder `zenity` ein Fenster auf Ihrem Bildschirm. Das Fenster gehört dem Server: Der
-Client und das Modell können es nicht beantworten. Es enthält den Ursprung und drei feste Sätze und nichts, was eine Seite oder das Modell
-geschrieben hat. Drei Antworten:
+**`discovery`.** Bittet das Modell, die Adresse eines Ursprungs zu öffnen, den die Liste nicht enthält, oder trifft der Server auf einen solchen Ursprung,
+um ihn zu lesen oder darauf zu handeln (auch nach einem Link oder einer Weiterleitung), öffnet er mit `kdialog` oder `zenity` ein Fenster auf Ihrem
+Bildschirm; bei einer Adresse kommt das Fenster vor jeder Anfrage. Das Fenster gehört dem Server: Der Client und das Modell können es nicht
+beantworten. Es enthält den Ursprung und drei feste Sätze und nichts, was eine Seite oder das Modell geschrieben hat, die erbetene Adresse
+eingeschlossen. Drei Antworten:
 
-- `Refuser`: die Standardantwort und die, die ein geschlossenes Fenster gibt; vom Ursprung wird nichts gelesen.
+- `Refuser`: die Standardantwort und die, die ein geschlossenes Fenster gibt; vom Ursprung wird nichts geöffnet oder gelesen, und die Ablehnung sagt,
+  dass der Ursprung für die Sitzung abgelehnt ist.
 - `Cette séance`: Der Ursprung wird bis zum Anhalten des Servers gelesen und darauf gehandelt; es wird nichts geschrieben.
 - `Ajouter à la liste`: Der Server schreibt genau diesen Ursprung, ohne Platzhalter, ans Ende von `allowed_origins`. Er schreibt das Profil im
   Modus 600 über eine Nachbardatei, die in einem Schritt an ihre Stelle gesetzt wird, und ändert nichts sonst darin.
@@ -581,7 +585,7 @@ Das Risiko, das bleibt: Eine Seite oder ein Text in einer Seite, der das Modell 
 Fenster, und aus Gewohnheit zu antworten lässt ihn zu. Darum ist die Standardantwort `Refuser`, der geschriebene Ursprung genau, das Fenster
 enthält nie ein Wort einer Seite, und die gesperrten Aktionen behalten ihre Bestätigung auf jedem zugelassenen Ursprung.
 
-**`open`.** Jeder `http`- oder `https`-Ursprung wird gelesen und darauf gehandelt, auch die, die Sie nie aufgeführt haben. Es ist die freieste
+**`open`.** Jeder `http`- oder `https`-Ursprung wird geöffnet, gelesen und darauf gehandelt, auch die, die Sie nie aufgeführt haben. Es ist die freieste
 Richtlinie und die riskanteste, und die Wahl liegt bei Ihnen: Der Inhalt jeder Seite, die das Modell besucht, geht an den Anbieter des Modells,
 und eine Seite kann einen für das Modell geschriebenen Text tragen. Auf der Liste bleiben auch dann: dieser Rechner und sein Netz, das heißt
 `localhost`, die Namen, die auf `.local` oder `.localhost` enden, und die numerischen Adressen, die im Internet nicht routbar sind (dieser
@@ -797,6 +801,13 @@ Server als sensibel erkennt (ein Typ `password`, ein `autocomplete`-Wert oder ei
 gewöhnlichen Textfeld wird es abgelehnt (`sensitive_value_refused`), weil das, was dort getippt wird, in der Seite und im
 Bild lesbar bleibt. Ein Benutzername geht in jedes Feld.
 
+Auch Zugangsdaten gehen nur an ihren Ursprung. `fill` mit `credential_ref` wird abgelehnt (`credential_origin_mismatch`; kein Fenster kann es erlauben),
+wenn das Formular des Felds an einen Ursprung sendet, den die Datei nicht nennt. Und solange das Dokument des Tabs besteht, scheitert im Browser jeder
+Schreibvorgang dieses Dokuments an einen Ursprung, den die Datei nicht nennt, mit einer Geste oder ohne, in jedem Modus, deklariert oder nicht: Eine Seite,
+die die Aktion ihres Formulars nach dem Ausfüllen ändert oder das Feld sendet, sobald es sich ändert, erreicht nichts. Sendet die Seite zusammen mit der
+Anmeldung eine Messung an einen Dritten, scheitert nur dieser Schreibvorgang, und das Ergebnis sagt es; hat sie nichts anderes zu senden, wird die Geste
+mit demselben Code abgelehnt. Eine Anfrage, die nur liest, ein Bild, das mit einem Wert in seiner Adresse angefordert wird, wird nicht festgehalten. Ein
+neues Dokument im Tab oder ein anderer Tab trägt keine Bindung.
 ### Eine Zugangsdatendatei mit erzeugtem Passwort anlegen
 
 Um ein Konto auf einer Website zu eröffnen, muss das Passwort existieren, bevor das Modell es sieht.

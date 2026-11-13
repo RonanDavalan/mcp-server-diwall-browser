@@ -536,21 +536,25 @@ está bloqueado.
 
 ### La política de orígenes
 
-La lista de sitios limita lo que el modelo lee y en lo que actúa, nunca adónde navega: el modelo puede abrir una página de cualquier sitio, y de un
-sitio que no está admitido recibe el origen y nada más (`origin_not_allowed`). `origin_policy` elige cómo se trata un origen que la lista no
-contiene. Es su elección, escrita en el perfil; el servidor la lee de nuevo en cada llamada, y ninguna herramienta del modelo la cambia.
+La lista de sitios limita lo que el modelo lee, en lo que actúa y adónde va: `open_tab` y `navigate` no abren ni cargan la dirección de un sitio que no
+está admitido, nada se pide a ese sitio, y el modelo recibe el origen y nada más (`origin_not_allowed`). Una navegación que lanza la propia página, una
+redirección o un enlace que el modelo ha pulsado, no es elección del modelo y no se detiene: la página del otro sitio se carga, y lo que el modelo lee de
+ella se rechaza del mismo modo. `origin_policy` elige cómo se trata un origen que la lista no contiene. Es su elección, escrita en el perfil; el servidor
+la lee de nuevo en cada llamada, y ninguna herramienta del modelo la cambia.
 
 | Política | Un origen que no está en la lista | Qué expone |
 |---|---|---|
-| `strict` (el valor por defecto, y lo que hace un perfil sin la clave) | Rechazado: `origin_not_allowed` | Solo los sitios que usted enumeró |
-| `discovery` | El servidor le pregunta en una ventana, una vez por origen | Los sitios enumerados y aquellos a los que usted responde |
-| `open` | Se lee y se actúa en él, salvo esta máquina y su red | Todo sitio público que visite el modelo |
+| `strict` (el valor por defecto, y lo que hace un perfil sin la clave) | Ni abierto ni leído: `origin_not_allowed` | Solo los sitios que usted enumeró |
+| `discovery` | El servidor le pregunta en una ventana, una vez por origen, antes de que salga nada | Los sitios enumerados y aquellos a los que usted responde |
+| `open` | Se abre, se lee y se actúa en él, salvo esta máquina y su red | Todo sitio público que visite el modelo |
 
-**`discovery`.** Cuando el servidor encuentra un origen que la lista no contiene, para leerlo o actuar en él (también tras un enlace o una
-redirección), abre una ventana en su pantalla con `kdialog` o `zenity`. La ventana es del servidor: el cliente y el modelo no pueden responderla.
-Lleva el origen y tres frases fijas, y nada que una página o el modelo haya escrito. Tres respuestas:
+**`discovery`.** Cuando el modelo pide abrir la dirección de un origen que la lista no contiene, o el servidor encuentra un origen así para leerlo o actuar
+en él (también tras un enlace o una redirección), abre una ventana en su pantalla con `kdialog` o `zenity`; para una dirección, la ventana precede a toda
+petición. La ventana es del servidor: el cliente y el modelo no pueden responderla. Lleva el origen y tres frases fijas, y nada que una página o el
+modelo haya escrito, la dirección pedida incluida. Tres respuestas:
 
-- `Refuser`: la respuesta por defecto, y la que da una ventana cerrada; no se lee nada del origen.
+- `Refuser`: la respuesta por defecto, y la que da una ventana cerrada; no se abre ni se lee nada del origen, y el rechazo dice que el origen queda
+  rechazado para la sesión.
 - `Cette séance`: el origen se lee y se actúa en él hasta que el servidor se detiene; no se escribe nada.
 - `Ajouter à la liste`: el servidor escribe ese origen exacto, sin comodín, al final de `allowed_origins`. Escribe el perfil en modo 600
   mediante un archivo vecino, puesto en su sitio en un solo paso, y no cambia nada más en él.
@@ -564,7 +568,7 @@ El riesgo que queda: una página, o un texto en una página, que lleve al modelo
 costumbre lo admite. Por eso la respuesta por defecto es `Refuser`, el origen escrito es exacto, la ventana nunca lleva una palabra de una página, y las
 acciones bloqueadas conservan su confirmación en todo origen admitido.
 
-**`open`.** Todo origen `http` o `https` se lee y se actúa en él, también los que usted nunca enumeró. Es la política más libre y la más arriesgada, y la
+**`open`.** Todo origen `http` o `https` se abre, se lee y se actúa en él, también los que usted nunca enumeró. Es la política más libre y la más arriesgada, y la
 elección es suya: el contenido de cada página que visite el modelo va al proveedor del modelo, y una página puede llevar un texto escrito para el modelo.
 Siguen en la lista incluso entonces: esta máquina y su red, es decir `localhost`, los nombres que terminan en `.local` o `.localhost`, y las
 direcciones numéricas que no son enrutables en Internet (esta máquina, una red privada, una dirección de enlace local, una dirección compartida, una
@@ -776,6 +780,12 @@ como sensible (un tipo `password`, un valor de `autocomplete` o un nombre que co
 rechaza (`sensitive_value_refused`), porque lo que se escribe ahí sigue siendo legible en la página y en la imagen. Un
 nombre de usuario va en cualquier campo.
 
+Una credencial tampoco sale más que hacia su origen. `fill` con `credential_ref` se rechaza (`credential_origin_mismatch`; ninguna ventana puede autorizarlo)
+cuando el formulario del campo envía a un origen que el archivo no nombra. Y mientras dure el documento de la pestaña, toda escritura que ese documento
+haga hacia un origen que el archivo no nombra falla en el navegador, con un gesto o sin él, en todos los modos, declarada o no: una página que cambia la
+acción de su formulario después de rellenarlo, o que envía el campo cuando cambia, no llega a nada. Cuando la página envía una medición a un tercero junto
+con el inicio de sesión, solo falla esa escritura y el resultado lo dice; cuando no tiene nada más que enviar, el gesto se rechaza con el mismo código. Una
+petición que solo lee, una imagen pedida con un valor en su dirección, no se retiene. Un documento nuevo en la pestaña, u otra pestaña, no lleva ninguna ligadura.
 ### Crear un archivo de credenciales con una contraseña generada
 
 Para abrir una cuenta en un sitio, la contraseña debe existir antes de que el modelo la vea.

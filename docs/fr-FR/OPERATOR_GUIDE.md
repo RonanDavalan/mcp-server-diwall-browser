@@ -521,23 +521,27 @@ ou `deletion`) est refusée avec `redlist_in_profile` : seul le code décide de
 
 ### La politique d'origines
 
-La liste des sites borne ce que le modèle lit et sur quoi il agit, jamais où il navigue : le modèle peut ouvrir une page de
-n'importe quel site, et d'un site qui n'est pas admis il ne reçoit que l'origine (`origin_not_allowed`). `origin_policy` choisit
+La liste des sites borne ce que le modèle lit, ce sur quoi il agit et où il va : `open_tab` et `navigate` n'ouvrent ni ne chargent
+l'adresse d'un site qui n'est pas admis, rien n'est demandé à ce site, et le modèle ne reçoit que l'origine (`origin_not_allowed`).
+Une navigation que la page lance elle-même, une redirection ou un lien que le modèle a cliqué, n'est pas le choix du modèle et n'est
+pas arrêtée : la page de l'autre site se charge, et ce que le modèle en lit est refusé de la même façon. `origin_policy` choisit
 comment est traitée une origine que la liste ne contient pas. C'est votre choix, écrit dans le profil ; le serveur le relit à
 chaque appel, et aucun outil du modèle ne le change.
 
 | Politique | Une origine qui n'est pas dans la liste | Ce qu'elle expose |
 |---|---|---|
-| `strict` (le défaut, et ce que fait un profil sans la clé) | Refusée : `origin_not_allowed` | Les seuls sites que vous avez listés |
-| `discovery` | Le serveur vous interroge dans une fenêtre, une fois par origine | Les sites listés, et ceux auxquels vous répondez |
-| `open` | Lue et agie, sauf cette machine et son réseau | Tout site public que le modèle visite |
+| `strict` (le défaut, et ce que fait un profil sans la clé) | Ni ouverte ni lue : `origin_not_allowed` | Les seuls sites que vous avez listés |
+| `discovery` | Le serveur vous interroge dans une fenêtre, une fois par origine, avant que rien ne parte | Les sites listés, et ceux auxquels vous répondez |
+| `open` | Ouverte, lue et agie, sauf cette machine et son réseau | Tout site public que le modèle visite |
 
-**`discovery`.** Quand le serveur rencontre une origine que la liste ne contient pas, pour la lire ou y agir (après un lien ou
-une redirection aussi), il ouvre sur votre écran une fenêtre, par `kdialog` ou `zenity`. La fenêtre est celle du serveur : le
-client et le modèle ne peuvent pas y répondre. Elle porte l'origine et trois phrases fixes, et rien de ce qu'une page ou le
-modèle a écrit. Trois réponses :
+**`discovery`.** Quand le modèle demande à ouvrir l'adresse d'une origine que la liste ne contient pas, ou que le serveur rencontre
+une telle origine pour la lire ou y agir (après un lien ou une redirection), il ouvre sur votre écran une fenêtre, par `kdialog` ou
+`zenity` ; pour une adresse, la fenêtre précède toute requête. La fenêtre est celle du serveur : le client et le modèle ne peuvent pas
+y répondre. Elle porte l'origine et trois phrases fixes, et rien de ce qu'une page ou le modèle a écrit, l'adresse demandée comprise.
+Trois réponses :
 
-- `Refuser` : la réponse par défaut, et celle que donne une fenêtre fermée ; rien de l'origine n'est lu.
+- `Refuser` : la réponse par défaut, et celle que donne une fenêtre fermée ; rien de l'origine n'est ouvert ni lu, et le refus dit
+  que l'origine est refusée pour la séance.
 - `Cette séance` : l'origine est lue et agie jusqu'à l'arrêt du serveur ; rien n'est écrit.
 - `Ajouter à la liste` : le serveur écrit cette origine exacte, sans joker, à la fin de `allowed_origins`. Il écrit le profil en
   mode 600 par un fichier voisin, mis en place en une seule étape, et n'y change rien d'autre.
@@ -552,7 +556,7 @@ Le risque qui reste : une page, ou un texte dans une page, qui conduit le modè
 et répondre par habitude l'admet. C'est pourquoi la réponse par défaut est `Refuser`, l'origine écrite est exacte, la fenêtre ne porte
 jamais un mot d'une page, et les actions verrouillées gardent leur confirmation sur toute origine admise.
 
-**`open`.** Toute origine `http` ou `https` est lue et agie, celles que vous n'avez jamais listées comprises. C'est la politique la plus
+**`open`.** Toute origine `http` ou `https` est ouverte, lue et agie, celles que vous n'avez jamais listées comprises. C'est la politique la plus
 libre et la plus risquée, et le choix vous appartient : le contenu de chaque page que le modèle visite part chez le fournisseur du modèle,
 et une page peut porter un texte écrit pour le modèle. Restent sur la liste même alors : cette machine et son réseau, c'est-à-dire
 `localhost`, les noms qui finissent par `.local` ou `.localhost`, et les adresses numériques qui ne sont pas routables sur Internet (cette
@@ -755,6 +759,14 @@ dans un champ que le serveur reconnaît comme sensible (un type `password`, une 
 connaît) : dans un champ de texte ordinaire il est refusé (`sensitive_value_refused`), parce que ce qui y est saisi reste
 lisible dans la page et dans l'image. Un nom d'utilisateur va dans n'importe quel champ.
 
+Un identifiant ne part, lui aussi, que vers son origine. `fill` avec `credential_ref` est refusé (`credential_origin_mismatch` ; aucune
+fenêtre ne peut l'autoriser) quand le formulaire du champ envoie à une origine que le fichier ne nomme pas. Et tant que le document de
+l'onglet dure, toute écriture que ce document fait vers une origine que le fichier ne nomme pas échoue dans le navigateur, avec un
+geste ou sans, dans tous les modes, déclarée ou non : une page qui change l'action de son formulaire après le remplissage, ou qui envoie
+le champ quand il change, n'atteint rien. Quand la page envoie une mesure à un tiers en même temps que la connexion, seule cette écriture
+échoue et le résultat le dit ; quand elle n'a rien d'autre à envoyer, le geste est refusé avec le même code. Une requête qui ne fait que
+lire, une image demandée avec une valeur dans son adresse, n'est pas retenue. Un nouveau document dans l'onglet, ou un autre onglet,
+ne porte aucune liaison.
 ### Créer un fichier d'identifiants avec un mot de passe généré
 
 Pour ouvrir un compte sur un site, le mot de passe doit exister avant que le modèle le voie.

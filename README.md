@@ -34,17 +34,19 @@ that was already open does not see it. The steps, the refusals and the manual wa
 
 ## Which sites the model reads
 
-The list of sites in the operator profile bounds what the model reads and acts on, never where it navigates. The key
-`origin_policy` chooses what the server does with an origin that the list does not hold:
+The list of sites in the operator profile bounds what the model reads, what it acts on and where it goes: an address of a
+site that the list does not hold is neither opened nor loaded by the model, and nothing is requested from that site. The key
+`origin_policy` chooses what the server does with such an origin:
 
 - `strict` (the default, also when the key is missing): the origin is refused, and only the origin is returned.
-- `discovery`: the server asks you in a window, once per origin: `Refuser` (the default answer), `Cette séance` or
-  `Ajouter à la liste`, which writes that exact origin in your profile.
-- `open`: every public site is read and acted on, and its content goes to the provider of the model; local addresses and
+- `discovery`: the server asks you in a window, once per origin, before the model goes there or reads it: `Refuser` (the
+  default answer, which holds for the session), `Cette séance` or `Ajouter à la liste`, which writes that exact origin in your profile.
+- `open`: every public site is opened, read and acted on, and its content goes to the provider of the model; local addresses and
   names stay on the list. It is the freest policy and the riskiest, and it is yours to choose.
 
-Payments, irreversible deletions and secret changes keep their confirmation by default, and a credential is typed only on the exact
-origin it is bound to, in the three policies. The details are in section 5 of
+A navigation that a page starts itself, a redirection or a link, is not stopped; what the model reads of the page it reaches follows
+the same rule. Payments, irreversible deletions and secret changes keep their confirmation by default, and a credential is typed only on the exact
+origin it is bound to and leaves only toward that origin, in the three policies. The details are in section 5 of
 [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).
 
 What the server does with a gesture it detects is yours to set, for every site or one by one: six permission modes, from `read_only` to `bypass`.

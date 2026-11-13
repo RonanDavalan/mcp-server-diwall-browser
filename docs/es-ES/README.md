@@ -33,17 +33,18 @@ abierta no lo ve. Los pasos, los rechazos y el camino manual están en la secci�
 
 ## Los sitios que lee el modelo
 
-La lista de sitios del perfil del operador limita lo que el modelo lee y en lo que actúa, nunca adónde navega. La clave `origin_policy` elige lo
-que hace el servidor con un origen que la lista no contiene:
+La lista de sitios del perfil del operador limita lo que el modelo lee, en lo que actúa y adónde va: una dirección de un sitio que la lista no
+contiene no la abre ni la carga el modelo, y nada se pide a ese sitio. La clave `origin_policy` elige lo que hace el servidor con un origen así:
 
 - `strict` (el valor por defecto, también cuando falta la clave): el origen se rechaza, y solo se devuelve el origen.
-- `discovery`: el servidor le pregunta en una ventana, una vez por origen: `Refuser` (la respuesta por defecto), `Cette séance` o
-  `Ajouter à la liste`, que escribe ese origen exacto en su perfil.
-- `open`: todo sitio público se lee y se actúa en él, y su contenido va al proveedor del modelo; las direcciones y los nombres locales siguen en
+- `discovery`: el servidor le pregunta en una ventana, una vez por origen, antes de que el modelo vaya o lo lea: `Refuser` (la respuesta por
+  defecto, que vale para la sesión), `Cette séance` o `Ajouter à la liste`, que escribe ese origen exacto en su perfil.
+- `open`: todo sitio público se abre, se lee y se actúa en él, y su contenido va al proveedor del modelo; las direcciones y los nombres locales siguen en
   la lista. Es la política más libre y la más arriesgada, y la elección es suya.
 
-Los pagos, las eliminaciones irreversibles y los cambios de secreto conservan su confirmación por defecto, y una credencial se escribe solo en el origen
-exacto al que está ligada, en las tres políticas. El detalle está en la sección 5 de [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
+Una navegación que lanza la propia página, una redirección o un enlace, no se detiene; lo que el modelo lee de la página alcanzada sigue la misma
+regla. Los pagos, las eliminaciones irreversibles y los cambios de secreto conservan su confirmación por defecto, y una credencial se escribe solo en el origen
+exacto al que está ligada y solo sale hacia ese origen, en las tres políticas. El detalle está en la sección 5 de [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
 Lo que el servidor hace con un gesto que detecta lo configura usted, para todos los sitios o uno por uno: seis modos de permiso, de `read_only` a `bypass`.
 `manual`, una ventana para cada gesto que la pide, es el valor por defecto y lo que hace un perfil sin la clave. Un ajuste que quita ventanas
@@ -259,7 +260,7 @@ Probado:
   caducó a los 30 s; el diario escribió `executed` como `false`, `false`, `true`, `false`.
 - La guarda de las escrituras (lo que un gesto hace salir de la página): `tests/test_write_guard.py` sobre un navegador simulado (el orden de las llamadas de suspensión, una petición retenida y luego
   continuada o fallida, una suspensión que no se puede poner) y `tests/test_write_guard_integration.py` sobre un navegador real (un `fetch` por `POST` tras `Continuer` retenido y rechazado, un formulario, una baliza,
-  una escritura diferida 300 ms, una página que escribe sin fin, una escritura hacia un sitio fuera de la lista con `accept_submits` y `bypass`, el tope, una pestaña cerrada o una página caída mientras se retiene una petición).
+  una escritura diferida 300 ms, una página que escribe sin fin, una escritura hacia un sitio fuera de la lista con `accept_submits` y `bypass`, el tope, una pestaña cerrada o una página caída mientras se retiene una petición).
 - Los modos de permiso: `tests/test_permissions.py` (la tabla de los seis modos celda por celda, las reglas, el comodín, la lista más
   restrictiva, el acuse, el esquema), `tests/test_permissions_server.py` (el servidor sobre páginas locales, con programas de ventana falsos: `read_only`
   rechaza un relleno y deja pasar un clic de lectura, `accept_submits` deja salir un envío declarado sin ventana y pide una ventana para un pago, `session` con su

@@ -22,7 +22,7 @@ rechazos que no dependen del criterio del modelo.
 
 ## Un paso
 
-1. `open_tab` o `navigate` carga una página en una pestaña que pertenece al servidor.
+1. `open_tab` o `navigate` carga una página en una pestaña que pertenece al servidor, una vez que la política de orígenes ha admitido la dirección.
 2. `observe` lee la página: el servidor toma una instantánea, numera con marcas los elementos en los que
    puede actuar, dibuja las marcas y las máscaras en la imagen, y devuelve la imagen, el árbol, los
    elementos y un `snapshot_id`.
@@ -47,14 +47,14 @@ rechazos que no dependen del criterio del modelo.
 | `sensitive_field` | el predicado que dice que un campo es sensible |
 | `confusables` | el plegado único de un texto de la página antes de compararlo con una palabra: minúsculas, sin acentos, las letras de otro alfabeto que se parecen a una letra latina leídas como esa letra |
 | `mount` | si el directorio cifrado está montado como se espera, y cada ruta dentro de él |
-| `credentials` | lectura de los archivos de credenciales, resolución de uno para un origen exacto, y el esquema que otro código puede pedir |
+| `credentials` | lectura de los archivos de credenciales, resolución de uno para un origen exacto, los orígenes hacia los que un valor puede salir, y el esquema que otro código puede pedir |
 | `credential_create` | un comando del operador, fuera del servidor: escribe un archivo de credenciales cuya contraseña genera, sin mostrarla en ningún sitio |
 | `credential_import` | un comando del operador, fuera del servidor: convierte un archivo de credenciales antiguo, o un directorio de ellos, al esquema, sin mostrar ningún valor |
 | `setup` | un programa del operador, fuera del servidor e importado por ninguno de sus módulos: lee la máquina, crea o abre el volumen gocryptfs, escribe el perfil del operador, ajusta sus modos de permiso, inicia el navegador sobre su perfil y cierra ambos; la terminal pasa a gocryptfs, que es el único que lee la contraseña |
 | `isolation` | una parte del programa del operador `setup`, fuera del servidor: prueba desde la cuenta del modelo, de solo lectura, las diez vías hacia un secreto y da el nivel alcanzado |
 | `journal` | el diario de auditoría, una línea JSON por llamada |
 | `operator_profile` | lectura del perfil del operador; junto con `confirm`, los únicos módulos del servidor que leen el entorno |
-| `origin_policy` | el único lugar que decide si un origen se lee y se actúa en él: la lista, la política `strict`, `discovery` u `open`, la ventana de un origen que la lista no contiene, lo que una sesión admitió o rechazó |
+| `origin_policy` | el único lugar que decide si un origen se lee, se actúa en él o se visita: la lista, la política `strict`, `discovery` u `open`, la ventana de un origen que la lista no contiene, lo que una sesión admitió o rechazó |
 | `profile_watch` | la huella de un cambio de las listas de orígenes, de la política de orígenes o de los permisos del perfil: la comparación, los orígenes vistos por última vez, el aviso |
 | `cdp` | el cliente de DevTools, su lista de métodos permitidos y sus scripts constantes |
 | `browser` | comprobaciones de la conexión, pestañas que posee el servidor, navegación, diálogos |
@@ -68,7 +68,7 @@ rechazos que no dependen del criterio del modelo.
 | `tab_state` | el archivo de las pestañas que tiene el servidor, para que la siguiente ejecución pueda cerrar las que una ejecución detenida dejó abiertas |
 | `evidence` | capturas y descargas escritas en el directorio cifrado |
 | `upload` | el depósito de archivos que `upload_file` puede enviar: su directorio, sus comprobaciones, su lista |
-| `write_guard` | retiene las peticiones de una pestaña durante un gesto, para que lo que el gesto hace salir de la página se decida una vez: las escrituras esperan, las lecturas siguen |
+| `write_guard` | retiene las peticiones de una pestaña durante un gesto, para que lo que el gesto hace salir de la página se decida una vez: las escrituras esperan, las lecturas siguen; y, mientras se escribe una credencial en un documento, hace fallar toda escritura de ese documento hacia un origen que el archivo no nombra |
 | `guide` | el texto que lee el modelo cuando se abre la sesión |
 | `server` | la fábrica del servidor, sus dependencias, la sesión del navegador, el diario de cada llamada |
 | `tools/` | un archivo por herramienta, cada una por el punto de salida |
@@ -81,7 +81,7 @@ Las pruebas lo comprueban, y también que ninguna herramienta evita el punto de 
 - Bucle local: el servidor se conecta solo si todos los sockets del puerto de depuración escuchan en el bucle local
   (se lee en `/proc/net` en cada conexión), si el perfil declarado no es el predeterminado del
   navegador, y si el navegador anuncia una dirección de depuración en ese mismo puerto del bucle local.
-- Orígenes permitidos y política de orígenes: con `strict`, una página fuera de la lista no se lee ni se actúa en ella; solo se devuelve
+- Orígenes permitidos y política de orígenes: con `strict`, una dirección fuera de la lista no se abre, y una página fuera de la lista no se lee ni se actúa en ella; solo se devuelve
   su origen. Con `discovery`, el operador responde a una ventana por cada origen nuevo, y con `open` se admite todo origen público,
   salvo las direcciones y los nombres locales. Una entrada es un origen o un comodín de subdominio (`https://*.example.invalid`), escrito por el
   operador; un comodín amplía la lectura y la acción, nunca la escritura. Una credencial se escribe solo en el

@@ -85,7 +85,7 @@ The server offers fifteen tools to the model.
 :   The tabs of this server. The server works only in the tabs it opened, never in a tab of the operator.
 
 **navigate**
-:   Load an http or https address in one of its tabs.
+:   Load an http or https address in one of its tabs. An address of a site that the origin policy does not admit is refused before any request leaves (`origin_not_allowed`); with `discovery`, the operator is asked first.
 
 **observe**
 :   Return the image with numbered marks, the accessibility tree and the list of elements. The marks hold for that observation only.
@@ -172,10 +172,10 @@ holds no secret.
 :   The encrypted directory on disk (optional).
 
 `allowed_origins`
-:   The sites the server reads and acts on: origins, or subdomain wildcards such as `https://*.example.invalid`. Under the `strict` policy, of any other page only the origin is returned.
+:   The sites the server reads, acts on and goes to: origins, or subdomain wildcards such as `https://*.example.invalid`. Under the `strict` policy, no other address is opened, and of any other page only the origin is returned.
 
 `origin_policy`
-:   `strict` (the default), `discovery` (the operator answers a window for each origin the list does not hold: `Refuser`, `Cette séance` or `Ajouter à la liste`) or `open` (every public site; local addresses and names stay on the list). Any other value is refused.
+:   `strict` (the default), `discovery` (the operator answers a window for each origin the list does not hold: `Refuser`, `Cette séance` or `Ajouter à la liste`) or `open` (every public site; local addresses and names stay on the list). With `discovery` the window comes before the model goes to an address, and a refusal holds for the session. Any other value is refused.
 
 `confirm_each_change`
 :   Origins of `allowed_origins` where every change asks for a confirmation.

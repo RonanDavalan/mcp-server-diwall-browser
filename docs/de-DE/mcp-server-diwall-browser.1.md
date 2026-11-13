@@ -74,7 +74,7 @@ Der Server bietet dem Modell fünfzehn Werkzeuge.
 :   Die Tabs dieses Servers. Der Server arbeitet nur in Tabs, die er selbst geöffnet hat, nie in einem Tab des Bedieners.
 
 **navigate**
-:   Eine http- oder https-Adresse in einem seiner Tabs laden.
+:   Eine http- oder https-Adresse in einem seiner Tabs laden. Die Adresse einer Website, die die Richtlinie der Ursprünge nicht zulässt, wird abgelehnt, bevor eine Anfrage abgeht (`origin_not_allowed`); mit `discovery` wird zuerst der Bediener gefragt.
 
 **observe**
 :   Das Bild mit nummerierten Markierungen, den Barrierefreiheitsbaum und die Liste der Elemente liefern. Die Markierungen gelten nur für diese Beobachtung. Mit dem Teil `text` auch den gesamten sichtbaren Text der Seite mit seinen Zeilenumbrüchen liefern, unter der Obergrenze `limits.max_text_chars` des Profils.
@@ -140,10 +140,10 @@ Die Datei enthält kein Geheimnis.
 :   Das verschlüsselte Verzeichnis auf der Platte (optional).
 
 `allowed_origins`
-:   Die Seiten, die der Server liest und auf denen er handelt: Ursprünge oder Subdomain-Platzhalter wie `https://*.example.invalid`. Mit der Richtlinie `strict` wird von jeder anderen Seite nur der Ursprung zurückgegeben.
+:   Die Seiten, die der Server liest, auf denen er handelt und zu denen er geht: Ursprünge oder Subdomain-Platzhalter wie `https://*.example.invalid`. Mit der Richtlinie `strict` wird keine andere Adresse geöffnet, und von jeder anderen Seite wird nur der Ursprung zurückgegeben.
 
 `origin_policy`
-:   `strict` (der Standard), `discovery` (der Bediener beantwortet für jeden Ursprung, den die Liste nicht enthält, ein Fenster: `Refuser`, `Cette séance` oder `Ajouter à la liste`) oder `open` (jede öffentliche Website; lokale Adressen und Namen bleiben auf der Liste). Jeder andere Wert wird abgelehnt.
+:   `strict` (der Standard), `discovery` (der Bediener beantwortet für jeden Ursprung, den die Liste nicht enthält, ein Fenster: `Refuser`, `Cette séance` oder `Ajouter à la liste`) oder `open` (jede öffentliche Website; lokale Adressen und Namen bleiben auf der Liste). Mit `discovery` kommt das Fenster, bevor das Modell zu einer Adresse geht, und eine Ablehnung gilt für die Sitzung. Jeder andere Wert wird abgelehnt.
 
 `confirm_each_change`
 :   Ursprünge aus `allowed_origins`, auf denen jede Änderung eine Bestätigung verlangt.
