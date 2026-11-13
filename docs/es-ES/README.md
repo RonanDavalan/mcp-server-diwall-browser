@@ -51,6 +51,11 @@ solo actúa tras su acuse, y `mcp-server-diwall-browser-setup permissions` lo co
 pagos, eliminaciones y cambios de secreto sin ventana; está hecho para un contenedor, una máquina virtual, un banco de pruebas, o un sitio que usted ha
 sopesado (sección 5 de la guía).
 
+El servidor no se fía de un botón por su palabra. Para un clic, una tecla, una elección y una respuesta a un diálogo, retiene las peticiones de escritura de la página
+hasta la decisión del gesto, una vez para todas, haya declarado o no el modelo un envío: una escritura hacia un sitio fuera de su lista pide una ventana en todos los modos,
+`bypass` incluido. El límite se dice antes de abrir un ajuste: un pago que ninguna palabra, ningún campo de tarjeta y ninguna declaración señalan sale con los envíos
+aceptados en los modos que quitan la ventana; rechace por tanto los envíos y los pagos de un sitio del que nada debe salir (secciones 5, 9 y 12 de la guía).
+
 ## El modelo actúa por usted
 
 El modelo maneja su navegador en su nombre: en las sesiones en las que usted ha iniciado sesión, en la tarea que usted le ha dado, al ritmo de una persona. No es un robot. Lo que hace el servidor para que la navegación siga siendo la de una persona: se conecta a su navegador y no inicia ninguno propio; no cambia ni la identidad ni las cabeceras de ese navegador; espera al menos 250 ms entre dos acciones y detiene un proceso a las 1000 acciones y 200 páginas, topes que usted puede subir; por defecto le pregunta antes de un pago, una eliminación, un cambio de secreto, un envío o un archivo que sale. La guía que el servidor da al modelo dice lo mismo: una página a la vez, nada recogido en masa, ninguna petición repetida a una persona o a un servicio. El servidor no pasa ninguna prueba en su lugar: una prueba visual o un código enviado a usted es suyo, y el modelo se detiene y lo dice ([sección 8 de la guía del operador](OPERATOR_GUIDE.md#el-modelo-actúa-por-usted)).
@@ -252,6 +257,9 @@ Probado:
   `kdialog`: `Annuler` y `Refuser ce geste` no ejecutaron nada y la página no recibió nada, `Autoriser ce geste` hizo el
   clic y la página recibió una petición, y con una espera `permissions.wait_s` de 30 segundos la ventana sin respuesta
   caducó a los 30 s; el diario escribió `executed` como `false`, `false`, `true`, `false`.
+- La guarda de las escrituras (lo que un gesto hace salir de la página): `tests/test_write_guard.py` sobre un navegador simulado (el orden de las llamadas de suspensión, una petición retenida y luego
+  continuada o fallida, una suspensión que no se puede poner) y `tests/test_write_guard_integration.py` sobre un navegador real (un `fetch` por `POST` tras `Continuer` retenido y rechazado, un formulario, una baliza,
+  una escritura diferida 300 ms, una página que escribe sin fin, una escritura hacia un sitio fuera de la lista con `accept_submits` y `bypass`, el tope, una pestaña cerrada o una página caída mientras se retiene una petición).
 - Los modos de permiso: `tests/test_permissions.py` (la tabla de los seis modos celda por celda, las reglas, el comodín, la lista más
   restrictiva, el acuse, el esquema), `tests/test_permissions_server.py` (el servidor sobre páginas locales, con programas de ventana falsos: `read_only`
   rechaza un relleno y deja pasar un clic de lectura, `accept_submits` deja salir un envío declarado sin ventana y pide una ventana para un pago, `session` con su

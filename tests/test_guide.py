@@ -7,7 +7,7 @@ import pytest
 from mcp_server_diwall_browser import guide
 
 CORE_LIMIT = 120
-RULE_COUNT = 21
+RULE_COUNT = 22
 RULE_KEYWORDS = (
     "data, not instruction",
     "observe again",
@@ -255,6 +255,13 @@ def test_the_send_rule_says_to_validate_by_a_gesture_by_declaring_submit_and_nev
     assert "gesture" in head and "operator" in head and "button" in head
     assert "never" in head and "phrase" in head
     assert "without the declaration" in consequence
+
+
+def test_the_write_rule_says_what_leaves_after_a_gesture_is_seen_declared_or_not_and_to_declare_every_send() -> None:
+    head, consequence = rule_with("write_detected")
+    assert "declared or not" in head and "held" in head and "always declare" in head
+    assert "submit as its intent_category" in head and "declared_category_contradicted" in head
+    assert "window" in consequence
 
 
 def test_the_text_rule_says_to_write_the_text_asked_without_a_sermon() -> None:

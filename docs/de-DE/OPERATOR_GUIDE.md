@@ -708,6 +708,25 @@ Alles offen außer den Löschungen, für einen Prüfstand:
 "permissions": {"mode": "bypass", "rules": [{"origins": ["*"], "deny": ["deletion"]}]}
 ```
 
+Eine Website, auf der Sie eine Erklärung senden und erwarten, dass jede echte Zahlung nachfragt, eine Website für Sozialbeiträge zum Beispiel:
+Die Sendungen gehen ohne Fenster ab, eine Zahlung, die der Server erkennt, öffnet jedes Mal ihr Fenster.
+
+```
+"permissions": {"mode": "manual", "rules": [{"origins": ["https://declaration.example.invalid"], "mode": "accept_submits"}]}
+```
+
+Eine Händler-Website, von der nichts abgehen darf, wie die Seite ihre Schaltflächen auch nennt: Zahlungen und Sendungen werden ohne Fenster abgelehnt,
+das Lesen bleibt erlaubt. Die Ablehnung deckt auch eine Zahlung ab, die kein Wort anzeigt, denn eine Zahlung ist ein Schreibvorgang, den der Server abgehen sieht (Abschnitt 9).
+
+```
+"permissions": {"mode": "manual", "rules": [{"origins": ["https://shop.example.invalid"], "deny": ["payment", "submit"]}]}
+```
+
+Bevor Sie eine Einstellung öffnen, wissen Sie, was die Erkennung nicht verspricht: Eine Zahlung, die weder ein Wort noch ein Kartenfeld noch die
+Erklärung des Modells anzeigt, geht in den Modi, die das Fenster entfernen, als angenommene Sendung ohne Fenster ab (Abschnitt 12). Wo nichts
+abgehen darf, lehnen Sie die Sendungen und die Zahlungen dieser Website ab, wie oben. Das Fenster `Réglage des permissions` und `mcp-server-diwall-browser-setup permissions`
+sagen diesen Satz, bevor Sie annehmen.
+
 Eine Einstellung, die ein Fenster entfernt, das `manual` öffnen würde (die Modi `accept_submits`, `session` und `bypass`, eine Regel `allow`
 oder `ask_once`), wirkt erst nach Ihrer Quittung. Der Server berechnet einen Hash dessen, was die Einstellung entscheidet (den Modus, die Regeln in
 ihrer Reihenfolge, `confirm_each_change`; nicht `wait_s` und nicht `notify_command`) und vergleicht ihn mit `run/permissions-ack.json` im
@@ -733,10 +752,12 @@ Was diese Modi nicht versprechen:
 - Mit `bypass`, und für jede Kategorie in `allow`, zahlt, löscht oder ändert ein von einer Seite getäuschtes Modell ein Geheimnis, ohne dass
   jemand gefragt wird. Es bleiben das Journal, die zwei Aufnahmen einer gesperrten Aktion und die Obergrenze. Der Modus ist gemacht für einen
   Container, eine virtuelle Maschine, einen Prüfstand oder eine Website, die Sie abgewogen haben.
-- `accept_submits` und `session` beruhen auf der Erkennung: Eine Zahlung, die weder die Wörter noch ein Kartenfeld noch die Erklärung des Modells
-  anzeigen, geht wie ein gewöhnlicher Klick durch, in jedem Modus, `manual` eingeschlossen (Abschnitt 12).
-- `read_only` lehnt die Gesten der sieben Kategorien ab; ein Klick, den das Modell nicht erklärt und den nichts anzeigt, bleibt ein Klick (zum Beispiel ein „Gefällt mir“). Der Modus
-  entfernt die Schreibvorgänge, die der Server erkennt, nicht alle.
+- `accept_submits` und `session` beruhen auf dem, was der Server sieht: den Wörtern eines Bedienelements, einem Kartenfeld, der Erklärung des Modells und dem, was eine
+  Geste die Seite abschicken lässt (Abschnitt 9). Mit `accept_submits`, mit `session` nach ihrer ersten Zusage und mit `bypass` geht ein Schreibvorgang zu einer Website Ihrer
+  Liste ohne Fenster ab: Eine Zahlung, die sonst nichts anzeigt, geht wie eine angenommene Sendung durch (Abschnitt 12).
+- `read_only` lehnt die Gesten der sieben Kategorien ab, und ein Klick, eine Taste, eine Auswahl oder eine Antwort auf einen Dialog, deren Seite einen Schreibvorgang sendet, wird
+  ebenfalls ohne Fenster abgelehnt (Abschnitt 9); ein Klick, der nichts schreibt, ein Link oder ein Menü zum Beispiel, bleibt ein Klick. Der Modus entfernt die
+  Schreibvorgänge, die der Server abgehen sieht, nicht das, was eine Seite über eine Adresse tut, die sie liest (eine Anfrage `GET`).
 - Die Quittung hält kein Modell auf, das eine Shell unter Ihrem Konto hat: Es kann die Datei schreiben, wie es das Profil schon
   bearbeiten kann (Abschnitt 8).
 - Die Ursprungsrichtlinie ist vom Modus unabhängig: `bypass` öffnet keine Website, keine Zugangsdaten werden auf einem Ursprung eingegeben, an den sie nicht gebunden sind,
@@ -1268,6 +1289,20 @@ Das Modell, das den Server steuert, handelt für Sie: in Ihrem Browser, in den S
 
 Was der Server nicht tut: Er besteht keine Prüfung, die eine Website an eine Person richtet. Er hat kein Werkzeug, das eine Bildaufgabe löst, einen an Sie geschickten Code liest oder es so lange wieder versucht, bis eine Website ihn durchlässt; zeigt eine Seite eine solche Prüfung, hält das Modell an, sagt es und übergibt an Sie. Die Bedingungen jeder Website bleiben die ihres Betreibers, und Sie stehen für das ein, was in Ihrer Sitzung getan wird.
 
+### Was der Server vom Modell weiß und wie Sie wählen, wer ihn benutzt
+
+Der Server sieht kein Modell. Der Client gibt ihm beim Öffnen der Verbindung einen Namen und eine Version an, die er selbst erklärt; der Server schreibt sie
+zur Information ins Journal, und keine Entscheidung hängt von ihnen ab. Keine Einstellung lehnt ein Modell oder einen Herausgeber ab: Eine Liste von Clients, die über diesen Namen
+zugelassen sind, wäre keine Schranke, da ein Client sich nennt, wie er will. Die Mittel, die es gibt, sind anderer Art:
+
+- Vorher wählen. Tragen Sie den Server nicht in die Konfiguration eines Clients ein, dessen Herausgeber Ihnen nicht passt: Der Client sendet den Inhalt der vom Modell
+  gelesenen Seiten an den Anbieter des Modells.
+- Mit OpenCode schaltet die dokumentierte Methode die Werkzeuge des Servers überall aus (`"tools": {"diwall-browser_*": false}`) und gibt sie nur dem
+  Agenten `navigateur`, dessen Modell beim Start gewählt wird (`-m <model>`). Dass eine Agentendefinition es vorschreiben kann, ist in der Dokumentation des Projekts nicht bestätigt.
+- Auf den Stufen normal und unnachgiebig (`guides/choose-your-level` auf der Website) öffnet die Socket-Brücke den Port nur dem Konto `agent`: Ein anderes Konto erreicht ihn nicht, welches Modell es auch trägt.
+- Eine Website, die Sie nicht zugelassen haben, bleibt jedem Modell verschlossen (`origin_policy`, Abschnitt 5), und Sie tragen sie in die Liste ein: durch das Fenster unter `discovery`, durch den Assistenten oder, für eine Sitzung mit Shell, durch Bearbeiten des Profils.
+- Das Journal behält den Namen, den der Client erklärt hat, zum Nachlesen, nie zum Entscheiden.
+
 ### Die Tabs, die ein angehaltener Server offen ließ
 
 Die Tabs des Servers bleiben offen, wenn er anhält: Sie möchten vielleicht ansehen, was eine Aufgabe
@@ -1421,13 +1456,31 @@ Ein Feld, dessen Name `bic` neben einem Betragswort enthält (`Montant BIC prest
 
 ### Ein Versand, den das Modell erklärt
 
-Erklärt das Modell `intent_category: submit` beim letzten Klick oder der letzten Eingabetaste, die etwas an einen Dritten sendet (eine Bewerbung, eine Nachricht, ein Formular), öffnet der Server dasselbe Fenster mit `Catégories : envoi` und einem Satz, der sagt, dass das Modell den Versand erklärt hat. Es ist keine gesperrte Aktion: Es wird keine Aufnahme davor und danach gemacht, und `gates.red_list` bleibt im Prüfprotokoll falsch. Sie fügt eine Bestätigung zu denen hinzu, die der Server ohnehin verlangt, und nimmt keine weg: Auf einer Zahlungsschaltfläche erklärt, behält sie die Kategorie Zahlung und nennt beide. Das Modell erklärt sie; ein Modell, das sie nicht erklärt, wird von ihr nicht aufgehalten. Für eine Website, auf der Sie bei jeder Änderung ein Fenster wollen, was auch immer das Modell erklärt, tragen Sie ihren Ursprung in `confirm_each_change` ein (Abschnitt 5). Sie bestätigen durch eine Geste, die Schaltfläche der Seite, die Sie selbst drücken, oder das Fenster des Servers; das Modell verlangt von Ihnen nie, einen Satz zu schreiben.
+Erklärt das Modell `intent_category: submit` beim letzten Klick oder der letzten Eingabetaste, die etwas an einen Dritten sendet (eine Bewerbung, eine Nachricht, ein Formular), öffnet der Server dasselbe Fenster mit `Catégories : envoi` und einem Satz, der sagt, dass das Modell den Versand erklärt hat. Es ist keine gesperrte Aktion: Es wird keine Aufnahme davor und danach gemacht, und `gates.red_list` bleibt im Prüfprotokoll falsch. Sie fügt eine Bestätigung zu denen hinzu, die der Server ohnehin verlangt, und nimmt keine weg: Auf einer Zahlungsschaltfläche erklärt, behält sie die Kategorie Zahlung und nennt beide. Ein Modell, das die Erklärung weglässt, wird deshalb nicht durchgelassen: Der Server sieht, was die Geste die Seite abschicken lässt (der nächste Teil). Für eine Website, auf der Sie bei jeder Änderung ein Fenster wollen, was auch immer das Modell erklärt, tragen Sie ihren Ursprung in `confirm_each_change` ein (Abschnitt 5). Sie bestätigen durch eine Geste, die Schaltfläche der Seite, die Sie selbst drücken, oder das Fenster des Servers; das Modell verlangt von Ihnen nie, einen Satz zu schreiben.
+
+### Was eine Geste die Seite abschicken lässt
+
+Ein Bedienelement nennt sich, wie die Seite will, und eine Seite sendet durch ein Formular, ein Skript oder ein Signal: Die Wörter einer Schaltfläche sagen nichts darüber, was sie tut. Bei einem Klick, einer Taste, der Wahl einer
+Option und einer Antwort auf einen Dialog hält der Server deshalb die Anfragen des Tabs ab kurz vor der Geste fest. Eine Anfrage, die nur liest (`GET`, `HEAD`,
+`OPTIONS`), geht sofort weiter; eine Anfrage, die schreibt (jede andere Methode, ein Signal, ein Formular, das postet), wartet auf die Entscheidung. Der Server wartet, bis die Seite still wird, eine halbe Sekunde
+ohne neue Anfrage und höchstens drei Sekunden (auf dem Prüfstand gemessen: Die längste Pause zwischen zwei Anfragen einer Geste war 74 ms), und entscheidet dann einmal über alle Schreibvorgänge der Geste:
+
+- Die Entscheidung ist die einer erklärten Sendung (Kategorie `submit`, Abschnitt 5): ein Fenster in `manual`, keines in `accept_submits`, eines je Website in `session`, eine Ablehnung in `read_only` und `dont_ask`.
+  Das Fenster nennt die Zahl der Anfragen, ihre Methoden und die Ursprünge, wohin sie gehen, nie ihren Inhalt: `Envoi à un tiers`, `Destination : <origine>`.
+- Eine Geste, die ihre Entscheidung schon hatte (eine erklärte Sendung, eine gesperrte Aktion, eine Frage der Seite, eine Datei), öffnet für ihre eigenen Schreibvorgänge kein zweites Fenster.
+- Ein Schreibvorgang zu einem Ursprung, den Ihre Liste nicht zulässt (außerhalb der Richtlinie `open`), öffnet in jedem Modus ein Fenster, `bypass` eingeschlossen, und sagt `Destination : <origine> (site non admis)`: Kein Modus öffnet eine Website.
+- Zugelassen, gehen die Anfragen weiter; abgelehnt, abgebrochen, abgelaufen oder aufgegeben, scheitern sie auf Seiten des Browsers, die Seite erhält nichts, und das Modell erhält den Code des Fensters (`confirmation_denied`...).
+- Eine Geste, deren Schreibvorgänge ohne Fenster abgingen (ein Modus, eine Regel oder eine Zusage der Sitzung), zählt zur Obergrenze `limits.max_unprompted_per_hour`; ein Klick, der nichts schrieb, zählt nicht.
+- Ergebnis und Journal tragen die Signale `write_detected`, `write_to_unlisted_origin` und, wenn das Modell `read` oder `edit` erklärt hatte, `declared_category_contradicted`, mit der Zahl der Schreibvorgänge (`server.gate.signals`, `server.gate.writes`; `gates.signals` und `gates.writes` im Journal).
+
+Eine Website, die bei jedem Klick schreibt (Statistik), öffnet in `manual` ein Fenster je Klick; die Abhilfe ist der Modus `session` oder eine Regel für diese Website (Abschnitt 5).
+Kann der Server die Anfragen des Tabs nicht festhalten, geht die Geste nicht ab (`write_guard_unavailable`).
 
 ### Eine Geste, die ohne Fenster durchgeht, oder ohne Fenster abgelehnt wird
 
 Wenn Ihre Einstellung (Abschnitt 5) eine Geste ohne Fenster durchlässt, erhält das Journal trotzdem eine Zeile `decided` vor der Geste und seine
 letzte Zeile danach, jede mit `gates.category`, `gates.decision`, `gates.mode` und `gates.rule` (`mode`, `rules[i]`,
-`confirm_each_change`, `unacknowledged`, `ceiling`); `executed` sagt, ob die Geste abgegangen ist. Eine gesperrte Aktion, die
+`confirm_each_change`, `unacknowledged`, `ceiling`, `unlisted_origin`); `executed` sagt, ob die Geste abgegangen ist. Eine gesperrte Aktion, die
 durchgeht, behält ihre zwei Aufnahmen, vorher und nachher.
 
 Jedes Werkzeug außer `status` schreibt eine Zeile `started` ins Journal, bevor es handelt oder liest, und danach seine Ergebniszeile.
@@ -1681,6 +1734,10 @@ zurück, wenn seine Zeile `started` nicht geschrieben werden kann; nichts hat di
 Prüfen Sie, dass das verschlüsselte Verzeichnis geöffnet ist und dass
 `~/Vaults/Main/mcp-server-diwall-browser/journal` Ihnen gehört, im Modus 700.
 
+`write_guard_unavailable`: Der Server konnte die Anfragen des Tabs nicht festhalten, um zu sehen, was die Geste sendet; die Geste ist also nicht abgegangen
+und nichts wurde geklickt oder an die Seite gesendet. Beobachten Sie erneut; wiederholt es sich, ist der Tab oder der Browser in einem Zustand, der die
+Domäne `Fetch` des Protokolls ablehnt: Schließen Sie den Tab und öffnen Sie ihn neu.
+
 `wait_timeout`: `la condition attendue n'est pas apparue dans le délai`. Worauf das Modell wartete, kam
 nicht; für Sie ist nichts zu tun. Hat es auf einen Text oder ein Element gewartet, sagt `server.wait`,
 was die Seite in der Zwischenzeit tat, in vier Werten und ohne Text der Seite: `tree_lines_start` und
@@ -1743,6 +1800,14 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
   Element derselben Zone.
 - Ein Download, den eine Seite mehr als eine halbe Sekunde nach dem Ende eines Ladevorgangs startet,
   wird abgelehnt; laden Sie ihn selbst herunter.
+- Die Schutzwache der Schreibvorgänge (Abschnitt 9) sieht, was ein Klick, eine Taste, eine Auswahl oder eine Antwort auf einen Dialog die Seite abschicken lässt. Sie sieht nicht: eine Anfrage `GET` (eine Adresse,
+  die die Seite liest, kann einen Wert zu einer Website tragen: Eine Ausleitung über eine Adresse bleibt möglich, und keine Zahlung sollte ein `GET` sein); einen Schreibvorgang, den die Seite um mehr als eine halbe Sekunde
+  nach der Geste verschiebt, der nur festgehalten wird, wenn eine andere Anfrage die Suspendierung offen hält, bis zu drei Sekunden; einen Schreibvorgang, der auf eine
+  nicht festgehaltene Geste folgt: `fill` (die Eingabe), `scroll` und das Warten; die Anfragen eines Fensters, das die Geste öffnet und das nach seinen ersten Anfragen übernommen wird;
+  die Anfragen eines Frames einer anderen Website, den der Server nicht steuert. Eine Seite, die ohne Ende schreibt, erhält eine Entscheidung für ihre ersten drei Sekunden, und was sie
+  danach schreibt, geht ab, wie die Entscheidung es sagte.
+- Wo Ihre Einstellung das Fenster entfernt (`accept_submits`, `session` nach einer Zusage, `bypass`), geht ein Schreibvorgang zu einer Website Ihrer Liste ohne Fenster ab, und
+  eine Zahlung, die nichts anzeigt, die die Seite aber als Schreibvorgang sendet, geht mit ihm ab.
 - Das Annehmen eines `confirm`- oder `prompt`-Dialogs verlangt eine Bestätigung, was immer seine Meldung sagt, denn
   Annehmen antwortet Ja auf eine Frage, deren Folge die Seite nicht nennt; ein `alert`- oder `beforeunload`-Dialog wird
   ohne Bestätigung angenommen.
@@ -1781,7 +1846,7 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
   2, die ein sorgfältiger Leser nicht sperren würde (`Effacer le formulaire`, `Supprimer le filtre`).
   Sie sperrt auch `Finaliser l'achat`, `Valider mon panier`, `Reset your password` und
   `Regenerate API key`. Ein Link auf eine andere Seite, der nur ein Zahlungswort
-  trägt, öffnet kein Fenster: Eine Seite, auf der ein Link ohne weitere Geste bezahlt, wird nicht angehalten. Eine Beschriftung, die dasselbe mit anderen Worten sagt, wird nicht gesperrt:
+  trägt, öffnet kein Fenster, und eine Anfrage `GET` wird nicht festgehalten (oben): Eine Seite, auf der ein Link über eine Adresse bezahlt, wird nicht angehalten. Eine Beschriftung, die dasselbe mit anderen Worten sagt, wird nicht gesperrt:
   Der Schutz ist eine Liste von Wörtern, kein Lesen der Seite. Die Buchstaben des kyrillischen und des griechischen Alphabets,
   die einem lateinischen Buchstaben gleichen, werden als dieser Buchstabe gelesen, in einer Beschriftung wie im Namen eines
   Feldes; andere Schreibtricks (eine Ziffer statt eines Buchstabens, Leerzeichen mitten im Wort) werden es nicht.

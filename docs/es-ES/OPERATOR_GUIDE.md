@@ -687,6 +687,25 @@ Todo abierto salvo las eliminaciones, para un banco de pruebas:
 "permissions": {"mode": "bypass", "rules": [{"origins": ["*"], "deny": ["deletion"]}]}
 ```
 
+Un sitio donde usted envía una declaración y espera que cada pago real pregunte, un sitio de cotizaciones sociales por ejemplo:
+los envíos salen sin ventana, un pago que el servidor detecta abre su ventana cada vez.
+
+```
+"permissions": {"mode": "manual", "rules": [{"origins": ["https://declaration.example.invalid"], "mode": "accept_submits"}]}
+```
+
+Un sitio comercial del que nada debe salir, llame la página como llame a sus botones: los pagos y los envíos se rechazan sin ventana,
+y la lectura sigue permitida. El rechazo cubre también un pago que ninguna palabra señala, porque un pago es una escritura que el servidor ve salir (sección 9).
+
+```
+"permissions": {"mode": "manual", "rules": [{"origins": ["https://shop.example.invalid"], "deny": ["payment", "submit"]}]}
+```
+
+Antes de abrir un ajuste, sepa lo que la detección no promete: un pago que ni una palabra, ni un campo de tarjeta, ni la declaración del
+modelo señalan sale como un envío aceptado, sin ventana, en los modos que la quitan (sección 12). Donde nada debe
+salir, rechace los envíos y los pagos de ese sitio, como arriba. La ventana `Réglage des permissions` y `mcp-server-diwall-browser-setup permissions`
+dicen esta frase antes de que usted acepte.
+
 Un ajuste que quita una ventana que `manual` abriría (los modos `accept_submits`, `session` y `bypass`, una regla `allow`
 o `ask_once`) solo actúa tras su acuse. El servidor calcula una huella de lo que el ajuste decide (el modo, las reglas en
 su orden, `confirm_each_change`; ni `wait_s` ni `notify_command`) y la compara con `run/permissions-ack.json` en
@@ -712,10 +731,12 @@ Lo que estos modos no prometen:
 - Con `bypass`, y para toda categoría en `allow`, un modelo engañado por una página paga, elimina o cambia un secreto sin que
   nadie sea consultado. Quedan el diario, las dos capturas de una acción bloqueada y el tope. El modo está hecho para un
   contenedor, una máquina virtual, un banco de pruebas, o un sitio que usted ha sopesado.
-- `accept_submits` y `session` se apoyan en la detección: un pago que ni las palabras, ni un campo de tarjeta, ni la declaración del modelo
-  señalan pasa como un clic corriente, en todos los modos, `manual` incluido (sección 12).
-- `read_only` rechaza los gestos de las siete categorías; un clic que el modelo no declara y que nada señala sigue siendo un clic (un «Me gusta», por ejemplo). El modo
-  quita las escrituras que el servidor sabe reconocer, no todas.
+- `accept_submits` y `session` se apoyan en lo que el servidor ve: las palabras de un control, un campo de tarjeta, la declaración del modelo y lo que un
+  gesto hace salir de la página (sección 9). Con `accept_submits`, con `session` después de su primer acuerdo y con `bypass`, una escritura hacia un sitio de su
+  lista sale sin ventana: un pago que nada más señala pasa como un envío aceptado (sección 12).
+- `read_only` rechaza los gestos de las siete categorías, y un clic, una tecla, una elección o una respuesta a un diálogo cuya página envía una escritura se
+  rechaza también sin ventana (sección 9); un clic que no escribe nada, un enlace o un menú por ejemplo, sigue siendo un clic. El modo quita las
+  escrituras que el servidor ve salir, no lo que una página hace por una dirección que lee (una petición `GET`).
 - El acuse no detiene a un modelo que tiene un shell bajo su cuenta: puede escribir el archivo como ya puede
   editar el perfil (sección 8).
 - La política de orígenes es independiente del modo: `bypass` no abre ningún sitio, ninguna credencial se introduce en un origen al que no está vinculada,
@@ -1208,6 +1229,20 @@ El modelo que maneja el servidor actúa por usted: en su navegador, en las sesio
 
 Lo que el servidor no hace: no pasa ninguna prueba que un sitio dirija a una persona. No tiene ninguna herramienta que resuelva un desafío visual, lea un código enviado a usted o lo intente de nuevo hasta que un sitio lo deje pasar; cuando una página muestra una prueba así, el modelo se detiene, lo dice y le devuelve la mano. Las condiciones de cada sitio siguen siendo las de su responsable, y usted responde de lo que se hace en su sesión.
 
+### Lo que el servidor sabe del modelo, y cómo elegir quién lo usa
+
+El servidor no ve ningún modelo. El cliente le da, al abrir la conexión, un nombre y una versión que él mismo declara; el servidor los escribe
+en el diario a título informativo, y ninguna decisión depende de ellos. Ningún ajuste rechaza un modelo o un editor: una lista de clientes admitidos por ese nombre
+no sería una barrera, porque un cliente se llama como quiere. Los medios que existen son de otra naturaleza:
+
+- Elegir antes. No inscriba el servidor en la configuración de un cliente cuyo editor no le convenga: es el cliente quien envía al proveedor del modelo el contenido de
+  las páginas que el modelo lee.
+- Con OpenCode, el método documentado corta las herramientas del servidor en todas partes (`"tools": {"diwall-browser_*": false}`) y solo las da al
+  agente `navigateur`, cuyo modelo se elige al lanzar (`-m <model>`). Que una definición de agente pueda imponerlo no está confirmado en la documentación del proyecto.
+- En los niveles normal e intransigente (`guides/choose-your-level` en el sitio), el puente por socket abre el puerto solo a la cuenta `agent`: otra cuenta no lo alcanza, sea cual sea el modelo que lleve.
+- Un sitio que usted no ha admitido sigue cerrado a todo modelo (`origin_policy`, sección 5), y es usted quien lo añade a la lista: por la ventana en `discovery`, por el asistente o, para una sesión que tiene un shell, editando el perfil.
+- El diario guarda el nombre que el cliente declaró, para leerlo después, nunca para decidir.
+
 ### Las pestañas que dejó abiertas un servidor detenido
 
 Las pestañas del servidor quedan abiertas cuando se detiene: puede que quiera ver lo que dejó una tarea. Un modelo que
@@ -1350,13 +1385,31 @@ Un campo cuyo nombre contiene `bic` junto a una palabra de importe (`Montant BIC
 
 ### Un envío que declara el modelo
 
-Cuando el modelo declara `intent_category: submit` en el último clic, o la última tecla Intro, que envía algo a un tercero (una candidatura, un mensaje, un formulario), el servidor abre la misma ventana, con `Catégories : envoi` y una frase que dice que el modelo declaró el envío. No es una acción bloqueada: no se toma ninguna captura antes ni después, y `gates.red_list` sigue en falso en el diario. Añade una confirmación a las que el servidor ya pide y no quita ninguna: declarada sobre un botón de pago, conserva la categoría de pago y dice las dos. La declara el modelo: un modelo que no la declara no se detiene por ella; para un sitio donde quiere una ventana en cada cambio declare lo que declare el modelo, ponga su origen en `confirm_each_change` (sección 5). Usted valida con un gesto, el botón de la página que pulsa usted mismo o la ventana del servidor; el modelo nunca le pide que escriba una frase.
+Cuando el modelo declara `intent_category: submit` en el último clic, o la última tecla Intro, que envía algo a un tercero (una candidatura, un mensaje, un formulario), el servidor abre la misma ventana, con `Catégories : envoi` y una frase que dice que el modelo declaró el envío. No es una acción bloqueada: no se toma ninguna captura antes ni después, y `gates.red_list` sigue en falso en el diario. Añade una confirmación a las que el servidor ya pide y no quita ninguna: declarada sobre un botón de pago, conserva la categoría de pago y dice las dos. Un modelo que omite la declaración no pasa por ello: el servidor ve lo que el gesto hace salir de la página (la parte siguiente). Para un sitio donde quiere una ventana en cada cambio declare lo que declare el modelo, ponga su origen en `confirm_each_change` (sección 5). Usted valida con un gesto, el botón de la página que pulsa usted mismo o la ventana del servidor; el modelo nunca le pide que escriba una frase.
+
+### Lo que un gesto hace salir de la página
+
+Un control se llama como la página quiere, y una página envía por un formulario, por un script o por una baliza: las palabras de un botón no dicen nada de lo que hace. Para un clic, una tecla, la elección de una
+opción y una respuesta a un diálogo, el servidor retiene por tanto las peticiones de la pestaña desde justo antes del gesto. Una petición que solo lee (`GET`, `HEAD`,
+`OPTIONS`) sigue de inmediato; una petición que escribe (cualquier otro método, una baliza, un formulario que hace POST) espera la decisión. El servidor espera a que la página se calle, medio segundo
+sin petición nueva y tres segundos como máximo (medido en el banco de pruebas: la pausa más larga entre dos peticiones de un mismo gesto fue de 74 ms), y luego decide una vez todas las escrituras del gesto:
+
+- La decisión es la de un envío declarado (categoría `submit`, sección 5): una ventana en `manual`, ninguna en `accept_submits`, una por sitio en `session`, un rechazo en `read_only` y en `dont_ask`.
+  La ventana dice el número de peticiones, sus métodos y los orígenes adonde van, nunca su contenido: `Envoi à un tiers`, `Destination : <origine>`.
+- Un gesto que ya tuvo su decisión (un envío declarado, una acción bloqueada, una pregunta de la página, un archivo) no abre una segunda ventana para sus propias escrituras.
+- Una escritura hacia un origen que su lista no admite (fuera de la política `open`) abre una ventana en todos los modos, `bypass` incluido, y dice `Destination : <origine> (site non admis)`: ningún modo abre un sitio.
+- Concedidas, las peticiones siguen; rechazadas, canceladas, caducadas o abandonadas, fallan del lado del navegador, la página no recibe nada y el modelo recibe el código de la ventana (`confirmation_denied`...).
+- Un gesto cuyas escrituras salieron sin ventana (un modo, una regla o un acuerdo de la sesión) cuenta en el tope `limits.max_unprompted_per_hour`; un clic que no escribió nada no cuenta.
+- El resultado y el diario llevan las señales `write_detected`, `write_to_unlisted_origin` y, cuando el modelo había declarado `read` o `edit`, `declared_category_contradicted`, con el número de escrituras (`server.gate.signals`, `server.gate.writes`; `gates.signals` y `gates.writes` en el diario).
+
+Un sitio que escribe en cada clic (estadísticas) abre una ventana por clic en `manual`; el remedio es el modo `session`, o una regla para ese sitio (sección 5).
+Si el servidor no puede retener las peticiones de la pestaña, el gesto no sale (`write_guard_unavailable`).
 
 ### Un gesto que pasa sin ventana, o que se rechaza sin ella
 
 Cuando su ajuste (sección 5) deja pasar un gesto sin ventana, el diario recibe de todos modos una línea `decided` antes del gesto y su
 línea final después, cada una con `gates.category`, `gates.decision`, `gates.mode` y `gates.rule` (`mode`, `rules[i]`,
-`confirm_each_change`, `unacknowledged`, `ceiling`); `executed` dice si el gesto salió. Una acción bloqueada que
+`confirm_each_change`, `unacknowledged`, `ceiling`, `unlisted_origin`); `executed` dice si el gesto salió. Una acción bloqueada que
 pasa conserva sus dos capturas, antes y después.
 
 Toda herramienta salvo `status` escribe una línea `started` en el diario antes de actuar o de leer, y su línea de resultado después. Si la
@@ -1605,6 +1658,10 @@ cuando su línea `started` no puede escribirse; nada llegó a la página, y `ser
 Compruebe que el directorio cifrado está abierto y que
 `~/Vaults/Main/mcp-server-diwall-browser/journal` es suyo, en modo 700.
 
+`write_guard_unavailable`: el servidor no pudo retener las peticiones de la pestaña para ver lo que el gesto envía, así que el gesto no salió
+y no se hizo clic ni se envió nada a la página. Observe de nuevo; si se repite, la pestaña o el navegador está en un estado que rechaza el
+dominio `Fetch` del protocolo: cierre la pestaña y ábrala de nuevo.
+
 `wait_timeout`: `la condition attendue n'est pas apparue dans le délai`. Lo que el modelo esperaba
 no llegó; nada que hacer por su parte. Cuando esperó un texto o un elemento, `server.wait` dice lo que hacía
 la página mientras tanto, en cuatro valores y ningún texto de la página: `tree_lines_start` y
@@ -1664,6 +1721,14 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
   puede escribir en el foco; un contenedor sin marca no se puede sobrevolar, sobrevuele un elemento marcado de la misma zona.
 - Se rechaza una descarga que una página inicia más de medio segundo después de que termine una carga; descárguela
   usted mismo.
+- La guarda de las escrituras (sección 9) ve lo que un clic, una tecla, una elección o una respuesta a un diálogo hace salir de la página. No ve: una petición `GET` (una dirección
+  que la página lee puede llevar un valor a un sitio: una exfiltración por una dirección sigue siendo posible, y ningún pago debería ser un `GET`); una escritura que la página difiere más
+  de medio segundo tras el gesto, que solo se retiene si otra petición mantiene abierta la suspensión, hasta tres segundos; una escritura que sigue a
+  un gesto que no se retiene: `fill` (la escritura de texto), `scroll` y la espera; las peticiones de una ventana que el gesto abre y que se adopta tras sus primeras peticiones;
+  las peticiones de un marco de otro sitio, que el servidor no maneja. Una página que escribe sin fin recibe una decisión para sus tres primeros segundos, y lo que
+  escribe después sale como la decisión dijo.
+- Donde su ajuste quita la ventana (`accept_submits`, `session` tras un acuerdo, `bypass`), una escritura hacia un sitio de su lista sale sin ventana, y
+  un pago que nada señala pero que la página envía como escritura sale con ella.
 - Aceptar un diálogo `confirm` o `prompt` pide una confirmación, diga lo que diga su mensaje, porque aceptar responde sí a una
   pregunta cuya consecuencia la página no dice; un diálogo `alert` o `beforeunload` se acepta sin confirmación.
 - Aceptar un diálogo cuyo mensaje pide un pago, una eliminación o un cambio de secreto se rechaza siempre
@@ -1697,7 +1762,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
   medida sobre 100 etiquetas de botón comunes, no dejó escapar ninguna y bloqueó 2 que un lector atento no
   bloquearía (`Effacer le formulaire`, `Supprimer le filtre`). Bloquea también `Finaliser l'achat`,
   `Valider mon panier`, `Reset your password` y `Regenerate API key`. Un enlace a otra página que solo
-  contiene una palabra de pago no abre ninguna ventana: un sitio donde un enlace paga sin otro gesto no se detiene. Una etiqueta que dice lo mismo
+  contiene una palabra de pago no abre ninguna ventana, y una petición `GET` no se retiene (arriba): un sitio donde un enlace paga por una dirección no se detiene. Una etiqueta que dice lo mismo
   con otras palabras no se bloquea: la compuerta es una lista de palabras, no una lectura de la página. Las letras de los
   alfabetos cirílico y griego que se parecen a una letra latina se leen como esa letra, en una etiqueta y en el nombre de un
   campo por igual; otros trucos de escritura (una cifra en lugar de una letra, espacios dentro de una palabra) no.

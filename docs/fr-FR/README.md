@@ -53,6 +53,11 @@ n'agit qu'après votre accusé, et `mcp-server-diwall-browser-setup permissions`
 paiements, suppressions et changements de secret sans fenêtre ; il est fait pour un conteneur, une machine virtuelle, un banc d'essai, ou un site que vous avez
 pesé (section 5 du guide).
 
+Le serveur ne croit pas un bouton sur parole. Pour un clic, une touche, un choix et une réponse à une boîte de dialogue, il retient les requêtes d'écriture de la page
+jusqu'à la décision du geste, une fois pour toutes, que le modèle ait déclaré un envoi ou non : une écriture vers un site hors de votre liste demande une fenêtre dans tous les modes,
+`bypass` compris. La limite se dit avant d'ouvrir un réglage : un paiement qu'aucun mot, aucun champ de carte et aucune déclaration ne signalent part avec les envois
+acceptés dans les modes qui retirent la fenêtre ; refusez donc les envois et les paiements d'un site où rien ne doit partir (sections 5, 9 et 12 du guide).
+
 ## Le modèle agit pour vous
 
 Le modèle pilote votre navigateur pour votre compte : dans les sessions où vous êtes connecté, sur la tâche que vous lui avez confiée, au rythme d'une personne. Ce n'est pas un robot. Ce que fait le serveur pour que la navigation reste celle d'une personne : il se rattache à votre navigateur et n'en lance aucun ; il ne change ni l'identité ni les en-têtes de ce navigateur ; il attend au moins 250 ms entre deux actions et arrête un processus à 1 000 actions et 200 pages, des plafonds que vous relevez ; par défaut, il vous demande avant un paiement, une suppression, un changement de secret, un envoi ou un fichier qui part. Le guide que le serveur donne au modèle dit la même chose : une page à la fois, rien de collecté en masse, aucune demande répétée à une personne ou à un service. Le serveur ne passe aucune épreuve à votre place : une épreuve visuelle ou un code envoyé à vous est le vôtre, et le modèle s'arrête et le dit ([section 8 du guide de l'opérateur](OPERATOR_GUIDE.md#le-modèle-agit-pour-vous)).
@@ -258,6 +263,9 @@ Testé :
   `kdialog` : `Annuler` et `Refuser ce geste` n'ont rien exécuté et la page n'a rien reçu, `Autoriser ce geste` a fait
   le clic et la page a reçu une requête, et avec une attente `permissions.wait_s` de 30 secondes la fenêtre laissée sans
   réponse a expiré au bout de 30 s ; le journal a écrit `executed` à `false`, `false`, `true`, `false`.
+- La garde des écritures (ce qu'un geste fait partir de la page) : `tests/test_write_guard.py` sur un navigateur simulé (l'ordre des appels de suspension, une requête retenue puis
+  continuée ou échouée, une suspension qu'on ne peut pas poser) et `tests/test_write_guard_integration.py` sur un vrai navigateur (un `fetch` en `POST` après `Continuer` retenu et refusé, un formulaire, une balise,
+  une écriture différée de 300 ms, une page qui écrit sans fin, une écriture vers un site hors de la liste avec `accept_submits` et `bypass`, le plafond, un onglet fermé ou une page plantée pendant qu'une requête est retenue).
 - Les modes de permission : `tests/test_permissions.py` (le tableau des six modes cellule par cellule, les règles, le joker, la liste la plus
   restrictive, l'accusé, le schéma), `tests/test_permissions_server.py` (le serveur sur des pages locales, avec de faux programmes de fenêtre : `read_only`
   refuse une saisie et laisse passer un clic de lecture, `accept_submits` laisse partir un envoi déclaré sans fenêtre et demande une fenêtre pour un paiement, `session` avec sa

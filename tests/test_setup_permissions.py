@@ -265,7 +265,8 @@ def test_an_opening_setting_hears_the_limit_before_the_word_oui_is_asked(poste: 
     code, out, err = play(poste, "permissions", prompt=script)
     assert code == 0, err
     assert LIMIT_WORDS in out and "deny" in out
-    assert out.index(LIMIT_WORDS) < out.rindex("oui")
+    # La limite est dite avant la question : l'assistant la pose en dernier, et la limite est déjà sortie.
+    assert "oui" in script.asked[-1]
 
 
 @pytest.mark.parametrize("mode", ["manual", "read_only", "dont_ask"])

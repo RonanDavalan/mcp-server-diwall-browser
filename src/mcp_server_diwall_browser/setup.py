@@ -979,6 +979,8 @@ def _acknowledgement_line(env: Environment, profile: operator_profile.Profile) -
 def _permissions_show(env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:
     out.write(f"Permissions du profil {_shown(env, profile.source)} :\n")
     _tell_permissions(profile, out)
+    if permissions.open_lines(profile.permissions, profile.confirm_each_change):
+        out.write(permissions.LIMIT_SENTENCE + "\n")
     out.write(_acknowledgement_line(env, profile) + "\n")
 
 

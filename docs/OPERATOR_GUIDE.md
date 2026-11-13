@@ -714,6 +714,25 @@ Everything open except the deletions, for a test bench:
 "permissions": {"mode": "bypass", "rules": [{"origins": ["*"], "deny": ["deletion"]}]}
 ```
 
+A site where you send a declaration and expect each real payment to ask, a social-contribution site for instance: the sends
+go without a window, a payment that the server detects opens its window each time.
+
+```
+"permissions": {"mode": "manual", "rules": [{"origins": ["https://declaration.example.invalid"], "mode": "accept_submits"}]}
+```
+
+A merchant site where nothing must leave, whatever the page calls its buttons: payments and sends are refused without a window,
+and reading stays allowed. The refusal covers a payment that no word signals too, since a payment is a write that the server sees leave (section 9).
+
+```
+"permissions": {"mode": "manual", "rules": [{"origins": ["https://shop.example.invalid"], "deny": ["payment", "submit"]}]}
+```
+
+Before you open a setting, know what the detection does not promise: a payment that neither a word, nor a card field, nor the
+model's declaration signals goes out as an accepted send, without a window, in the modes that remove it (section 12). Where nothing
+must leave, refuse the sends and the payments of that site, as above. The window `Réglage des permissions` and `mcp-server-diwall-browser-setup permissions`
+say this sentence before you accept.
+
 A setting that removes a window that `manual` would open (the modes `accept_submits`, `session` and `bypass`, a rule `allow`
 or `ask_once`) acts only after you acknowledge it. The server computes a digest of what the setting decides (the mode, the rules in
 their order, `confirm_each_change`; not `wait_s` nor `notify_command`) and compares it with `run/permissions-ack.json` in
@@ -739,10 +758,12 @@ What these modes do not promise:
 - With `bypass`, and for every category in `allow`, a model misled by a page pays, deletes or changes a secret without
   anyone being asked. The journal, the two captures of a locked action and the ceiling remain. The mode is made for a
   container, a virtual machine, a test bench, or a site that you have weighed.
-- `accept_submits` and `session` rely on the detection: a payment that neither the words, nor a card field, nor the model's declaration
-  signal goes through like an ordinary click, in every mode, `manual` included (section 12).
-- `read_only` refuses the gestures of the seven categories; a click that the model does not declare and that nothing signals stays a click (a "Like", for instance). The mode
-  removes the writes that the server knows how to recognise, not all of them.
+- `accept_submits` and `session` rely on what the server sees: the words of a control, a card field, the model's declaration, and what a
+  gesture makes the page send (section 9). In `accept_submits`, in `session` after its first accord and in `bypass`, a write to a site of your
+  list goes out without a window: a payment that nothing else signals goes through like an accepted send (section 12).
+- `read_only` refuses the gestures of the seven categories, and a click, a key, a choice or an answer to a dialog whose page sends a write is
+  refused without a window too (section 9); a click that writes nothing, a link or a menu for instance, stays a click. The mode removes the
+  writes that the server sees leave, not what a page does by an address that it reads (a request `GET`).
 - The acknowledgement does not stop a model that has a shell under your account: it can write the file as it can
   already edit the profile (section 8).
 - The origin policy is independent of the mode: `bypass` opens no site, no credential is entered on an origin it is not bound to,
@@ -1243,6 +1264,21 @@ The model that drives the server acts for you: in your browser, in the sessions 
 
 What the server does not do: it passes no check that a site addresses to a person. It has no tool that solves a visual challenge, reads a code sent to you or tries again until a site lets it through; when a page shows such a check, the model stops, says so and hands over to you. The conditions of each site stay those of its operator, and you answer for what is done in your session.
 
+### What the server knows of the model, and how to choose who uses it
+
+The server sees no model. The client gives it, when the connection opens, a name and a version that the client declares itself; the server writes them
+in the journal for information, and no decision depends on them. No setting refuses a model or a publisher: a list of clients admitted by that name
+would be no barrier, since a client names itself as it wants. The means that exist are of another kind:
+
+- Choose upstream. Do not register the server in the configuration of a client whose publisher does not suit you: it is the client that sends the content of the
+  pages the model reads to the model's provider.
+- With OpenCode, the documented method switches off the tools of the server everywhere (`"tools": {"diwall-browser_*": false}`) and gives them only to the
+  agent `navigateur`, whose model is chosen at launch (`-m <model>`). That an agent definition can impose the model is not confirmed in the project's
+  documentation.
+- At the normal and uncompromising levels (`guides/choose-your-level` on the site), the socket bridge opens the port only to the account `agent`: another account does not reach it, whichever model it carries.
+- A site that you have not admitted stays closed to every model (`origin_policy`, section 5), and it is you who add it to the list: by the window under `discovery`, by the assistant or, for a session that has a shell, by editing the profile.
+- The journal keeps the name that the client declared, to be read after the fact, never to decide.
+
 ### The tabs a stopped server left open
 
 The server's tabs stay open when it stops: you may want to look at what a task left. A model that
@@ -1388,16 +1424,35 @@ When the model declares `intent_category: submit` on the last click, or the last
 third party (an application, a message, a form), the server opens the same window, with `Catégories : envoi` and a
 sentence that says the model declared the send. It is not a locked action: no capture is taken before and after, and
 `gates.red_list` stays false in the journal. It adds a confirmation to the ones the server already asks and removes
-none: declared on a payment button, it keeps the payment category and says both. The model declares it, so a model
-that does not declare it is not stopped by it; for a site where you want a window on every change whatever the model
-declares, list its origin in `confirm_each_change` (section 5). You validate by a gesture, the button of the page that
+none: declared on a payment button, it keeps the payment category and says both. A model that leaves the declaration out is not let through for that:
+the server sees what the gesture makes the page send (the next part). For a site where you want a window on every change whatever
+the model declares, list its origin in `confirm_each_change` (section 5). You validate by a gesture, the button of the page that
 you press yourself or the window of the server; the model never asks you to type a phrase.
+
+### What a gesture makes the page send
+
+A control names itself as the page wants, and a page sends by a form, a script or a beacon: the words of a button say nothing of what it does. For a click, a key, the choice of
+an option and an answer to a dialog, the server therefore holds the requests of the tab from just before the gesture. A request that only reads (`GET`, `HEAD`,
+`OPTIONS`) goes on at once; a request that writes (any other method, a beacon, a form that posts) waits for the decision. The server waits for the page to fall
+silent, half a second without a new request and three seconds at most (measured on the test bench: the longest pause between two requests of one gesture
+was 74 ms), then decides once for all the writes of the gesture:
+
+- The decision is that of a declared send (category `submit`, section 5): a window in `manual`, none in `accept_submits`, one by site in `session`, a refusal in `read_only` and `dont_ask`.
+  The window says the number of requests, their methods and the origins where they go, never their content: `Envoi à un tiers`, `Destination : <origine>`.
+- A gesture that already had its decision (a declared send, a locked action, a question of the page, a file) opens no second window for its own writes.
+- A write to an origin that your list does not admit (outside the policy `open`) opens a window in every mode, `bypass` included, and says `Destination : <origine> (site non admis)`: no mode opens a site.
+- Accepted, the requests go on; refused, cancelled, expired or abandoned, they fail on the browser's side, the page receives nothing, and the model receives the code of the window (`confirmation_denied`...).
+- A gesture whose writes went out without a window (mode, rule or accord of the session) counts in the ceiling `limits.max_unprompted_per_hour`; a click that wrote nothing does not.
+- The result and the journal carry the signals `write_detected`, `write_to_unlisted_origin` and, when the model had declared `read` or `edit`, `declared_category_contradicted`, with the number of writes (`server.gate.signals`, `server.gate.writes`; `gates.signals` and `gates.writes` in the journal).
+
+A site that writes at every click (statistics) opens a window per click in `manual`; the remedy is the mode `session`, or a rule for that site (section 5).
+If the server cannot hold the requests of the tab, the gesture does not leave (`write_guard_unavailable`).
 
 ### A gesture that goes through without a window, or is refused without one
 
 When your setting (section 5) lets a gesture through without a window, the journal still gets a line `decided` before the gesture and its
 final line after it, each with `gates.category`, `gates.decision`, `gates.mode` and `gates.rule` (`mode`, `rules[i]`,
-`confirm_each_change`, `unacknowledged`, `ceiling`); `executed` says whether the gesture left. A locked action that
+`confirm_each_change`, `unacknowledged`, `ceiling`, `unlisted_origin`); `executed` says whether the gesture left. A locked action that
 goes through keeps its two captures, before and after.
 
 Every tool but `status` writes a line `started` in the journal before it acts or reads, and its line of result after it. If the
@@ -1678,6 +1733,10 @@ its line `started` cannot be written; nothing reached the page, and `server.next
 Check that the encrypted directory is open and that
 `~/Vaults/Main/mcp-server-diwall-browser/journal` is yours, in mode 700.
 
+`write_guard_unavailable`: the server could not hold the requests of the tab to see what the gesture sends, so the gesture did not leave
+and nothing was clicked or sent to the page. Observe again; if it repeats, the tab or the browser is in a state that refuses the protocol's
+`Fetch` domain: close the tab and open it again.
+
 `wait_timeout`: `la condition attendue n'est pas apparue dans le délai`. What the model waited for
 did not come; nothing for you to do. When it waited for a text or an element, `server.wait` says what
 the page was doing meanwhile, in four values and no text of the page: `tree_lines_start` and
@@ -1755,6 +1814,14 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   the focus; a container that has no mark cannot be hovered, hover a marked element of the same area.
 - A download that a page starts more than half a second after a load ends is refused; download it
   yourself.
+- The guard of writes (section 9) sees what a click, a key, a choice or an answer to a dialog makes the page send. It does not see: a request `GET` (an address
+  that the page reads can carry a value to a site: an exfiltration by an address stays possible, and no payment should be a `GET`); a write that the page defers by
+  more than half a second after the gesture, which is held only if another request keeps the suspension open, up to three seconds; a write that follows
+  a gesture that is not held: `fill` (typing), `scroll` and the wait; the requests of a window that the gesture opens, which is adopted after its first requests;
+  the requests of a frame of another site, which the server does not drive. A page that writes without end gets one decision for the first three seconds, and what it
+  writes after goes out as the decision said.
+- Where your setting removes the window (`accept_submits`, `session` after an accord, `bypass`), a write to a site of your list goes out without a window, and
+  a payment that nothing signals but that the page sends as a write goes out with it.
 - Accepting a `confirm` or a `prompt` dialog asks for a confirmation whatever its message says, since
   accepting answers yes to a question whose consequence the page does not state; an `alert` or a
   `beforeunload` dialog is accepted without one.
@@ -1789,7 +1856,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   measured on 100 common button labels, it missed none and locked 2 that a careful reader would
   not (`Effacer le formulaire`, `Supprimer le filtre`). It also locks `Finaliser l'achat`,
   `Valider mon panier`, `Reset your password` and `Regenerate API key`. A link to another page that
-  holds a payment word and nothing else opens no window, so a site where a link pays without another gesture is
+  holds a payment word and nothing else opens no window, and a request `GET` is not held (above), so a site where a link pays by an address is
   not stopped. A label that says the same
   thing in other words is not locked: the guard is a list of words, not a reading of the page. The
   letters of the Cyrillic and Greek alphabets that look like a Latin letter are read as that letter,

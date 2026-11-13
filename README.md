@@ -53,6 +53,11 @@ acts only after you acknowledge it, and `mcp-server-diwall-browser-setup permiss
 payments, deletions and changes of secret leave without a window; it is made for a container, a virtual machine, a test bench, or a site you have
 weighed (section 5 of the guide).
 
+The server does not take a button's word for what it does. For a click, a key, a choice and an answer to a dialog, it holds the page's writing requests
+until the gesture is decided, once for all of them, whether or not the model declared a send: a write to a site outside your list asks for a window in every mode,
+`bypass` included. The limit is said before you open a setting: a payment that no word, no card field and no declaration signals goes out with the accepted
+sends in the modes that remove the window, so refuse the sends and the payments of a site where nothing must leave (sections 5, 9 and 12 of the guide).
+
 ## The model acts for you
 
 The model drives your browser on your behalf: in the sessions you signed in to, on the task you gave it, at the pace of a person. It is not a robot. What the server does so that the navigation stays a person's: it attaches to your browser and starts none of its own; it changes neither the identity nor the headers of that browser; it waits at least 250 ms between two actions and stops a process at 1000 actions and 200 pages, ceilings you can raise; by default it asks you before a payment, a deletion, a change of secret, a send or a file that leaves. The guide that the server gives the model says the same: one page at a time, nothing collected in bulk, no request repeated to a person or a service. The server passes no check for you: a visual challenge or a code sent to you is yours, and the model stops and says so ([section 8 of the operator guide](docs/OPERATOR_GUIDE.md#the-model-acts-for-you)).
@@ -253,6 +258,9 @@ Tested:
   with each answer: `Annuler` and `Refuser ce geste` ran nothing and the page received nothing, `Autoriser ce geste`
   made the click and the page received one request, and with a 30-second `permissions.wait_s` the untouched window
   expired after 30 s; the journal wrote `executed` as `false`, `false`, `true`, `false`.
+- The guard of writes (what a gesture makes the page send): `tests/test_write_guard.py` on a simulated browser (the order of the suspension calls, a request held then continued
+  or failed, a suspension that cannot be posed) and `tests/test_write_guard_integration.py` on a real browser (a `fetch` in `POST` after `Continuer` held and refused, a form, a beacon,
+  a write deferred by 300 ms, a page that writes without end, a write to a site outside the list in `accept_submits` and `bypass`, the ceiling, a tab closed or a page crashed while a request is held).
 - The permission modes: `tests/test_permissions.py` (the table of the six modes cell by cell, the rules, the wildcard, the most restrictive
   listing, the acknowledgement, the schema), `tests/test_permissions_server.py` (the server on local pages, with fake window programs: `read_only`
   refuses a fill and lets a reading click pass, `accept_submits` lets a declared send leave without a window and asks for a payment, `session` with its

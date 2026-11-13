@@ -53,6 +53,11 @@ wirkt erst nach Ihrer Quittung, und `mcp-server-diwall-browser-setup permissions
 Zahlungen, Löschungen und Änderungen von Geheimnissen ohne Fenster abgehen; er ist gemacht für einen Container, eine virtuelle Maschine, einen Prüfstand oder eine Website, die Sie
 abgewogen haben (Abschnitt 5 des Handbuchs).
 
+Der Server nimmt einen Button nicht beim Wort. Bei einem Klick, einer Taste, einer Auswahl und einer Antwort auf einen Dialog hält er die schreibenden Anfragen der Seite fest,
+bis die Geste entschieden ist, einmal für alle, ob das Modell eine Sendung erklärt hat oder nicht: Ein Schreibvorgang zu einer Website außerhalb Ihrer Liste verlangt in jedem Modus ein Fenster,
+`bypass` eingeschlossen. Die Grenze wird gesagt, bevor Sie eine Einstellung öffnen: Eine Zahlung, die kein Wort, kein Kartenfeld und keine Erklärung anzeigt, geht in den Modi ohne Fenster mit den angenommenen
+Sendungen ab; lehnen Sie daher die Sendungen und die Zahlungen einer Website ab, von der nichts abgehen darf (Abschnitte 5, 9 und 12 des Leitfadens).
+
 ## Das Modell handelt für Sie
 
 Das Modell steuert Ihren Browser in Ihrem Auftrag: in den Sitzungen, in denen Sie angemeldet sind, für die Aufgabe, die Sie ihm gegeben haben, im Tempo eines Menschen. Es ist kein Roboter. Was der Server tut, damit die Navigation die eines Menschen bleibt: Er bindet sich an Ihren Browser an und startet keinen eigenen; er ändert weder die Identität noch die Header dieses Browsers; er wartet mindestens 250 ms zwischen zwei Aktionen und hält einen Prozess bei 1000 Aktionen und 200 Seiten an, Obergrenzen, die Sie erhöhen können; standardmäßig fragt er Sie vor einer Zahlung, einer Löschung, einer Änderung eines Geheimnisses, einem Versand oder einer Datei, die den Rechner verlässt. Die Anleitung, die der Server dem Modell gibt, sagt dasselbe: eine Seite nach der anderen, nichts in Masse gesammelt, keine Anfrage, die an einen Menschen oder einen Dienst wiederholt wird. Der Server besteht keine Prüfung an Ihrer Stelle: Eine Bildaufgabe oder ein Code, der an Sie geschickt wird, ist Ihre, und das Modell hält an und sagt es ([Abschnitt 8 des Bedienerhandbuchs](OPERATOR_GUIDE.md#das-modell-handelt-für-sie)).
@@ -259,6 +264,9 @@ Getestet:
   nichts, `Autoriser ce geste` machte den Klick und die Seite erhielt eine Anfrage, und mit einer Wartezeit
   `permissions.wait_s` von 30 Sekunden lief das unberührte Fenster nach 30 s ab; das Journal schrieb `executed` als
   `false`, `false`, `true`, `false`.
+- Die Schutzwache der Schreibvorgänge (was eine Geste die Seite abschicken lässt): `tests/test_write_guard.py` auf einem simulierten Browser (die Reihenfolge der Suspendierungsaufrufe, eine Anfrage, die festgehalten und dann
+  fortgesetzt oder zum Scheitern gebracht wird, eine Suspendierung, die sich nicht setzen lässt) und `tests/test_write_guard_integration.py` auf einem echten Browser (ein `fetch` per `POST` nach `Continuer`, festgehalten und abgelehnt, ein Formular, ein Signal,
+  ein um 300 ms verschobener Schreibvorgang, eine Seite, die ohne Ende schreibt, ein Schreibvorgang zu einer Website außerhalb der Liste mit `accept_submits` und `bypass`, die Obergrenze, ein geschlossener Tab oder eine abgestürzte Seite, während eine Anfrage festgehalten wird).
 - Die Berechtigungsmodi: `tests/test_permissions.py` (die Tabelle der sechs Modi Zelle für Zelle, die Regeln, der Platzhalter, die restriktivste
   Liste, die Quittung, das Schema), `tests/test_permissions_server.py` (der Server auf lokalen Seiten, mit falschen Fensterprogrammen: `read_only`
   lehnt eine Eingabe ab und lässt einen Lese-Klick durch, `accept_submits` lässt einen erklärten Versand ohne Fenster abgehen und verlangt ein Fenster für eine Zahlung, `session` mit seiner

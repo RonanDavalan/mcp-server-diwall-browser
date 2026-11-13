@@ -181,6 +181,8 @@ abandona la cierra. `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du
 una pantalla en el entorno del servidor (`DISPLAY` o `WAYLAND_DISPLAY`); **status** indica el canal
 en `confirmation_channel`.
 
+El servidor retiene además, desde justo antes de un clic, una tecla, la elección de una opción o la respuesta a un diálogo y hasta medio segundo después de que la página se calla (tres segundos como máximo), las peticiones que escriben (todo método distinto de **GET**, **HEAD** y **OPTIONS**, una baliza, un formulario que hace POST): reciben una decisión para el gesto, como un envío declarado (`submit`), lo haya declarado o no el modelo, y fallan del lado del navegador cuando el operador rechaza. Una escritura hacia un origen fuera de `allowed_origins` pide una ventana en todos los modos, `bypass` incluido (`Destination : <origine> (site non admis)`). El resultado y el diario llevan `write_detected`, `write_to_unlisted_origin` y `declared_category_contradicted`. Una petición **GET** no se retiene; **fill**, **scroll** y **wait** tampoco.
+
 # CREACIÓN DE CREDENCIALES
 
 **mcp-server-diwall-browser-credential-create** escribe un archivo de credenciales cuya contraseña genera, en su propio proceso, y

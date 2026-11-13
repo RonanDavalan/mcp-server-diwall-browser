@@ -68,6 +68,7 @@ refusals that do not depend on the model's judgement.
 | `tab_state` | the file of the tabs the server holds, so that the next run can close those a stopped run left open |
 | `evidence` | captures and downloads written in the encrypted directory |
 | `upload` | the deposit of files that `upload_file` may send: its directory, its checks, its listing |
+| `write_guard` | holds the requests of a tab for the time of a gesture, so that what the gesture makes the page send is decided once: the writes wait, the reads go on |
 | `guide` | the text the model reads when the session opens |
 | `server` | the factory of the server, its dependencies, the browser session, the journal of every call |
 | `tools/` | one file per tool, each through the exit point |

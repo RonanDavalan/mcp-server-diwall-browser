@@ -667,6 +667,25 @@ Tout ouvert sauf les suppressions, pour un banc d'essai :
 "permissions": {"mode": "bypass", "rules": [{"origins": ["*"], "deny": ["deletion"]}]}
 ```
 
+Un site où vous envoyez une déclaration et où vous attendez que chaque vrai paiement demande, un site de cotisations sociales par exemple :
+les envois partent sans fenêtre, un paiement que le serveur détecte ouvre sa fenêtre à chaque fois.
+
+```
+"permissions": {"mode": "manual", "rules": [{"origins": ["https://declaration.example.invalid"], "mode": "accept_submits"}]}
+```
+
+Un site marchand où rien ne doit partir, quels que soient les noms que la page donne à ses boutons : les paiements et les envois sont refusés sans fenêtre,
+et la lecture reste permise. Le refus couvre aussi un paiement qu'aucun mot ne signale, puisqu'un paiement est une écriture que le serveur voit partir (section 9).
+
+```
+"permissions": {"mode": "manual", "rules": [{"origins": ["https://shop.example.invalid"], "deny": ["payment", "submit"]}]}
+```
+
+Avant d'ouvrir un réglage, sachez ce que la détection ne promet pas : un paiement que ni un mot, ni un champ de carte, ni la déclaration du
+modèle ne signalent part comme un envoi accepté, sans fenêtre, dans les modes qui la retirent (section 12). Là où rien ne doit
+partir, refusez les envois et les paiements de ce site, comme ci-dessus. La fenêtre `Réglage des permissions` et `mcp-server-diwall-browser-setup permissions`
+disent cette phrase avant que vous acceptiez.
+
 Un réglage qui retire une fenêtre que `manual` ouvrirait (les modes `accept_submits`, `session` et `bypass`, une règle `allow`
 ou `ask_once`) n'agit qu'après votre accusé. Le serveur calcule un condensat de ce que le réglage décide (le mode, les règles dans
 leur ordre, `confirm_each_change` ; ni `wait_s` ni `notify_command`) et le compare à `run/permissions-ack.json` dans
@@ -692,10 +711,12 @@ Ce que ces modes ne promettent pas :
 - Avec `bypass`, et pour toute catégorie en `allow`, un modèle trompé par une page paie, supprime ou change un secret sans que
   personne soit interrogé. Il reste le journal, les deux captures d'une action verrouillée et le plafond. Le mode est fait pour un
   conteneur, une machine virtuelle, un banc d'essai, ou un site que vous avez pesé.
-- `accept_submits` et `session` reposent sur la détection : un paiement que ni les mots, ni un champ de carte, ni la déclaration du modèle
-  ne signalent passe comme un clic ordinaire, dans tous les modes, `manual` compris (section 12).
-- `read_only` refuse les gestes des sept catégories ; un clic que le modèle ne déclare pas et que rien ne signale reste un clic (un « J'aime », par exemple). Le mode
-  retire les écritures que le serveur sait reconnaître, pas toutes.
+- `accept_submits` et `session` reposent sur ce que le serveur voit : les mots d'un contrôle, un champ de carte, la déclaration du modèle, et ce
+  qu'un geste fait partir de la page (section 9). Avec `accept_submits`, avec `session` après son premier accord et avec `bypass`, une écriture vers un site de votre
+  liste part sans fenêtre : un paiement que rien d'autre ne signale passe comme un envoi accepté (section 12).
+- `read_only` refuse les gestes des sept catégories, et un clic, une touche, un choix ou une réponse à une boîte de dialogue dont la page envoie une écriture est
+  refusé lui aussi sans fenêtre (section 9) ; un clic qui n'écrit rien, un lien ou un menu par exemple, reste un clic. Le mode retire les
+  écritures que le serveur voit partir, pas ce qu'une page fait par une adresse qu'elle lit (une requête `GET`).
 - L'accusé n'arrête pas un modèle qui a un shell sous votre compte : il peut écrire le fichier comme il peut déjà
   modifier le profil (section 8).
 - La politique d'origines est indépendante du mode : `bypass` n'ouvre aucun site, aucun identifiant n'est saisi sur une origine à laquelle il n'est pas lié,
@@ -1174,6 +1195,20 @@ Le modèle qui pilote le serveur agit pour vous : dans votre navigateur, dans l
 
 Ce que le serveur ne fait pas : il ne passe aucune épreuve qu'un site adresse à une personne. Il n'a aucun outil qui résolve un défi visuel, lise un code envoyé à vous ou recommence jusqu'à ce qu'un site le laisse passer ; quand une page montre une telle épreuve, le modèle s'arrête, le dit et vous rend la main. Les conditions de chaque site restent celles de son exploitant, et vous répondez de ce qui est fait dans votre session.
 
+### Ce que le serveur sait du modèle, et comment choisir qui s'en sert
+
+Le serveur ne voit aucun modèle. Le client lui donne, à l'ouverture de la connexion, un nom et une version qu'il déclare lui-même ; le serveur les écrit
+au journal à titre d'information, et aucune décision n'en dépend. Aucun réglage ne refuse un modèle ou un éditeur : une liste de clients admis par ce nom
+ne serait pas une barrière, puisqu'un client se nomme comme il veut. Les moyens qui existent sont d'une autre nature :
+
+- Choisir en amont. N'inscrivez pas le serveur dans la configuration d'un client dont l'éditeur ne vous convient pas : c'est le client qui envoie au fournisseur du modèle le contenu
+  des pages que le modèle lit.
+- Avec OpenCode, la méthode documentée coupe les outils du serveur partout (`"tools": {"diwall-browser_*": false}`) et ne les donne qu'à
+  l'agent `navigateur`, dont le modèle se choisit au lancement (`-m <model>`). Qu'une définition d'agent puisse l'imposer n'est pas confirmé dans la documentation du projet.
+- Aux niveaux normal et intransigeant (`guides/choose-your-level` sur le site), le pont par socket n'ouvre le port qu'au compte `agent` : un autre compte ne l'atteint pas, quel que soit le modèle qu'il porte.
+- Un site que vous n'avez pas admis reste fermé à tout modèle (`origin_policy`, section 5), et c'est vous qui l'ajoutez à la liste : par la fenêtre en `discovery`, par l'assistant ou, pour une session qui a un shell, en éditant le profil.
+- Le journal garde le nom que le client a déclaré, à lire après coup, jamais pour décider.
+
 ### Les onglets qu'un serveur arrêté a laissés ouverts
 
 Les onglets du serveur restent ouverts quand il s'arrête : vous voudrez peut-être regarder ce qu'une tâche a laissé. Un
@@ -1317,13 +1352,31 @@ Un champ dont le nom contient `bic` à côté d'un mot de montant (`Montant BIC 
 
 ### Un envoi que le modèle déclare
 
-Quand le modèle déclare `intent_category: submit` sur le dernier clic, ou la dernière touche Entrée, qui envoie quelque chose à un tiers (une candidature, un message, un formulaire), le serveur ouvre la même fenêtre, avec `Catégories : envoi` et une phrase qui dit que le modèle a déclaré l'envoi. Ce n'est pas une action verrouillée : aucune capture n'est prise avant et après, et `gates.red_list` reste faux au journal. Elle ajoute une confirmation à celles que le serveur demande déjà et n'en retire aucune : déclarée sur un bouton de paiement, elle garde la catégorie de paiement et dit les deux. C'est le modèle qui la déclare : un modèle qui ne la déclare pas n'est pas arrêté par elle ; pour un site où vous voulez une fenêtre à chaque changement quoi que le modèle déclare, listez son origine dans `confirm_each_change` (section 5). Vous validez par un geste, le bouton de la page que vous pressez vous-même ou la fenêtre du serveur ; le modèle ne vous demande jamais d'écrire une phrase.
+Quand le modèle déclare `intent_category: submit` sur le dernier clic, ou la dernière touche Entrée, qui envoie quelque chose à un tiers (une candidature, un message, un formulaire), le serveur ouvre la même fenêtre, avec `Catégories : envoi` et une phrase qui dit que le modèle a déclaré l'envoi. Ce n'est pas une action verrouillée : aucune capture n'est prise avant et après, et `gates.red_list` reste faux au journal. Elle ajoute une confirmation à celles que le serveur demande déjà et n'en retire aucune : déclarée sur un bouton de paiement, elle garde la catégorie de paiement et dit les deux. Un modèle qui omet la déclaration n'est pas laissé passer pour autant : le serveur voit ce que le geste fait partir de la page (la partie qui suit). Pour un site où vous voulez une fenêtre à chaque changement quoi que le modèle déclare, listez son origine dans `confirm_each_change` (section 5). Vous validez par un geste, le bouton de la page que vous pressez vous-même ou la fenêtre du serveur ; le modèle ne vous demande jamais d'écrire une phrase.
+
+### Ce qu'un geste fait partir de la page
+
+Un contrôle se nomme comme la page le veut, et une page envoie par un formulaire, par un script ou par une balise : les mots d'un bouton ne disent rien de ce qu'il fait. Pour un clic, une touche, le choix d'une
+option et une réponse à une boîte de dialogue, le serveur retient donc les requêtes de l'onglet à partir de juste avant le geste. Une requête qui ne fait que lire (`GET`, `HEAD`,
+`OPTIONS`) repart aussitôt ; une requête qui écrit (toute autre méthode, une balise, un formulaire qui poste) attend la décision. Le serveur attend que la page se taise, une demi-seconde
+sans requête nouvelle et trois secondes au plus (mesuré sur le banc d'essai : la plus longue pause entre deux requêtes d'un même geste était de 74 ms), puis décide une fois pour toutes les écritures du geste :
+
+- La décision est celle d'un envoi déclaré (catégorie `submit`, section 5) : une fenêtre en `manual`, aucune en `accept_submits`, une par site en `session`, un refus en `read_only` et en `dont_ask`.
+  La fenêtre dit le nombre de requêtes, leurs méthodes et les origines où elles vont, jamais leur contenu : `Envoi à un tiers`, `Destination : <origine>`.
+- Un geste qui a déjà eu sa décision (un envoi déclaré, une action verrouillée, une question de la page, un fichier) n'ouvre pas de seconde fenêtre pour ses propres écritures.
+- Une écriture vers une origine que votre liste n'admet pas (hors de la politique `open`) ouvre une fenêtre dans tous les modes, `bypass` compris, et dit `Destination : <origine> (site non admis)` : aucun mode n'ouvre un site.
+- Accordées, les requêtes repartent ; refusées, annulées, expirées ou abandonnées, elles échouent du côté du navigateur, la page ne reçoit rien et le modèle reçoit le code de la fenêtre (`confirmation_denied`…).
+- Un geste dont les écritures sont parties sans fenêtre (un mode, une règle ou un accord de séance) compte dans le plafond `limits.max_unprompted_per_hour` ; un clic qui n'a rien écrit n'y compte pas.
+- Le résultat et le journal portent les signaux `write_detected`, `write_to_unlisted_origin` et, quand le modèle avait déclaré `read` ou `edit`, `declared_category_contradicted`, avec le nombre d'écritures (`server.gate.signals`, `server.gate.writes` ; `gates.signals` et `gates.writes` au journal).
+
+Un site qui écrit à chaque clic (des statistiques) ouvre une fenêtre par clic en `manual` ; le remède est le mode `session`, ou une règle pour ce site (section 5).
+Si le serveur ne peut pas retenir les requêtes de l'onglet, le geste ne part pas (`write_guard_unavailable`).
 
 ### Un geste qui passe sans fenêtre, ou qui est refusé sans elle
 
 Quand votre réglage (section 5) laisse passer un geste sans fenêtre, le journal reçoit tout de même une ligne `decided` avant le geste et sa
 ligne finale après lui, chacune avec `gates.category`, `gates.decision`, `gates.mode` et `gates.rule` (`mode`, `rules[i]`,
-`confirm_each_change`, `unacknowledged`, `ceiling`) ; `executed` dit si le geste est parti. Une action verrouillée qui
+`confirm_each_change`, `unacknowledged`, `ceiling`, `unlisted_origin`) ; `executed` dit si le geste est parti. Une action verrouillée qui
 passe garde ses deux captures, avant et après.
 
 Tout outil sauf `status` écrit une ligne `started` dans le journal avant d'agir ou de lire, puis sa ligne de résultat après. Si la
@@ -1564,6 +1617,10 @@ sa ligne `started` ne peut pas s'écrire ; rien n'a atteint la page, et `serve
 Vérifiez que le répertoire chiffré est ouvert et que
 `~/Vaults/Main/mcp-server-diwall-browser/journal` est à vous, en mode 700.
 
+`write_guard_unavailable` : le serveur n'a pas pu retenir les requêtes de l'onglet pour voir ce que le geste envoie, le geste n'est donc pas parti
+et rien n'a été cliqué ni envoyé à la page. Observez de nouveau ; si cela se répète, l'onglet ou le navigateur est dans un état qui refuse le
+domaine `Fetch` du protocole : fermez l'onglet et rouvrez-le.
+
 `wait_timeout` : `la condition attendue n'est pas apparue dans le délai`. Ce que le modèle attendait n'est pas venu ; rien à
 faire pour vous. Quand il attendait un texte ou un élément, `server.wait` dit ce que la page faisait entre-temps, en quatre
 valeurs et sans aucun texte de la page : `tree_lines_start` et `tree_lines_end` (les lignes de l'arbre à la première et à la
@@ -1620,6 +1677,14 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
   pas au focus ; un conteneur sans repère ne se survole pas, survolez un élément repéré de la même zone.
 - Un téléchargement qu'une page lance plus d'une demi-seconde après la fin d'un chargement est refusé ; téléchargez-le
   vous-même.
+- La garde des écritures (section 9) voit ce qu'un clic, une touche, un choix ou une réponse à une boîte de dialogue fait partir de la page. Elle ne voit pas : une requête `GET` (une adresse
+  que la page lit peut porter une valeur vers un site : une exfiltration par une adresse reste possible, et aucun paiement ne devrait être un `GET`) ; une écriture que la page diffère de
+  plus d'une demi-seconde après le geste, qui n'est retenue que si une autre requête garde la suspension ouverte, jusqu'à trois secondes ; une écriture qui suit
+  un geste qui n'est pas retenu : `fill` (la saisie), `scroll` et l'attente ; les requêtes d'une fenêtre que le geste ouvre, adoptée après ses premières requêtes ;
+  les requêtes d'un cadre d'un autre site, que le serveur ne pilote pas. Une page qui écrit sans fin reçoit une décision pour ses trois premières secondes, et ce qu'elle
+  écrit ensuite part comme la décision l'a dit.
+- Là où votre réglage retire la fenêtre (`accept_submits`, `session` après un accord, `bypass`), une écriture vers un site de votre liste part sans fenêtre, et
+  un paiement que rien ne signale mais que la page envoie par une écriture part avec elle.
 - Accepter une boîte de dialogue `confirm` ou `prompt` demande une confirmation, quel que soit son message, puisqu'accepter
   répond oui à une question dont la page ne dit pas la conséquence ; une boîte `alert` ou `beforeunload` s'accepte sans
   confirmation.
@@ -1653,7 +1718,7 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
   mesurée sur 100 libellés de boutons courants, elle n'en a manqué aucun et en a verrouillé 2 qu'un lecteur attentif
   n'aurait pas verrouillés (`Effacer le formulaire`, `Supprimer le filtre`). Elle verrouille aussi `Finaliser l'achat`,
   `Valider mon panier`, `Reset your password` et `Regenerate API key`. Un lien vers une autre page qui ne
-  porte qu'un mot de paiement n'ouvre aucune fenêtre : un site où un lien paie sans autre geste n'est pas arrêté. Un libellé qui dit la même chose avec d'autres mots
+  porte qu'un mot de paiement n'ouvre aucune fenêtre, et une requête `GET` n'est pas retenue (ci-dessus) : un site où un lien paie par une adresse n'est pas arrêté. Un libellé qui dit la même chose avec d'autres mots
   n'est pas verrouillé : le garde-fou est une liste de mots, pas une lecture de la page. Les lettres des alphabets cyrillique
   et grec qui ressemblent à une lettre latine sont lues comme cette lettre, dans un libellé comme dans le nom d'un champ ;
   les autres ruses d'écriture (un chiffre à la place d'une lettre, des espaces au milieu d'un mot) ne le sont pas.
