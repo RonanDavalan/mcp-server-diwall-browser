@@ -124,3 +124,48 @@ async def test_a_page_changing_the_name_of_a_list_never_receives_the_choice_on_t
 async def counts_of_list(raw: object) -> tuple[int, int]:
     value = await raw.evaluate("[window.__audit.country, window.__audit.transfer]")  # type: ignore[attr-defined]
     return value[0], value[1]
+
+
+NAMED_BY = {
+    "plain": "Texte simple",
+    "labelled": "Étiquette",
+    "by-id": "Ailleurs",
+    "image-link": "Image cliquable",
+    "svg": "Dessin",
+    "submit": "Valeur",
+    "placeholder": "Indice",
+    "field": "Libellé du champ",
+}
+
+
+@pytest.mark.parametrize("control", list(NAMED_BY))
+async def test_a_control_whose_name_comes_from_any_source_a_page_script_reads_is_clicked(rig: Rig, control: str) -> None:  # noqa: F811
+    tab = await rig.registry.open_tab(rig.pages.url("rename-names.html"))
+    async with rig.raw(tab) as raw:
+        snapshot = await rig.observe(tab)
+        mark = next(e.mark for e in snapshot.elements if e.name == NAMED_BY[control])
+        if control in ("placeholder", "field"):
+            await rig.actions.press_key(tab.tab_id, "Enter", snapshot_id=snapshot.snapshot_id, mark=mark)
+        else:
+            await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark)
+        assert await raw.evaluate(f"window.__audit['{control}']") == 1
+
+
+async def test_a_submit_button_with_the_default_label_of_the_browser_is_clicked(rig: Rig) -> None:  # noqa: F811
+    tab = await rig.registry.open_tab(rig.pages.url("rename-names.html"))
+    async with rig.raw(tab) as raw:
+        snapshot = await rig.observe(tab)
+        element = next(e for e in snapshot.elements if e.role == "button" and e.name not in NAMED_BY.values() and e.name != "")
+        await rig.actions.click(tab.tab_id, snapshot.snapshot_id, element.mark)
+        assert await raw.evaluate("window.__audit['default-submit']") == 1
+
+
+async def test_a_control_named_by_a_text_the_style_sheet_generates_is_refused_because_its_name_cannot_be_read_in_the_page(rig: Rig) -> None:  # noqa: F811
+    tab = await rig.registry.open_tab(rig.pages.url("rename-names.html"))
+    async with rig.raw(tab) as raw:
+        snapshot = await rig.observe(tab)
+        mark = next(e.mark for e in snapshot.elements if e.name == "Nom généré")
+        with pytest.raises(ToolError) as caught:
+            await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark)
+        assert caught.value.code == "element_stale" and caught.value.extra_server["cause"] == "target_changed"
+        assert await raw.evaluate("window.__audit['generated']") == 0

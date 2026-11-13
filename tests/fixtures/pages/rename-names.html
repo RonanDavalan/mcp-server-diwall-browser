@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Noms de contrôles</title>
+<style>
+  body { background: #ffffff; font: 16px sans-serif; margin: 20px; }
+  button, input, a { margin: 6px; }
+  #generated::before { content: "Nom généré"; }
+</style>
+</head>
+<body>
+<h1>Contrôles</h1>
+<button id="plain" type="button">Texte simple</button>
+<button id="labelled" type="button" aria-label="Étiquette">X</button>
+<span id="far">Ailleurs</span> <button id="by-id" type="button" aria-labelledby="far">Y</button>
+<a id="image-link" href="#image"><img alt="Image cliquable" width="40" height="20" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></a>
+<button id="svg" type="button"><svg width="20" height="20"><title>Dessin</title><rect width="20" height="20"></rect></svg></button>
+<input id="submit" type="submit" value="Valeur">
+<input id="default-submit" type="submit" form="none">
+<input id="placeholder" type="text" placeholder="Indice" form="none">
+<label for="field">Libellé du champ</label><input id="field" type="text" form="none">
+<button id="generated" type="button"></button>
+<script>
+  const audit = {};
+  window.__audit = audit;
+  for (const element of document.querySelectorAll("button, input, a")) {
+    audit[element.id] = 0;
+    element.addEventListener("click", function (event) { event.preventDefault(); audit[element.id] += 1; });
+    element.addEventListener("keydown", function (event) { if (event.key === "Enter") { audit[element.id] += 1; } });
+  }
+</script>
+</body>
+</html>

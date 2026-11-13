@@ -140,8 +140,9 @@ _NAME_HELPERS = (
     "const labelled = (el.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean).map((id) => { "
     "const ref = root.getElementById ? root.getElementById(id) : null; return ref ? content(ref) || ref.textContent : ''; }).join(' '); "
     "return [el.getAttribute('aria-label'), labelled, content(el), el.textContent, el.innerText, el.value, el.getAttribute('alt'), "
-    "el.getAttribute('title'), Array.from(el.labels || []).map((l) => l.textContent).join(' ')]; }; "
-    "const named = (el, wanted) => sources(el).some((source) => clean(source) === wanted); "
+    "el.getAttribute('title'), el.getAttribute('placeholder'), Array.from(el.labels || []).map((l) => l.textContent).join(' ')]; }; "
+    "const named = (el, wanted) => sources(el).some((source) => clean(source) === wanted) || "
+    "(el.tagName === 'INPUT' && (el.type === 'submit' || el.type === 'reset') && sources(el).every((source) => clean(source) === '')); "
 )
 
 
