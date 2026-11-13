@@ -870,13 +870,11 @@ def test_the_messages_say_what_each_answer_means() -> None:
     assert "fichier « cv.pdf »" in upload
 
 
-def test_the_settings_window_asks_a_question_and_says_what_each_answer_does() -> None:
+def test_the_settings_window_asks_one_short_question_and_says_what_passes_without_a_window() -> None:
     window = acknowledgement_window(["Partout : rien n'est demandé"])
-    assert "acceptez-vous" in window.headline
-    text = "\n".join(window.lines)
-    assert "pas la demande du modèle" in text and "la fenêtre du geste suit" in text
-    answers = [line for line in window.lines if line.startswith("Si vous répondez")]
-    assert len(answers) == 2 and "Refuser" in answers[0] and "Accepter" in answers[1]
+    assert window.headline == "Votre profil retire des fenêtres. Confirmez-vous ?"
+    assert window.lines[0] == "Votre profil laisse passer sans fenêtre :" and "Partout : rien n'est demandé" in window.lines
+    assert all(len(line) <= 72 for line in window.lines)
 
 
 # --- la fenêtre d'une écriture que le serveur a retenue --------------------------------------------------------
@@ -921,12 +919,9 @@ def test_a_write_window_needs_its_summary() -> None:
         write_request(writes=None)
 
 
-def test_the_settings_window_says_before_the_question_what_the_detection_does_not_promise() -> None:
+def test_the_settings_window_says_what_the_detection_does_not_promise() -> None:
     window = acknowledgement_window(["Partout : les envois à un tiers partent sans fenêtre"])
-    lines = list(window.lines)
-    limit = next(index for index, line in enumerate(lines) if line.startswith("Limite : "))
-    assert "ni la déclaration du modèle" in lines[limit] and "sans fenêtre" in lines[limit]
-    assert "deny" in lines[limit] and "paiements" in lines[limit]
-    passes = next(index for index, line in enumerate(lines) if line.startswith("Partout :"))
-    first_answer = next(index for index, line in enumerate(lines) if line.startswith("Si vous répondez"))
-    assert passes < limit < first_answer
+    text = " ".join(window.lines)
+    assert "ni la déclaration du modèle" in text and "sans fenêtre" in text
+    assert "deny" in text and "paiements" in text
+    assert text.index("Partout :") < text.index("Limite : ")

@@ -16,6 +16,7 @@ import datetime
 import enum
 import os
 import re
+import textwrap
 import shutil
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -339,23 +340,15 @@ def build_origin_text(origin: str, *, navigation: bool = False) -> str:
 
 
 def build_acknowledgement_text(lines: Sequence[str]) -> str:
-    """Le texte de la fenêtre de réglage : ce qui passera sans fenêtre, site par site, lu dans le profil par le serveur."""
-    return "\n".join(
-        [
-            "Ce n'est pas la demande du modèle : c'est votre profil qui retire des fenêtres, et le serveur vous demande de le confirmer. Si vous acceptez, la fenêtre du geste suit.",
-            "Ce que votre profil laisse passer sans fenêtre :",
-            *lines,
-            LIMIT_SENTENCE,
-            f"Si vous répondez « {ACK_REFUSE_LABEL} » (réponse par défaut) : le serveur reste en mode « chaque geste », une fenêtre par geste verrouillé.",
-            f"Si vous répondez « {ACK_ACCEPT_LABEL} » : ce réglage s'applique, jusqu'à ce que vous le changiez.",
-        ]
-    )
+    """Le texte de la fenêtre de réglage : ce qui passera sans fenêtre, site par site, lu dans le profil par le serveur, puis la limite."""
+    wrapped = [part for line in (*lines, *LIMIT_SENTENCE.split(". ")) for part in textwrap.wrap(line.rstrip(".") + ("." if line.endswith(".") or line in LIMIT_SENTENCE else ""), width=72)]
+    return "\n".join(["Votre profil laisse passer sans fenêtre :", *wrapped])
 
 
 def acknowledgement_window(lines: Sequence[str], label: str | None = None) -> WindowText:
     return WindowText(
         title=_title(ACK_TITLE, label),
-        headline=f"{ACK_TITLE} — acceptez-vous ce réglage ?",
+        headline="Votre profil retire des fenêtres. Confirmez-vous ?",
         lines=tuple(build_acknowledgement_text(lines).split("\n")),
         category="permissions",
         label=label,
