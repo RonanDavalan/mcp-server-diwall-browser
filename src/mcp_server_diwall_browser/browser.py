@@ -12,6 +12,7 @@ Pourquoi ce module existe :
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import errno
 import http.client
 import ipaddress
@@ -841,12 +842,21 @@ class TabRegistry:
         await self._tab_call(tab, "Page.setInterceptFileChooserDialog", {"enabled": enabled})
 
     async def suspend_requests(self, tab: Tab) -> None:
-        """Retenir chaque requête de l'onglet avant qu'elle parte : ``Fetch.enable`` sur la seule session de cet onglet."""
+        """Retenir chaque requête de l'onglet avant qu'elle parte : ``Fetch.enable`` sur la seule session de cet onglet.
+
+        Le navigateur ne retient pas l'envoi d'un formulaire (une requête de document) d'un onglet que la page d'une fenêtre
+        ouverte a passé à l'arrière-plan ; l'émulation du focus, posée sur la même session, le lui fait retenir comme un onglet
+        de premier plan sans rien changer pour l'opérateur (le focus du poste reste où il est)."""
         await self._tab_call(tab, "Fetch.enable", {"patterns": [{"urlPattern": "*", "requestStage": "Request"}]})
+        await self._tab_call(tab, "Emulation.setFocusEmulationEnabled", {"enabled": True})
 
     async def resume_requests(self, tab: Tab) -> None:
-        """Lever la suspension de l'onglet."""
-        await self._tab_call(tab, "Fetch.disable", timeout=REQUEST_CALL_TIMEOUT_S)
+        """Lever la suspension de l'onglet, puis l'émulation du focus qui l'accompagnait."""
+        try:
+            await self._tab_call(tab, "Fetch.disable", timeout=REQUEST_CALL_TIMEOUT_S)
+        finally:
+            with contextlib.suppress(CdpError, ToolError):
+                await self._tab_call(tab, "Emulation.setFocusEmulationEnabled", {"enabled": False}, timeout=REQUEST_CALL_TIMEOUT_S)
 
     async def continue_request(self, tab: Tab, request_id: str) -> None:
         """Laisser partir une requête retenue."""

@@ -15,6 +15,7 @@ import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
+from urllib.parse import unquote_plus
 from typing import Any, Protocol
 
 from .confusables import fold
@@ -114,6 +115,13 @@ def is_navigation_address(href: str) -> bool:
         return False
     scheme = _URL_SCHEME_RE.match(address)
     return scheme is None or scheme.group(1) in ("http", "https")
+
+
+def _query_text(href: str) -> str:
+    """Les paramètres d'une adresse (clés et valeurs), sans le chemin : ``/checkout`` n'agit pas, ``/go?action=payer`` agit."""
+    address = _URL_NOISE_RE.sub("", href).lstrip("\x00-\x20")
+    query = address.partition("#")[0].partition("?")[2]
+    return unquote_plus(query)
 
 
 def normalize(text: object) -> str:
@@ -227,6 +235,10 @@ def classify(
             add_signal("vocabulary_payment_link")
         else:
             add(category, f"vocabulary_{category}")
+    if plain_link:
+        # Un lien qui agit par ``GET`` le dit dans ses paramètres : ce que la page lit comme un ordre arme la porte, quel que soit le libellé.
+        for category in vocabulary_categories([_query_text(ref.href)]):
+            add(category, f"address_{category}")
     # Entrée dans n'importe quel champ d'un formulaire peut le soumettre ; un clic ne soumet que par un contrôle de soumission.
     submit_possible = ref is not None and action_kind != "dialog_accept" and (
         ref.is_submit_like or (action_kind == "enter_key" and ref.form_backend_id is not None)

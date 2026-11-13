@@ -197,6 +197,7 @@ class FakeBrowser:
         cdp.on("Target.setDiscoverTargets", {})
         cdp.on("Page.enable", {})
         cdp.on("Inspector.enable", {})
+        cdp.on("Emulation.setFocusEmulationEnabled", {})
         # The request suspension: what the code asked of it, in order, and what it did with each paused request.
         self.fetch_calls: list[tuple[str, dict[str, Any]]] = []
         self.fetch_error: str | None = None

@@ -1569,6 +1569,9 @@ class Actions:
                     await watch.release(False)
                     raise
             await watch.release(True)
+            if others and not typing:
+                # La décision des écritures est venue après le geste : leur départ est ce que ``executed`` dit.
+                run.gesture_sent(context.requests)
             self._report_refused_writes(run, watch, alone=typing or not others, typing=typing)
             return result
         finally:

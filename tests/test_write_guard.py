@@ -9,6 +9,7 @@ from fixtures.action_pages import neutral_page
 from test_actions import ORIGIN, URL, Bench, bench, mark_of, refused  # noqa: F401 - bench is a fixture
 
 from mcp_server_diwall_browser.confirm import ConfirmationDecision
+from mcp_server_diwall_browser.journal import CALL_FIELDS, CallFields
 from mcp_server_diwall_browser.output import ToolError
 
 
@@ -43,6 +44,15 @@ async def test_the_suspension_is_posed_before_the_gesture_and_lifted_after_the_d
     methods = [m for m in bench.cdp.methods() if m in ("Fetch.enable", "Fetch.disable", "Input.dispatchMouseEvent")]
     assert methods[0] == "Fetch.enable" and methods[-1] == "Fetch.disable"
     assert methods.index("Input.dispatchMouseEvent") > methods.index("Fetch.enable")
+
+
+async def test_the_suspension_carries_the_focus_emulation_and_lifts_it_with_the_suspension(bench: Bench) -> None:  # noqa: F811
+    make_the_click_write(bench, "", ("r1", "POST", ORIGIN + "/write"))
+    await clicked(bench)
+    calls = [m for m in bench.cdp.methods() if m in ("Fetch.enable", "Fetch.disable", "Emulation.setFocusEmulationEnabled")]
+    assert calls == ["Fetch.enable", "Emulation.setFocusEmulationEnabled", "Fetch.disable", "Emulation.setFocusEmulationEnabled"]
+    asked = [m.get("params", {}).get("enabled") for m in bench.cdp.received if m.get("method") == "Emulation.setFocusEmulationEnabled"]
+    assert asked == [True, False]
 
 
 async def test_a_request_that_does_not_write_is_continued_at_once_and_opens_no_window(bench: Bench) -> None:  # noqa: F811
@@ -130,3 +140,20 @@ async def test_a_gesture_that_fails_fails_the_requests_it_held_and_lifts_the_sus
     await refused("confirmation_cancelled", clicked(bench))
     assert "fail:w1:Aborted" in suspension(bench)
     assert suspension(bench)[-1] == "Fetch.disable" or "Fetch.disable" in suspension(bench)
+
+
+async def test_a_granted_write_is_journaled_as_executed_and_a_refused_one_is_not(bench: Bench) -> None:  # noqa: F811
+    fields = CallFields()
+    token = CALL_FIELDS.set(fields)
+    try:
+        make_the_click_write(bench, "", ("w1", "POST", ORIGIN + "/write"))
+        await clicked(bench)
+    finally:
+        CALL_FIELDS.reset(token)
+    assert bench.context.requests.last is not None and bench.context.requests.last["executed"] is True
+    assert fields["executed"] is True
+
+    make_the_click_write(bench, "", ("w2", "POST", ORIGIN + "/write"))
+    bench.channel.decision = ConfirmationDecision.DENIED
+    await refused("confirmation_denied", clicked(bench))
+    assert bench.context.requests.last["executed"] is False

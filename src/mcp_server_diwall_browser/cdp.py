@@ -74,6 +74,9 @@ ALLOWED_METHODS = frozenset(
         # levées juste après la décision) ; une requête qui n'écrit pas repart aussitôt, une écriture repart ou échoue.
         "Fetch.enable",
         "Fetch.disable",
+        # Posée avec la suspension et levée avec elle : sans elle, le navigateur ne retient pas l'envoi d'un formulaire d'un
+        # onglet passé à l'arrière-plan par une fenêtre que sa page a ouverte.
+        "Emulation.setFocusEmulationEnabled",
         "Fetch.continueRequest",
         "Fetch.failRequest",
         # Scripts de page : seulement par call_internal, depuis INTERNAL_SCRIPTS.

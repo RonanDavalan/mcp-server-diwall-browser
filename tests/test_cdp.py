@@ -246,6 +246,7 @@ EXPECTED_METHODS = frozenset(
         "Fetch.disable",
         "Fetch.continueRequest",
         "Fetch.failRequest",
+        "Emulation.setFocusEmulationEnabled",
     }
 )
 
@@ -256,7 +257,7 @@ def list_is_exactly_the_expected_one(allowed: frozenset[str]) -> bool:
 
 def test_the_list_of_allowed_methods_is_exactly_the_one_the_code_needs() -> None:
     assert list_is_exactly_the_expected_one(ALLOWED_METHODS)
-    assert len(ALLOWED_METHODS) == 33
+    assert len(ALLOWED_METHODS) == 34
 
 
 @pytest.mark.parametrize("extra", ["Target.activateTarget", "DOM.getDocument", "DOM.getBoxModel", "Target.getTargets"])

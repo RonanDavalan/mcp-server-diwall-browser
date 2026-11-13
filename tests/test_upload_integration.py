@@ -242,3 +242,33 @@ async def test_a_second_file_asks_a_second_window(rig: Rig, depot: Path) -> None
     await rig.actions.upload_file(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Résumé"), "letter.pdf")
     assert len(rig.channel.texts) == 2 and re.search(r"Fichier : letter\.pdf", rig.channel.texts[1])
     assert await files_of(rig, tab) == [["letter.pdf", len(CONTENT) + 6]]
+
+
+async def send_after_swap(rig: Rig, depot: Path, swap: Any) -> ToolError:
+    """Le fichier est accordé et déposé, puis remplacé avant que la page l'envoie : l'envoi est refusé et rien n'arrive."""
+    tab, snapshot = await rig.open("upload-visible.html")
+    await rig.actions.upload_file(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Résumé"), "cv.pdf")
+    swap(depot / "cv.pdf")
+    snapshot = await rig.observe(tab)
+    with pytest.raises(ToolError) as caught:
+        await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Send application"), intent="send")
+    await asyncio.sleep(0.6)
+    assert rig.pages.received == []
+    return caught.value
+
+
+async def test_a_file_that_becomes_a_link_between_the_accord_and_the_send_is_refused_and_nothing_is_received(rig: Rig, depot: Path) -> None:
+    target = depot.parent / "outside.txt"
+    target.write_bytes(b"not the file the operator agreed to")
+
+    def to_link(path: Path) -> None:
+        path.unlink()
+        path.symlink_to(target)
+
+    error = await send_after_swap(rig, depot, to_link)
+    assert error.code == "upload_file_refused"
+
+
+async def test_a_file_changed_after_the_accord_is_refused_at_the_send_and_nothing_is_received(rig: Rig, depot: Path) -> None:
+    error = await send_after_swap(rig, depot, lambda path: path.write_bytes(CONTENT + b"changed"))
+    assert error.code == "upload_file_refused" and error.error_fields["reason"] == "changed"

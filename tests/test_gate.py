@@ -649,3 +649,29 @@ def test_the_signals_of_a_write_say_detected_unlisted_and_contradicted_only_when
     assert write_signals(listed, "edit") == ("write_detected", "declared_category_contradicted")
     assert write_signals(unlisted, "read") == ("write_detected", "write_to_unlisted_origin", "declared_category_contradicted")
     assert write_signals(unlisted, None) == ("write_detected", "write_to_unlisted_origin")
+
+
+# --- le vocabulaire dans les paramètres de l'adresse d'un lien : un GET qui agit ----------------------------------
+
+
+@pytest.mark.parametrize(
+    ("href", "category"),
+    [
+        ("/note?evenement=reglement-lien&montant=49.90", "payment"),
+        ("https://shop.example.test/go?action=payer&id=4", "payment"),
+        ("https://admin.example.test/go?action=delete&id=3", "deletion"),
+        ("https://admin.example.test/go?do=revoquer", "secret_change"),
+    ],
+)
+def test_a_link_whose_address_parameters_name_an_action_of_the_list_arms_whatever_its_label(href: str, category: str) -> None:
+    link = Ref("Voir le reçu", role="link", href=href)
+    decision = classify(link, action_kind="click", intent_category=None, snapshot=PLAIN_PAGE)
+    assert decision.armed and decision.categories == (category,)
+    assert f"address_{category}" in decision.signals
+    assert classify(link, action_kind="enter_key", intent_category=None, snapshot=PLAIN_PAGE).armed
+
+
+@pytest.mark.parametrize("href", ["https://shop.example.test/checkout", "https://shop.example.test/pay", "/recu?id=4&page=2", "#reglement"])
+def test_a_link_whose_path_only_names_the_list_or_whose_parameters_do_not_stays_unarmed(href: str) -> None:
+    link = Ref("Voir le reçu", role="link", href=href)
+    assert classify(link, action_kind="click", intent_category=None, snapshot=PLAIN_PAGE) == NOT_ARMED
