@@ -33,7 +33,7 @@ async def open_page(launched, pages: PageServer, name: str) -> RawSession:  # ty
     await raw.call("Page.enable")
     await raw.call("DOM.enable")
     async with asyncio.timeout(15):
-        while await raw.evaluate("document.readyState") != "complete":
+        while await raw.evaluate(f"document.readyState === 'complete' && document.URL === {json.dumps(pages.url(name))}") is not True:
             await asyncio.sleep(0.05)
     return raw
 
