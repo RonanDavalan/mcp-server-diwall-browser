@@ -237,7 +237,7 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "call_function_on",
             "function(wanted) { " + _NAME_HELPERS + "const target = this; const tag = target.tagName; "
             "const role = target.getAttribute('role'); "
-            "const same = () => target.isConnected && target.tagName === tag && target.getAttribute('role') === role && named(target, wanted); "
+            "const same = () => target.tagName === tag && target.getAttribute('role') === role && named(target, wanted); "
             "let state = same() ? 0 : 1; let received = false; "
             "const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'keydown', 'keypress', 'keyup']; "
             "const differ = () => { if (state === 0) { state = received ? 2 : 1; } }; "
