@@ -41,6 +41,8 @@ HELP_TIMEOUT_S = 5.0
 ALERT_TIMEOUT_S = 5.0
 PROGRESS_INTERVAL_S = 10.0
 NAME_LIMIT = 120
+# Le nom que la page donne à la cible n'occupe que ce qu'il faut pour la reconnaître dans la première ligne de la fenêtre.
+HEADLINE_NAME_LIMIT = 60
 REASON_LIMIT = 200
 DIGEST_SHOWN = 12
 MAX_AMOUNTS = 3
@@ -272,11 +274,17 @@ def _write_reason(writes: WriteSummary) -> str:
     )
 
 
+def _headline_name(name: object) -> str:
+    """Le nom de la cible, nettoyé, et coupé à ``HEADLINE_NAME_LIMIT`` caractères suivis de « … » quand il est plus long."""
+    cleaned = bounded_text(name, 10 * NAME_LIMIT)
+    return cleaned[:HEADLINE_NAME_LIMIT] + "…" if len(cleaned) > HEADLINE_NAME_LIMIT else cleaned
+
+
 def build_window(request: ConfirmRequest) -> WindowText:
     """La fenêtre construite d'après l'état lu dans le navigateur à cet instant, puis la raison du modèle."""
     category = primary_category(request)
     title = CATEGORY_TITLES[category]
-    name = bounded_text(request.element_name, NAME_LIMIT)
+    name = _headline_name(request.element_name)
     headline = f"{title} — {_role_label(bounded_text(request.element_role, 40))} « {name} »"
     why = _WHY[category]
     if request.reason == "write_detected":

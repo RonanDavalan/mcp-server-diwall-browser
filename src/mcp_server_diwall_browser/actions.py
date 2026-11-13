@@ -122,6 +122,16 @@ _PAGE_CHANGED_AFTER_KEY = (
     "la fin de la touche (son relâchement) a été annulée, l'effet n'est pas constaté par le serveur, observer pour le lire"
 )
 _NO_OFFSET = "la position de la page n'a pas pu être lue : ce qui recouvre la cible n'est pas connu, rien n'a été cliqué"
+_TARGET_CHANGED = (
+    "le nom ou le rôle du contrôle a changé entre l'observation et le geste : rien n'a été cliqué ; observer la page de nouveau avant d'agir"
+)
+_KEY_TARGET_CHANGED = (
+    "le nom ou le rôle du contrôle a changé entre l'observation et la touche : la touche a été annulée avant d'atteindre le contrôle ; "
+    "observer la page de nouveau avant d'agir"
+)
+_LIST_TARGET_CHANGED = (
+    "le nom de la liste a changé entre l'observation et le choix : aucun choix n'a été fait ; observer la page de nouveau avant d'agir"
+)
 _PRESS_MISSED = (
     "la page a changé sous le pointeur au moment de la pression : le bouton pressé n'est pas la cible, aucun clic n'a été "
     "achevé ; la page a pu réagir à la pression elle-même, observer à nouveau"
@@ -332,6 +342,29 @@ def _upload_fields(found: DepositFile, target: str | None) -> dict[str, Any]:
     return fields
 
 
+class _Identity:
+    """Ce que la garde d'identité a retenu : lu pendant le geste (``changed``), puis figé à sa levée (``state``)."""
+
+    def __init__(self, actions: Actions, tab: Tab, guard: str) -> None:
+        self._actions = actions
+        self._tab = tab
+        self._guard = guard
+        self.state = GUARD_NOTHING
+
+    async def changed(self) -> bool:
+        """Le contrôle a-t-il déjà changé de sens ? Une garde qu'on ne joint plus : non, la levée le dira."""
+        try:
+            result = await self._actions._script(self._tab, "identity_guard_state", object_id=self._guard)
+        except (CdpError, ToolError):
+            return False
+        value = _script_value(result)
+        return isinstance(value, int) and not isinstance(value, bool) and value != GUARD_NOTHING
+
+
+def _target_changed(message: str) -> ToolError:
+    return ToolError("element_stale", message, extra_server={"cause": "target_changed"})
+
+
 class Actions:
     def __init__(self, context: ActionContext) -> None:
         self._context = context
@@ -417,29 +450,36 @@ class Actions:
         if run.dialog_opened:
             return
         await self._recheck_before_press(tab, backend, x, y)
-        await self._gesture(
-            run,
-            tab,
-            [("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x, "y": y, "button": "left", "clickCount": 1})],
-            started=True,
-        )
-        if run.dialog_opened:
-            return
-        # Entre la dernière vérification et la pression la page garde la main : elle peut échanger l'élément sous le
-        # pointeur. Seul ce que le navigateur a retenu à la pression le dit ; relâché ailleurs, le bouton ne clique rien.
-        reached = False
-        try:
-            reached = await self._press_reached(tab, backend)
-        finally:
-            at_x, at_y = (x, y) if reached else (OFF_VIEW, OFF_VIEW)
+        async with self._identity_guard(tab, await self._object_or_stale(tab, backend), ref.name) as identity:
             await self._gesture(
                 run,
                 tab,
-                [("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": at_x, "y": at_y, "button": "left", "clickCount": 1})],
+                [("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x, "y": y, "button": "left", "clickCount": 1})],
                 started=True,
             )
-        if not reached:
-            raise ToolError("element_obscured", _PRESS_MISSED)
+            if run.dialog_opened:
+                return
+            # Entre la dernière vérification et la pression la page garde la main : elle peut échanger l'élément sous le
+            # pointeur, ou changer le nom de celui qui est pressé. Ce que le navigateur a retenu à la pression dit le premier
+            # (``:active``), la garde d'identité dit le second ; relâché ailleurs, le bouton ne clique rien.
+            changed = await identity.changed()
+            reached = False
+            try:
+                reached = not changed and await self._press_reached(tab, backend)
+            finally:
+                at_x, at_y = (x, y) if reached else (OFF_VIEW, OFF_VIEW)
+                await self._gesture(
+                    run,
+                    tab,
+                    [("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": at_x, "y": at_y, "button": "left", "clickCount": 1})],
+                    started=True,
+                )
+            if changed:
+                raise _target_changed(_TARGET_CHANGED)
+            if not reached:
+                raise ToolError("element_obscured", _PRESS_MISSED)
+        if identity.state != GUARD_NOTHING and not run.dialog_opened:
+            raise _target_changed(_TARGET_CHANGED)
 
     async def _pressed_node(self, tab: Tab, ref: ElementRef, x: int, y: int) -> int:
         """Le nœud que la pression doit atteindre : la cible, ou, pour un libellé intérieur, le contrôle qui l'entoure.
@@ -787,7 +827,8 @@ class Actions:
 
         async def choose() -> Any:
             chosen = await self._with_gate(
-                run, self._script(tab, "set_select_option", object_id=verified.object_id, arguments=[{"value": option}])
+                run,
+                self._script(tab, "set_select_option", object_id=verified.object_id, arguments=[{"value": option}, {"value": verified.name}]),
             )
             run.gesture_sent(context.requests)
             return chosen
@@ -795,6 +836,8 @@ class Actions:
         result = await self._guarded(
             run, tab, profile, verified.frame.origin, gesture="select_option", role=verified.role, name=verified.name, intent_category=None, perform=choose
         )
+        if _script_value(result) == "changed":
+            raise _target_changed(_LIST_TARGET_CHANGED)
         if _script_value(result) is not True:
             raise ToolError("option_not_found", "aucune option de cette liste ne porte ce texte ou cette valeur")
         return await self._finish(run, tab, mark=mark)
@@ -998,8 +1041,13 @@ class Actions:
         try:
 
             async def press() -> None:
-                async with self._guard_input(tab, verified.object_id, run):
-                    await self._with_gate(run, self._key(run, tab, key))
+                async with self._identity_guard(tab, verified.object_id, verified.name) as identity:
+                    async with self._guard_input(tab, verified.object_id, run):
+                        await self._with_gate(run, self._key(run, tab, key))
+                if identity.state == GUARD_EARLY:
+                    raise _target_changed(_KEY_TARGET_CHANGED)
+                if identity.state == GUARD_LATE:
+                    run.notices.append(_PAGE_CHANGED_AFTER_KEY)
 
             await self._guarded(
                 run,
@@ -1048,6 +1096,32 @@ class Actions:
             return GUARD_NOTHING
         value = _script_value(result)
         return value if isinstance(value, int) and not isinstance(value, bool) else GUARD_NOTHING
+
+    @contextlib.asynccontextmanager
+    async def _identity_guard(self, tab: Tab, object_id: str, wanted: str) -> AsyncIterator[_Identity]:
+        """Garder, le temps d'un geste, le nom et le rôle du contrôle visé tels que l'observation les a rendus.
+
+        La garde est posée dans la page, qui annule tout évènement destiné au contrôle quand il a changé de sens ; l'état
+        qu'elle a retenu se lit pendant le geste (``changed``) et, une fois levée, après lui (``state``).
+        """
+        try:
+            installed = await self._script(tab, "guard_identity", object_id=object_id, arguments=[{"value": wanted}])
+        except CdpError:
+            raise ToolError("element_stale", _STALE_ELEMENT) from None
+        guard = (installed.get("result") or {}).get("objectId")
+        if not isinstance(guard, str):
+            raise ToolError("element_stale", _STALE_ELEMENT)
+        identity = _Identity(self, tab, guard)
+        try:
+            yield identity
+        finally:
+            identity.state = await self._release_input_guard(tab, guard)
+
+    async def _object_or_stale(self, tab: Tab, backend: int) -> str:
+        try:
+            return await self._object(tab, backend)
+        except CdpError:
+            raise ToolError("element_stale", _STALE_ELEMENT) from None
 
     async def _key(self, run: _Run, tab: Tab, key: str) -> None:
         code, virtual = KEYS[key]

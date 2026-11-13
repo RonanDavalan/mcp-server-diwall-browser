@@ -125,6 +125,26 @@ class InternalScript:
             raise ValueError("an internal script has a non-empty text")
 
 
+# Ce que le nom accessible d'un contrôle peut être, lu dans la page : chaque source est nettoyée comme ``bounded_text`` (espaces
+# réduites, caractères de contrôle et de format retirés, 200 caractères au plus), et le nom observé doit être l'une d'elles.
+_NAME_HELPERS = (
+    "const clean = (text) => { if (typeof text !== 'string') { return ''; } "
+    "const kept = Array.from(text.replace(/\\s/g, ' ')).filter((c) => !/[\\p{Cc}\\p{Cf}]/u.test(c)); "
+    "const collapsed = kept.join('').split(' ').filter(Boolean).join(' '); const chars = Array.from(collapsed); "
+    "return chars.length > 200 ? chars.slice(0, 199).join('') + '\u2026' : collapsed; }; "
+    "const content = (node) => { let out = ''; for (const child of node.childNodes) { "
+    "if (child.nodeType === 3) { out += child.data; } else if (child.nodeType === 1 && child.getAttribute('aria-hidden') !== 'true') { "
+    "out += ' ' + (child.getAttribute('aria-label') || (child.tagName === 'IMG' ? child.getAttribute('alt') : '') || content(child)) + ' '; } } "
+    "return out; }; "
+    "const sources = (el) => { const root = el.getRootNode(); "
+    "const labelled = (el.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean).map((id) => { "
+    "const ref = root.getElementById ? root.getElementById(id) : null; return ref ? content(ref) || ref.textContent : ''; }).join(' '); "
+    "return [el.getAttribute('aria-label'), labelled, content(el), el.textContent, el.innerText, el.value, el.getAttribute('alt'), "
+    "el.getAttribute('title'), Array.from(el.labels || []).map((l) => l.textContent).join(' ')]; }; "
+    "const named = (el, wanted) => sources(el).some((source) => clean(source) === wanted); "
+)
+
+
 # Nom -> script. En lecture seule à l'exécution ; on ajoute des scripts en modifiant ce littéral, et
 # chaque texte est une chaîne simple sans valeur formatée dedans.
 INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
@@ -140,9 +160,11 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "const selection = this.ownerDocument.defaultView.getSelection(); selection.removeAllRanges(); "
             "selection.addRange(range); return true; } return false; }",
         ),
+        # Le nom de la liste est relu dans la même tâche que le choix : renommée depuis l'observation, elle ne reçoit rien.
         "set_select_option": InternalScript(
             "call_function_on",
-            "function(wanted) { const options = Array.from(this.options || []); "
+            "function(wanted, name) { " + _NAME_HELPERS + "if (!named(this, name)) { return 'changed'; } "
+            "const options = Array.from(this.options || []); "
             "const index = options.findIndex(o => o.text.trim() === wanted || o.value === wanted); "
             "if (index < 0) { return false; } this.selectedIndex = index; "
             "this.dispatchEvent(new Event('input', { bubbles: true })); "
@@ -206,6 +228,30 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
         # :active suit l'élément que la pression a atteint, et ses ancêtres : c'est ce que le navigateur a retenu, non ce
         # que la page montre une fois la pression faite.
         "is_pressed": InternalScript("call_function_on", "function() { return this.matches(':active'); }"),
+        # Garde d'identité d'une pression ou d'une touche : un écouteur de la fenêtre, le premier de la phase de capture, qui annule
+        # l'évènement destiné au contrôle quand son nom, son rôle ou sa balise ne sont plus ceux qui ont été observés. Il lit dans
+        # la tâche même qui remet l'évènement à la page : un nom que la page change toutes les 2 ms ne peut pas passer entre la
+        # lecture et le geste. Sa levée rend 0 (rien refusé), 1 (refusé avant que la page ait rien reçu) ou 2 (refusé après un
+        # appui ou une touche reçus) ; ``state`` rend la même chose sans lever la garde ; elle s'éteint seule après 3 s.
+        "guard_identity": InternalScript(
+            "call_function_on",
+            "function(wanted) { " + _NAME_HELPERS + "const target = this; const tag = target.tagName; "
+            "const role = target.getAttribute('role'); "
+            "const same = () => target.isConnected && target.tagName === tag && target.getAttribute('role') === role && named(target, wanted); "
+            "let state = same() ? 0 : 1; let received = false; "
+            "const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'keydown', 'keypress', 'keyup']; "
+            "const differ = () => { if (state === 0) { state = received ? 2 : 1; } }; "
+            "const guard = (event) => { if (!event.composedPath().includes(target)) { return; } "
+            "if (!same()) { differ(); event.preventDefault(); event.stopImmediatePropagation(); } "
+            "else if (['pointerdown', 'mousedown', 'keydown'].includes(event.type)) { received = true; } }; "
+            "const release = () => { clearTimeout(timer); for (const type of types) { window.removeEventListener(type, guard, true); } "
+            "if (!same()) { differ(); } return state; }; "
+            "release.state = () => { if (!same()) { differ(); } return state; }; "
+            "const timer = setTimeout(release, 3000); "
+            "for (const type of types) { window.addEventListener(type, guard, true); } return release; }",
+            by_value=False,
+        ),
+        "identity_guard_state": InternalScript("call_function_on", "function() { return this.state(); }"),
     }
 )
 

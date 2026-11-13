@@ -375,7 +375,7 @@ async def test_call_internal_refuses_malformed_arguments(
 
 
 def test_production_script_table_holds_the_action_scripts_and_is_read_only() -> None:
-    assert set(INTERNAL_SCRIPTS) == {"contains", "select_text", "set_select_option", "active_element", "file_input_near", "upload_diagnosis", "is_connected", "is_pressed", "guard_input", "release_input_guard", "tab_visibility", "window_object", "scroll_window_by"}
+    assert set(INTERNAL_SCRIPTS) == {"contains", "select_text", "set_select_option", "active_element", "file_input_near", "upload_diagnosis", "is_connected", "is_pressed", "guard_input", "release_input_guard", "tab_visibility", "window_object", "scroll_window_by", "guard_identity", "identity_guard_state"}
     assert {name: script.kind for name, script in INTERNAL_SCRIPTS.items()} == {
         "contains": "call_function_on",
         "select_text": "call_function_on",
@@ -390,8 +390,11 @@ def test_production_script_table_holds_the_action_scripts_and_is_read_only() -> 
         "tab_visibility": "evaluate",
         "window_object": "evaluate",
         "scroll_window_by": "call_function_on",
+        "guard_identity": "call_function_on",
+        "identity_guard_state": "call_function_on",
     }
     assert INTERNAL_SCRIPTS["active_element"].by_value is False
+    assert INTERNAL_SCRIPTS["guard_identity"].by_value is False
     assert INTERNAL_SCRIPTS["window_object"].by_value is False
     assert INTERNAL_SCRIPTS["file_input_near"].by_value is False and INTERNAL_SCRIPTS["upload_diagnosis"].by_value is True
     with pytest.raises(TypeError):
@@ -628,3 +631,11 @@ async def test_messages_that_are_not_protocol_messages_are_ignored(fake: FakeCdp
         await connection.send(json.dumps({"method": 5}))
     fake.on("Browser.getVersion", {"product": "Chrome/1"})
     assert await conn.send("Browser.getVersion") == {"product": "Chrome/1"}
+
+
+def test_the_name_bound_written_in_the_page_scripts_is_the_one_perception_reads() -> None:
+    from mcp_server_diwall_browser.perception import NAME_LIMIT
+
+    for name in ("guard_identity", "set_select_option"):
+        text = INTERNAL_SCRIPTS[name].text
+        assert f"chars.length > {NAME_LIMIT} ? chars.slice(0, {NAME_LIMIT - 1})" in text, name
