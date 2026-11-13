@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from conftest import write_profile
+from fixtures.real_volume import real_volume
 from fixtures.browser_launcher import SKIP_REASON, LaunchedBrowser, launch_browser
 from fixtures.page_server import PageServer
 from fixtures.raw_cdp import RawSession
@@ -40,9 +41,16 @@ def pages() -> Iterator[PageServer]:
         yield server
 
 
+@pytest.fixture(autouse=True)
+def encrypted_directory(tmp_path: Path) -> Iterator[None]:
+    """Le processus du serveur refuse tout appel sans journal : le répertoire chiffré est un vrai montage gocryptfs."""
+    with real_volume(tmp_path):
+        yield
+
+
 def environment(tmp_path: Path, launched: LaunchedBrowser, pages: PageServer) -> dict[str, str]:
     volume = tmp_path / "vol"
-    volume.mkdir(mode=0o700)
+    volume.mkdir(mode=0o700, exist_ok=True)
     profile = write_profile(
         tmp_path,
         secrets_dir=str(volume),

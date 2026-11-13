@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 from conftest import mounted_volume, write_profile
 from fixtures.action_support import FakeChannel, FakeClock, FakeOriginWindow, FakeWindow, make_profile
+from fixtures.real_volume import real_volume
 from fixtures.browser_launcher import SKIP_REASON, LaunchedBrowser, launch_browser
 from fixtures.page_server import PageServer
 from mcp import ClientSession
@@ -97,6 +98,13 @@ class Course:
         opened = await self.call("open_tab", url=url, intent="look at the page")
         assert opened["ok"], opened
         return str(opened["server"]["tab_id"])
+
+
+@pytest.fixture(autouse=True)
+def encrypted_directory(tmp_path: Path) -> Iterator[None]:
+    """Le processus du serveur refuse tout appel sans journal : le répertoire chiffré est un vrai montage gocryptfs."""
+    with real_volume(tmp_path):
+        yield
 
 
 def profile_settings(tmp_path: Path, launched: LaunchedBrowser, pages: PageServer, **overrides: Any) -> dict[str, Any]:
