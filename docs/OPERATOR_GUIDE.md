@@ -42,7 +42,7 @@ Prochaine étape : `mcp-server-diwall-browser-setup create --temporary`
 
 The report says whether `gocryptfs`, `fusermount3` and `/dev/fuse` are there and, when something is missing, the install command of the package manager it found (`sudo apt install gocryptfs fuse3` with `apt`; `dnf`, `zypper` and `pacman` on the other families); the closed `gocryptfs` volumes it finds in the usual places (`~/Vaults*`, the folder of Plasma Vault); the mounted volumes of another kind (LUKS, eCryptfs, EncFS, CryFS), which the server does not support, because it needs a `gocryptfs` mount: the way forward is a `gocryptfs` volume next to them; whether the operator profile exists and what state its volume is in; the browsers of the Chromium family it found; whether a swap area is present or absent (its line is always in the report); whether it runs in a terminal and has a screen. `mcp-server-diwall-browser-setup check --json` prints the same report on one line of JSON: a model that has a shell runs it, and tells you what it says.
 
-`isolation` is the one command to run from the account under which the model works, not from the account of the server. `ACCOUNT` is the account the server runs under (`diwall-mcp` when it exists, otherwise the account that runs the command); `--port` names the debugging port (9222 by default) and `--json` prints one line of JSON. It writes nothing, asks for no password, starts no `sudo` and reads no content of the server: a listing or a `stat` is enough to say that a door is open. For each route it says `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` or `sans objet`, then the level of the most open route: `intransigeant`, `normal` or `inconscient (déconseillé)`. A route it cannot measure does not count as closed. Two limits: a `sudoers` rule that only root can read is not visible from the account of the model, and the refusal of route 4 is tried on the installed server by a simulated table, not on a live listener.
+`isolation` is the one command to run from the account under which the model works, not from the account of the server. `ACCOUNT` is the account the server runs under (`diwall-mcp` when it exists, otherwise the account that runs the command); `--port` names the debugging port (9222 by default) and `--json` prints one line of JSON. It writes nothing, asks for no password, starts no `sudo` and reads no content of the server: a listing or a `stat` is enough to say that a door is open. For each route it says `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` or `sans objet`, then the level of the most open route: `intransigeant`, `normal` or `inconscient (déconseillé)`. A route it cannot measure does not count as closed. Two limits: a `sudoers` rule that only root can read is not visible from the account of the model, and the refusal of route 4 is tried on the installed server by a simulated table, not on a live listener. Run from a copy of the code kept in the home of the account that launches it, route 5 says `non mesurable d'ici`: it measures the server it runs, not another account's. Route 9 needs the account of the operator, which `sudo -u` keeps in the session; when the session and `SUDO_USER` name the account that launches the command, it says `non mesurable d'ici` and does not try that account's own files. Route 6 tries the place where the journal is created when it does not exist yet.
 
 The other commands act. Each asks for a terminal, because the password has no other place to be typed: the assistant hands the terminal to `gocryptfs`, which asks for the password itself, and the assistant does not read, keep or pass it on. Without a terminal, they refuse with `no_terminal`; `permissions` needs one only in its form with no option (section 5).
 
@@ -767,7 +767,7 @@ What these modes do not promise:
   list goes out without a window: a payment that nothing else signals goes through like an accepted send (section 12).
 - `read_only` refuses the gestures of the seven categories, and a click, a key, a choice or an answer to a dialog whose page sends a write is
   refused without a window too (section 9); a click that writes nothing, a link or a menu for instance, stays a click. The mode removes the
-  writes that the server sees leave, not what a page does by an address that it reads (a request `GET`).
+  writes that the server sees leave, not what a page does by an address that it reads (a request `GET`), except a link whose address carries a word of the list in its parameters (section 12).
 - The acknowledgement does not stop a model that has a shell under your account: it can write the file as it can
   already edit the profile (section 8).
 - The origin policy is independent of the mode: `bypass` opens no site, no credential is entered on an origin it is not bound to,
@@ -1512,7 +1512,7 @@ Fichier : cv-example.pdf (123456 octets)
 
 Read the name, the site and where the file goes: an origin you do not expect is a reason to refuse. An answer
 covers one file, once. The server computes the digest when it builds the window and computes it again just before it
-hands the file to the browser: a file that changed in between is refused (`changed`).
+hands the file to the browser: a file that changed in between is refused (`changed`). The file is checked once more before any write that the page of the document sends leaves: a file replaced or changed between the answer and the send makes that write fail and nothing is received; what stays open is the few milliseconds between that last check and the moment the browser reads the file.
 
 The server refuses, with no window and no byte sent: a name that is not a bare name of a file of the deposit, a link
 (or a file with several hard links), a file that is not a regular file, a file over 10485760 bytes (10 MB, a constant of
@@ -1836,7 +1836,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - A download that a page starts more than half a second after a load ends is refused; download it
   yourself.
 - The guard of writes (section 9) sees what a click, a key, a choice or an answer to a dialog makes the page send. It does not see: a request `GET` (an address
-  that the page reads can carry a value to a site: an exfiltration by an address stays possible, and no payment should be a `GET`); a write that the page defers by
+  that the page reads can carry a value to a site: an exfiltration by an address stays possible, and no payment should be a `GET`; a link whose address carries, in its parameters, a word of the list such as `?action=payer` or `?do=delete` is read as a gesture of that category, a path alone such as `/checkout` is not); a write that the page defers by
   more than half a second after the gesture, which is held only if another request keeps the suspension open, up to three seconds; a write that follows
   a gesture that is not held: `fill` (typing), `scroll` and the wait; the requests of a window that the gesture opens, which is adopted after its first requests;
   the requests of a frame of another site, which the server does not drive. A page that writes without end gets one decision for the first three seconds, and what it
@@ -1872,12 +1872,12 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - Italic and bold have no word of their own in the text; a text of the colour of its background or clipped by a parent is not detected (visibility is approximate, above).
 - Fields the server deems sensitive are masked in the image and their values withheld; the element of
   such a field carries `masked: true` and the observation adds a notice, so that the model checks the value on
-  the summary of the page or asks you. A field it does not recognise as sensitive is shown.
+  the summary of the page or asks you. A field it does not recognise as sensitive is shown. A text or a field of the page that repeats a password the server typed (a preview, a summary) is masked in the image like the field that received it, and its text is redacted.
 - The detection of payments, deletions and changes of secret relies on words and on card fields;
   measured on 100 common button labels, it missed none and locked 2 that a careful reader would
   not (`Effacer le formulaire`, `Supprimer le filtre`). It also locks `Finaliser l'achat`,
   `Valider mon panier`, `Reset your password` and `Regenerate API key`. A link to another page that
-  holds a payment word and nothing else opens no window, and a request `GET` is not held (above), so a site where a link pays by an address is
+  holds a payment word and nothing else opens no window; a link whose address carries a word of the list in its parameters (`?action=payer`) is locked like a button of that label, and a request `GET` that the page makes by itself is not held (above), so a site where a link pays by an address that names none of these words is
   not stopped. A label that says the same
   thing in other words is not locked: the guard is a list of words, not a reading of the page. The
   letters of the Cyrillic and Greek alphabets that look like a Latin letter are read as that letter,

@@ -848,15 +848,19 @@ class TabRegistry:
         ouverte a passé à l'arrière-plan ; l'émulation du focus, posée sur la même session, le lui fait retenir comme un onglet
         de premier plan sans rien changer pour l'opérateur (le focus du poste reste où il est)."""
         await self._tab_call(tab, "Fetch.enable", {"patterns": [{"urlPattern": "*", "requestStage": "Request"}]})
-        await self._tab_call(tab, "Emulation.setFocusEmulationEnabled", {"enabled": True})
+        if tab.dialog is None:
+            # Une page arrêtée sur une boîte de dialogue ne répond pas à cet appel, et ne peut pas envoyer de formulaire : la
+            # réponse à la boîte est le seul geste possible.
+            await self._tab_call(tab, "Emulation.setFocusEmulationEnabled", {"enabled": True})
 
     async def resume_requests(self, tab: Tab) -> None:
         """Lever la suspension de l'onglet, puis l'émulation du focus qui l'accompagnait."""
         try:
             await self._tab_call(tab, "Fetch.disable", timeout=REQUEST_CALL_TIMEOUT_S)
         finally:
-            with contextlib.suppress(CdpError, ToolError):
-                await self._tab_call(tab, "Emulation.setFocusEmulationEnabled", {"enabled": False}, timeout=REQUEST_CALL_TIMEOUT_S)
+            if tab.dialog is None:
+                with contextlib.suppress(CdpError, ToolError):
+                    await self._tab_call(tab, "Emulation.setFocusEmulationEnabled", {"enabled": False}, timeout=REQUEST_CALL_TIMEOUT_S)
 
     async def continue_request(self, tab: Tab, request_id: str) -> None:
         """Laisser partir une requête retenue."""
