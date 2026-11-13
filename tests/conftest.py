@@ -197,6 +197,16 @@ def volume_setup(tmp_path: Path) -> tuple[VolumePaths, FakeMount, Volume]:
 
 
 @pytest.fixture(autouse=True)
+def short_write_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+    # La garde des envois attend le silence de la page après chaque geste (une demi-seconde, trois secondes au plus) : les
+    # essais qui ne la visent pas n'attendent pas ; ceux qui la visent posent leurs valeurs sur le contexte de l'action.
+    from mcp_server_diwall_browser import write_guard
+
+    monkeypatch.setattr(write_guard, "SILENCE_S", 0.02)
+    monkeypatch.setattr(write_guard, "MAX_S", 0.5)
+
+
+@pytest.fixture(autouse=True)
 def fresh_secret_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     # Each test starts with an empty registry so that a one-character secret
     # registered by one test does not redact the expectations of the next.

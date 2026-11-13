@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .credentials import Secret
+from .gate import WRITE_SIGNALS
 from .mount import SETUP_COMMAND, Volume
 from .operator_profile import DEFAULT_ORIGIN_POLICY, ORIGIN_POLICIES, PERMISSION_CATEGORIES, PERMISSION_MODES
 from .origin import OriginError, origin_of_url
@@ -42,7 +43,7 @@ CONFIRMATION_STATES = frozenset(
 DECISIONS = frozenset({"allow", "ask", "ask_once", "deny"})
 DECISION_CATEGORIES = frozenset(PERMISSION_CATEGORIES)
 DECISION_MODES = frozenset(PERMISSION_MODES)
-_DECISION_RULE_RE = re.compile(r"mode|confirm_each_change|unacknowledged|ceiling|rules\[[0-9]{1,2}\]")
+_DECISION_RULE_RE = re.compile(r"mode|confirm_each_change|unacknowledged|ceiling|unlisted_origin|rules\[[0-9]{1,2}\]")
 # Les noms de touche que ``press_key`` connaît ; tout autre nom s'écrit ``other``.
 KEY_NAMES = frozenset({"Enter", "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"})
 # Les rôles d'accessibilité qu'une ligne du journal peut nommer ; tout autre rôle s'écrit ``other``.
@@ -128,6 +129,9 @@ class JournalEntry:
     decision: str | None = None
     mode: str | None = None
     rule: str | None = None
+    # Ce que les écritures d'un geste ont laissé : les signaux (liste fermée) et leur nombre.
+    signals: tuple[str, ...] = ()
+    writes: int | None = None
 
 
 class Journal:
@@ -263,6 +267,11 @@ class Journal:
                 record["gates"][name] = value
         if isinstance(entry.rule, str) and _DECISION_RULE_RE.fullmatch(entry.rule):
             record["gates"]["rule"] = entry.rule
+        signals = [signal for signal in WRITE_SIGNALS if signal in entry.signals]
+        if signals:
+            record["gates"]["signals"] = signals
+        if isinstance(entry.writes, int) and not isinstance(entry.writes, bool) and entry.writes >= 0 and signals:
+            record["gates"]["writes"] = entry.writes
         if entry.touched:
             record["touched"] = _plain_text({key: value for key, value in entry.touched.items() if value is not None})
         return (json.dumps(record, ensure_ascii=True, separators=(",", ":")) + "\n").encode("ascii")

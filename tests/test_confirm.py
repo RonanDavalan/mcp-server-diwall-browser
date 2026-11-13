@@ -139,7 +139,7 @@ def test_the_labels_and_the_reasons_cover_the_send() -> None:
     from mcp_server_diwall_browser.confirm import CATEGORY_TITLES, REASONS
 
     assert CATEGORY_TITLES["submit"] == "Envoi à un tiers"
-    assert REASONS == {"armed", "operator_setting", "dialog_question", "declared_submit", "upload"}
+    assert REASONS == {"armed", "operator_setting", "dialog_question", "declared_submit", "upload", "write_detected"}
 
 
 def upload_request(**overrides: Any) -> ConfirmRequest:
@@ -924,3 +924,14 @@ def test_the_window_of_a_write_never_carries_a_body_or_a_path() -> None:
 def test_a_write_window_needs_its_summary() -> None:
     with pytest.raises(ValueError):
         write_request(writes=None)
+
+
+def test_the_settings_window_says_before_the_question_what_the_detection_does_not_promise() -> None:
+    window = acknowledgement_window(["Partout : les envois à un tiers partent sans fenêtre"])
+    lines = list(window.lines)
+    limit = next(index for index, line in enumerate(lines) if line.startswith("Limite : "))
+    assert "ni la déclaration du modèle" in lines[limit] and "sans fenêtre" in lines[limit]
+    assert "deny" in lines[limit] and "paiements" in lines[limit]
+    passes = next(index for index, line in enumerate(lines) if line.startswith("Partout :"))
+    first_answer = next(index for index, line in enumerate(lines) if line.startswith("Si vous répondez"))
+    assert passes < limit < first_answer

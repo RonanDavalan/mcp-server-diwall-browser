@@ -54,6 +54,8 @@ DEFAULT_DATA_DIRS: dict[str, tuple[str, ...]] = {
 
 # Réponse du navigateur quand un appel nomme une session qui n'existe plus.
 SESSION_NOT_FOUND = -32001
+# Un appel qui laisse partir ou fait échouer une requête retenue : la page l'attend, il ne dure pas.
+REQUEST_CALL_TIMEOUT_S = 5.0
 
 TCP_STATES = {
     "01": "ESTABLISHED",
@@ -837,6 +839,43 @@ class TabRegistry:
     async def intercept_file_chooser(self, tab: Tab, enabled: bool) -> None:
         """Détourner le sélecteur de fichiers vers le serveur (``enabled``) ou le rendre à la page."""
         await self._tab_call(tab, "Page.setInterceptFileChooserDialog", {"enabled": enabled})
+
+    async def suspend_requests(self, tab: Tab) -> None:
+        """Retenir chaque requête de l'onglet avant qu'elle parte : ``Fetch.enable`` sur la seule session de cet onglet."""
+        await self._tab_call(tab, "Fetch.enable", {"patterns": [{"urlPattern": "*", "requestStage": "Request"}]})
+
+    async def resume_requests(self, tab: Tab) -> None:
+        """Lever la suspension de l'onglet."""
+        await self._tab_call(tab, "Fetch.disable", timeout=REQUEST_CALL_TIMEOUT_S)
+
+    async def continue_request(self, tab: Tab, request_id: str) -> None:
+        """Laisser partir une requête retenue."""
+        await self._tab_call(tab, "Fetch.continueRequest", {"requestId": request_id}, timeout=REQUEST_CALL_TIMEOUT_S)
+
+    async def fail_request(self, tab: Tab, request_id: str) -> None:
+        """Faire échouer une requête retenue du côté du navigateur : ``Aborted``, qu'une navigation ne remplace pas par une page d'erreur."""
+        await self._tab_call(
+            tab, "Fetch.failRequest", {"requestId": request_id, "errorReason": "Aborted"}, timeout=REQUEST_CALL_TIMEOUT_S
+        )
+
+    def watch_paused_requests(self, tab: Tab, callback: Callable[[dict[str, Any]], Any]) -> Callable[[], None]:
+        """Appeler ``callback(params)`` pour chaque requête que la suspension retient dans cet onglet ; rend ce qui retire l'écoute."""
+        session_id = tab.session_id
+
+        def handler(method: str, params: dict[str, Any], session: str | None) -> Any:
+            if session == session_id and method == "Fetch.requestPaused":
+                return callback(params)
+            return None
+
+        self._connection.add_event_handler(handler)
+
+        def remove() -> None:
+            try:
+                self._connection.remove_event_handler(handler)
+            except ValueError:
+                pass
+
+        return remove
 
     async def set_input_files(self, tab: Tab, backend_node_id: int, path: str) -> None:
         """Poser un seul fichier sur un champ de fichier ; le navigateur le lit quand le formulaire part."""

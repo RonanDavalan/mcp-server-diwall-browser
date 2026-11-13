@@ -21,8 +21,9 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from .gate import WriteSummary
 from .output import ToolError, bounded_text
-from .permissions import RED_LIST
+from .permissions import LIMIT_SENTENCE, RED_LIST
 
 TITLE_PREFIX = "Diwall MCP"
 CANCEL_LABEL = "Annuler (je décide plus tard)"
@@ -43,9 +44,11 @@ NAME_LIMIT = 120
 REASON_LIMIT = 200
 DIGEST_SHOWN = 12
 MAX_AMOUNTS = 3
+MAX_DESTINATIONS = 4
 
 GESTURES = {
     "click": "clic",
+    "key": "touche",
     "enter_key": "touche Entrée",
     "dialog_accept": "acceptation de la boîte de dialogue",
     "fill": "saisie dans un champ",
@@ -80,7 +83,7 @@ ROLE_LABELS = {
     "slider": "curseur",
     "spinbutton": "champ numérique",
 }
-REASONS = frozenset({"armed", "operator_setting", "dialog_question", "declared_submit", "upload"})
+REASONS = frozenset({"armed", "operator_setting", "dialog_question", "declared_submit", "upload", "write_detected"})
 _WHY = {
     "payment": "ce geste ressemble à un paiement : il peut ne pas se défaire",
     "deletion": "ce geste ressemble à une suppression : elle peut ne pas se défaire",
@@ -182,12 +185,16 @@ class ConfirmRequest:
     label: str | None = None
     # Le plafond des gestes sans fenêtre, quand c'est lui qui fait ouvrir cette fenêtre : le nombre par heure que le profil règle.
     ceiling: int | None = None
+    # Les écritures que le geste a fait partir de la page et que le serveur retient : leur nombre, leurs méthodes, leurs origines.
+    writes: WriteSummary | None = None
 
     def __post_init__(self) -> None:
         if self.gesture not in GESTURES:
             raise ValueError(f"unknown gesture: {self.gesture!r}")
         if self.reason not in REASONS:
             raise ValueError(f"unknown reason: {self.reason!r}")
+        if self.reason == "write_detected" and self.writes is None:
+            raise ValueError("a write request names its writes")
         if self.gesture == "upload_file" and (self.file_name is None or self.file_size is None or self.file_digest is None):
             raise ValueError("an upload request names its file")
 
@@ -257,6 +264,14 @@ def _title(category_title: str, label: str | None) -> str:
     return f"{title} — {label}" if label else title
 
 
+def _write_reason(writes: WriteSummary) -> str:
+    noun = "requête d'écriture" if writes.count == 1 else "requêtes d'écriture"
+    return (
+        f"ce geste a fait partir de la page {writes.count} {noun} ({', '.join(writes.methods)}) ; "
+        "le serveur les retient, rien n'est encore parti"
+    )
+
+
 def build_window(request: ConfirmRequest) -> WindowText:
     """La fenêtre construite d'après l'état lu dans le navigateur à cet instant, puis la raison du modèle."""
     category = primary_category(request)
@@ -264,7 +279,10 @@ def build_window(request: ConfirmRequest) -> WindowText:
     name = bounded_text(request.element_name, NAME_LIMIT)
     headline = f"{title} — {_role_label(bounded_text(request.element_role, 40))} « {name} »"
     why = _WHY[category]
-    if category in ("payment", "deletion", "secret_change") and "submit" in request.categories:
+    if request.reason == "write_detected":
+        assert request.writes is not None
+        why = _write_reason(request.writes) if category in ("submit", "edit") else why + "; " + _write_reason(request.writes)
+    elif category in ("payment", "deletion", "secret_change") and "submit" in request.categories:
         why += " ; le modèle déclare aussi un envoi à un tiers"
     if request.ceiling is not None:
         why = (
@@ -278,6 +296,11 @@ def build_window(request: ConfirmRequest) -> WindowText:
             f"Fichier : {bounded_text(request.file_name, NAME_LIMIT)}",
             f"Taille : {request.file_size} octets",
             f"Empreinte SHA-256 : {request.file_digest[:DIGEST_SHOWN]}",
+        ]
+    if request.writes is not None:
+        lines += [
+            f"Destination : {destination}" + (" (site non admis)" if destination in request.writes.unlisted else "")
+            for destination in request.writes.destinations[:MAX_DESTINATIONS]
         ]
     if request.form_target_origin:
         lines.append(f"Destination du formulaire : {request.form_target_origin}")
@@ -327,6 +350,7 @@ def build_acknowledgement_text(lines: Sequence[str]) -> str:
             "Ce n'est pas la demande du modèle : c'est votre profil qui retire des fenêtres, et le serveur vous demande de le confirmer. Si vous acceptez, la fenêtre du geste suit.",
             "Ce que votre profil laisse passer sans fenêtre :",
             *lines,
+            LIMIT_SENTENCE,
             f"Si vous répondez « {ACK_REFUSE_LABEL} » (réponse par défaut) : le serveur reste en mode « chaque geste », une fenêtre par geste verrouillé.",
             f"Si vous répondez « {ACK_ACCEPT_LABEL} » : ce réglage s'applique, jusqu'à ce que vous le changiez.",
         ]

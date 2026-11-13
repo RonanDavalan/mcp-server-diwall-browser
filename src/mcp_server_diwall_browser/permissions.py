@@ -61,6 +61,14 @@ SOURCE_MODE = "mode"
 SOURCE_FLOOR = "confirm_each_change"
 SOURCE_UNACKNOWLEDGED = "unacknowledged"
 SOURCE_CEILING = "ceiling"
+SOURCE_UNLISTED = "unlisted_origin"
+# Ce que la détection ne promet pas, dit à l'opérateur avant qu'il ouvre un réglage : la même phrase dans la fenêtre de réglage et
+# dans l'assistant, sans un mot venu d'une page ou du modèle.
+LIMIT_SENTENCE = (
+    "Limite : un paiement que ni un mot, ni un champ de carte, ni la déclaration du modèle ne signalent part comme un envoi "
+    "accepté, sans fenêtre. Sur un site où rien ne doit partir, refusez les envois et les paiements de ce site "
+    "(règle « deny » sur payment et submit)."
+)
 
 
 @dataclass(frozen=True)
@@ -124,6 +132,14 @@ def decide(
             decision, source = MANUAL[category], SOURCE_UNACKNOWLEDGED
         mode = "manual"
     return Choice(decision, mode, source, category)
+
+
+def require_window(choice: Choice) -> Choice:
+    """Une écriture vers un site que la liste n'admet pas ouvre au moins une fenêtre, dans tous les modes, ``bypass`` compris :
+    aucun mode n'ouvre un site (PRM-04). Un refus reste un refus."""
+    if RANK[choice.decision] >= RANK["ask"]:
+        return choice
+    return Choice("ask", choice.mode, SOURCE_UNLISTED, choice.category)
 
 
 def primary(categories: Iterable[str]) -> str:

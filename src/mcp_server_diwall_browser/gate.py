@@ -12,13 +12,14 @@ from __future__ import annotations
 import asyncio
 import re
 import time
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Protocol
 
 from .confusables import fold
 from .operator_profile import Limits
+from .origin import Origin
 from .output import ToolError
 
 CATEGORIES = ("payment", "deletion", "secret_change")
@@ -245,6 +246,78 @@ def classify(
     if asks:
         add_signal("dialog_question")
     return GateDecision(armed=bool(ordered), categories=ordered, signals=tuple(signals), asks=asks, submits=submits)
+
+
+# --- Ce qu'un geste fait partir -----------------------------------------------------------------------
+
+# Une requête qui ne change rien chez l'autre ; toute autre méthode écrit. Les écritures sont ce que la suspension retient :
+# le geste est jugé par ce qu'il envoie, plus par les mots que la page met sur son bouton.
+READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+# Une balise d'envoi (``sendBeacon``, attribut ``ping``) écrit, quelle que soit la méthode que le navigateur lui donne.
+BEACON_TYPES = frozenset({"Ping"})
+SIGNAL_WRITE_DETECTED = "write_detected"
+SIGNAL_WRITE_TO_UNLISTED_ORIGIN = "write_to_unlisted_origin"
+SIGNAL_CATEGORY_CONTRADICTED = "declared_category_contradicted"
+WRITE_SIGNALS = (SIGNAL_WRITE_DETECTED, SIGNAL_WRITE_TO_UNLISTED_ORIGIN, SIGNAL_CATEGORY_CONTRADICTED)
+# Les catégories que le modèle déclare pour dire qu'un geste ne fait rien partir.
+HARMLESS_CATEGORIES = frozenset({"read", "edit"})
+UNREADABLE_DESTINATION = "adresse illisible"
+UNKNOWN_METHOD = "autre"
+_METHOD_RE = re.compile(r"[A-Z]{3,10}")
+
+
+def is_write_request(method: str, resource_type: str) -> bool:
+    """Vrai pour une requête qui écrit : une méthode qui n'est ni ``GET``, ni ``HEAD``, ni ``OPTIONS``, ou une balise d'envoi."""
+    return str(method).upper() not in READ_METHODS or resource_type in BEACON_TYPES
+
+
+@dataclass(frozen=True)
+class WriteRequest:
+    """Une écriture retenue : son identifiant dans le navigateur, sa méthode, son type et l'origine où elle va."""
+
+    request_id: str
+    method: str
+    resource_type: str
+    destination: Origin | None
+
+
+@dataclass(frozen=True)
+class WriteSummary:
+    """Ce que la fenêtre et le journal disent des écritures d'un geste : leur nombre, les méthodes, les origines où elles vont
+    et celles que la liste n'admet pas. Jamais une adresse entière, jamais un corps."""
+
+    count: int
+    methods: tuple[str, ...]
+    destinations: tuple[str, ...]
+    unlisted: tuple[str, ...]
+
+
+def summarize_writes(writes: Sequence[WriteRequest], listed: Callable[[Origin | None], bool]) -> WriteSummary:
+    """Résumer des écritures ; ``listed`` dit si une origine est admise sans fenêtre."""
+    methods = sorted({_method_name(write.method) for write in writes})
+    destinations = sorted({_destination(write.destination) for write in writes})
+    unlisted = sorted({_destination(write.destination) for write in writes if not listed(write.destination)})
+    return WriteSummary(count=len(writes), methods=tuple(methods), destinations=tuple(destinations), unlisted=tuple(unlisted))
+
+
+def write_signals(summary: WriteSummary, intent_category: str | None) -> tuple[str, ...]:
+    """Les signaux que les écritures d'un geste laissent : détectées, vers un site non admis, et le contraire de ce que
+    le modèle a déclaré (``read`` ou ``edit``)."""
+    signals = [SIGNAL_WRITE_DETECTED]
+    if summary.unlisted:
+        signals.append(SIGNAL_WRITE_TO_UNLISTED_ORIGIN)
+    if intent_category in HARMLESS_CATEGORIES:
+        signals.append(SIGNAL_CATEGORY_CONTRADICTED)
+    return tuple(signals)
+
+
+def _method_name(method: str) -> str:
+    name = str(method).upper()
+    return name if _METHOD_RE.fullmatch(name) else UNKNOWN_METHOD
+
+
+def _destination(origin: Origin | None) -> str:
+    return origin.canonical if origin is not None else UNREADABLE_DESTINATION
 
 
 # --- Rythme et plafonds -------------------------------------------------------------------

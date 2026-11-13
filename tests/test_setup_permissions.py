@@ -250,3 +250,35 @@ def test_the_written_profile_is_read_back_by_the_server_as_written(poste: Poste)
     reread = operator_profile.load_profile({operator_profile.ENV_VAR: str(profile_path(poste))})
     assert reread.permissions.mode == "read_only"
     assert [(rule.origins, rule.mode) for rule in reread.permissions.rules] == [((SITE,), "manual")]
+
+
+# --- la limite d'un paiement que rien ne signale, dite avant la question --------------------------------------
+
+
+LIMIT_WORDS = "ni la déclaration du modèle"
+
+
+@pytest.mark.parametrize("answers", [("3", "", "oui"), ("4", "", "oui"), ("6", "", "oui")])
+def test_an_opening_setting_hears_the_limit_before_the_word_oui_is_asked(poste: Poste, answers: tuple[str, ...]) -> None:
+    mounted_profile(poste)
+    script = Script(*answers)
+    code, out, err = play(poste, "permissions", prompt=script)
+    assert code == 0, err
+    assert LIMIT_WORDS in out and "deny" in out
+    assert out.index(LIMIT_WORDS) < out.rindex("oui")
+
+
+@pytest.mark.parametrize("mode", ["manual", "read_only", "dont_ask"])
+def test_a_tightening_mode_says_nothing_of_the_limit_because_it_opens_nothing(poste: Poste, mode: str) -> None:
+    mounted_profile(poste)
+    poste.terminal = False
+    code, out, _err = play(poste, "permissions", "--mode", mode)
+    assert code == 0 and LIMIT_WORDS not in out
+
+
+def test_show_repeats_the_limit_for_a_setting_that_opens(poste: Poste) -> None:
+    mounted_profile(poste)
+    rewrite_profile(poste, permissions={"mode": "accept_submits"})
+    poste.terminal = False
+    code, out, _err = play(poste, "permissions", "--show")
+    assert code == 0 and LIMIT_WORDS in out

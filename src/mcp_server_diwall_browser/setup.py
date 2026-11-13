@@ -1011,6 +1011,7 @@ def _tell_what_passes(env: Environment, profile: operator_profile.Profile, out: 
     out.write("Ce qui passera sans fenêtre :\n")
     for line in lines:
         out.write(f"- {line}\n")
+    out.write(permissions.LIMIT_SENTENCE + "\n")
 
 
 def _permissions_tighten(options: argparse.Namespace, env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:

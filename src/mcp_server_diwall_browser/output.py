@@ -83,6 +83,7 @@ ERROR_CODES = frozenset(
         "upload_file_refused",
         "limit_reached",
         "journal_unavailable",
+        "write_guard_unavailable",
         "wait_timeout",
         "invalid_arguments",
         "internal_error",

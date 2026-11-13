@@ -70,6 +70,12 @@ ALLOWED_METHODS = frozenset(
         # sélecteur de fichiers que le geste ouvre, posée juste avant le geste et retirée juste après.
         "DOM.setFileInputFiles",
         "Page.setInterceptFileChooserDialog",
+        # La garde des envois : les requêtes de l'onglet possédé sont suspendues le temps d'un geste (posées juste avant,
+        # levées juste après la décision) ; une requête qui n'écrit pas repart aussitôt, une écriture repart ou échoue.
+        "Fetch.enable",
+        "Fetch.disable",
+        "Fetch.continueRequest",
+        "Fetch.failRequest",
         # Scripts de page : seulement par call_internal, depuis INTERNAL_SCRIPTS.
         "Runtime.evaluate",
         "Runtime.callFunctionOn",

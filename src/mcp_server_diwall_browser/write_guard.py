@@ -1,0 +1,189 @@
+"""La garde des envois : voir ce qu'un geste fait partir, avant que cela parte.
+
+Pourquoi ce module existe :
+    Une page écrit le texte de ses boutons et choisit comment elle envoie : un formulaire, un ``fetch``, une balise. Le geste
+    n'est donc jugé ni par ses mots ni par ce que le modèle en dit, mais par ce qu'il fait partir. Le temps d'un geste, les
+    requêtes de l'onglet sont retenues par le navigateur : celles qui ne font que lire repartent aussitôt, celles qui écrivent
+    attendent la décision de l'opérateur, qui les laisse partir ou les fait échouer. La décision elle-même (catégorie, mode,
+    règles, plafond, site non admis) est écrite dans ``permissions`` et ``gate`` ; ce module ne fait que retenir et relâcher.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import time
+from collections.abc import Callable
+from typing import Any
+
+from .browser import Tab, TabRegistry
+from .cdp import CdpError
+from .gate import WriteRequest, is_write_request
+from .origin import Origin, OriginError, origin_of_url
+from .output import ToolError
+
+# Le délai de silence : tant qu'une requête nouvelle part de la page, le geste n'est pas fini. 0,5 s couvre la plus longue pause
+# mesurée entre deux requêtes d'un même geste (74 ms, une page qui charge un cadre puis écrit) et un « debounce » de 300 ms.
+SILENCE_S = 0.5
+# La durée maximale d'une suspension : une page qui écrit sans fin n'en reçoit pas davantage, la décision se prend alors.
+MAX_S = 3.0
+
+_log = logging.getLogger(__name__)
+
+
+class WriteWatch:
+    """Les requêtes d'un onglet retenues le temps d'un geste.
+
+    ``start`` pose la suspension, ``settle`` attend que la page se taise, ``release`` applique la décision aux écritures
+    retenues, ``stop`` lève la suspension. Un geste qui échoue ou qu'on annule fait échouer ce qui est retenu : aucune écriture
+    ne part sans une décision qui l'ait permise.
+    """
+
+    def __init__(
+        self,
+        registry: TabRegistry,
+        tab: Tab,
+        *,
+        silence_s: float = SILENCE_S,
+        max_s: float = MAX_S,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._registry = registry
+        self._tab = tab
+        self._silence_s = silence_s
+        self._max_s = max_s
+        self._clock = clock
+        self._held: dict[str, WriteRequest] = {}
+        self._remove: Callable[[], None] | None = None
+        self._started = 0.0
+        self._last_request = 0.0
+        # Après la décision : ``True`` laisse partir ce qui arrive ensuite, ``False`` le fait échouer, ``None`` le retient.
+        self._verdict: bool | None = None
+        self._decided: frozenset[str] = frozenset()
+        self._listed: Callable[[Origin | None], bool] | None = None
+        self._stopped = False
+        self._pending: set[asyncio.Future[Any]] = set()
+
+    @property
+    def writes(self) -> tuple[WriteRequest, ...]:
+        """Les écritures retenues à cet instant, dans l'ordre où elles sont parties."""
+        return tuple(self._held.values())
+
+    async def start(self) -> None:
+        """Poser la suspension ; si le navigateur la refuse, le geste ne part pas."""
+        self._started = self._last_request = self._clock()
+        self._remove = self._registry.watch_paused_requests(self._tab, self._on_paused)
+        try:
+            await self._registry.suspend_requests(self._tab)
+        except CdpError as error:
+            self._unwatch()
+            raise ToolError(
+                "write_guard_unavailable",
+                "le serveur n'a pas pu suspendre les requêtes de l'onglet pour voir ce que le geste fait partir : "
+                "rien n'a été cliqué ni envoyé à la page",
+            ) from error
+        except ToolError:
+            self._unwatch()
+            raise
+
+    async def settle(self) -> None:
+        """Attendre que la page se taise : aucune requête nouvelle pendant le délai de silence, au plus la durée maximale."""
+        gesture_end = self._clock()
+        deadline = self._started + self._max_s
+        while True:
+            now = self._clock()
+            quiet_at = max(gesture_end, self._last_request) + self._silence_s
+            if now >= deadline or now >= quiet_at:
+                return
+            await asyncio.sleep(min(quiet_at, deadline) - now)
+
+    def freeze(self, listed: Callable[[Origin | None], bool]) -> frozenset[str]:
+        """Fixer ce que la décision porte : les écritures retenues maintenant. Une écriture qui arrive pendant la fenêtre et que
+        la décision n'a pas vue est jugée à part : elle part si son origine est admise, sinon elle échoue."""
+        self._listed = listed
+        self._decided = frozenset(self._held)
+        return self._decided
+
+    async def release(self, allow: bool) -> None:
+        """Appliquer la décision : laisser partir les écritures retenues, ou les faire échouer ; ce qui arrive ensuite suit."""
+        self._verdict = allow
+        for request_id, write in list(self._held.items()):
+            await self._settle_one(request_id, write)
+
+    async def stop(self) -> None:
+        """Lever la suspension. Ce qui est encore retenu et que rien n'a permis échoue ; ce que la page ne répond plus est laissé."""
+        if self._stopped:
+            return
+        self._stopped = True
+        if self._verdict is None:
+            self._verdict = False
+        for request_id, write in list(self._held.items()):
+            await self._settle_one(request_id, write)
+        if self._pending:
+            await asyncio.gather(*self._pending, return_exceptions=True)
+        try:
+            await asyncio.shield(self._registry.resume_requests(self._tab))
+        except (CdpError, ToolError) as error:
+            _log.debug("the request suspension could not be lifted (%s)", type(error).__name__)
+        self._unwatch()
+
+    # --- ce que le navigateur annonce -----------------------------------------------------------------
+
+    def _on_paused(self, params: dict[str, Any]) -> Any:
+        request = params.get("request") if isinstance(params.get("request"), dict) else {}
+        request_id = params.get("requestId")
+        if not isinstance(request_id, str) or not request_id:
+            return None
+        self._last_request = self._clock()
+        method = request.get("method") if isinstance(request.get("method"), str) else "GET"
+        resource_type = params.get("resourceType") if isinstance(params.get("resourceType"), str) else ""
+        if not is_write_request(method, resource_type):
+            return self._track(self._continue(request_id))
+        write = WriteRequest(request_id, method, resource_type, _origin_of(request.get("url")))
+        if self._verdict is None:
+            self._held[request_id] = write
+            return None
+        return self._track(self._settle_one(request_id, write, held=False))
+
+    def _track(self, work: Any) -> Any:
+        future = asyncio.ensure_future(work)
+        self._pending.add(future)
+        future.add_done_callback(self._pending.discard)
+        return future
+
+    async def _settle_one(self, request_id: str, write: WriteRequest, *, held: bool = True) -> None:
+        """Laisser partir une écriture ou la faire échouer, selon la décision ; un onglet qui n'est plus là n'a plus rien à retenir."""
+        allowed = self._verdict is True and (request_id in self._decided or self._decided_is_open(write))
+        if held:
+            self._held.pop(request_id, None)
+        if allowed:
+            await self._continue(request_id)
+        else:
+            await self._fail(request_id)
+
+    def _decided_is_open(self, write: WriteRequest) -> bool:
+        """Une écriture que la décision n'a pas vue part seulement vers une origine que la liste admet."""
+        return not self._decided or (self._listed is not None and self._listed(write.destination))
+
+    async def _continue(self, request_id: str) -> None:
+        with contextlib.suppress(CdpError, ToolError):
+            await self._registry.continue_request(self._tab, request_id)
+
+    async def _fail(self, request_id: str) -> None:
+        with contextlib.suppress(CdpError, ToolError):
+            await self._registry.fail_request(self._tab, request_id)
+
+    def _unwatch(self) -> None:
+        if self._remove is not None:
+            self._remove()
+            self._remove = None
+
+
+def _origin_of(url: object) -> Origin | None:
+    if not isinstance(url, str):
+        return None
+    try:
+        return origin_of_url(url)
+    except OriginError:
+        return None
