@@ -235,6 +235,8 @@ class FakeBrowser:
         self.dom_events: list[tuple[str, int, str]] = []
         self.download_behaviors: list[dict[str, Any]] = []
         self.on_click: Callable[[str, int | None], Any] | None = None
+        # Ce que la page fait quand un texte est inséré dans le champ : un gestionnaire d'évènement ``input`` qui écrit, par exemple.
+        self.on_insert: Callable[[str], Any] | None = None
         self.on_key: Callable[[str, int | None, dict[str, Any]], Any] | None = None
         self.on_focus: Callable[[str, int], Any] | None = None
         self._selected: set[str] = set()
@@ -535,7 +537,7 @@ class FakeBrowser:
                 return outcome
         return {}
 
-    def _insert_text(self, target_id: str, page: Any, params: dict[str, Any]) -> Any:
+    async def _insert_text(self, target_id: str, page: Any, params: dict[str, Any]) -> Any:
         if self.before_input is not None:
             self.before_input(target_id)
         focused = self.focus.get(target_id)
@@ -554,6 +556,10 @@ class FakeBrowser:
             else:
                 element.input_value += value
         self._selected.discard(target_id)
+        if self.on_insert is not None:
+            outcome = self.on_insert(target_id)
+            if inspect.isawaitable(outcome):
+                await outcome
         return {}
 
     def _download_behavior(self, params: dict[str, Any], session_id: str | None) -> Any:

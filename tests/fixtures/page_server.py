@@ -74,6 +74,9 @@ class _QuietHandler(SimpleHTTPRequestHandler):
         pass
 
     def do_GET(self) -> None:  # noqa: N802 - name fixed by the base class
+        requests = getattr(self.server, "requests", None)
+        if requests is not None:
+            requests.append((self.headers.get("Host", ""), self.path))
         if self.path == LATE_FILE:
             time.sleep(LATE_FILE_DELAY_S)
             self.send_response(200)
@@ -116,6 +119,8 @@ class PageServer:
         self._httpd.received = []  # type: ignore[attr-defined]
         # Every POST, whatever it carries: its path and its body, to see what a page managed to send.
         self._httpd.posts = []  # type: ignore[attr-defined]
+        # Every GET: the host name the browser asked for and the path, to see which site a navigation reached.
+        self._httpd.requests = []  # type: ignore[attr-defined]
         self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
         self._thread.start()
         return self
@@ -141,6 +146,15 @@ class PageServer:
     def posts(self) -> list[tuple[str, bytes]]:
         assert self._httpd is not None
         return self._httpd.posts  # type: ignore[attr-defined,no-any-return]
+
+    @property
+    def requests(self) -> list[tuple[str, str]]:
+        assert self._httpd is not None
+        return self._httpd.requests  # type: ignore[attr-defined,no-any-return]
+
+    def asked_by(self, host_prefix: str) -> list[str]:
+        """The paths asked for under a host name that begins with ``host_prefix``."""
+        return [path for host, path in self.requests if host.startswith(host_prefix)]
 
     def posted(self, name: str) -> int:
         """How many POSTs arrived at ``/write?e=<name>``."""
