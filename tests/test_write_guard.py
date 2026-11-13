@@ -96,6 +96,27 @@ async def test_a_request_the_page_makes_after_the_decision_follows_the_decision(
     assert suspension(bench).count("continue:w1") == 1
 
 
+async def test_a_write_that_arrives_while_the_window_is_open_goes_out_only_to_a_site_the_list_admits(bench: Bench) -> None:  # noqa: F811
+    seen: dict[str, str] = {}
+
+    async def on_click(target_id: str, hit_id: int) -> None:
+        seen["target"] = target_id
+        await bench.browser.pause(target_id, "w1", "POST", ORIGIN + "/write")
+
+    bench.browser.on_click = on_click
+
+    async def while_the_window_is_open() -> None:
+        await bench.browser.pause(seen["target"], "late-listed", "POST", ORIGIN + "/other")
+        await bench.browser.pause(seen["target"], "late-unlisted", "POST", "https://tiers.example.test/collecte")
+        await asyncio.sleep(0.05)
+
+    bench.channel.on_ask = while_the_window_is_open
+    await clicked(bench)
+    log = suspension(bench)
+    assert "continue:w1" in log and "continue:late-listed" in log
+    assert "fail:late-unlisted:Aborted" in log and "continue:late-unlisted" not in log
+
+
 async def test_when_the_suspension_cannot_be_posed_the_gesture_does_not_leave(bench: Bench) -> None:  # noqa: F811
     bench.browser.fetch_error = "Fetch domain unavailable"
     error = await refused("write_guard_unavailable", clicked(bench))
