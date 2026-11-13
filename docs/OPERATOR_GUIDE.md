@@ -1512,7 +1512,7 @@ Fichier : cv-example.pdf (123456 octets)
 
 Read the name, the site and where the file goes: an origin you do not expect is a reason to refuse. An answer
 covers one file, once. The server computes the digest when it builds the window and computes it again just before it
-hands the file to the browser: a file that changed in between is refused (`changed`). The file is checked once more before any write that the page of the document sends leaves: a file replaced or changed between the answer and the send makes that write fail and nothing is received; what stays open is the few milliseconds between that last check and the moment the browser reads the file.
+hands the file to the browser: a file that changed in between is refused (`changed`). The file is checked once more before every gesture on the document that holds it: a file replaced or changed between the answer and the send makes that gesture refused (`changed`, or `link`), nothing is clicked and nothing is received; what stays open is the few milliseconds between that last check and the moment the browser reads the file.
 
 The server refuses, with no window and no byte sent: a name that is not a bare name of a file of the deposit, a link
 (or a file with several hard links), a file that is not a regular file, a file over 10485760 bytes (10 MB, a constant of
