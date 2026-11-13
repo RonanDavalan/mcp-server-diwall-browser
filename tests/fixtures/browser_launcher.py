@@ -116,6 +116,9 @@ def launch_browser(
         "--disable-component-update",
         "--disable-sync",
         "--no-proxy-server",
+        # Ni le trousseau de clés du poste : sans service de trousseau qui réponde, le premier chargement attendait 25 s
+        # un appel du bus de session, et le navigateur d'essai ne doit de toute façon pas y toucher.
+        "--password-store=basic",
         "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
     ]
     if os.geteuid() == 0:
