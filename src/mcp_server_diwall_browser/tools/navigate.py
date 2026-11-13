@@ -1,8 +1,8 @@
 """Outil navigate : charger une adresse http ou https dans un onglet du serveur.
 
 Pourquoi ce module existe :
-    Aller voir n'est jamais verrouillé : tout site peut être chargé, seules les actions sont liées à la
-    liste de sites de l'opérateur. Le schéma est contrôlé, le chargement est attendu, jamais un réseau calme.
+    Charger une adresse suit la politique d'origines : une adresse d'un site que l'opérateur n'a pas admis n'est pas
+    chargée, et aucune requête ne part vers lui. Le schéma est contrôlé, le chargement est attendu, jamais un réseau calme.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import Field
 
-from ..browser import BLANK, DialogBlocking, origin_label
+from ..browser import BLANK, DialogBlocking, check_navigable, origin_label
 from ..evidence import navigate_or_download
 from ..output import ToolOutput, current_operation_id, new_operation_id, tool
 from ..server import ToolArguments, intent_field
@@ -38,7 +38,10 @@ async def run(ctx: ToolContext, *, tab_id: str, url: str, intent: str) -> ToolOu
     the file lands in the encrypted directory, which must be open.
     Every mark of the tab becomes stale. Counts against the action and page ceilings.
     Refused at once while a dialog is open (element_obscured, action_expected handle_dialog).
-    Errors: forbidden_scheme, navigation_failed, tab_not_owned, limit_reached.
+    An address of a site the operator has not admitted is refused before any request leaves (origin_not_allowed): with the
+    origin policy discovery, the operator is asked first, and a refusal holds for the session. A navigation the page starts
+    itself (a redirection, a link) is not refused: what it reaches is read only on an admitted site.
+    Errors: forbidden_scheme, origin_not_allowed, navigation_failed, tab_not_owned, limit_reached.
     """
     session = await ctx.browser()
     await ctx.pacer.before_action(NAME)
@@ -46,6 +49,7 @@ async def run(ctx: ToolContext, *, tab_id: str, url: str, intent: str) -> ToolOu
     tab = registry.get(tab_id)
     registry.ensure_no_dialog(tab)
     origin_before = origin_label(await registry.main_frame_info(tab, stop_on_dialog=True))
+    await ctx.origin_policy.require_navigation(check_navigable(url))
     navigation = await navigate_or_download(registry, session.downloads, tab, url, current_operation_id() or new_operation_id())
     server: dict[str, Any] = {"tab_id": tab.tab_id, "loaded": navigation.loaded}
     if navigation.downloads:

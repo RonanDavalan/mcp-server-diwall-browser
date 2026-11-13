@@ -120,7 +120,9 @@ async def test_a_write_to_another_origin_after_the_fill_fails_without_a_window_i
     error = await refused(CODE, bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Se connecter"), intent="test", **arguments))
     assert THIRD in error.message
     assert "fail:w1:Aborted" in log(bench) and "continue:w1" not in log(bench)
-    assert bench.channel.texts == []
+    # Un envoi déclaré a sa fenêtre avant le geste en mode manual ; l'écriture refusée n'en ouvre aucune.
+    assert not any("write_detected" in text for text in bench.channel.texts)
+    assert bench.channel.texts == [] or (mode == "manual" and declared == "submit" and len(bench.channel.texts) == 1)
 
 
 async def test_a_write_that_the_page_sends_with_the_login_to_a_third_party_fails_alone_and_the_login_goes_out(bench: Bench) -> None:  # noqa: F811
@@ -213,7 +215,7 @@ async def test_the_binding_ends_with_the_document(bench: Bench) -> None:  # noqa
     await bench.browser.pause(tab.target_id, "n1", "POST", THIRD + "/collecte")
     await let_the_handlers_run()
     assert "continue:n1" in log(bench) and "fail:n1:Aborted" not in log(bench)
-    assert log(bench)[-1] == "Fetch.disable" or "Fetch.disable" in log(bench)[log(bench).index("continue:n1") :]
+    assert "Fetch.disable" in log(bench)[log(bench).index("continue:n1") :]
 
 
 async def test_the_document_that_replaces_the_bound_one_is_judged_by_the_ordinary_rules(bench: Bench) -> None:  # noqa: F811
@@ -221,6 +223,7 @@ async def test_the_document_that_replaces_the_bound_one_is_judged_by_the_ordinar
     tab, snapshot = await bench.show(login_to("/login"))
     await fill_password(bench, tab, snapshot)
     bench.browser.targets[tab.target_id]["loader"] = "LOADER-NEW"
+    snapshot = await bench.observe(tab)
     writes_on_click(bench, ("w1", "POST", THIRD + "/collecte"))
     await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Se connecter"), intent="test")
     assert "Destination : " + THIRD + " (site non admis)" in bench.channel.texts[0]

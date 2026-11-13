@@ -330,14 +330,25 @@ def build_text(request: ConfirmRequest) -> str:
     return build_window(request).plain()
 
 
-def build_origin_text(origin: str) -> str:
-    """Le texte de la fenêtre d'une origine hors liste : l'origine, lue par le serveur, et des phrases fixes."""
+def build_origin_text(origin: str, *, navigation: bool = False) -> str:
+    """Le texte de la fenêtre d'une origine hors liste : l'origine, lue par le serveur, et des phrases fixes.
+
+    ``navigation`` : le modèle veut ouvrir une page de ce site, pas la lire ; l'adresse demandée n'est jamais montrée.
+    """
+    if navigation:
+        wants = "le modèle veut ouvrir une page de ce site : la demande part vers lui, avec ce que l'adresse porte."
+        denied = "rien n'est ouvert ni envoyé à ce site."
+        session = "ouverte et lue jusqu'à l'arrêt du serveur, rien n'est écrit."
+    else:
+        wants = "le modèle veut la lire ou y agir."
+        denied = "rien n'en est lu."
+        session = "lue jusqu'à l'arrêt du serveur, rien n'est écrit."
     return "\n".join(
         [
             f"Origine : {origin}",
-            "Cette origine n'est pas dans votre liste de sites autorisés ; le modèle veut la lire ou y agir.",
-            f"« {ORIGIN_DENY_LABEL} » (réponse par défaut) : rien n'en est lu.",
-            f"« {SESSION_LABEL} » : lue jusqu'à l'arrêt du serveur, rien n'est écrit.",
+            f"Cette origine n'est pas dans votre liste de sites autorisés ; {wants}",
+            f"« {ORIGIN_DENY_LABEL} » (réponse par défaut) : {denied}",
+            f"« {SESSION_LABEL} » : {session}",
             f"« {ADD_LABEL} » : ajoutée à allowed_origins de votre profil.",
         ]
     )

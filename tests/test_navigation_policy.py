@@ -87,7 +87,7 @@ async def test_discovery_stops_asking_after_the_ceiling_of_windows(tmp_path: Pat
     assert caught.value.code == "origin_not_allowed" and len(bench.window.texts) == MAX_WINDOWS
 
 
-@pytest.mark.parametrize("url", [UNKNOWN + "/page", "http://localhost:8000/page", "http://192.168.1.5/page", "http://machine.local/page"])
+@pytest.mark.parametrize("url", [UNKNOWN + "/page", "http://localhost:8000/page", "http://127.0.0.1:9000/page"])
 async def test_open_changes_nothing_for_the_navigation_and_opens_no_window(tmp_path: Path, url: str) -> None:
     bench = Bench(tmp_path, origin_policy="open")
     await require(bench, url)

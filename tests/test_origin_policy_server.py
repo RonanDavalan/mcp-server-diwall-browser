@@ -43,9 +43,13 @@ def profile_document(rig: Rig) -> dict[str, Any]:
     return json.loads((rig.tmp / "config" / "mcp-server-diwall-browser" / "profile.json").read_text())
 
 
-async def tab_on(client: Client, url: str) -> str:
-    opened = await client.call("open_tab", url=url, intent=MODEL_WORDS)
+async def tab_on(rig: Rig, client: Client, url: str) -> str:
+    """A tab whose page now shows ``url``, as when the page of a listed site sends the browser there: opening the address
+    itself is refused by the origin policy before anything is requested (``test_navigation_policy.py``)."""
+    opened = await client.call("open_tab", url=URL, intent=MODEL_WORDS)
     assert opened["ok"], opened
+    target = next(identifier for identifier, info in rig.browser.targets.items() if info.get("url") == URL and "page" in info)
+    rig.browser.show(target, rig.browser.site[url](), url)
     return str(opened["server"]["tab_id"])
 
 
@@ -79,7 +83,7 @@ async def test_status_lists_the_origins_admitted_for_the_session_apart_from_the_
     rig.write_profile(origin_policy="discovery")
     rig.window.answer(choice="session")
     async with connected(rig) as client:
-        tab = await tab_on(client, OTHER_PAGE)
+        tab = await tab_on(rig, client, OTHER_PAGE)
         assert (await client.call("observe", tab_id=tab))["ok"]
         status = await client.call("status")
     assert status["server"]["session_origins"] == [OTHER]
@@ -92,7 +96,7 @@ async def test_the_journal_carries_the_mode_on_every_entry(rig: Rig, policy: str
     rig.window.answer(choice="session")
     async with connected(rig) as client:
         await open_and_observe(client, URL)
-        tab = await tab_on(client, OTHER_PAGE)
+        tab = await tab_on(rig, client, OTHER_PAGE)
         await client.call("observe", tab_id=tab)
         await client.call("status")
     entries = [line for line in rig.journal_lines() if "gates" in line]
@@ -104,7 +108,7 @@ async def test_a_window_answer_is_an_event_of_the_journal_with_the_origin_and_th
     rig.write_profile(origin_policy="discovery")
     rig.window.answer(choice="session")
     async with connected(rig) as client:
-        tab = await tab_on(client, OTHER_PAGE)
+        tab = await tab_on(rig, client, OTHER_PAGE)
         await client.call("observe", tab_id=tab)
     [event] = [line for line in rig.journal_lines() if line.get("event") == "origin_decision"]
     assert event["changes"] == {"origin": OTHER, "answer": "session", "policy": "discovery"}
@@ -115,7 +119,7 @@ async def test_a_window_answer_is_an_event_of_the_journal_with_the_origin_and_th
 
 async def test_strict_refuses_an_unlisted_origin_without_a_window(rig: Rig) -> None:
     async with connected(rig) as client:
-        tab = await tab_on(client, OTHER_PAGE)
+        tab = await tab_on(rig, client, OTHER_PAGE)
         refused = await client.call("observe", tab_id=tab)
     assert code_of(refused) == "origin_not_allowed" and refused["server"]["origin"] == OTHER
     assert rig.window.questions() == []
@@ -127,7 +131,7 @@ async def test_strict_refuses_an_unlisted_origin_without_a_window(rig: Rig) -> N
 async def test_discovery_opens_the_window_with_the_origin_only_and_refuses_by_default(rig: Rig) -> None:
     rig.write_profile(origin_policy="discovery")
     async with connected(rig) as client:
-        tab = await tab_on(client, OTHER_PAGE)
+        tab = await tab_on(rig, client, OTHER_PAGE)
         refused = await client.call("observe", tab_id=tab)
         again = await client.call("observe", tab_id=tab)
     assert code_of(refused) == code_of(again) == "origin_not_allowed"
@@ -146,7 +150,7 @@ async def test_this_session_reads_the_page_and_rewrites_nothing(rig: Rig) -> Non
     before = path.read_bytes()
     rig.window.answer(choice="session")
     async with connected(rig) as client:
-        tab = await tab_on(client, OTHER_PAGE)
+        tab = await tab_on(rig, client, OTHER_PAGE)
         read = await client.call("observe", tab_id=tab)
         again = await client.call("observe", tab_id=tab)
     assert read["ok"] and again["ok"] and read["page_content"]["tree"]
@@ -160,7 +164,7 @@ async def test_add_to_the_list_rewrites_the_profile_with_the_exact_origin_and_th
     before = profile_document(rig)
     rig.window.answer(choice="add")
     async with connected(rig) as client:
-        tab = await tab_on(client, OTHER_PAGE)
+        tab = await tab_on(rig, client, OTHER_PAGE)
         read = await client.call("observe", tab_id=tab)
         status = await client.call("status")
     assert read["ok"]
@@ -178,15 +182,15 @@ async def test_refusal_expiry_and_no_window_are_origin_not_allowed_and_asked_onc
     rig.timings["confirmation_timeout_s"] = 0.4
     async with connected(rig) as client:
         rig.window.answer(choice="closed")
-        refused_tab = await tab_on(client, OTHER_PAGE)
+        refused_tab = await tab_on(rig, client, OTHER_PAGE)
         refused = await client.call("observe", tab_id=refused_tab)
         rig.window.answer(wait=True)
-        expired_tab = await tab_on(client, PUBLIC_PAGE)
+        expired_tab = await tab_on(rig, client, PUBLIC_PAGE)
         expired = await client.call("observe", tab_id=expired_tab)
         expired_again = await client.call("observe", tab_id=expired_tab)
         rig.window.present = False
         rig.browser.site["https://third.example.test/page"] = neutral_page
-        none_tab = await tab_on(client, "https://third.example.test/page")
+        none_tab = await tab_on(rig, client, "https://third.example.test/page")
         unavailable = await client.call("observe", tab_id=none_tab)
     assert [code_of(r) for r in (refused, expired, expired_again, unavailable)] == ["origin_not_allowed"] * 4
     assert len(rig.window.questions()) == 2
@@ -200,7 +204,7 @@ async def test_the_sixth_new_origin_of_a_session_opens_no_window(rig: Rig) -> No
     async with connected(rig) as client:
         results = []
         for url in urls:
-            tab = await tab_on(client, url)
+            tab = await tab_on(rig, client, url)
             results.append(await client.call("observe", tab_id=tab))
     assert [code_of(result) for result in results] == ["origin_not_allowed"] * 6
     assert len(rig.window.questions()) == 5
@@ -209,7 +213,7 @@ async def test_the_sixth_new_origin_of_a_session_opens_no_window(rig: Rig) -> No
 async def test_a_page_cannot_make_the_window_appear_again_for_the_same_origin(rig: Rig) -> None:
     rig.write_profile(origin_policy="discovery")
     async with connected(rig) as client:
-        tab = await tab_on(client, OTHER_PAGE)
+        tab = await tab_on(rig, client, OTHER_PAGE)
         for _ in range(8):
             assert code_of(await client.call("observe", tab_id=tab)) == "origin_not_allowed"
     assert len(rig.window.questions()) == 1
@@ -221,7 +225,7 @@ async def test_a_page_cannot_make_the_window_appear_again_for_the_same_origin(ri
 async def test_open_reads_a_public_origin_that_was_never_listed(rig: Rig) -> None:
     rig.write_profile(origin_policy="open")
     async with connected(rig) as client:
-        tab = await tab_on(client, PUBLIC_PAGE)
+        tab = await tab_on(rig, client, PUBLIC_PAGE)
         read = await client.call("observe", tab_id=tab)
     assert read["ok"] and rig.window.questions() == []
 
@@ -231,13 +235,13 @@ async def test_open_still_refuses_a_local_origin_until_it_is_listed(rig: Rig, ur
     rig.browser.site[url] = neutral_page
     rig.write_profile(origin_policy="open")
     async with connected(rig) as client:
-        tab = await tab_on(client, url)
+        tab = await tab_on(rig, client, url)
         refused = await client.call("observe", tab_id=tab)
     assert code_of(refused) == "origin_not_allowed" and rig.window.questions() == []
     origin = url.rsplit("/", 1)[0]
     rig.write_profile(origin_policy="open", allowed_origins=[ORIGIN, origin])
     async with connected(rig) as client:
-        tab = await tab_on(client, url)
+        tab = await tab_on(rig, client, url)
         assert (await client.call("observe", tab_id=tab))["ok"]
 
 
@@ -314,7 +318,7 @@ async def test_an_origin_added_to_the_list_binds_no_credential(rig: Rig) -> None
 
 async def test_a_change_of_policy_in_the_profile_takes_effect_without_a_restart(rig: Rig) -> None:
     async with connected(rig) as client:
-        tab = await tab_on(client, OTHER_PAGE)
+        tab = await tab_on(rig, client, OTHER_PAGE)
         assert code_of(await client.call("observe", tab_id=tab)) == "origin_not_allowed"
         rig.write_profile(origin_policy="open")
         assert (await client.call("observe", tab_id=tab))["ok"]
@@ -343,7 +347,7 @@ async def test_an_action_after_the_policy_changed_to_strict_names_the_origin(rig
 
 async def test_the_refusal_of_a_reading_names_the_origin_and_what_the_operator_can_do(rig: Rig) -> None:
     async with connected(rig) as client:
-        tab = await tab_on(client, OTHER_PAGE)
+        tab = await tab_on(rig, client, OTHER_PAGE)
         refused = await client.call("observe", tab_id=tab)
     message = refused["server"]["error"]["message"]
     assert OTHER in message and "allowed_origins" in message and "origin_policy" in message
@@ -353,7 +357,7 @@ async def test_the_refusal_of_a_reading_names_the_origin_and_what_the_operator_c
 
 async def test_an_invalid_policy_written_while_the_server_runs_is_profile_invalid(rig: Rig) -> None:
     async with connected(rig) as client:
-        tab = await tab_on(client, OTHER_PAGE)
+        tab = await tab_on(rig, client, OTHER_PAGE)
         rig.write_profile(origin_policy="libre")
         refused = await client.call("observe", tab_id=tab)
         status = await client.call("status")

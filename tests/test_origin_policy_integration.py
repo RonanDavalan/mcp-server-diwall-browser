@@ -330,7 +330,9 @@ async def test_the_policy_is_changed_in_the_profile_without_restarting_the_serve
     tmp_path: Path, launched: LaunchedBrowser, pages: PageServer
 ) -> None:
     async with running(tmp_path, launched, pages, origin_policy="strict") as course:
-        tab = await course.open(course.at(SECOND_NAME))
+        # Le navigateur arrive chez le second site par une redirection de la page : l'ouvrir soi-même est refusé en strict.
+        tab = await course.open(course.at("127.0.0.1", "redirect.html", f"?to={course.at(SECOND_NAME)}"))
+        await course.call("wait", tab_id=tab, **{"for": "load"})
         steps: list[tuple[str, bool, int]] = []
         for policy in ("strict", "open", "strict", "discovery", "strict"):
             course.rewrite(tmp_path, launched, origin_policy=policy)

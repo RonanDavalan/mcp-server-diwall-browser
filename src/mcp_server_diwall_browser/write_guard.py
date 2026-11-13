@@ -6,6 +6,9 @@ Pourquoi ce module existe :
     requêtes de l'onglet sont retenues par le navigateur : celles qui ne font que lire repartent aussitôt, celles qui écrivent
     attendent la décision de l'opérateur, qui les laisse partir ou les fait échouer. La décision elle-même (catégorie, mode,
     règles, plafond, site non admis) est écrite dans ``permissions`` et ``gate`` ; ce module ne fait que retenir et relâcher.
+
+    Un document qui porte un identifiant est tenu plus court : tant qu'il dure, aucune écriture ne part vers une origine
+    que le fichier d'identifiants ne nomme pas (``credentials.allows``), avec ou sans geste, sans fenêtre possible.
 """
 
 from __future__ import annotations
@@ -14,10 +17,11 @@ import asyncio
 import contextlib
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
-from .browser import Tab, TabRegistry
+from . import credentials
+from .browser import DialogBlocking, Tab, TabRegistry
 from .cdp import CdpError
 from .gate import WriteRequest, is_write_request
 from .origin import Origin, OriginError, origin_of_url
@@ -48,9 +52,15 @@ class WriteWatch:
         silence_s: float = SILENCE_S,
         max_s: float = MAX_S,
         clock: Callable[[], float] = time.monotonic,
+        bound: frozenset[Origin] | None = None,
+        guard: DocumentGuard | None = None,
     ) -> None:
         self._registry = registry
         self._tab = tab
+        # Les origines que l'identifiant du document nomme : une écriture vers une autre échoue, quelle que soit la décision.
+        self._bound = bound
+        self._guard = guard
+        self._refused: list[WriteRequest] = []
         self._silence_s = silence_s
         self._max_s = max_s
         self._clock = clock
@@ -70,14 +80,22 @@ class WriteWatch:
         """Les écritures retenues à cet instant, dans l'ordre où elles sont parties."""
         return tuple(self._held.values())
 
+    @property
+    def refused(self) -> tuple[WriteRequest, ...]:
+        """Les écritures que la liaison à l'identifiant a fait échouer, dans l'ordre où elles sont parties."""
+        return tuple(self._refused)
+
     async def start(self) -> None:
         """Poser la suspension ; si le navigateur la refuse, le geste ne part pas."""
+        if self._guard is not None:
+            self._guard.hold()
         self._started = self._last_request = self._clock()
         self._remove = self._registry.watch_paused_requests(self._tab, self._on_paused)
         try:
             await self._registry.suspend_requests(self._tab)
         except CdpError as error:
             self._unwatch()
+            await self._let_go()
             raise ToolError(
                 "write_guard_unavailable",
                 "le serveur n'a pas pu suspendre les requêtes de l'onglet pour voir ce que le geste fait partir : "
@@ -85,6 +103,7 @@ class WriteWatch:
             ) from error
         except ToolError:
             self._unwatch()
+            await self._let_go()
             raise
 
     async def settle(self) -> None:
@@ -105,6 +124,13 @@ class WriteWatch:
         self._decided = frozenset(self._held)
         return self._decided
 
+    async def refuse_violations(self) -> tuple[WriteRequest, ...]:
+        """Faire échouer, sans décision, les écritures retenues vers une origine que l'identifiant du document ne nomme pas."""
+        violating = [(request_id, write) for request_id, write in self._held.items() if self._violates(write)]
+        for request_id, write in violating:
+            await self._settle_one(request_id, write)
+        return tuple(write for _request_id, write in violating)
+
     async def release(self, allow: bool) -> None:
         """Appliquer la décision : laisser partir les écritures retenues, ou les faire échouer ; ce qui arrive ensuite suit."""
         self._verdict = allow
@@ -122,11 +148,17 @@ class WriteWatch:
             await self._settle_one(request_id, write)
         if self._pending:
             await asyncio.gather(*self._pending, return_exceptions=True)
+        self._unwatch()
+        await self._let_go()
+
+    async def _let_go(self) -> None:
+        """Lever la suspension du geste ; un document qui porte un identifiant garde la sienne, que la garde de document tient."""
+        if self._guard is not None and await self._guard.release():
+            return
         try:
             await asyncio.shield(self._registry.resume_requests(self._tab))
         except (CdpError, ToolError) as error:
             _log.debug("the request suspension could not be lifted (%s)", type(error).__name__)
-        self._unwatch()
 
     # --- ce que le navigateur annonce -----------------------------------------------------------------
 
@@ -154,13 +186,19 @@ class WriteWatch:
 
     async def _settle_one(self, request_id: str, write: WriteRequest, *, held: bool = True) -> None:
         """Laisser partir une écriture ou la faire échouer, selon la décision ; un onglet qui n'est plus là n'a plus rien à retenir."""
-        allowed = self._verdict is True and (request_id in self._decided or self._decided_is_open(write))
+        violation = self._violates(write)
+        allowed = not violation and self._verdict is True and (request_id in self._decided or self._decided_is_open(write))
         if held:
             self._held.pop(request_id, None)
+        if violation:
+            self._refused.append(write)
         if allowed:
             await self._continue(request_id)
         else:
             await self._fail(request_id)
+
+    def _violates(self, write: WriteRequest) -> bool:
+        return not credentials.allows(self._bound, write.destination)
 
     def _decided_is_open(self, write: WriteRequest) -> bool:
         """Une écriture que la décision n'a pas vue part seulement vers une origine que la liste admet."""
@@ -187,3 +225,152 @@ def _origin_of(url: object) -> Origin | None:
         return origin_of_url(url)
     except OriginError:
         return None
+
+
+class DocumentGuard:
+    """Un document qui porte un identifiant : toute écriture de l'onglet vers une origine que l'identifiant ne nomme pas échoue.
+
+    La suspension des requêtes reste posée tant que le document dure. Pendant un geste, la garde des envois (``WriteWatch``) reçoit
+    les requêtes et applique la même règle ; entre deux gestes, c'est elle qui les reçoit : une lecture repart aussitôt, une
+    écriture vers une origine liée repart, les autres échouent. Le document change quand le navigateur donne un autre chargeur
+    au cadre principal : la liaison tombe alors, et la suspension avec elle.
+    """
+
+    def __init__(self, registry: TabRegistry, tab: Tab, loader_id: str, origins: frozenset[Origin]) -> None:
+        self._registry = registry
+        self._tab = tab
+        self.loader_id = loader_id
+        self.origins = origins
+        self._gestures = 0
+        self._active = True
+        self._remove: Callable[[], None] | None = None
+        self._pending: set[asyncio.Future[Any]] = set()
+
+    @property
+    def active(self) -> bool:
+        return self._active
+
+    async def start(self) -> None:
+        self._remove = self._registry.watch_paused_requests(self._tab, self._on_paused)
+        try:
+            await self._registry.suspend_requests(self._tab)
+        except (CdpError, ToolError) as error:
+            self._unwatch()
+            self._active = False
+            raise ToolError(
+                "write_guard_unavailable",
+                "le serveur n'a pas pu suspendre les requêtes de l'onglet pour tenir l'identifiant lié à son origine : "
+                "rien n'a été saisi",
+            ) from error
+
+    def narrow(self, origins: frozenset[Origin]) -> frozenset[Origin]:
+        """Un second identifiant dans le même document : seules les origines que les deux fichiers nomment restent."""
+        self.origins = self.origins & origins
+        return self.origins
+
+    def hold(self) -> None:
+        """Un geste prend la suspension : ses requêtes sont les siennes jusqu'à ``release``."""
+        self._gestures += 1
+
+    async def release(self) -> bool:
+        """Le geste a fini. Vrai quand la suspension reste posée pour le document ; faux quand la garde est tombée, et la
+        suspension à lever est alors celle de l'appelant."""
+        self._gestures = max(0, self._gestures - 1)
+        return self._active
+
+    async def drop(self) -> None:
+        """Le document a changé ou l'onglet n'est plus : lever la suspension, sauf si un geste la tient encore."""
+        if not self._active:
+            return
+        self._active = False
+        self._unwatch()
+        others = [future for future in self._pending if future is not asyncio.current_task()]
+        if others:
+            await asyncio.gather(*others, return_exceptions=True)
+        if self._gestures == 0:
+            try:
+                await asyncio.shield(self._registry.resume_requests(self._tab))
+            except (CdpError, ToolError) as error:
+                _log.debug("the request suspension could not be lifted (%s)", type(error).__name__)
+
+    def _on_paused(self, params: dict[str, Any]) -> Any:
+        if self._gestures or not self._active:
+            return None
+        future = asyncio.ensure_future(self._handle(params))
+        self._pending.add(future)
+        future.add_done_callback(self._pending.discard)
+        return future
+
+    async def _handle(self, params: dict[str, Any]) -> None:
+        request = params.get("request") if isinstance(params.get("request"), dict) else {}
+        request_id = params.get("requestId")
+        if not isinstance(request_id, str) or not request_id:
+            return
+        method = request.get("method") if isinstance(request.get("method"), str) else "GET"
+        resource_type = params.get("resourceType") if isinstance(params.get("resourceType"), str) else ""
+        refuse = changed = False
+        if is_write_request(method, resource_type):
+            changed = await self._document_changed()
+            refuse = not changed and not credentials.allows(self.origins, _origin_of(request.get("url")))
+        try:
+            if refuse:
+                await self._registry.fail_request(self._tab, request_id)
+            else:
+                await self._registry.continue_request(self._tab, request_id)
+        except (CdpError, ToolError):
+            pass
+        if changed:
+            await self.drop()
+
+    async def _document_changed(self) -> bool:
+        try:
+            frame = await self._registry.main_frame_info(self._tab, stop_on_dialog=True)
+        except (DialogBlocking, CdpError, ToolError):
+            return False
+        return frame.loader_id != self.loader_id
+
+    def _unwatch(self) -> None:
+        if self._remove is not None:
+            self._remove()
+            self._remove = None
+
+
+class DocumentGuards:
+    """Les documents d'onglets qui portent un identifiant, un par onglet, et ce qu'ils permettent."""
+
+    def __init__(self, registry: TabRegistry) -> None:
+        self._registry = registry
+        self._guards: dict[str, DocumentGuard] = {}
+
+    async def link(self, tab: Tab, loader_id: str, origins: Iterable[Origin]) -> frozenset[Origin]:
+        """Lier le document de l'onglet aux origines d'un identifiant saisi ; rend ce que le document permet maintenant."""
+        wanted = frozenset(origins)
+        guard = self._guards.get(tab.tab_id)
+        if guard is not None and (guard.loader_id != loader_id or not guard.active):
+            await guard.drop()
+            guard = None
+        if guard is not None:
+            return guard.narrow(wanted)
+        guard = DocumentGuard(self._registry, tab, loader_id, wanted)
+        await guard.start()
+        self._guards[tab.tab_id] = guard
+        return wanted
+
+    async def of(self, tab: Tab) -> DocumentGuard | None:
+        """La garde du document que l'onglet montre maintenant, ou ``None`` quand aucun identifiant n'y a été saisi."""
+        guard = self._guards.get(tab.tab_id)
+        if guard is None:
+            return None
+        if tab.closed or not guard.active:
+            await guard.drop()
+            del self._guards[tab.tab_id]
+            return None
+        try:
+            frame = await self._registry.main_frame_info(tab, stop_on_dialog=True)
+        except (DialogBlocking, CdpError, ToolError):
+            return guard
+        if frame.loader_id != guard.loader_id:
+            await guard.drop()
+            del self._guards[tab.tab_id]
+            return None
+        return guard

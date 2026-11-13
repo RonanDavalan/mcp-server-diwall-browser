@@ -38,7 +38,7 @@ from .confirm import (
     request_confirmation,
 )
 from .evidence import DOWNLOAD_FINISH_WAIT_S, IN_PROGRESS, IN_PROGRESS_NOTICE, DownloadManager, EvidenceWriter
-from .gate import NOT_ARMED, GateDecision, Pacer, classify, summarize_writes, write_signals
+from .gate import NOT_ARMED, SIGNAL_CREDENTIAL_WRITE_REFUSED, GateDecision, Pacer, classify, summarize_writes, write_signals
 from .journal import Journal, JournalEntry, call_fields
 from .mount import Volume, safe_name
 from . import permissions
@@ -211,6 +211,12 @@ class ActionContext:
     # La garde des envois : le silence qui dit qu'un geste est fini, et la durée au-delà de laquelle la suspension se lève.
     write_silence_s: float = field(default_factory=lambda: write_guard.SILENCE_S)
     write_max_s: float = field(default_factory=lambda: write_guard.MAX_S)
+    # Les documents d'onglets qui portent un identifiant ; ce que le serveur garde d'un appel à l'autre le fournit.
+    guards: write_guard.DocumentGuards | None = None
+
+    def __post_init__(self) -> None:
+        if self.guards is None:
+            self.guards = write_guard.DocumentGuards(self.registry)
 
 
 @dataclass(frozen=True)
@@ -610,17 +616,27 @@ class Actions:
             if key == "password" and not ref.sensitive:
                 raise ToolError("sensitive_value_refused", _PASSWORD_ONLY_IN_SENSITIVE)
             # Refusé avant toute confirmation : le consentement ne rend pas bon un mauvais site.
-            self._resolve(await self._frame(tab), key, name)
+            await self._require_destination(tab, verified.frame, ref, self._resolve(await self._frame(tab), key, name))
         await self._guard(run, tab, profile, "fill", ref, verified, NOT_ARMED)
         if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await again()
         await self._with_gate(run, self._focus_into(tab, ref, verified.object_id, select=clear))
         if key is not None:
             # L'origine lue dans le navigateur au moment de la frappe, pas celle de l'instantané ni celle que le modèle nomme.
-            secret = self._resolve(await self._frame(tab), key, name)
-            async with self._guard_input(tab, verified.object_id):
-                await self._with_gate(run, self._read(tab, "Input.insertText", {"text": secret.reveal()}))
-                run.gesture_sent(context.requests)
+            frame_now = await self._frame(tab)
+            secret = self._resolve(frame_now, key, name)
+            # Le document porte l'identifiant : ses écritures ne partent plus que vers les origines du fichier, saisie comprise.
+            await context.guards.link(tab, frame_now.loader_id, secret.origins)
+
+            async def type_the_secret() -> None:
+                async with self._guard_input(tab, verified.object_id):
+                    await self._with_gate(run, self._read(tab, "Input.insertText", {"text": secret.reveal()}))
+                    run.gesture_sent(context.requests)
+
+            await self._guarded(
+                run, tab, profile, frame_now.origin, gesture="fill", role=ref.role, name=ref.name,
+                intent_category=None, perform=type_the_secret, typing=True,
+            )
             del secret
             marker = f"<secret:{key}>"
         else:
@@ -1443,18 +1459,34 @@ class Actions:
         name: str,
         intent_category: str | None,
         perform: Callable[[], Awaitable[Any]],
+        typing: bool = False,
     ) -> Any:
         """Jouer un geste en retenant ce qu'il fait partir de la page : les requêtes de l'onglet sont suspendues juste avant,
         la page est attendue jusqu'à son silence, les écritures reçoivent une seule décision (``_decide_writes``), la suspension
-        est levée juste après. Un geste qui échoue ou qu'on annule fait échouer ce qui est retenu."""
+        est levée juste après. Un geste qui échoue ou qu'on annule fait échouer ce qui est retenu.
+
+        Quand le document porte un identifiant, une écriture vers une origine que le fichier ne nomme pas échoue avant toute
+        décision et sans fenêtre. ``typing`` : la saisie d'un identifiant, qui ne décide rien (elle n'envoie pas) ; une telle
+        écriture est alors toujours une erreur."""
         context = self._context
-        watch = WriteWatch(context.registry, tab, silence_s=context.write_silence_s, max_s=context.write_max_s)
+        assert context.guards is not None
+        guard = await context.guards.of(tab)
+        watch = WriteWatch(
+            context.registry,
+            tab,
+            silence_s=context.write_silence_s,
+            max_s=context.write_max_s,
+            bound=guard.origins if guard is not None else None,
+            guard=guard,
+        )
         await watch.start()
         try:
             result = await perform()
             run.gesture_ended = time.monotonic()
             await watch.settle()
-            if watch.writes:
+            await watch.refuse_violations()
+            others = bool(watch.writes)
+            if others and not typing:
                 try:
                     await self._decide_writes(
                         run, tab, profile, origin, watch, gesture=gesture, role=role, name=name, intent_category=intent_category
@@ -1463,9 +1495,25 @@ class Actions:
                     await watch.release(False)
                     raise
             await watch.release(True)
+            self._report_refused_writes(run, watch, alone=typing or not others, typing=typing)
             return result
         finally:
             await watch.stop()
+
+    @staticmethod
+    def _report_refused_writes(run: _Run, watch: WriteWatch, *, alone: bool, typing: bool) -> None:
+        """Ce que les écritures refusées par la liaison à l'identifiant laissent : une erreur quand elles sont tout ce que le geste
+        a fait partir, sinon un avis, le reste du geste suivant sa décision."""
+        refused = watch.refused
+        if not refused:
+            return
+        destinations = ", ".join(sorted({write.destination.canonical if write.destination else "adresse illisible" for write in refused}))
+        if alone:
+            raise credentials.mismatch(destinations, typing=False)
+        run.notices.append(
+            f"{len(refused)} envoi(s) vers {destinations} n'est pas parti : l'identifiant saisi dans ce document n'est lié qu'à ses propres origines"
+        )
+        run.signals = (*run.signals, SIGNAL_CREDENTIAL_WRITE_REFUSED)
 
     async def _decide_writes(
         self,
@@ -1640,6 +1688,14 @@ class Actions:
         if final is not None:
             run.permission = _decided(category, final.decision, decision.value, final)
         return decision
+
+    async def _require_destination(self, tab: Tab, frame: FrameInfo, ref: ElementRef, secret: credentials.Secret) -> None:
+        """Refuser la saisie d'un identifiant dans un formulaire qui l'enverrait à une origine que son fichier ne nomme pas.
+
+        Sans formulaire il n'y a rien à comparer : la garde des écritures du document tient la destination au moment où elle part."""
+        target, _amounts = await self._form_context(tab, frame, ref)
+        if target is not None and target not in {origin.canonical for origin in secret.origins}:
+            raise credentials.mismatch(target, typing=True)
 
     async def _form_context(self, tab: Tab, frame: FrameInfo, ref: ElementRef) -> tuple[str | None, tuple[str, ...]]:
         """Où le formulaire de l'élément envoie et les montants qu'il montre, lus maintenant dans le navigateur."""

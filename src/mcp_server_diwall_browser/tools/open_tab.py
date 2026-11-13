@@ -1,9 +1,9 @@
 """Outil open_tab : un nouvel onglet du serveur, vierge ou sur une adresse http ou https.
 
 Pourquoi ce module existe :
-    Le serveur n'agit que dans les onglets qu'il possède. En ouvrir un n'est jamais verrouillé, comme
-    aller voir n'est jamais verrouillé ; cela compte contre le plafond de pages, et seules les adresses
-    http et https sont ouvertes.
+    Le serveur n'agit que dans les onglets qu'il possède. Ouvrir une adresse suit la politique d'origines :
+    une adresse d'un site que l'opérateur n'a pas admis n'est pas ouverte, et aucune requête ne part vers lui.
+    Cela compte contre le plafond de pages, et seules les adresses http et https sont ouvertes.
 """
 
 from __future__ import annotations
@@ -36,12 +36,14 @@ async def run(ctx: ToolContext, *, url: str | None, intent: str) -> ToolOutput:
     Does not read the page: observe does. Counts against the action and page ceilings. An address that downloads a file
     is a download, not a failed navigation: the result is ok with loaded false, server.downloads (state, file) and a notice;
     the file lands in the encrypted directory, which must be open.
-    Errors: forbidden_scheme, navigation_failed, limit_reached, not_configured, browser_unreachable.
+    An address of a site the operator has not admitted is refused before any request leaves (origin_not_allowed): with the
+    origin policy discovery, the operator is asked first, and a refusal holds for the session.
+    Errors: forbidden_scheme, origin_not_allowed, navigation_failed, limit_reached, not_configured, browser_unreachable.
     """
     session = await ctx.browser()
     await ctx.pacer.before_action(NAME)
     if url is not None:
-        check_navigable(url)
+        await ctx.origin_policy.require_navigation(check_navigable(url))
     registry = session.registry
     tab = await registry.open_tab()
     loaded = True

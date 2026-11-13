@@ -74,6 +74,7 @@ ERROR_CODES = frozenset(
         "credential_not_bound",
         "credential_ambiguous",
         "credential_invalid",
+        "credential_origin_mismatch",
         "redlist_refused",
         "confirmation_denied",
         "confirmation_cancelled",

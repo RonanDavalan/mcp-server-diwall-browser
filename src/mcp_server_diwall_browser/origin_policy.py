@@ -1,10 +1,13 @@
 """Décider si une origine est lue et agie : la liste du profil, et la politique que l'opérateur a choisie.
 
 Pourquoi ce module existe :
-    La liste des sites autorisés borne ce que le modèle lit et ce sur quoi il agit, jamais la navigation. Trois
-    politiques déplacent cette frontière : ``strict`` (la liste seule), ``discovery`` (l'opérateur répond dans une
-    fenêtre à chaque origine nouvelle) et ``open`` (toute origine publique). Cette décision vit ici, à un seul
-    endroit : la perception et les actions l'appellent et ne comparent jamais une origine à la liste elle-même.
+    La liste des sites autorisés borne ce que le modèle lit, ce sur quoi il agit et les adresses où il va : aller sur
+    une page que le modèle n'a pas le droit de lire ne sert qu'à y porter quelque chose. Trois politiques déplacent
+    cette frontière : ``strict`` (la liste seule), ``discovery`` (l'opérateur répond dans une fenêtre à chaque origine
+    nouvelle) et ``open`` (toute origine publique). Cette décision vit ici, à un seul endroit : la perception, les
+    actions et les deux outils qui chargent une adresse l'appellent et ne comparent jamais une origine à la liste
+    eux-mêmes. Une navigation que la page lance elle-même (redirection, lien cliqué) n'est pas le choix du modèle :
+    son origine est jugée à la lecture.
 """
 
 from __future__ import annotations
@@ -52,6 +55,23 @@ def is_local_origin(origin: Origin) -> bool:
     return not address.is_global
 
 
+def navigation_refused(origin: str, *, session: bool) -> ToolError:
+    """Le refus d'une adresse que le modèle a demandée : rien n'a été ouvert ni envoyé. Refusée pour la séance quand
+    l'opérateur a répondu non dans la fenêtre."""
+    if session:
+        message = (
+            f"{origin} : l'origine est refusée pour la séance, aucune page de ce site n'est ouverte et rien ne lui est envoyé. "
+            f"L'opérateur peut ajouter {origin} à allowed_origins dans son profil"
+        )
+    else:
+        message = (
+            f"{origin} n'est pas dans les sites autorisés par l'opérateur : le serveur n'y ouvre aucune page et ne lui envoie rien. "
+            f"L'opérateur peut ajouter {origin} à allowed_origins dans son profil, "
+            "ou choisir la politique d'origines (origin_policy : discovery ou open)"
+        )
+    return ToolError("origin_not_allowed", message, extra_server={"origin": origin})
+
+
 def origin_not_allowed(origin: str | None) -> ToolError:
     """Le refus d'une origine, le même pour une lecture et pour une action : il nomme l'origine et dit à l'opérateur
     ce qu'il peut faire, sans nom de fichier."""
@@ -86,9 +106,9 @@ class OriginPolicy:
     def session_origins(self) -> tuple[str, ...]:
         return tuple(sorted(self._session))
 
-    async def admit(self, origin: Origin | None) -> bool:
+    async def admit(self, origin: Origin | None, *, navigation: bool = False) -> bool:
         """Vrai si le modèle peut lire cette origine et y agir. Aucune origine (``about:blank``, une adresse
-        illisible) n'est jamais admise."""
+        illisible) n'est jamais admise. ``navigation`` : la fenêtre, si elle s'ouvre, dit que le modèle veut y aller."""
         if not isinstance(origin, Origin):
             return False
         profile = self._profile()
@@ -97,8 +117,20 @@ class OriginPolicy:
         if profile.origin_policy == "open":
             return not is_local_origin(origin)
         if profile.origin_policy == "discovery":
-            return await self._ask(origin, profile)
+            return await self._ask(origin, profile, navigation=navigation)
         return False
+
+    async def require_navigation(self, origin: Origin) -> None:
+        """Laisser le modèle ouvrir ou charger une adresse de cette origine, ou le refuser avant qu'une requête parte.
+
+        ``strict`` : la liste seule. ``discovery`` : la fenêtre d'admission s'ouvre avant la navigation, et un refus vaut pour la
+        séance. ``open`` : rien ne change, les noms locaux compris, dont la lecture reste refusée jusqu'à la liste.
+        """
+        if self.listed(origin) or self._profile().origin_policy == "open":
+            return
+        if await self.admit(origin, navigation=True):
+            return
+        raise navigation_refused(origin.canonical, session=origin.canonical in self._refused)
 
     def listed(self, origin: Origin | None) -> bool:
         """Cette origine est-elle admise sans rien demander ? La liste, ce que la séance a admis, ou la politique ``open`` pour
@@ -110,7 +142,7 @@ class OriginPolicy:
             return True
         return profile.origin_policy == "open" and not is_local_origin(origin)
 
-    async def _ask(self, origin: Origin, profile: Profile) -> bool:
+    async def _ask(self, origin: Origin, profile: Profile, *, navigation: bool = False) -> bool:
         key = origin.canonical
         if key in self._session:
             return True
@@ -125,7 +157,7 @@ class OriginPolicy:
             window = self._window()
             if not window.available():
                 return False
-            answer = await window.ask_origin(build_origin_text(key), origin=key)
+            answer = await window.ask_origin(build_origin_text(key, navigation=navigation), origin=key)
             if answer is OriginAnswer.UNAVAILABLE:
                 return False
             self._windows += 1

@@ -257,6 +257,7 @@ READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 BEACON_TYPES = frozenset({"Ping"})
 SIGNAL_WRITE_DETECTED = "write_detected"
 SIGNAL_WRITE_TO_UNLISTED_ORIGIN = "write_to_unlisted_origin"
+SIGNAL_CREDENTIAL_WRITE_REFUSED = "credential_write_refused"
 SIGNAL_CATEGORY_CONTRADICTED = "declared_category_contradicted"
 WRITE_SIGNALS = (SIGNAL_WRITE_DETECTED, SIGNAL_WRITE_TO_UNLISTED_ORIGIN, SIGNAL_CATEGORY_CONTRADICTED)
 # Les catégories que le modèle déclare pour dire qu'un geste ne fait rien partir.

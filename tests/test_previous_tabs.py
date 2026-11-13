@@ -38,6 +38,7 @@ def everything_said(rig: Rig, *runs: list[Any]) -> str:
 async def first_process_opens_three(rig: Rig) -> tuple[list[str], list[Any]]:
     """Un processus ouvre trois onglets et s'arrête sans les fermer."""
     ids = []
+    rig.write_profile(allowed_origins=[ORIGIN, OTHER])
     async with connected(rig) as client:
         for url in (URL, PAY_URL, OTHER_URL):
             opened = await client.call("open_tab", url=url, intent="look at the page")

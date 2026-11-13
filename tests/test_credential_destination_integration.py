@@ -83,7 +83,9 @@ async def test_the_action_the_page_changes_after_the_fill_sends_nothing_to_the_o
         await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Se connecter"), intent="test", intent_category="submit")
     assert caught.value.code == CODE and other_pages.origin in caught.value.message
     assert await gone(other_pages, "login-switched") == 0 and other_pages.posts == []
-    assert rig.pages.posts == [] and rig.channel.texts == []
+    assert rig.pages.posts == []
+    # Un envoi déclaré a sa fenêtre avant le geste en mode manual ; l'écriture refusée n'en ouvre aucune.
+    assert not any("write_detected" in text for text in rig.channel.texts)
     assert FAKE_PASSWORD not in caught.value.message
 
 

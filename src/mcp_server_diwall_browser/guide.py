@@ -92,7 +92,7 @@ Error codes:
 - mount_unreadable: the table of mounts could not be read.
 - project_root_missing: the server's directory inside the encrypted volume does not exist yet.
 - volume_path_refused: a path inside the volume leaves it or is not private.
-- origin_not_allowed: the origin of the page is not allowed by the operator's origin policy (strict: the listed sites only; discovery: the operator is asked in a window, once per origin; open: any public site, never a local address or name); nothing of it is read or acted on.
+- origin_not_allowed: the origin is not allowed by the operator's origin policy (strict: the listed sites only; discovery: the operator is asked in a window, once per origin, and a refusal holds for the session; open: any public site, never a local address or name); nothing of it is read, acted on or sent, and open_tab and navigate do not go there at all.
 - forbidden_scheme: only http and https addresses can be opened.
 - tab_not_owned: the tab was not opened by this run of the server, or is closed, or was lost when the browser stopped (the message says so; open a new tab); a previous_session tab can only be closed.
 - navigation_failed: the page could not be loaded (an address that downloads a file is not this: open_tab and navigate answer ok with server.downloads).
@@ -106,6 +106,7 @@ Error codes:
 - sensitive_value_refused: a sensitive field accepts only credential_ref, and a password enters only a field the server deems sensitive.
 - credential_not_bound: no credential of the encrypted directory is bound to this origin.
 - credential_ambiguous: several credentials are bound to this origin; name one in credential_ref.
+- credential_origin_mismatch: the form of the field sends to an origin the credential file does not name, or the page tried to send, from a document where a credential was typed, to such an origin; no window can allow it, the send failed and nothing left; server.destination names the origin.
 - credential_invalid: the credential reference or the credential file is not valid.
 - redlist_refused: the action is locked and cannot be done here.
 - confirmation_denied: the operator said no; nothing was done.

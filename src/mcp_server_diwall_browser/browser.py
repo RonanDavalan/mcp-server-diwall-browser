@@ -501,8 +501,8 @@ class NavigationResult:
 def check_navigable(url: object) -> Origin:
     """L'origine d'une adresse que le serveur peut ouvrir : http ou https seulement.
 
-    La navigation est libre sur tous les sites du web ; la liste des sites autorisés régit les actions,
-    pas l'endroit où un onglet peut aller.
+    Ce contrôle ne regarde que le schéma ; la politique d'origines décide ensuite si le site est ouvert
+    (``OriginPolicy.require_navigation``, appelée par ``open_tab`` et ``navigate``).
     """
     try:
         return origin_of_url(url)  # type: ignore[arg-type]

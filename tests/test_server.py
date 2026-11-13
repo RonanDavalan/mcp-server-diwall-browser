@@ -383,8 +383,11 @@ async def test_a_credential_on_a_neighbouring_origin_and_text_in_a_sensitive_fie
 async def test_an_origin_outside_the_list_is_named_and_never_read(rig: Rig) -> None:
     rig.browser.site[OTHER + "/page"] = neutral_page
     async with connected(rig) as client:
-        opened = await client.call("open_tab", url=OTHER + "/page")
-        assert opened["ok"] and opened["server"]["origin"] == OTHER
+        opened = await client.call("open_tab", url=URL)
+        assert opened["ok"]
+        # La page du site admis envoie le navigateur chez un autre : l'ouvrir soi-même est refusé (test_navigation_policy.py).
+        target = next(identifier for identifier, info in rig.browser.targets.items() if info.get("url") == URL and "page" in info)
+        rig.browser.show(target, neutral_page(), OTHER + "/page")
         before = len(rig.fake.methods())
         refused = await client.call("observe", tab_id=opened["server"]["tab_id"])
     assert code_of(refused) == "origin_not_allowed" and refused["server"]["origin"] == OTHER

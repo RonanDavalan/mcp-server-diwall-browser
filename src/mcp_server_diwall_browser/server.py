@@ -47,6 +47,7 @@ from .output import BEFORE_CALL, EXIT_POINT_ATTRIBUTE, ToolError, ToolOutput, To
 from .perception import MaskDrawer, Perception, draw_mask
 from .profile_watch import ProfileTrace
 from .tab_state import TabState
+from .write_guard import DocumentGuards
 
 SERVER_NAME = "mcp-server-diwall-browser"
 PACKAGE_NAME = "mcp-server-diwall-browser"
@@ -142,6 +143,8 @@ class BrowserSession:
     downloads: DownloadManager
     evidence: EvidenceWriter
     volume: Volume
+    # Les documents d'onglets qui portent un identifiant : ils vivent autant que la connexion qui les tient.
+    guards: DocumentGuards
 
     @property
     def alive(self) -> bool:
@@ -417,6 +420,7 @@ class ServerState:
                 downloads=downloads,
                 evidence=EvidenceWriter(volume),
                 volume=volume,
+                guards=DocumentGuards(registry),
             )
             return self._session
 
@@ -494,6 +498,10 @@ class ToolContext:
     def pacer(self) -> Pacer:
         return self._state.pacer
 
+    @property
+    def origin_policy(self) -> OriginPolicy:
+        return self._state.origin_policy
+
     def profile(self) -> Profile:
         return self._state.profile()
 
@@ -522,6 +530,7 @@ class ToolContext:
                 requests=self._state.requests,
                 wait_s=round(self._state.wait_s(profile)),
                 guard=self._state.guard,
+                guards=session.guards,
             )
         )
 

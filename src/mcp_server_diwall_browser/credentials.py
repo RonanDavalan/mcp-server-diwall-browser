@@ -4,7 +4,8 @@ Pourquoi ce module existe :
     Un identifiant saisi sur le mauvais site est un identifiant livré. Le lien entre un identifiant
     et les origines où il peut être saisi doit être contrôlé à chaque résolution, par une seule
     fonction, quelle que soit la façon dont l'identifiant a été désigné ; nommer un fichier ne doit
-    jamais sauter ce contrôle.
+    jamais sauter ce contrôle. Le même lien dit où il peut partir : ``allows`` est la seule règle de
+    destination, appelée par la saisie (l'action du formulaire) et par la garde des écritures du document.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import json
 import os
 import re
 import stat
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn
@@ -40,18 +42,24 @@ _FIX_COMMANDS = {
 class Secret:
     """Une valeur d'identifiant résolue qui refuse d'être imprimée, copiée ou sérialisée."""
 
-    __slots__ = ("_value", "_kind")
+    __slots__ = ("_value", "_kind", "_origins")
 
-    def __init__(self, value: str, kind: str) -> None:
+    def __init__(self, value: str, kind: str, origins: Iterable[Origin] = ()) -> None:
         if kind not in KEYS:
             raise ValueError("unknown credential kind")
         register_secret(value)
         self._value = value
         self._kind = kind
+        self._origins = tuple(origins)
 
     @property
     def kind(self) -> str:
         return self._kind
+
+    @property
+    def origins(self) -> tuple[Origin, ...]:
+        """Les origines du fichier d'où vient la valeur : les seules où elle peut être saisie et vers où elle peut partir."""
+        return self._origins
 
     def reveal(self) -> str:
         return self._value
@@ -135,7 +143,34 @@ def resolve(volume: Volume, page_origin: Origin, key: str, name: str | None = No
     chosen = bound[0]
     if key not in chosen.values:
         _refuse(chosen.basename, "key_missing")
-    return Secret(chosen.values[key], key)
+    return Secret(chosen.values[key], key, chosen.allowed_origins)
+
+
+def allows(origins: frozenset[Origin] | None, destination: Origin | None) -> bool:
+    """Une écriture peut-elle partir vers ``destination`` quand un identifiant lié à ``origins`` est dans le document ?
+
+    ``origins`` vaut ``None`` quand le document ne porte aucun identifiant : rien n'est contrôlé. Une destination
+    illisible n'est jamais admise.
+    """
+    if origins is None:
+        return True
+    return destination is not None and destination in origins
+
+
+def mismatch(destination: str, *, typing: bool) -> ToolError:
+    """Le refus d'un envoi hors des origines de l'identifiant : le même code à la saisie et à l'écriture, jamais une fenêtre
+    (le consentement ne rend pas bon un mauvais site). Il nomme la destination, jamais la valeur."""
+    if typing:
+        message = (
+            f"le formulaire de ce champ envoie vers {destination}, qui n'est pas une origine du fichier d'identifiants : "
+            "l'identifiant n'est pas saisi. Aucune fenêtre ne peut l'autoriser"
+        )
+    else:
+        message = (
+            f"la page a voulu envoyer vers {destination}, qui n'est pas une origine de l'identifiant saisi dans ce document : "
+            "l'envoi a échoué et rien n'est parti. Aucune fenêtre ne peut l'autoriser"
+        )
+    return ToolError("credential_origin_mismatch", message, extra_server={"destination": destination})
 
 
 def credentials_directory(volume: Volume) -> Path | None:
