@@ -20,13 +20,14 @@
 <input id="default-submit" type="submit" form="none">
 <input id="placeholder" type="text" placeholder="Indice" form="none">
 <label for="field">Libellé du champ</label><input id="field" type="text" form="none">
+<label>Enveloppe <select id="wrapped" form="none"><option>Un</option><option>Deux</option></select></label>
 <button id="generated" type="button"></button>
 <script>
   const audit = {};
   window.__audit = audit;
-  for (const element of document.querySelectorAll("button, input, a")) {
+  for (const element of document.querySelectorAll("button, input, a, select")) {
     audit[element.id] = 0;
-    element.addEventListener("click", function (event) { event.preventDefault(); audit[element.id] += 1; });
+    element.addEventListener(element.tagName === "SELECT" ? "change" : "click", function (event) { event.preventDefault(); audit[element.id] += 1; });
     element.addEventListener("keydown", function (event) { if (event.key === "Enter") { audit[element.id] += 1; } });
   }
 </script>

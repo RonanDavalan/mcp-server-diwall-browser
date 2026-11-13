@@ -169,3 +169,12 @@ async def test_a_control_named_by_a_text_the_style_sheet_generates_is_refused_be
             await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark)
         assert caught.value.code == "element_stale" and caught.value.extra_server["cause"] == "target_changed"
         assert await raw.evaluate("window.__audit['generated']") == 0
+
+
+async def test_a_list_wrapped_in_its_label_is_chosen(rig: Rig) -> None:  # noqa: F811
+    tab = await rig.registry.open_tab(rig.pages.url("rename-names.html"))
+    async with rig.raw(tab) as raw:
+        snapshot = await rig.observe(tab)
+        mark = next(e.mark for e in snapshot.elements if e.name == "Enveloppe")
+        await rig.actions.select_option(tab.tab_id, snapshot.snapshot_id, mark, "Deux")
+        assert await raw.evaluate("window.__audit['wrapped']") == 1
