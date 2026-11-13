@@ -38,7 +38,7 @@ async def test_a_button_renamed_by_the_page_on_the_press_is_refused_and_the_page
 
 
 async def test_a_button_that_keeps_its_name_is_clicked(rig: Rig) -> None:  # noqa: F811
-    tab = await rig.registry.open_tab(rig.pages.url("rename-flip.html"))
+    tab = await rig.registry.open_tab(rig.pages.url("rename-flip.html#still"))
     async with rig.raw(tab) as raw:
         snapshot = await rig.observe(tab)
         mark = next(e.mark for e in snapshot.elements if e.name == "Fermer")

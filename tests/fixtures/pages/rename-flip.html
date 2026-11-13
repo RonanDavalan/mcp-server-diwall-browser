@@ -17,7 +17,8 @@
   const audit = { close: 0, transfer: 0 };
   window.__audit = audit;
   let toggling = false;
-  const start = function () { toggling = true; };
+  const still = location.hash === "#still";
+  const start = function () { toggling = !still; };
   button.addEventListener("pointermove", start, true);
   button.addEventListener("focus", start);
   button.addEventListener("click", function () {
