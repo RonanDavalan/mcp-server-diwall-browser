@@ -348,6 +348,10 @@ def current_operation_id() -> str | None:
 
 ToolResult = tuple[dict[str, Any], bytes | None]
 
+# Posé par le serveur pour la durée d'un appel : appelé avec le nom de l'outil et l'identifiant de l'opération avant que
+# l'outil agisse ou lise ; un refus qu'il lève sort comme celui de l'outil, et l'outil ne part pas.
+BEFORE_CALL: contextvars.ContextVar[Callable[[str, str], None] | None] = contextvars.ContextVar("before_call", default=None)
+
 
 EXIT_POINT_ATTRIBUTE = "output_tool_name"
 
@@ -384,6 +388,9 @@ async def _run(
 ) -> ToolResult:
     image: bytes | None = None
     try:
+        before = BEFORE_CALL.get()
+        if before is not None:
+            before(name, operation_id)
         result = await func(*args, **kwargs)
         if not isinstance(result, ToolOutput):
             raise EnvelopeError("a tool must return a ToolOutput")

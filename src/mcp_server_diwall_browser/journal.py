@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .credentials import Secret
-from .mount import Volume
+from .mount import SETUP_COMMAND, Volume
 from .operator_profile import DEFAULT_ORIGIN_POLICY, ORIGIN_POLICIES, PERMISSION_CATEGORIES, PERMISSION_MODES
 from .origin import OriginError, origin_of_url
 from .output import ToolError, redact_text, sanitize_url
@@ -185,7 +185,18 @@ class Journal:
             raise ToolError(
                 "journal_unavailable",
                 "le journal d'audit ne peut pas être écrit : action refusée par précaution",
+                extra_server={"next_command": f"{SETUP_COMMAND} check"},
             ) from None
+
+    def probe(self) -> None:
+        """Lever le refus qu'une écriture rencontrerait, sans rien écrire : le dossier, le fichier et le montage sont contrôlés."""
+        try:
+            self._volume.ensure_dir(JOURNAL_DIR)
+            os.close(self._volume.open_append(JOURNAL_DIR, JOURNAL_FILE))
+        except ToolError:
+            raise
+        except Exception:  # noqa: BLE001
+            raise ToolError("journal_unavailable", "le journal d'audit ne peut pas être écrit") from None
 
     def _record_failure(self, exc: BaseException) -> None:
         self._not_journaled += 1

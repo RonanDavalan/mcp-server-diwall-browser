@@ -81,7 +81,7 @@ El equipo que da esta sección es el nivel imprudente (desaconsejado): el modelo
         └── mcp-server-diwall-browser/             modo 700, creado una vez por el operador
             ├── credentials/                       modo 700: archivos de credenciales (modo 600), escritos por el operador
             ├── browser-profile/chrome/            el perfil dedicado del navegador
-            ├── journal/operations.jsonl           el diario de auditoría, una línea por llamada a una herramienta
+            ├── journal/operations.jsonl           el diario de auditoría: una línea `started` antes de cada llamada a una herramienta salvo `status`, una línea de resultado después
             ├── journal/profile-origins.json       modo 600: las listas de orígenes y la política de orígenes del perfil tal como el servidor las vio por última vez
             ├── run/tabs.json                      modo 600: las pestañas que tiene el servidor, para que la siguiente ejecución las cierre
             ├── evidence/<YYYY-MM-DD>/<operation_id>/   capturas tomadas alrededor de una acción bloqueada
@@ -1358,8 +1358,14 @@ Cuando el modelo declara `intent_category: submit` en el último clic, o la últ
 Cuando su ajuste (sección 5) deja pasar un gesto sin ventana, el diario recibe de todos modos una línea `decided` antes del gesto y su
 línea final después, cada una con `gates.category`, `gates.decision`, `gates.mode` y `gates.rule` (`mode`, `rules[i]`,
 `confirm_each_change`, `unacknowledged`, `ceiling`); `executed` dice si el gesto salió. Una acción bloqueada que
-pasa conserva sus dos capturas, antes y después. Si el diario no puede escribirse, el gesto se rechaza
-(`journal_unavailable`), en todos los modos, `bypass` incluido.
+pasa conserva sus dos capturas, antes y después.
+
+Toda herramienta salvo `status` escribe una línea `started` en el diario antes de actuar o de leer, y su línea de resultado después. Si la
+primera no puede escribirse (el archivo del diario no es escribible, el directorio `journal/` es de solo lectura, el directorio cifrado
+está cerrado o sin confirmar), la llamada se rechaza (`journal_unavailable`, o el código del directorio cifrado) en todos los modos,
+`bypass` incluido, y nada llega a la página: `open_tab`, `navigate`, `observe`, `fill` y un clic que ninguna regla había clasificado se
+rechazan como un pago. `status` sigue siendo posible: su bloque `journal` dice `state: unavailable` con el comando
+`mcp-server-diwall-browser-setup check`, que informa de lo que hay que reparar.
 
 El resultado de un gesto sometido a decisión lleva bajo `server.gate` su `category`, su `decision` (`allow`,
 `ask`, `ask_once`, `deny`), su `confirmation` (`granted`, `granted_session`, `session` para un permiso de la sesión dado antes, `rule` para un
@@ -1595,7 +1601,8 @@ ajuste usted mismo con `mcp-server-diwall-browser-setup permissions` (sección 5
 `limit_reached`: `le plafond d'actions de la session est atteint (1000 actions) : le serveur n'agit plus ; l'opérateur relève limits.max_actions_per_session dans son profil, ce qui agit à l'appel suivant, sans relancer le serveur ni le client`
 (o `le plafond de pages de la session est atteint (200 pages) … limits.max_pages_per_session`; `action_expected`: `operator_restarts_or_raises_limit`; `server.error.limit_key` lleva la clave). Suba esa clave en el perfil: la llamada siguiente continúa, sin reiniciar el servidor ni el cliente. Reiniciar el cliente MCP también vuelve a empezar los recuentos. Una llamada rechazada antes de llegar al navegador no cuenta contra los topes.
 
-`journal_unavailable`: `le journal d'audit ne peut pas être écrit : action refusée par précaution`.
+`journal_unavailable`: `le journal d'audit ne peut pas être écrit : action refusée par précaution`. Toda herramienta salvo `status` lo da
+cuando su línea `started` no puede escribirse; nada llegó a la página, y `server.next_command` nombra `mcp-server-diwall-browser-setup check`.
 Compruebe que el directorio cifrado está abierto y que
 `~/Vaults/Main/mcp-server-diwall-browser/journal` es suyo, en modo 700.
 

@@ -55,8 +55,7 @@ Der Browser muss auf einem eigenen Profil laufen, nie auf dem gewohnten Profil d
 Der Server weist ein Standardprofil (`profile_dir_is_default`) und einen Debugging-Port zurück, der
 über die Loopback-Schnittstelle hinaus erreichbar ist (`debug_endpoint_not_loopback`) oder von einem anderen Konto als seinem eigenen gehalten wird (`debug_endpoint_other_account`). Zugangsdaten,
 Aufnahmen, Downloads und das Prüfprotokoll liegen in einem verschlüsselten Verzeichnis
-(gocryptfs), das der Bediener öffnet; solange es geschlossen ist, schreibt der Server nichts.
-
+(gocryptfs), das der Bediener öffnet; solange es geschlossen ist, schreibt der Server nichts. Jedes Werkzeug außer `status` schreibt zuerst eine Zeile `started` ins Journal: lässt sie sich nicht schreiben (Journal nicht beschreibbar, `journal/` schreibgeschützt, verschlüsseltes Verzeichnis geschlossen oder nicht bestätigt), wird der Aufruf abgelehnt (`journal_unavailable`) und nichts erreicht die Seite; `status` sagt dann `journal.state: unavailable` und nennt den Befehl `mcp-server-diwall-browser-setup check`.
 Die Installation des Programms konfiguriert es nicht. **mcp-server-diwall-browser-setup create** schreibt das Bedienerprofil (siehe *Vor dem ersten Gebrauch* und **BEDIENERPROFIL**); verbinden Sie dann den Server mit einem MCP-Client; mit Claude Code:
 
     claude mcp add --scope user diwall-browser -- mcp-server-diwall-browser

@@ -262,8 +262,8 @@ Getestet:
 - Die Berechtigungsmodi: `tests/test_permissions.py` (die Tabelle der sechs Modi Zelle für Zelle, die Regeln, der Platzhalter, die restriktivste
   Liste, die Quittung, das Schema), `tests/test_permissions_server.py` (der Server auf lokalen Seiten, mit falschen Fensterprogrammen: `read_only`
   lehnt eine Eingabe ab und lässt einen Lese-Klick durch, `accept_submits` lässt einen erklärten Versand ohne Fenster abgehen und verlangt ein Fenster für eine Zahlung, `session` mit seiner
-  vierten Antwort, `dont_ask`, `bypass` ohne und mit seiner Quittung und seinen zwei Aufnahmen, die Obergrenze der Stunde, ein nicht beschreibbares Journal in
-  jedem Modus) und `tests/test_setup_permissions.py` (der Assistent); der Assistent wurde außerdem in einem Pseudo-Terminal gespielt, auf einem Wegwerf-Home und -Volume.
+  vierten Antwort, `dont_ask`, `bypass` ohne und mit seiner Quittung und seinen zwei Aufnahmen, die Obergrenze der Stunde, ein nicht beschreibbares Journal, das
+  jedes Werkzeug außer `status` in jedem Modus ablehnt) und `tests/test_setup_permissions.py` (der Assistent); der Assistent wurde außerdem in einem Pseudo-Terminal gespielt, auf einem Wegwerf-Home und -Volume.
 
 Nicht getestet:
 

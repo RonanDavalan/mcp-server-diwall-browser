@@ -43,7 +43,7 @@ from .mount import MountChecker, Volume
 from .operator_profile import DEFAULT_ORIGIN_POLICY, Limits, Profile, load_profile
 from .origin_policy import OriginPolicy
 from .permissions import PermissionGuard
-from .output import EXIT_POINT_ATTRIBUTE, ToolError, ToolOutput, ToolResult, bounded_text, tool
+from .output import BEFORE_CALL, EXIT_POINT_ATTRIBUTE, ToolError, ToolOutput, ToolResult, bounded_text, tool
 from .perception import MaskDrawer, Perception, draw_mask
 from .profile_watch import ProfileTrace
 from .tab_state import TabState
@@ -71,6 +71,10 @@ TOOLS: tuple[tuple[str, bool], ...] = (
 )
 
 _log = logging.getLogger(__name__)
+
+# ``status`` reste possible quand le journal ne s'écrit pas : c'est l'outil qui dit pourquoi.
+NO_LINE_BEFORE = frozenset({"status"})
+STARTED = "started"
 
 JournalFactory = Callable[[Volume, Callable[[], ClientInfo | None]], Journal]
 
@@ -324,6 +328,28 @@ class ServerState:
             return
         journal.write(entry)
 
+    def journal_before(self, name: str, mutating: bool, operation_id: str, intent: object) -> None:
+        """La ligne qui précède tout appel autre que ``status`` : sans elle, l'appel est refusé avant d'agir ou de lire.
+
+        Sans profil il n'y a nulle part où écrire : l'outil se refuse lui-même, comme avant.
+        """
+        if name in NO_LINE_BEFORE:
+            return
+        try:
+            profile = self.profile()
+        except ToolError:
+            return
+        self.journal(profile).write_required(
+            JournalEntry(
+                operation_id=operation_id,
+                tool=name,
+                result=STARTED,
+                mutating=mutating,
+                intent=journal_intent(intent, None),
+                origin_policy=self._origin_policy_name(),
+            )
+        )
+
     def _origin_policy_name(self) -> str:
         try:
             return self.profile().origin_policy
@@ -574,6 +600,16 @@ class _ServerTool(Tool):
         fields = CallFields()
         fields_token = CALL_FIELDS.set(fields)
         progress_token = PROGRESS.set(_progress_reporter(context))
+        before_token = None
+        not_started: list[bool] = []
+
+        def line_before(name: str, operation_id: str) -> None:
+            try:
+                state.journal_before(name, self.mutating, operation_id, values.get("intent", ""))
+            except ToolError:
+                not_started.append(True)
+                raise
+
         try:
             try:
                 parsed = self.arguments_model.model_validate(arguments if isinstance(arguments, dict) else {})
@@ -581,11 +617,16 @@ class _ServerTool(Tool):
                 envelope, image = await self.refusal(_argument_problems(exc))
             else:
                 values = parsed.model_dump()
+                before_token = BEFORE_CALL.set(line_before)
                 envelope, image = await self.entry(ToolContext(state, context), **values)
         finally:
+            if before_token is not None:
+                BEFORE_CALL.reset(before_token)
             PROGRESS.reset(progress_token)
             CALL_FIELDS.reset(fields_token)
-        state.journal_call(self.name, self.mutating, envelope, values.get("intent", ""), fields)
+        # Un appel refusé faute de ligne n'a rien à ajouter : sa tentative est déjà comptée.
+        if not not_started:
+            state.journal_call(self.name, self.mutating, envelope, values.get("intent", ""), fields)
         return call_result(envelope, image)
 
 

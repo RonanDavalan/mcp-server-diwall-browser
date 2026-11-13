@@ -80,7 +80,7 @@ Le poste que cette section donne est le niveau inconscient (déconseillé) : le
         └── mcp-server-diwall-browser/             mode 700, créé une fois par l'opérateur
             ├── credentials/                       mode 700, fichiers d'identifiants (mode 600) écrits par l'opérateur
             ├── browser-profile/chrome/            le profil dédié du navigateur
-            ├── journal/operations.jsonl           le journal d'audit, une ligne par appel d'outil
+            ├── journal/operations.jsonl           le journal d'audit : une ligne `started` avant chaque appel d'outil sauf `status`, une ligne de résultat après lui
             ├── journal/profile-origins.json       mode 600, les listes d'origines et la politique d'origines du profil telles que le serveur les a vues en dernier
             ├── run/tabs.json                      mode 600, les onglets que le serveur tient, pour que la prochaine exécution les ferme
             ├── evidence/<YYYY-MM-DD>/<operation_id>/   captures prises autour d'une action verrouillée
@@ -1325,8 +1325,14 @@ Quand le modèle déclare `intent_category: submit` sur le dernier clic, ou la d
 Quand votre réglage (section 5) laisse passer un geste sans fenêtre, le journal reçoit tout de même une ligne `decided` avant le geste et sa
 ligne finale après lui, chacune avec `gates.category`, `gates.decision`, `gates.mode` et `gates.rule` (`mode`, `rules[i]`,
 `confirm_each_change`, `unacknowledged`, `ceiling`) ; `executed` dit si le geste est parti. Une action verrouillée qui
-passe garde ses deux captures, avant et après. Si le journal ne peut pas être écrit, le geste est refusé
-(`journal_unavailable`), dans tous les modes, `bypass` compris.
+passe garde ses deux captures, avant et après.
+
+Tout outil sauf `status` écrit une ligne `started` dans le journal avant d'agir ou de lire, puis sa ligne de résultat après. Si la
+première ne peut pas s'écrire (le fichier du journal n'est pas inscriptible, le dossier `journal/` est en lecture seule, le répertoire
+chiffré est fermé ou non confirmé), l'appel est refusé (`journal_unavailable`, ou le code du répertoire chiffré) dans tous les modes,
+`bypass` compris, et rien n'atteint la page : `open_tab`, `navigate`, `observe`, `fill` et un clic qu'aucune règle n'avait classé
+sont refusés comme un paiement. `status` reste possible : son bloc `journal` dit `state: unavailable` avec la commande
+`mcp-server-diwall-browser-setup check`, qui rapporte ce qu'il faut réparer.
 
 Le résultat d'un geste soumis à décision porte sous `server.gate` sa `category`, sa `decision` (`allow`,
 `ask`, `ask_once`, `deny`), sa `confirmation` (`granted`, `granted_session`, `session` pour un accord de séance donné plus tôt, `rule` pour un
@@ -1554,7 +1560,8 @@ réglage vous-même avec `mcp-server-diwall-browser-setup permissions` (section 
 `limit_reached` : `le plafond d'actions de la session est atteint (1000 actions) : le serveur n'agit plus ; l'opérateur relève limits.max_actions_per_session dans son profil, ce qui agit à l'appel suivant, sans relancer le serveur ni le client`
 (ou `le plafond de pages de la session est atteint (200 pages) … limits.max_pages_per_session` ; `action_expected` : `operator_restarts_or_raises_limit` ; `server.error.limit_key` porte la clé). Relevez cette clé dans le profil : l'appel suivant continue, sans relancer le serveur ni le client. Relancer le client MCP remet aussi les comptes à zéro. Un appel refusé avant d'atteindre le navigateur ne compte pas dans les plafonds.
 
-`journal_unavailable` : `le journal d'audit ne peut pas être écrit : action refusée par précaution`.
+`journal_unavailable` : `le journal d'audit ne peut pas être écrit : action refusée par précaution`. Tout outil sauf `status` le rend quand
+sa ligne `started` ne peut pas s'écrire ; rien n'a atteint la page, et `server.next_command` nomme `mcp-server-diwall-browser-setup check`.
 Vérifiez que le répertoire chiffré est ouvert et que
 `~/Vaults/Main/mcp-server-diwall-browser/journal` est à vous, en mode 700.
 

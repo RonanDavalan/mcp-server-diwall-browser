@@ -82,7 +82,7 @@ Der Rechner, den dieser Abschnitt ergibt, ist die leichtsinnige Stufe (nicht emp
         └── mcp-server-diwall-browser/             Modus 700, einmal vom Bediener angelegt
             ├── credentials/                       Modus 700: Zugangsdatendateien (Modus 600), vom Bediener geschrieben
             ├── browser-profile/chrome/            das eigene Browserprofil
-            ├── journal/operations.jsonl           das Prüfprotokoll, eine Zeile je Werkzeugaufruf
+            ├── journal/operations.jsonl           das Prüfprotokoll: eine Zeile `started` vor jedem Werkzeugaufruf außer `status`, eine Ergebniszeile danach
             ├── journal/profile-origins.json       Modus 600: die Ursprungslisten und die Ursprungsrichtlinie des Profils, wie der Server sie zuletzt sah
             ├── run/tabs.json                      Modus 600: die Tabs, die der Server hält, damit der nächste Lauf sie schließt
             ├── evidence/<YYYY-MM-DD>/<operation_id>/   Aufnahmen rund um eine gesperrte Aktion
@@ -1429,8 +1429,14 @@ Erklärt das Modell `intent_category: submit` beim letzten Klick oder der letzte
 Wenn Ihre Einstellung (Abschnitt 5) eine Geste ohne Fenster durchlässt, erhält das Journal trotzdem eine Zeile `decided` vor der Geste und seine
 letzte Zeile danach, jede mit `gates.category`, `gates.decision`, `gates.mode` und `gates.rule` (`mode`, `rules[i]`,
 `confirm_each_change`, `unacknowledged`, `ceiling`); `executed` sagt, ob die Geste abgegangen ist. Eine gesperrte Aktion, die
-durchgeht, behält ihre zwei Aufnahmen, vorher und nachher. Kann das Journal nicht geschrieben werden, wird die Geste abgelehnt
-(`journal_unavailable`), in jedem Modus, `bypass` eingeschlossen.
+durchgeht, behält ihre zwei Aufnahmen, vorher und nachher.
+
+Jedes Werkzeug außer `status` schreibt eine Zeile `started` ins Journal, bevor es handelt oder liest, und danach seine Ergebniszeile.
+Lässt sich die erste nicht schreiben (die Journaldatei ist nicht beschreibbar, das Verzeichnis `journal/` ist schreibgeschützt, das
+verschlüsselte Verzeichnis ist geschlossen oder nicht bestätigt), wird der Aufruf in jedem Modus abgelehnt (`journal_unavailable`
+oder der Code des verschlüsselten Verzeichnisses), `bypass` eingeschlossen, und nichts erreicht die Seite: `open_tab`, `navigate`,
+`observe`, `fill` und ein Klick, den keine Regel eingestuft hatte, werden abgelehnt wie eine Zahlung. `status` bleibt möglich: sein
+Block `journal` sagt `state: unavailable` mit dem Befehl `mcp-server-diwall-browser-setup check`, der berichtet, was zu reparieren ist.
 
 Das Ergebnis einer Geste, die einer Entscheidung unterlag, trägt unter `server.gate` ihre `category`, ihre `decision` (`allow`,
 `ask`, `ask_once`, `deny`), ihre `confirmation` (`granted`, `granted_session`, `session` für eine früher gegebene Zusage der Sitzung, `rule` für einen
@@ -1670,7 +1676,9 @@ Einstellung selbst mit `mcp-server-diwall-browser-setup permissions` (Abschnitt 
 `limit_reached`: `le plafond d'actions de la session est atteint (1000 actions) : le serveur n'agit plus ; l'opérateur relève limits.max_actions_per_session dans son profil, ce qui agit à l'appel suivant, sans relancer le serveur ni le client`
 (oder `le plafond de pages de la session est atteint (200 pages) … limits.max_pages_per_session`; `action_expected`: `operator_restarts_or_raises_limit`; `server.error.limit_key` trägt den Schlüssel). Erhöhen Sie diesen Schlüssel im Profil: Der nächste Aufruf läuft weiter, ohne Neustart von Server oder Client. Ein Neustart des MCP-Clients beginnt die Zählung ebenfalls von vorn. Ein Aufruf, der abgelehnt wird, bevor er den Browser erreicht, zählt nicht gegen die Obergrenzen.
 
-`journal_unavailable`: `le journal d'audit ne peut pas être écrit : action refusée par précaution`.
+`journal_unavailable`: `le journal d'audit ne peut pas être écrit : action refusée par précaution`. Jedes Werkzeug außer `status` gibt ihn
+zurück, wenn seine Zeile `started` nicht geschrieben werden kann; nichts hat die Seite erreicht, und `server.next_command` nennt
+`mcp-server-diwall-browser-setup check`.
 Prüfen Sie, dass das verschlüsselte Verzeichnis geöffnet ist und dass
 `~/Vaults/Main/mcp-server-diwall-browser/journal` Ihnen gehört, im Modus 700.
 

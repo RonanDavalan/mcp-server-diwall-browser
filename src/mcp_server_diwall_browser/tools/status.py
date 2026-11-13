@@ -71,6 +71,15 @@ def _permissions_state(ctx: ToolContext, profile: Profile) -> dict[str, Any]:
     }
 
 
+def _journal_state(ctx: ToolContext, profile: Profile) -> dict[str, str]:
+    """Si une ligne pourrait s'écrire maintenant : sans elle, tout appel autre que status est refusé."""
+    try:
+        ctx.state.journal(profile).probe()
+    except ToolError:
+        return {"state": "unavailable", "next_command": f"{SETUP_COMMAND} check"}
+    return {"state": "available"}
+
+
 @tool(NAME)
 async def run(ctx: ToolContext) -> ToolOutput:
     """State of the server: profile, encrypted directory, browser, allowed sites and origin policy, ceilings, confirmation.
@@ -110,6 +119,7 @@ async def run(ctx: ToolContext) -> ToolOutput:
             volume["action_expected"] = refusal.action_expected
         volume["next_command"] = next_command(verdict)
     server["encrypted_directory"] = volume
+    server["journal"] = _journal_state(ctx, profile)
     server["operations_not_journaled"] = state.operations_not_journaled
 
     notices: list[str] = state.drain_profile_notices()

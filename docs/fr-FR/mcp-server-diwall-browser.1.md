@@ -55,8 +55,7 @@ Le navigateur doit tourner sur un profil à lui, jamais sur le profil habituel d
 Le serveur refuse un profil par défaut (`profile_dir_is_default`) et un port de débogage joignable
 au-delà de la boucle locale (`debug_endpoint_not_loopback`) ou tenu par un autre compte que le sien (`debug_endpoint_other_account`). Les identifiants, les captures, les
 téléchargements et le journal d'audit sont gardés dans un répertoire chiffré (gocryptfs) que
-l'opérateur ouvre ; tant qu'il est fermé, le serveur n'écrit rien.
-
+l'opérateur ouvre ; tant qu'il est fermé, le serveur n'écrit rien. Tout outil sauf `status` écrit d'abord une ligne `started` dans le journal : quand elle ne peut pas s'écrire (journal non inscriptible, `journal/` en lecture seule, répertoire chiffré fermé ou non confirmé), l'appel est refusé (`journal_unavailable`) et rien n'atteint la page ; `status` dit alors `journal.state: unavailable` et la commande `mcp-server-diwall-browser-setup check`.
 Installer le programme ne le configure pas. **mcp-server-diwall-browser-setup create** écrit le profil de l'opérateur (voir *Avant le premier usage* et **PROFIL DE L'OPÉRATEUR**) ; branchez ensuite le serveur à un client MCP ; avec Claude Code :
 
     claude mcp add --scope user diwall-browser -- mcp-server-diwall-browser

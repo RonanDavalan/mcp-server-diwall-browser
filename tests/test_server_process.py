@@ -185,7 +185,7 @@ async def test_when_its_input_closes_the_process_gives_downloads_back_and_leaves
     browser: FakeBrowser = fake.browser  # type: ignore[attr-defined]
     with open(tmp_path / "stderr.log", "w") as errlog:
         async with stdio_session([sys.executable, "-m", MODULE], env, errlog) as (session, _unreadable):
-            await session.call_tool("open_tab", {})
+            await session.call_tool("status", {})
             assert browser.download_behaviors == [{"behavior": "deny", "eventsEnabled": True}]
     for _ in range(100):
         if browser.download_behaviors[-1] == {"behavior": "default"}:

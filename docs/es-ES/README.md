@@ -255,8 +255,8 @@ Probado:
 - Los modos de permiso: `tests/test_permissions.py` (la tabla de los seis modos celda por celda, las reglas, el comodín, la lista más
   restrictiva, el acuse, el esquema), `tests/test_permissions_server.py` (el servidor sobre páginas locales, con programas de ventana falsos: `read_only`
   rechaza un relleno y deja pasar un clic de lectura, `accept_submits` deja salir un envío declarado sin ventana y pide una ventana para un pago, `session` con su
-  cuarta respuesta, `dont_ask`, `bypass` sin y con su acuse y sus dos capturas, el tope de la hora, un diario no escribible en
-  todos los modos) y `tests/test_setup_permissions.py` (el asistente); el asistente también se jugó en una pseudoterminal, sobre un domicilio y un volumen desechables.
+  cuarta respuesta, `dont_ask`, `bypass` sin y con su acuse y sus dos capturas, el tope de la hora, un diario no escribible que
+  rechaza toda herramienta salvo `status` en todos los modos) y `tests/test_setup_permissions.py` (el asistente); el asistente también se jugó en una pseudoterminal, sobre un domicilio y un volumen desechables.
 
 No probado:
 

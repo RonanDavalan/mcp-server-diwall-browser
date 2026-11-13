@@ -63,7 +63,7 @@ The browser must run on a profile of its own, never on the usual profile of the 
 The server refuses a default profile (`profile_dir_is_default`) and a debugging port that is
 reachable beyond the loopback interface (`debug_endpoint_not_loopback`) or held by another account than its own (`debug_endpoint_other_account`). Credentials, captures,
 downloads and the audit journal are kept in an encrypted directory (gocryptfs) that the
-operator opens; while it is closed, the server writes nothing.
+operator opens; while it is closed, the server writes nothing. Every tool but `status` first writes a line `started` in the journal: when it cannot be written (journal not writable, `journal/` read-only, encrypted directory closed or not confirmed), the call is refused (`journal_unavailable`) and nothing reaches the page; `status` then says `journal.state: unavailable` and the command `mcp-server-diwall-browser-setup check`.
 
 Installing the program does not configure it. **mcp-server-diwall-browser-setup create** writes the operator
 profile (see *Before first use* and **OPERATOR PROFILE**); then connect the server to an MCP client; with

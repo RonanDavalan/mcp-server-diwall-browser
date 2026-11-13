@@ -102,9 +102,11 @@ class Rig:
             **{"settle_start_s": 0.05, "settle_download_start_s": 0.05, "settle_load_s": 2.0, "confirmation_timeout_s": 10.0, **self.timings},
         )
 
-    def journal_lines(self) -> list[dict[str, Any]]:
+    def journal_lines(self, *, started: bool = False) -> list[dict[str, Any]]:
+        """Les lignes de résultat du journal ; ``started`` ajoute les lignes qui précèdent chaque appel."""
         path = self.paths.project / "journal" / "operations.jsonl"
-        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        lines = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        return lines if started else [line for line in lines if line.get("result") != "started"]
 
     def gestures(self) -> list[str]:
         return [m for m in self.fake.methods() if m.startswith("Input.")]
@@ -409,7 +411,7 @@ async def test_a_closed_volume_waits_for_the_operator(rig: Rig) -> None:
     message = refused["server"]["error"]["message"]
     assert "n'existe pas" not in message and "introuvable" not in message
     assert code_of(armed) == "encrypted_dir_closed" and rig.gestures() == []
-    assert reading["ok"]
+    assert code_of(reading) == "encrypted_dir_closed"
     assert status["server"]["encrypted_directory"] == {
         "state": "closed", "code": "encrypted_dir_closed", "action_expected": "operator_opens_directory", "next_command": f"{SETUP} open",
     }
@@ -515,8 +517,8 @@ async def test_with_the_volume_closed_calls_are_counted_as_not_journaled(rig: Ri
         listed = await client.call("list_tabs")
         second = await client.call("status")
         third = await client.call("status")
-    # Un appel est journalisé après la construction de son résultat : status compte les appels qui le précèdent.
-    assert listed["ok"]
+    # Un appel refusé faute de ligne est compté une fois ; status, qui n'écrit pas avant lui, compte aussi sa propre ligne finale.
+    assert listed["ok"] is False and code_of(listed) == "encrypted_dir_closed"
     assert first["server"]["operations_not_journaled"] == 0
     assert second["server"]["operations_not_journaled"] == 1
     assert third["server"]["operations_not_journaled"] == 2

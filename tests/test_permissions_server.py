@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from typing import Any
 
 import pytest
@@ -326,9 +327,17 @@ async def test_the_ceiling_comes_back_after_an_hour(rig: Rig) -> None:
 async def test_an_unwritable_journal_refuses_the_gesture_in_every_mode(rig: Rig, mode: str) -> None:
     set_permissions(rig, {"mode": mode})
     rig.window.answer(choice="grant_session")
-    (rig.paths.project / "journal" / "operations.jsonl").mkdir(parents=True)
+    journal = rig.paths.project / "journal" / "operations.jsonl"
     async with connected(rig) as client:
-        refused = await pay(client) if mode != "accept_submits" else await comment(client, "Envoyer", intent_category="submit")
+        url = PAY_URL if mode != "accept_submits" else URL
+        tab, observed = await open_and_observe(client, url)
+        name = "Payer maintenant" if mode != "accept_submits" else "Envoyer"
+        extra = {} if mode != "accept_submits" else {"intent_category": "submit"}
+        os.chmod(journal, 0o400)
+        try:
+            refused = await client.call("click", tab_id=tab, snapshot_id=observed["server"]["snapshot_id"], mark=mark_of(observed, name), intent="send", **extra)
+        finally:
+            os.chmod(journal, 0o600)
     assert code_of(refused) in ("journal_unavailable", "volume_path_refused")
     assert clicks(rig) == 0
 

@@ -261,8 +261,8 @@ Testé :
 - Les modes de permission : `tests/test_permissions.py` (le tableau des six modes cellule par cellule, les règles, le joker, la liste la plus
   restrictive, l'accusé, le schéma), `tests/test_permissions_server.py` (le serveur sur des pages locales, avec de faux programmes de fenêtre : `read_only`
   refuse une saisie et laisse passer un clic de lecture, `accept_submits` laisse partir un envoi déclaré sans fenêtre et demande une fenêtre pour un paiement, `session` avec sa
-  quatrième réponse, `dont_ask`, `bypass` sans puis avec son accusé et ses deux captures, le plafond de l'heure, un journal non inscriptible dans
-  tous les modes) et `tests/test_setup_permissions.py` (l'assistant) ; l'assistant a aussi été joué dans un pseudo-terminal, sur un domicile et un volume jetables.
+  quatrième réponse, `dont_ask`, `bypass` sans puis avec son accusé et ses deux captures, le plafond de l'heure, un journal non inscriptible qui
+  refuse tout outil sauf `status` dans tous les modes) et `tests/test_setup_permissions.py` (l'assistant) ; l'assistant a aussi été joué dans un pseudo-terminal, sur un domicile et un volume jetables.
 
 Non testé :
 

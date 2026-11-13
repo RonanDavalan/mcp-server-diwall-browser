@@ -54,8 +54,7 @@ El navegador debe funcionar con un perfil propio, nunca con el perfil habitual d
 El servidor rechaza un perfil predeterminado (`profile_dir_is_default`) y un puerto de depuración
 accesible más allá del bucle local (`debug_endpoint_not_loopback`) o que tiene una cuenta distinta de la suya (`debug_endpoint_other_account`). Las credenciales, las capturas,
 las descargas y el diario de auditoría se guardan en un directorio cifrado (gocryptfs) que abre el
-operador; mientras está cerrado, el servidor no escribe nada.
-
+operador; mientras está cerrado, el servidor no escribe nada. Toda herramienta salvo `status` escribe primero una línea `started` en el diario: cuando no puede escribirse (diario no escribible, `journal/` de solo lectura, directorio cifrado cerrado o sin confirmar), la llamada se rechaza (`journal_unavailable`) y nada llega a la página; `status` dice entonces `journal.state: unavailable` y el comando `mcp-server-diwall-browser-setup check`.
 Instalar el programa no lo configura. **mcp-server-diwall-browser-setup create** escribe el perfil del operador (véase *Antes del primer uso* y **PERFIL DEL OPERADOR**); conecte después el servidor a un cliente MCP; con Claude Code:
 
     claude mcp add --scope user diwall-browser -- mcp-server-diwall-browser

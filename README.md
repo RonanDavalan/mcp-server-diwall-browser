@@ -256,8 +256,8 @@ Tested:
 - The permission modes: `tests/test_permissions.py` (the table of the six modes cell by cell, the rules, the wildcard, the most restrictive
   listing, the acknowledgement, the schema), `tests/test_permissions_server.py` (the server on local pages, with fake window programs: `read_only`
   refuses a fill and lets a reading click pass, `accept_submits` lets a declared send leave without a window and asks for a payment, `session` with its
-  fourth answer, `dont_ask`, `bypass` without and with its acknowledgement and its two captures, the ceiling of the hour, an unwritable journal in
-  every mode) and `tests/test_setup_permissions.py` (the assistant); the assistant was also played in a pseudo-terminal, on a throw-away home and volume.
+  fourth answer, `dont_ask`, `bypass` without and with its acknowledgement and its two captures, the ceiling of the hour, an unwritable journal that
+  refuses every tool but `status` in every mode) and `tests/test_setup_permissions.py` (the assistant); the assistant was also played in a pseudo-terminal, on a throw-away home and volume.
 
 Not tested:
 

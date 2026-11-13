@@ -278,18 +278,17 @@ async def test_a_process_number_taken_again_by_another_program_does_not_hide_the
 # --- le volume fermé, le fichier abîmé ---------------------------------------------------------------
 
 
-async def test_with_the_volume_closed_nothing_is_read_nor_written_and_the_rest_works(rig: Rig) -> None:
+async def test_with_the_volume_closed_every_tool_but_status_is_refused_and_nothing_is_written(rig: Rig) -> None:
     await first_process_opens_three(rig)
     before = state_path(rig).read_bytes()
     rig.close_volume()
     async with connected(rig) as client:
         listed = await client.call("list_tabs")
         opened = await client.call("open_tab", url=URL, intent="look")
-        reading = await client.call("observe", tab_id=opened["server"]["tab_id"])
-        closed = await client.call("close_tab", tab_id=opened["server"]["tab_id"])
         status = await client.call("status")
-    assert listed["ok"] and listed["server"]["tabs"] == []
-    assert opened["ok"] and reading["ok"] and closed["ok"] and status["ok"]
+    assert listed["ok"] is False and listed["server"]["error"]["code"] == "encrypted_dir_closed"
+    assert opened["ok"] is False and opened["server"]["error"]["code"] == "encrypted_dir_closed"
+    assert status["ok"] and status["server"]["journal"]["state"] == "unavailable"
     assert state_path(rig).read_bytes() == before
 
 
@@ -301,15 +300,15 @@ async def test_a_volume_opened_later_gives_the_previous_tabs_at_the_next_listing
         closed_listing = await client.call("list_tabs")
         rig.mount.rewrite(opened_text)
         listing = await client.call("list_tabs")
-    assert closed_listing["server"]["tabs"] == []
+    assert closed_listing["ok"] is False
     assert len(listing["server"]["tabs"]) == 3
 
 
-async def test_a_process_that_opens_tabs_with_the_volume_closed_leaves_no_file(rig: Rig) -> None:
+async def test_a_process_that_tries_to_open_tabs_with_the_volume_closed_leaves_no_file(rig: Rig) -> None:
     rig.close_volume()
     async with connected(rig) as client:
         opened = await client.call("open_tab", url=URL, intent="look")
-    assert opened["ok"]
+    assert opened["ok"] is False
     assert not state_path(rig).exists()
 
 

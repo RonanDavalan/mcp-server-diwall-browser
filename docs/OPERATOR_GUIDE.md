@@ -80,7 +80,7 @@ The workstation that this section gives is the reckless level (not recommended):
         └── mcp-server-diwall-browser/             mode 700, created once by the operator
             ├── credentials/                       mode 700: credential files (mode 600), written by the operator
             ├── browser-profile/chrome/            the dedicated browser profile
-            ├── journal/operations.jsonl           the audit journal, one line per tool call
+            ├── journal/operations.jsonl           the audit journal: a line `started` before each tool call but `status`, a line of result after it
             ├── journal/profile-origins.json       mode 600: the origin lists and the origin policy of the profile as the server last saw them
             ├── run/tabs.json                      mode 600: the tabs the server holds, for the next run to close
             ├── evidence/<YYYY-MM-DD>/<operation_id>/   captures taken around a locked action
@@ -1399,8 +1399,14 @@ you press yourself or the window of the server; the model never asks you to type
 When your setting (section 5) lets a gesture through without a window, the journal still gets a line `decided` before the gesture and its
 final line after it, each with `gates.category`, `gates.decision`, `gates.mode` and `gates.rule` (`mode`, `rules[i]`,
 `confirm_each_change`, `unacknowledged`, `ceiling`); `executed` says whether the gesture left. A locked action that
-goes through keeps its two captures, before and after. If the journal cannot be written, the gesture is refused
-(`journal_unavailable`), in every mode, `bypass` included.
+goes through keeps its two captures, before and after.
+
+Every tool but `status` writes a line `started` in the journal before it acts or reads, and its line of result after it. If the
+first cannot be written (the journal file is not writable, the `journal/` directory is read-only, the encrypted directory is
+closed or not confirmed), the call is refused (`journal_unavailable`, or the code of the encrypted directory) in every mode,
+`bypass` included, and nothing reaches the page: `open_tab`, `navigate`, `observe`, `fill` and a click that no rule had classified
+are refused like a payment. `status` stays possible: its `journal` block says `state: unavailable` with the command
+`mcp-server-diwall-browser-setup check`, which reports what to repair.
 
 The result of a gesture that was subject to a decision carries under `server.gate` its `category`, its `decision` (`allow`,
 `ask`, `ask_once`, `deny`), its `confirmation` (`granted`, `granted_session`, `session` for an earlier accord of the session, `rule` for a
@@ -1668,7 +1674,8 @@ setting yourself with `mcp-server-diwall-browser-setup permissions` (section 5);
 server or of the client. Restarting the MCP client also starts the counts again. A call refused before reaching the
 browser does not count against the ceilings.
 
-`journal_unavailable`: `le journal d'audit ne peut pas être écrit : action refusée par précaution`.
+`journal_unavailable`: `le journal d'audit ne peut pas être écrit : action refusée par précaution`. Every tool but `status` gives it when
+its line `started` cannot be written; nothing reached the page, and `server.next_command` names `mcp-server-diwall-browser-setup check`.
 Check that the encrypted directory is open and that
 `~/Vaults/Main/mcp-server-diwall-browser/journal` is yours, in mode 700.
 
