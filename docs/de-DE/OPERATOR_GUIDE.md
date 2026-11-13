@@ -1361,7 +1361,7 @@ Vor einer Zahlung, einer unwiderruflichen Löschung oder einer Änderung eines G
 `confirm`- oder `prompt`-Dialogs (und vor jeder Änderung auf einem Ursprung aus `confirm_each_change`) öffnet der Server auf
 Ihrem Bildschirm ein Fenster von `kdialog` oder `zenity`. Sein Titel ist `Diwall MCP` und die Kategorie, gefolgt vom `label` des
 Profils, wenn es eines hat (Abschnitt 5): `Diwall MCP — Paiement — perso`. Seine erste Zeile, in großer Schrift, sagt, was Sie
-bestätigen: die Kategorie, die Art des Elements und seinen Namen, so wie die Seite ihn schreibt.
+bestätigen: die Kategorie, die Art des Elements und seinen Namen, so wie die Seite ihn schreibt, bei 60 Zeichen abgeschnitten und von `…` gefolgt, wenn er länger ist.
 
 Drei Antworten und eine vierte, wenn Ihre Einstellung sie verlangt:
 
@@ -1412,7 +1412,7 @@ Was Sie vor der Antwort lesen sollten:
 
 - Die erste Zeile: was die Geste ist, und der Name des Elements, so wie die Seite ihn schreibt; eine feindliche Seite kann
   lügen. Der Name wird gezeigt, wie er geschrieben ist, Auszeichnung inbegriffen: `<b>Payer</b>` liest sich `<b>Payer</b>`,
-  nie fett.
+  nie fett. Ein Name von mehr als 60 Zeichen wird abgeschnitten und von `…` gefolgt.
 - `Site`: Ist es die Website, die Sie erwarten?
 - `Pourquoi cette fenêtre`: warum der Server fragt.
 - `Destination du formulaire`: wohin das Formular seine Daten sendet; ein Ursprung, den Sie nicht erwarten, ist ein Grund
@@ -1656,8 +1656,10 @@ Browser. Eine Adresse, die eine Datei herunterlädt, ist keine gescheiterte Navi
 beobachtet erneut; für Sie ist nichts zu tun.
 
 `element_stale`: `cet élément n'est plus celui de l'observation : observer à nouveau avant d'agir`,
-`ce repère n'existe pas dans l'instantané : observer à nouveau avant d'agir` oder
-`la boîte de dialogue a changé pendant la confirmation : rien n'a été accepté`. Das Modell beobachtet
+`ce repère n'existe pas dans l'instantané : observer à nouveau avant d'agir`,
+`la boîte de dialogue a changé pendant la confirmation : rien n'a été accepté` oder
+`le nom ou le rôle du contrôle a changé entre l'observation et le geste : rien n'a été cliqué ; observer la page de nouveau avant d'agir`
+(bei einer Taste oder einer Auswahl enden dieselben Worte mit der abgebrochenen Taste oder keiner getroffenen Auswahl; `server.cause` ist `target_changed`). Das Modell beobachtet
 erneut.
 
 `element_obscured`: `un autre élément recouvre la cible à cet endroit : rien n'a été cliqué`,

@@ -97,7 +97,7 @@ Error codes:
 - tab_not_owned: the tab was not opened by this run of the server, or is closed, or was lost when the browser stopped (the message says so; open a new tab); a previous_session tab can only be closed.
 - navigation_failed: the page could not be loaded (an address that downloads a file is not this: open_tab and navigate answer ok with server.downloads).
 - snapshot_stale: the page moved on since the observation; observe again.
-- element_stale: the marked element is gone or changed; observe again.
+- element_stale: the marked element is gone or changed, or its name or role changed between the observation and the gesture (server.cause: target_changed; the click, the key or the choice was cancelled); observe again.
 - element_obscured: the click or the key did not land; server.cause says why: tab_in_background (the tab is behind another or the window is reduced: the browser paints nothing there and keeps no press; close_tab the tab opened after it, or open_tab the same address, or the operator chooses the tab), page_moved (the page changed under the pointer at the press), covered (something covers the element; touched says what) or unreadable; or a dialog is open (action_expected: handle_dialog).
 - unsupported_element: this action does not apply to that element, key or state.
 - option_not_found: the list has no option with that text or value.

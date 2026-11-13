@@ -1333,7 +1333,8 @@ Before a payment, an irreversible deletion or a change of secret, before accepti
 `prompt` dialog (and before every change on an origin of `confirm_each_change`), the server opens a window on your
 screen with `kdialog` or `zenity`. Its title is `Diwall MCP` and the category, followed by the `label` of the profile
 when it has one (section 5): `Diwall MCP — Paiement — perso`. Its first line, in large type, says what you validate: the
-category, the kind of element, and its name as the page writes it.
+category, the kind of element, and its name as the page writes it, cut at 60 characters and followed by `…` when it
+is longer.
 
 Three answers, and a fourth when your setting asks for it:
 
@@ -1381,7 +1382,7 @@ Outil : click — geste : clic — signaux : vocabulary_payment, card_field_on_p
 What to read before answering:
 
 - The first line: what the gesture is, and the name of the element as the page writes it; a hostile page can lie. The
-  name is shown as written, markup included: `<b>Payer</b>` reads `<b>Payer</b>`, never bold.
+  name is shown as written, markup included: `<b>Payer</b>` reads `<b>Payer</b>`, never bold. A name of more than 60 characters is cut and followed by `…`.
 - `Site`: is it the site you expect?
 - `Pourquoi cette fenêtre`: why the server asks.
 - `Destination du formulaire`: where the form sends its data; an origin you do not expect is a reason to refuse.
@@ -1652,8 +1653,10 @@ browser. An address that downloads a file is not a failed navigation: `open_tab`
 observes again; nothing for you to do.
 
 `element_stale`: `cet élément n'est plus celui de l'observation : observer à nouveau avant d'agir`,
-`ce repère n'existe pas dans l'instantané : observer à nouveau avant d'agir`, or
-`la boîte de dialogue a changé pendant la confirmation : rien n'a été accepté`. The model observes
+`ce repère n'existe pas dans l'instantané : observer à nouveau avant d'agir`,
+`la boîte de dialogue a changé pendant la confirmation : rien n'a été accepté`, or
+`le nom ou le rôle du contrôle a changé entre l'observation et le geste : rien n'a été cliqué ; observer la page de nouveau avant d'agir`
+(for a key or a choice the same words end with the key cancelled or no choice made; `server.cause` is `target_changed`). The model observes
 again.
 
 `element_obscured`: `un autre élément recouvre la cible à cet endroit : rien n'a été cliqué`,

@@ -1260,7 +1260,7 @@ Avant un paiement, une suppression irréversible ou un changement de secret, ava
 `confirm` ou `prompt` (et avant chaque changement sur une origine de `confirm_each_change`), le serveur ouvre sur votre
 écran une fenêtre de `kdialog` ou de `zenity`. Son titre est `Diwall MCP` et la catégorie, suivis du `label` du profil quand il
 en a un (section 5) : `Diwall MCP — Paiement — perso`. Sa première ligne, en grand, dit ce que vous validez : la catégorie,
-la sorte d'élément et son nom tel que la page l'écrit.
+la sorte d'élément et son nom tel que la page l'écrit, coupé à 60 caractères et suivi de `…` quand il est plus long.
 
 Trois réponses, et une quatrième quand votre réglage la demande :
 
@@ -1309,7 +1309,7 @@ Outil : click — geste : clic — signaux : vocabulary_payment, card_field_on_p
 Ce qu'il faut lire avant de répondre :
 
 - La première ligne : ce qu'est le geste, et le nom de l'élément tel que la page l'écrit ; une page hostile peut mentir. Le
-  nom est montré tel qu'il est écrit, balisage compris : `<b>Payer</b>` se lit `<b>Payer</b>`, jamais en gras.
+  nom est montré tel qu'il est écrit, balisage compris : `<b>Payer</b>` se lit `<b>Payer</b>`, jamais en gras. Un nom de plus de 60 caractères est coupé et suivi de `…`.
 - `Site` : est-ce le site que vous attendez ?
 - `Pourquoi cette fenêtre` : pourquoi le serveur demande.
 - `Destination du formulaire` : l'endroit où le formulaire envoie ses données ; une origine que vous n'attendez pas est une
@@ -1543,8 +1543,10 @@ rien n'écoute) ou `adresse refusée (…)`. Vérifiez l'adresse et votre résea
 observe de nouveau ; rien à faire pour vous.
 
 `element_stale` : `cet élément n'est plus celui de l'observation : observer à nouveau avant d'agir`,
-`ce repère n'existe pas dans l'instantané : observer à nouveau avant d'agir`, ou
-`la boîte de dialogue a changé pendant la confirmation : rien n'a été accepté`. Le modèle observe
+`ce repère n'existe pas dans l'instantané : observer à nouveau avant d'agir`,
+`la boîte de dialogue a changé pendant la confirmation : rien n'a été accepté`, ou
+`le nom ou le rôle du contrôle a changé entre l'observation et le geste : rien n'a été cliqué ; observer la page de nouveau avant d'agir`
+(pour une touche ou un choix, les mêmes mots finissent par la touche annulée ou aucun choix fait ; `server.cause` vaut `target_changed`). Le modèle observe
 de nouveau.
 
 `element_obscured` : `un autre élément recouvre la cible à cet endroit : rien n'a été cliqué`,

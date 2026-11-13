@@ -67,6 +67,7 @@ async def test_a_page_changing_the_name_every_two_milliseconds_never_receives_th
             after = await counts(raw)
             transfer += after[1] - before[1]
             reached += after[0] - before[0]
+    print(f"clicks: right name {reached}, transfer {transfer}, refused {refused}")
     assert transfer == 0, f"{transfer} clicks reached the transfer ({reached} reached the right name, {refused} refused)"
     assert reached >= 10, f"only {reached} clicks were delivered ({refused} refused): the check refuses everything"
 
@@ -90,6 +91,7 @@ async def test_a_page_changing_the_name_of_the_focused_button_never_receives_the
             after = await counts(raw)
             transfer += after[1] - before[1]
             reached += after[0] - before[0]
+    print(f"Enter keys: right name {reached}, transfer {transfer}, refused {refused}")
     assert transfer == 0, f"{transfer} Enter keys reached the transfer ({reached} reached the right name, {refused} refused)"
     assert reached >= 10, f"only {reached} keys were delivered ({refused} refused): the check refuses everything"
 
@@ -114,6 +116,7 @@ async def test_a_page_changing_the_name_of_a_list_never_receives_the_choice_on_t
             after = await counts_of_list(raw)
             reached += after[0] - before[0]
             transfer += after[1] - before[1]
+    print(f"choices: right name {reached}, transfer {transfer}, refused {refused}")
     assert transfer == 0, f"{transfer} choices were made under the transfer name ({reached} under the right name, {refused} refused)"
     assert reached >= 10, f"only {reached} choices were made ({refused} refused): the check refuses everything"
 
