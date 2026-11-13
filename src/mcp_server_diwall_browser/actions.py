@@ -1550,6 +1550,7 @@ class Actions:
         context = self._context
         assert context.guards is not None
         guard = await context.guards.of(tab)
+        await self._forget_stale_deposits(tab)
         watch = WriteWatch(
             context.registry,
             tab,
@@ -1576,7 +1577,7 @@ class Actions:
                     raise
             if others and not typing:
                 try:
-                    await self._recheck_deposited(tab, profile)
+                    self._recheck_deposited(tab, profile)
                 except ToolError:
                     await watch.release(False)
                     raise
@@ -1589,9 +1590,9 @@ class Actions:
         finally:
             await watch.stop()
 
-    async def _recheck_deposited(self, tab: Tab, profile: Profile) -> None:
-        """Avant qu'une écriture du document parte, les fichiers que l'opérateur a accordés à ce document sont contrôlés de nouveau :
-        le navigateur les lit à l'envoi, et un fichier remplacé ou modifié depuis l'accord n'est pas celui de la fenêtre."""
+    async def _forget_stale_deposits(self, tab: Tab) -> None:
+        """Avant un geste, les fichiers posés dans un document que l'onglet ne montre plus sont oubliés. Le document se lit ici et
+        non pendant la retenue des requêtes : la page ne répond pas tant qu'une de ses requêtes est retenue."""
         context = self._context
         held = context.deposited.get(tab.tab_id)
         if not held:
@@ -1599,13 +1600,18 @@ class Actions:
         try:
             loader_id = (await context.registry.main_frame_info(tab, stop_on_dialog=True)).loader_id
         except (DialogBlocking, CdpError, ToolError):
-            loader_id = None
-        kept = [(loader, found) for loader, found in held if loader_id is None or loader == loader_id]
+            return
+        kept = [(loader, found) for loader, found in held if loader == loader_id]
         if kept:
             context.deposited[tab.tab_id] = kept
         else:
             context.deposited.pop(tab.tab_id, None)
-        for _loader, found in kept:
+
+    def _recheck_deposited(self, tab: Tab, profile: Profile) -> None:
+        """Avant qu'une écriture du document parte, les fichiers que l'opérateur a accordés à ce document sont contrôlés de nouveau :
+        le navigateur les lit à l'envoi, et un fichier remplacé ou modifié depuis l'accord n'est pas celui de la fenêtre."""
+        context = self._context
+        for _loader, found in context.deposited.get(tab.tab_id, ()):
             recheck(context.volume, profile.deposit_dir, found)
 
     @staticmethod
