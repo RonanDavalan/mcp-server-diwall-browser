@@ -1215,6 +1215,21 @@ instant, is not stopped. To replay the measures:
 The second command needs no browser. The tests of the first command passed on Google Chrome
 156.0.8078.47.
 
+#### A page that changes the name of what you click
+
+The checks above ask which element the press reached, not what that element says. A page can leave the same button under the pointer and change its name, and what its handler does with it, between the observation and the moment the click is delivered. Measured on Google Chrome 157.0.8103.78 with a page that, from the first movement of the pointer, changes the name of one button between `Fermer` and `Envoyer le virement` every 2 ms (300 clicks aimed at `Fermer`): 110 clicks reached the transfer, 190 reached the right name and none was refused; with the Enter key on the focused button, 135 keys of 300 did the same, and 44 choices of 300 were made in a list whose name changes in the same way. The press check above does not see it: the pressed element is the right one, only its meaning changed.
+
+For the time of a click, of an Enter key and of a choice in a list, the server now puts a guard in the page, of the same kind as the guard of a key in the next part: a listener of the window, the first of the capture phase, that cancels a press, a release, a click or a key aimed at the element when its name, its role or its tag is no longer what the observation said. It reads the name in the very task that hands the event to the page, where no change can come between the reading and the handler of the page. The server also asks the guard after the press: a button whose name changed is released at a point outside the view, and the click is refused with `element_stale` and `server.cause` set to `target_changed`. A key and a choice are refused the same way; the choice reads the name in the same task as the choice itself.
+
+On the same pages: of 349 clicks, 10 reached `Fermer`, 339 were refused and none reached the transfer; of 300 Enter keys, 71 reached the right name, 239 were refused and none reached the transfer; of 300 choices, 90 were made under the right name, 210 were refused and none was made under the other. On 100 new tabs of the test page of the security campaign, 7 clicks reached `Fermer`, 93 were refused and the page received no transfer, where 20 of 100 had reached it before. A page that renames the button in its own handler of the press is stopped before the release: nothing is clicked. What remains: the guard is a script of the page, so a page that expects it, with a listener registered before it that stops the event, goes round it, and it sees the events of the main document only; it compares the observed name with what a script can read in the page (`aria-label`, the element named by `aria-labelledby`, the content, the value, `alt`, `title`, `placeholder` and the labels), so a control named by a text that the style sheet generates is refused as changed even when it did not change, and the model takes another way. To replay the measures:
+
+```
+.venv/bin/python -m pytest -q -m browser tests/test_click_target_changed_integration.py tests/test_click_swap_integration.py
+.venv/bin/python -m pytest -q tests/test_click_target_changed.py
+```
+
+The second command needs no browser. The tests of the first command passed on Google Chrome 157.0.8103.78.
+
 #### A page that moves the focus
 
 The keys and the text have the same weakness. `press_key` with Enter and `fill` give the focus to the

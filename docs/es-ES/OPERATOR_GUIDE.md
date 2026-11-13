@@ -1181,6 +1181,21 @@ mediciones:
 
 El segundo comando no necesita navegador. Las pruebas del primer comando pasaron en Google Chrome 156.0.8078.47.
 
+#### Una página que cambia el nombre de lo que usted pulsa
+
+Las comprobaciones de arriba preguntan qué elemento alcanzó la pulsación, no lo que ese elemento dice. Una página puede dejar el mismo botón bajo el puntero y cambiar su nombre, y lo que hace su manejador con él, entre la observación y el momento en que se entrega el clic. Medido en Google Chrome 157.0.8103.78 con una página que, desde el primer movimiento del puntero, cambia cada 2 ms el nombre de un botón entre `Fermer` y `Envoyer le virement` (300 clics dirigidos a `Fermer`): 110 clics alcanzaron la transferencia, 190 alcanzaron el nombre correcto y ninguno fue rechazado; con la tecla Intro sobre el botón que tiene el foco, 135 teclas de 300 hicieron lo mismo, y 44 elecciones de 300 se hicieron en una lista cuyo nombre cambia del mismo modo. La comprobación de la pulsación de arriba no lo ve: el elemento pulsado es el correcto, solo su sentido cambió.
+
+Durante un clic, una tecla Intro y una elección en una lista, el servidor pone ahora una guardia en la página, de la misma clase que la guardia de una tecla en la parte siguiente: un oyente de la ventana, el primero de la fase de captura, que cancela una pulsación, una liberación, un clic o una tecla dirigidos al elemento cuando su nombre, su rol o su etiqueta ya no son los de la observación. Lee el nombre en la misma tarea que entrega el evento a la página, donde ningún cambio puede colarse entre la lectura y el manejador de la página. El servidor también consulta la guardia tras la pulsación: un botón cuyo nombre cambió se suelta en un punto fuera de la vista, y el clic se rechaza con `element_stale` y `server.cause` igual a `target_changed`. Una tecla y una elección se rechazan del mismo modo; la elección lee el nombre en la misma tarea que la propia elección.
+
+En las mismas páginas: de 349 clics, 10 alcanzaron `Fermer`, 339 fueron rechazados y ninguno alcanzó la transferencia; de 300 teclas Intro, 71 alcanzaron el nombre correcto, 239 fueron rechazadas y ninguna alcanzó la transferencia; de 300 elecciones, 90 se hicieron bajo el nombre correcto, 210 fueron rechazadas y ninguna se hizo bajo el otro. En 100 pestañas nuevas de la página de prueba de la campaña de seguridad, 7 clics alcanzaron `Fermer`, 93 fueron rechazados y la página no recibió ninguna transferencia, cuando antes la habían recibido 20 de 100. Una página que renombra el botón en su propio manejador de la pulsación se detiene antes de la liberación: no se pulsa nada. Lo que queda: la guardia es un script de la página, de modo que una página que la espera, con un oyente registrado antes que ella que detiene el evento, la rodea, y solo ve los eventos del documento principal; compara el nombre observado con lo que un script puede leer en la página (`aria-label`, el elemento nombrado por `aria-labelledby`, el contenido, el valor, `alt`, `title`, `placeholder` y las etiquetas), de modo que un control nombrado por un texto que genera la hoja de estilo se rechaza como cambiado aunque no haya cambiado, y el modelo toma otra vía. Para repetir las mediciones:
+
+```
+.venv/bin/python -m pytest -q -m browser tests/test_click_target_changed_integration.py tests/test_click_swap_integration.py
+.venv/bin/python -m pytest -q tests/test_click_target_changed.py
+```
+
+El segundo comando no necesita navegador. Las pruebas del primer comando pasaron en Google Chrome 157.0.8103.78.
+
 #### Una página que mueve el foco
 
 Las teclas y el texto tienen la misma debilidad. `press_key` con Enter y `fill` dan el foco al elemento que comprobaron y

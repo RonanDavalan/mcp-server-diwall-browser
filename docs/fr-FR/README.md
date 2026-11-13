@@ -220,6 +220,13 @@ Testé :
   (`tests/test_click_covering_integration.py`, 3 tests, sur Chrome 154.0.8037.97). Les 24 essais
   ci-dessus ont été mesurés sur Chromium 141.0.7390.37. Les mesures, et celles d'une page qui défile sans
   s'arrêter, sont dans `docs/JOURNAL.md`.
+- Un clic, une touche Entrée et un choix dans une liste sur une page qui change le nom du contrôle toutes les 2 ms dès le
+  premier mouvement du pointeur (Google Chrome 157.0.8103.78, 300 essais chacun, `tests/test_click_target_changed_integration.py`,
+  15 tests ; `tests/test_click_target_changed.py`, 7, n'exige aucun navigateur). Avant la modification, 110 clics sur 300
+  atteignaient le virement, de même que 135 touches Entrée sur 300 et 44 choix sur 300 ; après elle, aucun : sur 349 clics, 10 ont
+  atteint le bon nom et 339 ont été refusés (`element_stale`, `server.cause` valant `target_changed`), sur 300 touches 71 et
+  239, sur 300 choix 90 et 210. Sur 100 onglets neufs de la page de test de la campagne de sécurité, 7 clics ont atteint le bon
+  nom, 93 ont été refusés et aucun virement n'a été reçu, là où 20 sur 100 l'avaient reçu avant.
 - Une page dense avec une bannière de consentement fixée sur sa partie basse (643 éléments à cliquer) : ses
   trois boutons sont repérés et listés en premier dans l'arbre, les éléments situés dessous disent
   `covered`, et un clic sur « Refuser » par son repère retire la bannière
@@ -296,6 +303,9 @@ Non testé :
   l'appui : l'appui est contrôlé après avoir été fait, si bien que les gestionnaires d'appui de la page se sont
   exécutés. La garde d'une touche et d'un texte est un script de la page : une page qui l'attend la contourne, et
   elle ne voit pas les événements d'un cadre (Google Chrome 156.0.8078.47, `docs/OPERATOR_GUIDE.md`, section 7).
+- La garde du nom d'un clic, d'une touche Entrée et d'un choix est un script de la page : une page qui l'attend la contourne,
+  elle ne voit que les évènements du document principal, et un contrôle nommé par un texte que la feuille de style génère est
+  refusé comme changé même quand il n'a pas changé (Google Chrome 157.0.8103.78, `docs/OPERATOR_GUIDE.md`, section 7).
 
 Limites connues :
 

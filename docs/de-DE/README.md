@@ -220,6 +220,13 @@ Getestet:
   (`tests/test_click_covering_integration.py`, 3 Tests, auf Chrome 154.0.8037.97). Die obigen 24 Versuche wurden
   auf Chromium 141.0.7390.37 gemessen. Die Messungen, und die einer Seite, die ohne Halt scrollt, stehen in
   `docs/JOURNAL.md`.
+- Ein Klick, eine Eingabetaste und eine Auswahl in einer Liste auf einer Seite, die den Namen des Steuerelements vom ersten
+  Zeigerbewegen an alle 2 ms ändert (Google Chrome 157.0.8103.78, je 300 Versuche, `tests/test_click_target_changed_integration.py`,
+  15 Tests; `tests/test_click_target_changed.py`, 7, braucht keinen Browser). Vor der Änderung trafen 110 von 300 Klicks die
+  Überweisung, ebenso 135 von 300 Eingabetasten und 44 von 300 Auswahlen; danach keiner: von 349 Klicks trafen 10 den richtigen
+  Namen und 339 wurden abgelehnt (`element_stale`, `server.cause` mit dem Wert `target_changed`), von 300 Tasten 71 und 239, von
+  300 Auswahlen 90 und 210. Auf 100 neuen Tabs der Testseite der Sicherheitskampagne trafen 7 Klicks den richtigen Namen, 93
+  wurden abgelehnt und keine Überweisung wurde empfangen, wo vorher 20 von 100 sie erhalten hatten.
 - Eine dichte Seite mit einem Einwilligungsbanner, das über ihrem unteren Teil festsitzt (643 Dinge zum Klicken):
   seine drei Buttons sind markiert und im Baum zuerst aufgelistet, die Elemente darunter sagen `covered`, und ein
   Klick auf „Ablehnen“ über seine Markierung entfernt das Banner (`tests/test_ranking_integration.py`).
@@ -297,6 +304,10 @@ Nicht getestet:
   Zeiger gesetzt wird: Das Drücken wird geprüft, nachdem es gemacht wurde, sodass die Handler der Seite fürs Drücken
   gelaufen sind. Die Wache einer Taste und eines Textes ist ein Skript der Seite: Eine Seite, die sie erwartet, umgeht
   sie, und sie sieht die Ereignisse eines Frames nicht (Google Chrome 156.0.8078.47, `docs/OPERATOR_GUIDE.md`, Abschnitt 7).
+- Die Wache für den Namen eines Klicks, einer Eingabetaste und einer Auswahl ist ein Skript der Seite: Eine Seite, die sie
+  erwartet, umgeht sie, sie sieht nur die Ereignisse des Hauptdokuments, und ein Steuerelement, das durch einen vom Stylesheet
+  erzeugten Text benannt wird, wird als geändert abgelehnt, auch wenn es sich nicht geändert hat (Google Chrome 157.0.8103.78,
+  `docs/OPERATOR_GUIDE.md`, Abschnitt 7).
 
 Bekannte Grenzen:
 

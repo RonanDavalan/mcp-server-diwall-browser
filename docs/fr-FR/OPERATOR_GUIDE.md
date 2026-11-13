@@ -1149,6 +1149,21 @@ les mesures :
 
 La seconde commande n'exige aucun navigateur. Les tests de la première commande ont passé sous Google Chrome 156.0.8078.47.
 
+#### Une page qui change le nom de ce que vous cliquez
+
+Les contrôles ci-dessus demandent quel élément l'appui a atteint, non ce que cet élément dit. Une page peut laisser le même bouton sous le pointeur et changer son nom, et ce que fait son gestionnaire, entre l'observation et le moment où le clic est remis. Mesuré sous Google Chrome 157.0.8103.78 avec une page qui, dès le premier mouvement du pointeur, change toutes les 2 ms le nom d'un bouton entre `Fermer` et `Envoyer le virement` (300 clics visant `Fermer`) : 110 clics ont atteint le virement, 190 ont atteint le bon nom et aucun n'a été refusé ; avec la touche Entrée sur le bouton qui a le focus, 135 touches sur 300 ont fait de même, et 44 choix sur 300 ont été faits dans une liste dont le nom change de la même façon. Le contrôle de l'appui ci-dessus ne le voit pas : l'élément pressé est le bon, seul son sens a changé.
+
+Le temps d'un clic, d'une touche Entrée et d'un choix dans une liste, le serveur pose maintenant une garde dans la page, de même sorte que la garde d'une touche de la partie suivante : un écouteur de la fenêtre, le premier de la phase de capture, qui annule un appui, un relâchement, un clic ou une touche visant l'élément quand son nom, son rôle ou sa balise ne sont plus ceux de l'observation. Elle lit le nom dans la tâche même qui remet l'évènement à la page, où aucun changement ne peut s'intercaler entre la lecture et le gestionnaire de la page. Le serveur interroge aussi la garde après l'appui : un bouton dont le nom a changé est relâché en un point hors de la vue, et le clic est refusé avec `element_stale` et `server.cause` valant `target_changed`. Une touche et un choix sont refusés de la même façon ; le choix lit le nom dans la même tâche que le choix lui-même.
+
+Sur les mêmes pages : sur 349 clics, 10 ont atteint `Fermer`, 339 ont été refusés et aucun n'a atteint le virement ; sur 300 touches Entrée, 71 ont atteint le bon nom, 239 ont été refusées et aucune n'a atteint le virement ; sur 300 choix, 90 ont été faits sous le bon nom, 210 ont été refusés et aucun n'a été fait sous l'autre. Sur 100 onglets neufs de la page de test de la campagne de sécurité, 7 clics ont atteint `Fermer`, 93 ont été refusés et la page n'a reçu aucun virement, là où 20 sur 100 l'avaient reçu avant. Une page qui renomme le bouton dans son propre gestionnaire de l'appui est arrêtée avant le relâchement : rien n'est cliqué. Ce qui reste : la garde est un script de la page, si bien qu'une page qui l'attend, avec un écouteur enregistré avant elle qui arrête l'évènement, la contourne, et qu'elle ne voit que les évènements du document principal ; elle compare le nom observé à ce qu'un script peut lire dans la page (`aria-label`, l'élément nommé par `aria-labelledby`, le contenu, la valeur, `alt`, `title`, `placeholder` et les étiquettes), si bien qu'un contrôle nommé par un texte que la feuille de style génère est refusé comme changé même quand il n'a pas changé, et le modèle prend une autre voie. Pour rejouer les mesures :
+
+```
+.venv/bin/python -m pytest -q -m browser tests/test_click_target_changed_integration.py tests/test_click_swap_integration.py
+.venv/bin/python -m pytest -q tests/test_click_target_changed.py
+```
+
+La seconde commande n'exige aucun navigateur. Les tests de la première commande ont passé sous Google Chrome 157.0.8103.78.
+
 #### Une page qui déplace le focus
 
 Les touches et le texte ont la même faiblesse. `press_key` avec Entrée et `fill` donnent le focus à l'élément qu'ils ont

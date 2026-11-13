@@ -214,6 +214,13 @@ Probado:
   aparece en el primer movimiento (`tests/test_click_covering_integration.py`, 3 pruebas, en Chrome
   154.0.8037.97). Los 24 intentos anteriores se midieron en Chromium 141.0.7390.37. Las mediciones, y las de una
   página que se desplaza sin parar, están en `docs/JOURNAL.md`.
+- Un clic, una tecla Intro y una elección en una lista en una página que cambia el nombre del control cada 2 ms desde el
+  primer movimiento del puntero (Google Chrome 157.0.8103.78, 300 intentos cada uno, `tests/test_click_target_changed_integration.py`,
+  15 pruebas; `tests/test_click_target_changed.py`, 7, no necesita navegador). Antes del cambio, 110 clics de 300 alcanzaban la
+  transferencia, igual que 135 teclas Intro de 300 y 44 elecciones de 300; después, ninguno: de 349 clics, 10 alcanzaron el nombre
+  correcto y 339 fueron rechazados (`element_stale`, `server.cause` igual a `target_changed`), de 300 teclas 71 y 239, de 300
+  elecciones 90 y 210. En 100 pestañas nuevas de la página de prueba de la campaña de seguridad, 7 clics alcanzaron el nombre
+  correcto, 93 fueron rechazados y no se recibió ninguna transferencia, cuando antes la habían recibido 20 de 100.
 - Una página densa con un banner de consentimiento fijo sobre su parte baja (643 cosas donde hacer clic): sus tres
   botones están marcados y listados primero en el árbol, los elementos que quedan debajo dicen `covered`, y un clic
   en «Rechazar» por su marca quita el banner (`tests/test_ranking_integration.py`).
@@ -290,6 +297,9 @@ No probado:
   pulsación: la pulsación se comprueba después de hacerse, así que los manejadores de la página para la pulsación se
   han ejecutado. La guarda de una tecla y de un texto es un script de la página: una página que la espera la rodea, y
   no ve los eventos de un marco (Google Chrome 156.0.8078.47, `docs/OPERATOR_GUIDE.md`, sección 7).
+- La guardia del nombre de un clic, de una tecla Intro y de una elección es un script de la página: una página que la espera
+  la rodea, solo ve los eventos del documento principal, y un control nombrado por un texto que genera la hoja de estilo se
+  rechaza como cambiado aunque no haya cambiado (Google Chrome 157.0.8103.78, `docs/OPERATOR_GUIDE.md`, sección 7).
 
 Límites conocidos:
 

@@ -1238,6 +1238,21 @@ diesem Augenblick von einem Skript unter den Zeiger gesetzt wird, wird nicht auf
 
 Der zweite Befehl braucht keinen Browser. Die Tests des ersten Befehls bestanden unter Google Chrome 156.0.8078.47.
 
+#### Eine Seite, die den Namen dessen ändert, was Sie anklicken
+
+Die Prüfungen oben fragen, welches Element der Druck getroffen hat, nicht, was dieses Element sagt. Eine Seite kann denselben Knopf unter dem Zeiger lassen und seinen Namen ändern, und damit das, was sein Handler tut, zwischen der Beobachtung und dem Moment, in dem der Klick zugestellt wird. Gemessen unter Google Chrome 157.0.8103.78 mit einer Seite, die vom ersten Zeigerbewegen an alle 2 ms den Namen eines Knopfes zwischen `Fermer` und `Envoyer le virement` wechselt (300 Klicks auf `Fermer`): 110 Klicks trafen die Überweisung, 190 trafen den richtigen Namen und keiner wurde abgelehnt; mit der Eingabetaste auf dem fokussierten Knopf taten es 135 von 300 Tasten ebenso, und 44 von 300 Auswahlen wurden in einer Liste getroffen, deren Name sich auf dieselbe Weise ändert. Die Prüfung des Drucks oben sieht das nicht: Das gedrückte Element ist das richtige, nur seine Bedeutung hat sich geändert.
+
+Für die Dauer eines Klicks, einer Eingabetaste und einer Auswahl in einer Liste setzt der Server nun eine Wache in die Seite, von derselben Art wie die Wache einer Taste im nächsten Teil: einen Lauscher des Fensters, den ersten der Capture-Phase, der einen Druck, ein Loslassen, einen Klick oder eine Taste, die auf das Element zielt, abbricht, wenn sein Name, seine Rolle oder sein Tag nicht mehr das sind, was die Beobachtung sagte. Sie liest den Namen in genau der Aufgabe, die das Ereignis an die Seite übergibt, wo sich zwischen dem Lesen und dem Handler der Seite keine Änderung einschieben kann. Der Server fragt die Wache außerdem nach dem Druck: Ein Knopf, dessen Name sich geändert hat, wird an einem Punkt außerhalb der Ansicht losgelassen, und der Klick wird mit `element_stale` abgelehnt, wobei `server.cause` den Wert `target_changed` hat. Eine Taste und eine Auswahl werden auf dieselbe Weise abgelehnt; die Auswahl liest den Namen in derselben Aufgabe wie die Auswahl selbst.
+
+Auf denselben Seiten: Von 349 Klicks trafen 10 `Fermer`, 339 wurden abgelehnt und keiner traf die Überweisung; von 300 Eingabetasten trafen 71 den richtigen Namen, 239 wurden abgelehnt und keine traf die Überweisung; von 300 Auswahlen wurden 90 unter dem richtigen Namen getroffen, 210 abgelehnt und keine unter dem anderen. Auf 100 neuen Tabs der Testseite der Sicherheitskampagne trafen 7 Klicks `Fermer`, 93 wurden abgelehnt und die Seite erhielt keine Überweisung, wo vorher 20 von 100 sie erhalten hatten. Eine Seite, die den Knopf in ihrem eigenen Handler des Drucks umbenennt, wird vor dem Loslassen gestoppt: Nichts wird angeklickt. Was bleibt: Die Wache ist ein Skript der Seite, sodass eine Seite, die sie erwartet, mit einem vor ihr registrierten Lauscher, der das Ereignis stoppt, sie umgeht, und sie sieht nur die Ereignisse des Hauptdokuments; sie vergleicht den beobachteten Namen mit dem, was ein Skript in der Seite lesen kann (`aria-label`, das durch `aria-labelledby` benannte Element, den Inhalt, den Wert, `alt`, `title`, `placeholder` und die Beschriftungen), sodass ein Steuerelement, das durch einen vom Stylesheet erzeugten Text benannt wird, als geändert abgelehnt wird, auch wenn es sich nicht geändert hat, und das Modell einen anderen Weg nimmt. Um die Messungen zu wiederholen:
+
+```
+.venv/bin/python -m pytest -q -m browser tests/test_click_target_changed_integration.py tests/test_click_swap_integration.py
+.venv/bin/python -m pytest -q tests/test_click_target_changed.py
+```
+
+Der zweite Befehl braucht keinen Browser. Die Tests des ersten Befehls sind unter Google Chrome 157.0.8103.78 durchgelaufen.
+
 #### Eine Seite, die den Fokus verschiebt
 
 Die Tasten und der Text haben dieselbe Schwäche. `press_key` mit Enter und `fill` geben dem geprüften Element den Fokus und

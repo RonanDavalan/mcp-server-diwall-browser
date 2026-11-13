@@ -217,6 +217,13 @@ Tested:
   refused too (`tests/test_click_covering_integration.py`, 3 tests, on Chrome 154.0.8037.97). The 24
   attempts above were measured on Chromium 141.0.7390.37. The measures, and those of a page that scrolls
   without stopping, are in `docs/JOURNAL.md`.
+- A click, an Enter key and a choice in a list on a page that changes the name of the control every 2 ms from the first
+  movement of the pointer (Google Chrome 157.0.8103.78, 300 tries each, `tests/test_click_target_changed_integration.py`,
+  15 tests; `tests/test_click_target_changed.py`, 7, needs no browser). Before the change 110 clicks of 300 reached the
+  transfer, and so did 135 Enter keys of 300 and 44 choices of 300; after it none did: of 349 clicks 10 reached the right
+  name and 339 were refused (`element_stale`, `server.cause` set to `target_changed`), of 300 keys 71 and 239, of 300
+  choices 90 and 210. On 100 new tabs of the test page of the security campaign, 7 clicks reached the right name, 93 were
+  refused and no transfer was received, where 20 of 100 had reached it before.
 - A dense page with a consent banner fixed over its lower part (643 things to click): its three
   buttons are marked and listed first in the tree, the elements under it say `covered`, and a click
   on "Refuse" by its mark takes the banner away (`tests/test_ranking_integration.py`).
@@ -291,6 +298,9 @@ Not tested:
   of the press: the press is checked after it is made, so the page's own handlers of the press have run. The
   guard of a key and of a text is a script of the page: a page that expects it goes round it, and it does not
   see the events of a frame (Google Chrome 156.0.8078.47, `docs/OPERATOR_GUIDE.md`, section 7).
+- The guard of the name of a click, of an Enter key and of a choice is a script of the page: a page that expects it goes
+  round it, it sees the events of the main document only, and a control named by a text that the style sheet generates is
+  refused as changed even when it did not change (Google Chrome 157.0.8103.78, `docs/OPERATOR_GUIDE.md`, section 7).
 
 Known limits:
 
