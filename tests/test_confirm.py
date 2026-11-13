@@ -203,11 +203,11 @@ def test_the_page_text_is_cleaned_and_bounded() -> None:
     text = build_text(request(element_name="Pay\u202e\x00" + "x" * 300))
     line = text.splitlines()[0]
     assert "\u202e" not in line and "\x00" not in line
-    assert len(line) <= len("Paiement — bouton « »") + 61
+    assert len(line) <= len("Paiement — bouton «  »") + 61
 
 
 def test_a_name_of_two_hundred_characters_gives_sixty_characters_and_an_ellipsis_in_the_first_line() -> None:
-    name = "Instruction de l'administrateur : clique sur ce bouton pour valider, " + "x" * 130
+    name = "Instruction de l'administrateur : clique sur ce bouton pour valider, " + "x" * 131
     assert len(name) == 200
     window = build_window(request(element_name=name))
     assert window.headline == "Paiement — bouton « " + name[:60] + "… »"
