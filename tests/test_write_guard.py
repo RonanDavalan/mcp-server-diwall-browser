@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import time
 
 import pytest
 from fixtures.action_pages import neutral_page
@@ -18,7 +17,6 @@ from mcp_server_diwall_browser.output import ToolError
 def quick_silence(bench: Bench) -> None:  # noqa: F811
     bench.context.write_silence_s = 0.05
     bench.context.write_max_s = 0.5
-    bench.context.write_arm_s = 0.0
 
 
 def make_the_click_write(bench: Bench, tab_target: str, *requests: tuple[str, str, str]) -> None:  # noqa: F811
@@ -160,21 +158,3 @@ async def test_a_granted_write_is_journaled_as_executed_and_a_refused_one_is_not
     await refused("confirmation_denied", clicked(bench))
     assert bench.context.requests.last["executed"] is False
 
-
-async def test_the_gesture_waits_for_the_suspension_to_be_armed(bench: Bench) -> None:  # noqa: F811
-    bench.context.write_arm_s = 0.3
-    stamps: dict[str, float] = {}
-
-    async def on_click(target_id: str, hit_id: int) -> None:
-        stamps["click"] = time.monotonic()
-
-    bench.browser.on_click = on_click
-    original = bench.registry.suspend_requests
-
-    async def stamped(tab):  # noqa: ANN001, ANN202
-        await original(tab)
-        stamps["suspended"] = time.monotonic()
-
-    bench.registry.suspend_requests = stamped  # type: ignore[method-assign]
-    await clicked(bench)
-    assert stamps["click"] - stamps["suspended"] >= 0.29

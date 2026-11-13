@@ -221,7 +221,6 @@ class ActionContext:
     # La garde des envois : le silence qui dit qu'un geste est fini, et la durée au-delà de laquelle la suspension se lève.
     write_silence_s: float = field(default_factory=lambda: write_guard.SILENCE_S)
     write_max_s: float = field(default_factory=lambda: write_guard.MAX_S)
-    write_arm_s: float = field(default_factory=lambda: write_guard.ARM_S)
     # Les documents d'onglets qui portent un identifiant ; ce que le serveur garde d'un appel à l'autre le fournit.
     guards: write_guard.DocumentGuards | None = None
     # Les fichiers du dépôt déposés dans un champ d'un document, par onglet : le navigateur les lit quand la page envoie, et chaque
@@ -867,6 +866,8 @@ class Actions:
         if not direct and ref.role not in UPLOAD_CONTROL_ROLES:
             raise ToolError("unsupported_element", _NOT_UPLOAD_CONTROL)
         found = inspect_deposit_file(context.volume, profile.deposit_dir, file)
+        # Un nouvel accord pour ce fichier remplace le précédent.
+        context.deposited[tab.tab_id] = [(loader, held) for loader, held in context.deposited.get(tab.tab_id, []) if held.name != found.name]
         decision = classify(ref, action_kind="click", intent_category=None, snapshot=snapshot)
         target, _amounts = await self._form_context(tab, verified.frame, ref)
         run.upload = _upload_fields(found, target)
@@ -1551,12 +1552,14 @@ class Actions:
         assert context.guards is not None
         guard = await context.guards.of(tab)
         await self._forget_stale_deposits(tab)
+        # Un fichier accordé à ce document est contrôlé avant tout geste qui peut l'envoyer : la retenue des requêtes ne voit pas
+        # toujours l'envoi d'un formulaire qui porte un fichier.
+        self._recheck_deposited(tab, profile)
         watch = WriteWatch(
             context.registry,
             tab,
             silence_s=context.write_silence_s,
             max_s=context.write_max_s,
-            arm_s=context.write_arm_s,
             bound=guard.origins if guard is not None else None,
             guard=guard,
         )

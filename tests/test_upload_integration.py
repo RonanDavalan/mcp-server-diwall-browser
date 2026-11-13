@@ -260,7 +260,7 @@ async def send_after_swap(rig: Rig, depot: Path, swap: Any) -> ToolError | None:
     return error
 
 
-async def test_a_file_that_becomes_a_link_between_the_accord_and_the_send_reaches_the_page_in_no_way(rig: Rig, depot: Path) -> None:
+async def test_a_file_that_becomes_a_link_between_the_accord_and_the_send_is_refused_and_nothing_is_received(rig: Rig, depot: Path) -> None:
     target = depot.parent / "outside.txt"
     target.write_bytes(b"not the file the operator agreed to")
 
@@ -268,11 +268,10 @@ async def test_a_file_that_becomes_a_link_between_the_accord_and_the_send_reache
         path.unlink()
         path.symlink_to(target)
 
-    # Le serveur refuse l'écriture, ou le navigateur ne construit pas la requête : dans les deux cas la page ne reçoit rien.
     error = await send_after_swap(rig, depot, to_link)
-    assert error is None or error.code == "upload_file_refused"
+    assert error is not None and error.code == "upload_file_refused"
 
 
-async def test_a_file_changed_after_the_accord_reaches_the_page_in_no_way(rig: Rig, depot: Path) -> None:
+async def test_a_file_changed_after_the_accord_is_refused_and_nothing_is_received(rig: Rig, depot: Path) -> None:
     error = await send_after_swap(rig, depot, lambda path: path.write_bytes(CONTENT + b"changed"))
-    assert error is None or error.code == "upload_file_refused"
+    assert error is not None and error.code == "upload_file_refused" and error.error_fields["reason"] == "changed"

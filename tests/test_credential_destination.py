@@ -28,7 +28,6 @@ CODE = "credential_origin_mismatch"
 def quick_silence(bench: Bench) -> None:  # noqa: F811
     bench.context.write_silence_s = 0.05
     bench.context.write_max_s = 0.5
-    bench.context.write_arm_s = 0.0
 
 
 def login_to(action: str) -> Page:
