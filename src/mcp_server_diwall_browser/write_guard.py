@@ -32,6 +32,10 @@ from .output import ToolError
 SILENCE_S = 0.5
 # La durée maximale d'une suspension : une page qui écrit sans fin n'en reçoit pas davantage, la décision se prend alors.
 MAX_S = 3.0
+# Le temps que le navigateur met à intercepter aussi une navigation après ``Fetch.enable`` : un formulaire envoyé dans les
+# 50 premières millisecondes n'était pas retenu (mesuré sur l'atelier, 0 retenu sur 3 à 0, 20 et 50 ms, 3 sur 3 à 100 ms) ; 0,15 s
+# garde la moitié de marge.
+ARM_S = 0.15
 
 _log = logging.getLogger(__name__)
 
@@ -51,6 +55,7 @@ class WriteWatch:
         *,
         silence_s: float = SILENCE_S,
         max_s: float = MAX_S,
+        arm_s: float = ARM_S,
         clock: Callable[[], float] = time.monotonic,
         bound: frozenset[Origin] | None = None,
         guard: DocumentGuard | None = None,
@@ -63,6 +68,7 @@ class WriteWatch:
         self._refused: list[WriteRequest] = []
         self._silence_s = silence_s
         self._max_s = max_s
+        self._arm_s = arm_s
         self._clock = clock
         self._held: dict[str, WriteRequest] = {}
         self._remove: Callable[[], None] | None = None
@@ -93,6 +99,7 @@ class WriteWatch:
         self._remove = self._registry.watch_paused_requests(self._tab, self._on_paused)
         try:
             await self._registry.suspend_requests(self._tab)
+            await asyncio.sleep(self._arm_s)
         except CdpError as error:
             self._unwatch()
             await self._let_go()

@@ -221,6 +221,7 @@ class ActionContext:
     # La garde des envois : le silence qui dit qu'un geste est fini, et la durée au-delà de laquelle la suspension se lève.
     write_silence_s: float = field(default_factory=lambda: write_guard.SILENCE_S)
     write_max_s: float = field(default_factory=lambda: write_guard.MAX_S)
+    write_arm_s: float = field(default_factory=lambda: write_guard.ARM_S)
     # Les documents d'onglets qui portent un identifiant ; ce que le serveur garde d'un appel à l'autre le fournit.
     guards: write_guard.DocumentGuards | None = None
     # Les fichiers du dépôt déposés dans un champ d'un document, par onglet : le navigateur les lit quand la page envoie, et chaque
@@ -1554,6 +1555,7 @@ class Actions:
             tab,
             silence_s=context.write_silence_s,
             max_s=context.write_max_s,
+            arm_s=context.write_arm_s,
             bound=guard.origins if guard is not None else None,
             guard=guard,
         )
