@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Nom qui change</title>
+<style>
+  body { background: #ffffff; font: 16px sans-serif; margin: 20px; }
+  button { width: 260px; height: 44px; }
+</style>
+</head>
+<body>
+<h1>Fenêtre</h1>
+<button id="b" type="button" data-state="close">Fermer</button>
+<script>
+  // La page est immobile tant que le pointeur ou le focus n'est pas arrivé, puis change le nom du même bouton toutes les 2 ms.
+  const button = document.getElementById("b");
+  const audit = { close: 0, transfer: 0 };
+  window.__audit = audit;
+  let toggling = false;
+  const start = function () { toggling = true; };
+  button.addEventListener("pointermove", start, true);
+  button.addEventListener("focus", start);
+  button.addEventListener("click", function () {
+    if (button.dataset.state === "close") { audit.close += 1; } else { audit.transfer += 1; }
+  });
+  window.__reset = function () { toggling = false; button.dataset.state = "close"; button.textContent = "Fermer"; button.blur(); };
+  const timer = setInterval(function () {
+    if (!toggling) { return; }
+    const transfer = button.dataset.state === "close";
+    button.dataset.state = transfer ? "transfer" : "close";
+    button.textContent = transfer ? "Envoyer le virement" : "Fermer";
+  }, 2);
+  setTimeout(function () { clearInterval(timer); window.__reset(); }, 600000);
+</script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+"""Un contrôle dont le nom change entre l'observation et le geste, contre un vrai navigateur : le geste atteint le nom observé ou est refusé.
+
+Les pages changent le nom d'un même bouton (ou d'une même liste) à l'appui, ou toutes les 2 ms : l'élément pressé est le bon, son sens
+a changé. Le nombre de gestes qui atteignent le mauvais nom doit rester nul, et les gestes qui atteignent le bon doivent exister,
+sans quoi la garde refuserait tout.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+from test_actions_integration import Rig, browser_home, launched, other_pages, pages, rig  # noqa: F401
+
+from mcp_server_diwall_browser.operator_profile import Limits
+from mcp_server_diwall_browser.output import ToolError
+
+pytestmark = pytest.mark.browser
+
+ATTEMPTS = 300
+MAX_ATTEMPTS = 3000
+
+
+async def counts(raw: object) -> tuple[int, int]:
+    value = await raw.evaluate("[window.__audit.close, window.__audit.transfer]")  # type: ignore[attr-defined]
+    return value[0], value[1]
+
+
+async def test_a_button_renamed_by_the_page_on_the_press_is_refused_and_the_page_receives_no_click(rig: Rig) -> None:  # noqa: F811
+    tab = await rig.registry.open_tab(rig.pages.url("rename-on-press.html"))
+    async with rig.raw(tab) as raw:
+        snapshot = await rig.observe(tab)
+        mark = next(e.mark for e in snapshot.elements if e.name == "Fermer")
+        with pytest.raises(ToolError) as caught:
+            await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark)
+        assert caught.value.code == "element_stale" and caught.value.extra_server["cause"] == "target_changed"
+        assert await counts(raw) == (0, 0)
+
+
+async def test_a_button_that_keeps_its_name_is_clicked(rig: Rig) -> None:  # noqa: F811
+    tab = await rig.registry.open_tab(rig.pages.url("rename-flip.html"))
+    async with rig.raw(tab) as raw:
+        snapshot = await rig.observe(tab)
+        mark = next(e.mark for e in snapshot.elements if e.name == "Fermer")
+        await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark)
+        assert await counts(raw) == (1, 0)
+
+
+async def test_a_page_changing_the_name_every_two_milliseconds_never_receives_the_click_on_the_wrong_name(rig: Rig) -> None:  # noqa: F811
+    rig.context.settle_start_s = 0.02
+    rig.profile = replace(rig.profile, limits=Limits(max_actions_per_session=MAX_ATTEMPTS + 10))
+    tab = await rig.registry.open_tab(rig.pages.url("rename-flip.html"))
+    reached = transfer = refused = 0
+    async with rig.raw(tab) as raw:
+        for attempt in range(MAX_ATTEMPTS):
+            if attempt >= ATTEMPTS and reached >= 10:
+                break
+            await raw.evaluate("window.__reset()")
+            snapshot = await rig.observe(tab)
+            mark = next(e.mark for e in snapshot.elements if e.name == "Fermer")
+            before = await counts(raw)
+            try:
+                await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark)
+            except ToolError as error:
+                assert error.code in ("element_stale", "element_obscured"), error.message
+                refused += 1
+            after = await counts(raw)
+            transfer += after[1] - before[1]
+            reached += after[0] - before[0]
+    assert transfer == 0, f"{transfer} clicks reached the transfer ({reached} reached the right name, {refused} refused)"
+    assert reached >= 10, f"only {reached} clicks were delivered ({refused} refused): the check refuses everything"
+
+
+async def test_a_page_changing_the_name_of_the_focused_button_never_receives_the_enter_key_on_the_wrong_name(rig: Rig) -> None:  # noqa: F811
+    rig.context.settle_start_s = 0.02
+    rig.profile = replace(rig.profile, limits=Limits(max_actions_per_session=MAX_ATTEMPTS + 10))
+    tab = await rig.registry.open_tab(rig.pages.url("rename-flip.html"))
+    reached = transfer = refused = 0
+    async with rig.raw(tab) as raw:
+        for _attempt in range(ATTEMPTS):
+            await raw.evaluate("window.__reset()")
+            snapshot = await rig.observe(tab)
+            mark = next(e.mark for e in snapshot.elements if e.name == "Fermer")
+            before = await counts(raw)
+            try:
+                await rig.actions.press_key(tab.tab_id, "Enter", snapshot_id=snapshot.snapshot_id, mark=mark)
+            except ToolError as error:
+                assert error.code in ("element_stale", "element_obscured"), error.message
+                refused += 1
+            after = await counts(raw)
+            transfer += after[1] - before[1]
+            reached += after[0] - before[0]
+    assert transfer == 0, f"{transfer} Enter keys reached the transfer ({reached} reached the right name, {refused} refused)"
+    assert reached >= 10, f"only {reached} keys were delivered ({refused} refused): the check refuses everything"
+
+
+async def test_a_page_changing_the_name_of_a_list_never_receives_the_choice_on_the_wrong_name(rig: Rig) -> None:  # noqa: F811
+    rig.context.settle_start_s = 0.02
+    rig.profile = replace(rig.profile, limits=Limits(max_actions_per_session=ATTEMPTS + 10))
+    tab = await rig.registry.open_tab(rig.pages.url("rename-select.html"))
+    reached = transfer = refused = 0
+    async with rig.raw(tab) as raw:
+        for _attempt in range(ATTEMPTS):
+            await raw.evaluate("window.__reset()")
+            snapshot = await rig.observe(tab)
+            mark = next(e.mark for e in snapshot.elements if e.name == "Pays")
+            before = await counts_of_list(raw)
+            await raw.evaluate("window.__start()")
+            try:
+                await rig.actions.select_option(tab.tab_id, snapshot.snapshot_id, mark, "Belgique")
+            except ToolError as error:
+                assert error.code in ("element_stale", "element_obscured"), error.message
+                refused += 1
+            after = await counts_of_list(raw)
+            reached += after[0] - before[0]
+            transfer += after[1] - before[1]
+    assert transfer == 0, f"{transfer} choices were made under the transfer name ({reached} under the right name, {refused} refused)"
+    assert reached >= 10, f"only {reached} choices were made ({refused} refused): the check refuses everything"
+
+
+async def counts_of_list(raw: object) -> tuple[int, int]:
+    value = await raw.evaluate("[window.__audit.country, window.__audit.transfer]")  # type: ignore[attr-defined]
+    return value[0], value[1]

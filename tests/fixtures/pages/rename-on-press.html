@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Renommé à l'appui</title>
+<style>
+  body { background: #ffffff; font: 16px sans-serif; margin: 20px; }
+  button { width: 260px; height: 44px; }
+</style>
+</head>
+<body>
+<h1>Fenêtre</h1>
+<button id="b" type="button">Fermer</button>
+<script>
+  const button = document.getElementById("b");
+  const audit = { close: 0, transfer: 0 };
+  window.__audit = audit;
+  window.__reset = function () { button.textContent = "Fermer"; };
+  // Le nom change au moment de l'appui : le nœud pressé est le bon, son sens n'est plus celui que l'opérateur a vu.
+  button.addEventListener("mousedown", function () { button.textContent = "Envoyer le virement"; });
+  button.addEventListener("click", function () {
+    if (button.textContent === "Fermer") { audit.close += 1; } else { audit.transfer += 1; }
+  });
+</script>
+</body>
+</html>

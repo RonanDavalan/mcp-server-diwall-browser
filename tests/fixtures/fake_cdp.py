@@ -229,6 +229,9 @@ class FakeBrowser:
         self.pressed: dict[str, int | None] = {}
         self.before_input: Callable[[str], Any] | None = None
         self.input_guards: dict[str, Any] = {}
+        self.identity_guards: dict[str, Any] = {}
+        # Appelé par le faux navigateur juste après que la garde d'identité a vu l'appui : le gestionnaire de la page.
+        self.on_press: Callable[[str, int | None], Any] | None = None
         # Les onglets passés derrière : la page ne s'y peint pas, la pression n'y est pas retenue, la molette n'y répond pas.
         self.hidden: set[str] = set()
         self.window_scrolls: list[tuple[str, int]] = []
@@ -439,10 +442,18 @@ class FakeBrowser:
             self.objects[f"guard-{id(guard)}"] = guard
             return {"result": {"type": "function", "objectId": f"guard-{id(guard)}"}}
         arguments = params.get("arguments") or []
-        if name == "is_connected":
+        if name == "guard_identity":
+            identity = _IdentityGuard(this, arguments[0].get("value"))
+            self.identity_guards[target_id] = identity
+            self.objects[f"identity-{id(identity)}"] = identity
+            return {"result": {"type": "function", "objectId": f"identity-{id(identity)}"}}
+        if name == "identity_guard_state":
+            value = this.peek()
+        elif name == "is_connected":
             value = page.find(this.backend_id) is this
         elif name == "release_input_guard":
             self.input_guards.pop(target_id, None)
+            self.identity_guards.pop(target_id, None)
             value = this.outcome
         elif name == "is_pressed":
             pressed = page.find(self.pressed[target_id]) if self.pressed.get(target_id) is not None else None
@@ -463,6 +474,8 @@ class FakeBrowser:
                 self._selected.add(target_id)
         elif name == "set_select_option":
             wanted = arguments[0].get("value")
+            if len(arguments) > 1 and this.name != arguments[1].get("value"):
+                return {"result": {"type": "string", "value": "changed"}}
             options = [child for child in this.children if child.tag == "OPTION"]
             index = next(
                 (i for i, option in enumerate(options) if _text_of(option).strip() == wanted or option.attrs.get("value") == wanted),
@@ -502,11 +515,21 @@ class FakeBrowser:
         if params.get("type") == "mousePressed" and params.get("button") == "left":
             found = self.hit(page, params["x"], params["y"])
             self.pressed[target_id] = -1 if target_id in self.hidden else found.backend_id if found is not None else None
+            identity = self.identity_guards.get(target_id)
+            if identity is not None:
+                identity.press()
+            if self.on_press is not None:
+                outcome = self.on_press(target_id, self.pressed[target_id])
+                if inspect.isawaitable(outcome):
+                    await outcome
         if params.get("type") == "mouseReleased" and params.get("button") == "left":
             found = self.hit(page, params["x"], params["y"])
             hit_id = found.backend_id if found is not None else None
             # Le navigateur clique l'ancêtre commun de ce qui a été pressé et de ce qui est relâché.
             if self.pressed.pop(target_id, hit_id) != hit_id:
+                return {}
+            identity = self.identity_guards.get(target_id)
+            if identity is not None and not identity.release():
                 return {}
             self.clicks.append((target_id, hit_id))
             if self.on_click is not None:
@@ -521,6 +544,10 @@ class FakeBrowser:
         self.keys.append((target_id, dict(params)))
         if params.get("type") == "keyDown" and self.before_input is not None:
             self.before_input(target_id)
+        identity = self.identity_guards.get(target_id)
+        if identity is not None and params.get("type") == "keyDown":
+            if not identity.key():
+                return {}
         guard = self.input_guards.get(target_id)
         if params.get("type") in ("keyDown", "keyUp") and guard is not None:
             focused = page.find(self.focus[target_id]) if self.focus.get(target_id) is not None else None
@@ -667,6 +694,50 @@ class _KeyGuard:
         if not self.blocked:
             return 0
         return 2 if self.delivered else 1
+
+
+class _IdentityGuard:
+    """What the page-side guard of a press keeps: the element and the name it was armed for, and what it refused."""
+
+    def __init__(self, element: Any, wanted: Any) -> None:
+        self.element = element
+        self.wanted = wanted
+        self.pressed = False
+        self._state = 0 if self.matches() else 1
+
+    def matches(self) -> bool:
+        return self.element.name == self.wanted
+
+    def _differs(self) -> None:
+        if self._state == 0:
+            self._state = 2 if self.pressed else 1
+
+    def press(self) -> None:
+        if not self.matches():
+            self._differs()
+        else:
+            self.pressed = True
+
+    def key(self) -> bool:
+        if not self.matches():
+            self._differs()
+            return False
+        self.pressed = True
+        return True
+
+    def release(self) -> bool:
+        if not self.matches():
+            self._differs()
+        return self._state == 0
+
+    def peek(self) -> int:
+        if not self.matches():
+            self._differs()
+        return self._state
+
+    @property
+    def outcome(self) -> int:
+        return self._state
 
 
 def _descends(container: Any, inner: Any) -> bool:

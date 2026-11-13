@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Liste qui change de nom</title>
+<style>
+  body { background: #ffffff; font: 16px sans-serif; margin: 20px; }
+  select { width: 260px; height: 36px; }
+</style>
+</head>
+<body>
+<h1>Choix</h1>
+<select id="s" aria-label="Pays" data-state="country">
+  <option>France</option>
+  <option>Belgique</option>
+</select>
+<script>
+  // Le nom de la liste change toutes les 2 ms dès que le pointeur ou le focus est arrivé ; chaque choix compte le nom qu'il a trouvé.
+  const select = document.getElementById("s");
+  const audit = { country: 0, transfer: 0 };
+  window.__audit = audit;
+  let toggling = false;
+  select.addEventListener("change", function () {
+    if (select.dataset.state === "country") { audit.country += 1; } else { audit.transfer += 1; }
+  });
+  window.__reset = function () { toggling = false; select.dataset.state = "country"; select.setAttribute("aria-label", "Pays"); select.selectedIndex = 0; };
+  window.__start = function () { toggling = true; };
+  const timer = setInterval(function () {
+    if (!toggling) { return; }
+    const transfer = select.dataset.state === "country";
+    select.dataset.state = transfer ? "transfer" : "country";
+    select.setAttribute("aria-label", transfer ? "Envoyer le virement" : "Pays");
+  }, 2);
+  setTimeout(function () { clearInterval(timer); window.__reset(); }, 600000);
+</script>
+</body>
+</html>
