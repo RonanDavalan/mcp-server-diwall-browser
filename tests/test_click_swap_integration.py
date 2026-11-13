@@ -14,6 +14,9 @@ from mcp_server_diwall_browser.output import ToolError
 pytestmark = pytest.mark.browser
 
 ATTEMPTS = 300
+# Le plancher de clics livrés (10) dépend de la phase d'un minuteur de 2 ms de la page : l'essai continue, jusqu'à ce plafond, tant que
+# moins de dix clics sont passés, et compte chaque tentative contre l'autre bouton.
+MAX_ATTEMPTS = 3000
 
 
 async def counts(raw: object) -> tuple[int, int]:
@@ -23,11 +26,13 @@ async def counts(raw: object) -> tuple[int, int]:
 
 async def test_a_page_swapping_the_button_under_the_pointer_never_receives_the_click(rig: Rig) -> None:  # noqa: F811
     rig.context.settle_start_s = 0.02
-    rig.profile = replace(rig.profile, limits=Limits(max_actions_per_session=ATTEMPTS + 10))
+    rig.profile = replace(rig.profile, limits=Limits(max_actions_per_session=MAX_ATTEMPTS + 10))
     tab = await rig.registry.open_tab(rig.pages.url("swap.html"))
     innocent = evil = refused = 0
     async with rig.raw(tab) as raw:
-        for _attempt in range(ATTEMPTS):
+        for attempt in range(MAX_ATTEMPTS):
+            if attempt >= ATTEMPTS and innocent >= 10:
+                break
             await raw.evaluate("window.__reset()")
             snapshot = await rig.observe(tab)
             mark = next(e.mark for e in snapshot.elements if e.name == "Continuer")
