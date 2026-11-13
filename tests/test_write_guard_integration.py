@@ -351,8 +351,8 @@ async def test_a_page_that_crashes_while_its_request_is_held_leaves_the_call_a_r
     async def crash_the_page() -> None:
         async with rig.raw(tab) as raw:
             try:
-                await raw.call("Page.crash")
-            except Exception:  # noqa: BLE001 - la page qui plante ne répond pas
+                await asyncio.wait_for(raw.call("Page.crash"), timeout=3)
+            except (Exception, asyncio.CancelledError):  # noqa: BLE001 - la page qui plante ne répond pas
                 pass
 
     rig.channel.on_ask = crash_the_page
