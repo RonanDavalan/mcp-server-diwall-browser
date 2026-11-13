@@ -32,7 +32,9 @@ async def open_page(launched, pages: PageServer, name: str) -> RawSession:  # ty
     await raw.__aenter__()
     await raw.call("Page.enable")
     await raw.call("DOM.enable")
-    await asyncio.sleep(0.4)
+    async with asyncio.timeout(15):
+        while await raw.evaluate("document.readyState") != "complete":
+            await asyncio.sleep(0.05)
     return raw
 
 
