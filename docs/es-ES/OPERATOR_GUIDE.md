@@ -227,7 +227,7 @@ lo que exige ser root (`tests/test_credentials.py`).
 browser executable: google-chrome (Chrome/156.0.8078.79)
 server                        0.0.2, configured: True
 browser                       Chrome/156.0.8078.79, attached: True
-encrypted directory           closed_or_absent (encrypted_dir_undetermined), action expected: operator_opens_directory
+encrypted directory           mounted (no code), action expected: none
 tab origin                    http://127.0.0.1:38565
 marks                         4
 image                         yes
@@ -242,9 +242,8 @@ El puerto de `tab origin` cambia en cada ejecución: la página de demostración
 `127.0.0.1`. La prueba de humo busca `google-chrome`, `google-chrome-stable`, `chromium`,
 `chromium-browser` y `brave-browser` en su `PATH`, en ese orden. Si no encuentra ninguno, imprime
 `smoke test: no Chromium-family browser found (looked for: google-chrome, google-chrome-stable, chromium, chromium-browser, brave-browser)`
-y devuelve 3. Devuelve 0 cuando el resultado es el esperado, y 1 cuando difiere (la línea que
-difiere termina con `<- not as expected`). La línea del directorio cifrado dice `closed_or_absent` a propósito: la prueba de humo da al
-servidor un directorio que no está montado. `--save-image ~/observe.png` escribe la imagen
+y devuelve 3 (y 4, con un mensaje propio, cuando falta `gocryptfs` o `fusermount3`). Devuelve 0 cuando el resultado es el esperado, y 1 cuando difiere (la línea que
+difiere termina con `<- not as expected`). La línea del directorio cifrado dice `mounted`: el servidor no actúa en ninguna página sin un directorio cifrado donde escribir su diario, así que la prueba de humo crea uno propio con `gocryptfs`, lo monta durante la prueba y lo desmonta al final; el suyo no se toca. `--save-image ~/observe.png` escribe la imagen
 que recibió el modelo.
 
 Con un navegador en su `PATH`, `.venv/bin/python -m pytest -q` ejecuta también las 632 pruebas de navegador;

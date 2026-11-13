@@ -231,7 +231,7 @@ uses; every test passes with it. The skipped test changes the owner of a file, w
 browser executable: google-chrome (Chrome/156.0.8078.79)
 server                        0.0.2, configured: True
 browser                       Chrome/156.0.8078.79, attached: True
-encrypted directory           closed_or_absent (encrypted_dir_undetermined), action expected: operator_opens_directory
+encrypted directory           mounted (no code), action expected: none
 tab origin                    http://127.0.0.1:38565
 marks                         4
 image                         yes
@@ -246,9 +246,8 @@ The port in `tab origin` changes at every run: the demo page is served on a free
 `127.0.0.1`. The smoke test looks for `google-chrome`, `google-chrome-stable`, `chromium`,
 `chromium-browser` and `brave-browser` on your `PATH`, in that order. Without one, it prints
 `smoke test: no Chromium-family browser found (looked for: google-chrome, google-chrome-stable, chromium, chromium-browser, brave-browser)`
-and returns 3. It returns 0 when the result is as expected, and 1 when it differs (the line that
-differs ends with `<- not as expected`). The encrypted directory line reads `closed_or_absent` on purpose: the smoke test gives the
-server a directory that is not mounted. `--save-image ~/observe.png` writes the image
+and returns 3 (with a message of its own and 4 when `gocryptfs` or `fusermount3` is missing). It returns 0 when the result is as expected, and 1 when it differs (the line that
+differs ends with `<- not as expected`). The encrypted directory line reads `mounted`: the server acts on no page without an encrypted directory to write its journal in, so the smoke test creates one of its own with `gocryptfs`, mounts it for the duration of the test and unmounts it at the end; yours is not touched. `--save-image ~/observe.png` writes the image
 the model received.
 
 With a browser on your `PATH`, `.venv/bin/python -m pytest -q` also runs the 632 browser tests;

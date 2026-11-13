@@ -229,7 +229,7 @@ einer Datei, wofür root nötig ist (`tests/test_credentials.py`).
 browser executable: google-chrome (Chrome/156.0.8078.79)
 server                        0.0.2, configured: True
 browser                       Chrome/156.0.8078.79, attached: True
-encrypted directory           closed_or_absent (encrypted_dir_undetermined), action expected: operator_opens_directory
+encrypted directory           mounted (no code), action expected: none
 tab origin                    http://127.0.0.1:38565
 marks                         4
 image                         yes
@@ -245,10 +245,9 @@ Der Port in `tab origin` ändert sich bei jedem Lauf: Die Demoseite wird auf ein
 `google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser` und `brave-browser`. Findet
 er keinen, gibt er
 `smoke test: no Chromium-family browser found (looked for: google-chrome, google-chrome-stable, chromium, chromium-browser, brave-browser)`
-aus und liefert 3. Er liefert 0, wenn das Ergebnis wie erwartet ist, und 1, wenn es abweicht (die
+aus und liefert 3 (und 4 mit eigener Meldung, wenn `gocryptfs` oder `fusermount3` fehlt). Er liefert 0, wenn das Ergebnis wie erwartet ist, und 1, wenn es abweicht (die
 abweichende Zeile endet auf `<- not as expected`). Die Zeile des verschlüsselten Verzeichnisses lautet
-absichtlich `closed_or_absent`: Der Smoke-Test gibt dem Server ein Verzeichnis, das nicht eingehängt
-ist. `--save-image ~/observe.png` schreibt das Bild, das das Modell erhalten hat.
+`mounted`: Der Server handelt auf keiner Seite ohne ein verschlüsseltes Verzeichnis für sein Journal, daher legt der Smoke-Test mit `gocryptfs` ein eigenes an, hängt es für die Dauer des Tests ein und am Ende wieder aus; Ihres bleibt unberührt. `--save-image ~/observe.png` schreibt das Bild, das das Modell erhalten hat.
 
 Mit einem Browser auf Ihrem `PATH` führt `.venv/bin/python -m pytest -q` auch die 632 Browser-Tests
 aus; jeder startet den Browser ohne Oberfläche auf einem leeren temporären Profil. Am selben Tag, mit Google

@@ -222,7 +222,7 @@ emploie ; tous les tests passent malgré lui. Le test ignoré change le propri
 browser executable: google-chrome (Chrome/156.0.8078.79)
 server                        0.0.2, configured: True
 browser                       Chrome/156.0.8078.79, attached: True
-encrypted directory           closed_or_absent (encrypted_dir_undetermined), action expected: operator_opens_directory
+encrypted directory           mounted (no code), action expected: none
 tab origin                    http://127.0.0.1:38565
 marks                         4
 image                         yes
@@ -237,9 +237,8 @@ Le port de `tab origin` change à chaque exécution : la page de démonstration
 Le test de fumée cherche `google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser` et `brave-browser` dans
 votre `PATH`, dans cet ordre. Sans aucun d'eux, il affiche
 `smoke test: no Chromium-family browser found (looked for: google-chrome, google-chrome-stable, chromium, chromium-browser, brave-browser)`
-et rend 3. Il rend 0 quand le résultat est celui attendu, et 1 quand il diffère (la ligne qui diffère se termine par
-`<- not as expected`). La ligne du répertoire chiffré lit `closed_or_absent` exprès : le test de fumée donne au serveur un
-répertoire qui n'est pas monté. `--save-image ~/observe.png` écrit l'image que le modèle a reçue.
+et rend 3 (et 4, avec un message à lui, quand `gocryptfs` ou `fusermount3` manque). Il rend 0 quand le résultat est celui attendu, et 1 quand il diffère (la ligne qui diffère se termine par
+`<- not as expected`). La ligne du répertoire chiffré lit `mounted` : le serveur n'agit sur aucune page sans répertoire chiffré où écrire son journal, si bien que le test de fumée en crée un à lui avec `gocryptfs`, le monte le temps du test et le démonte à la fin ; le vôtre n'est pas touché. `--save-image ~/observe.png` écrit l'image que le modèle a reçue.
 
 Avec un navigateur dans votre `PATH`, `.venv/bin/python -m pytest -q` lance aussi les 632 tests de navigateur ; chacun
 démarre le navigateur sans interface sur un profil temporaire vierge. Le même jour, avec Google Chrome
