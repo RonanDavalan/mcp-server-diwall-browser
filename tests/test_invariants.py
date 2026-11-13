@@ -1307,6 +1307,7 @@ CDP_EVENTS = frozenset(
         "Browser.downloadProgress",
         "Browser.downloadWillBegin",
         "Inspector.targetCrashed",
+        "Fetch.requestPaused",
         "Page.fileChooserOpened",
         "Page.frameStartedLoading",
         "Page.frameStoppedLoading",

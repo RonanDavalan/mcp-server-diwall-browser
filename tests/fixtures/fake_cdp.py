@@ -273,7 +273,8 @@ class FakeBrowser:
         self.dialogs[session_id] = message
 
         def blocked(method: str, session: str | None) -> bool:
-            return session in self.dialogs and method != "Page.handleJavaScriptDialog"
+            # Le domaine des requêtes se tient côté navigateur : il répond même quand la page est bloquée sur une boîte de dialogue.
+            return session in self.dialogs and method != "Page.handleJavaScriptDialog" and not method.startswith("Fetch.")
 
         self.cdp.block = blocked
         url = self.targets[target_id]["url"]
