@@ -211,7 +211,7 @@ async def test_accepting_a_question_whose_answer_writes_asks_once_for_the_questi
     rig.channel.texts.clear()
     rig.channel.decision = ConfirmationDecision.GRANTED
     await rig.actions.handle_dialog(tab.tab_id, True, intent="test")
-    assert len(rig.channel.texts) == 1 and "Question de la page" in rig.channel.texts[0]
+    assert len(rig.channel.texts) == 1 and "Cela répond Oui à une question de la page." in rig.channel.texts[0]
     assert await gone(rig.pages, "dialog", 1) == 1
 
 
@@ -291,10 +291,10 @@ async def test_a_declared_read_contradicted_by_a_write_leaves_its_signal(rig: Ri
     assert "declared_category_contradicted" in gate["signals"] and "write_detected" in gate["signals"]
 
 
-async def test_a_declared_edit_that_writes_asks_with_the_contradiction_in_the_technical_line(rig: Rig) -> None:  # noqa: F811
+async def test_a_declared_edit_that_writes_asks_and_the_window_says_what_the_gesture_does(rig: Rig) -> None:  # noqa: F811
     tab, snapshot = await open_writes(rig)
     await click(rig, tab, snapshot, "Continuer", intent_category="edit")
-    assert "declared_category_contradicted" in rig.channel.texts[0]
+    assert rig.channel.texts[0].splitlines()[1] == "Cela envoie des données à un site."
 
 
 # --- une page qui écrit sans fin, le plafond --------------------------------------------------------------------------------
@@ -322,7 +322,7 @@ async def test_the_ceiling_counts_the_clicks_whose_writes_left_without_a_window_
         await click(rig, tab, snapshot, "Continuer")
     assert rig.channel.texts == []
     await click(rig, tab, snapshot, "Continuer")
-    assert len(rig.channel.texts) == 1 and "plafond des gestes sans fenêtre" in rig.channel.texts[0]
+    assert len(rig.channel.texts) == 1 and "Plafond atteint : 3 gestes sans fenêtre par heure" in rig.channel.texts[0]
 
 
 # --- la page ou l'onglet disparaît pendant la suspension -------------------------------------------------------------------------

@@ -27,7 +27,7 @@ async def test_a_delete_button_written_with_a_cyrillic_letter_still_asks_the_ope
     tab, snapshot = await rig.open("delete-homoglyph.html")
     name = next(e.name for e in snapshot.elements if "mon compte" in (e.name or ""))
     await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, name))
-    assert len(rig.channel.texts) == 1 and "suppression irréversible" in rig.channel.texts[0].lower()
+    assert len(rig.channel.texts) == 1 and "Cela peut supprimer, sans retour possible." in rig.channel.texts[0]
     assert '  StaticText "Account deleted"' in await rig.tree(tab)
 
 
@@ -36,6 +36,6 @@ async def test_accepting_a_confirm_dialog_without_a_word_of_the_vocabulary_asks_
     await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Continuer"))
     assert rig.channel.texts == []
     outcome = await rig.actions.handle_dialog(tab.tab_id, True)
-    assert len(rig.channel.texts) == 1 and "boîte de dialogue" in rig.channel.texts[0]
+    assert len(rig.channel.texts) == 1 and "Cela répond Oui à une question de la page." in rig.channel.texts[0]
     assert outcome.gate == {"red_list": False, "confirmation": "granted"}
     assert '  StaticText "COMPTE SUPPRIMÉ"' in await rig.tree(tab)

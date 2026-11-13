@@ -314,7 +314,7 @@ async def test_open_still_asks_the_window_for_a_payment_on_an_unknown_origin(
         again = await perception.observe(tab, image=False)
         assert again.page_content is not None
         assert caught.value.code == "confirmation_denied"
-        assert len(channel.texts) == 1 and "Payer maintenant" in channel.texts[0] and f"Site : http://{SECOND_NAME}" in channel.texts[0]
+        assert len(channel.texts) == 1 and "Payer maintenant" in channel.texts[0] and f"Site : {SECOND_NAME}" in channel.texts[0]
         assert '  StaticText "Nothing done"' in again.page_content["tree"]
         assert paths.project.exists()
     finally:
