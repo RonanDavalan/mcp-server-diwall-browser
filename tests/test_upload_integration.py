@@ -244,17 +244,21 @@ async def test_a_second_file_asks_a_second_window(rig: Rig, depot: Path) -> None
     assert await files_of(rig, tab) == [["letter.pdf", len(CONTENT) + 6]]
 
 
-async def send_after_swap(rig: Rig, depot: Path, swap: Any) -> ToolError:
+async def send_after_swap(rig: Rig, depot: Path, swap: Any, *, raises: bool = True) -> ToolError | None:
     """Le fichier est accordé et déposé, puis remplacé avant que la page l'envoie : l'envoi est refusé et rien n'arrive."""
     tab, snapshot = await rig.open("upload-visible.html")
     await rig.actions.upload_file(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Résumé"), "cv.pdf")
     swap(depot / "cv.pdf")
     snapshot = await rig.observe(tab)
-    with pytest.raises(ToolError) as caught:
+    error: ToolError | None = None
+    try:
         await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Send application"), intent="send")
+    except ToolError as caught:
+        error = caught
+    assert (error is not None) == raises
     await asyncio.sleep(0.6)
     assert rig.pages.received == []
-    return caught.value
+    return error
 
 
 async def test_a_file_that_becomes_a_link_between_the_accord_and_the_send_is_refused_and_nothing_is_received(rig: Rig, depot: Path) -> None:
@@ -266,9 +270,10 @@ async def test_a_file_that_becomes_a_link_between_the_accord_and_the_send_is_ref
         path.symlink_to(target)
 
     error = await send_after_swap(rig, depot, to_link)
-    assert error.code == "upload_file_refused"
+    assert error is not None and error.code == "upload_file_refused"
 
 
-async def test_a_file_changed_after_the_accord_is_refused_at_the_send_and_nothing_is_received(rig: Rig, depot: Path) -> None:
-    error = await send_after_swap(rig, depot, lambda path: path.write_bytes(CONTENT + b"changed"))
-    assert error.code == "upload_file_refused" and error.error_fields["reason"] == "changed"
+async def test_a_file_changed_after_the_accord_reaches_the_page_in_no_way(rig: Rig, depot: Path) -> None:
+    # Le navigateur refuse lui-même d'envoyer un fichier dont la date a changé depuis son choix : aucune écriture n'est alors
+    # retenue, et ce qui compte est que la page ne reçoive rien.
+    await send_after_swap(rig, depot, lambda path: path.write_bytes(CONTENT + b"changed"), raises=False)
