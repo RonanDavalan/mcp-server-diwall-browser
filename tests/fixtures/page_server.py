@@ -56,6 +56,9 @@ class _QuietHandler(SimpleHTTPRequestHandler):
         received = getattr(self.server, "received", None)
         if received is not None:
             received.append(file)
+        posts = getattr(self.server, "posts", None)
+        if posts is not None:
+            posts.append((self.path, body))
         if file is None:
             text = "no file"
         else:
@@ -111,6 +114,8 @@ class PageServer:
         self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
         # What the forms posted to /receive, one entry per post: the (name, bytes) of the file, or ``None``.
         self._httpd.received = []  # type: ignore[attr-defined]
+        # Every POST, whatever it carries: its path and its body, to see what a page managed to send.
+        self._httpd.posts = []  # type: ignore[attr-defined]
         self._thread = threading.Thread(target=self._httpd.serve_forever, daemon=True)
         self._thread.start()
         return self
@@ -131,6 +136,15 @@ class PageServer:
     def received(self) -> list[tuple[str, bytes] | None]:
         assert self._httpd is not None
         return self._httpd.received  # type: ignore[attr-defined,no-any-return]
+
+    @property
+    def posts(self) -> list[tuple[str, bytes]]:
+        assert self._httpd is not None
+        return self._httpd.posts  # type: ignore[attr-defined,no-any-return]
+
+    def posted(self, name: str) -> int:
+        """How many POSTs arrived at ``/write?e=<name>``."""
+        return len([path for path, _body in self.posts if path == f"/write?e={name}"])
 
     @property
     def origin(self) -> str:

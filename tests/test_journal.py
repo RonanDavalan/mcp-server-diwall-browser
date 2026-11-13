@@ -325,3 +325,38 @@ def test_the_fields_of_a_call_are_gathered_for_its_final_line() -> None:
     # Hors d'un appel, les champs vont dans un dictionnaire jeté : rien ne fuit d'un appel vers un autre.
     journal_module.call_fields()["key"] = "Tab"
     assert journal_module.call_fields() == {}
+
+
+def test_a_write_detected_leaves_its_signals_and_its_count_in_the_gates_and_nothing_else_is_written(tmp_path: Path) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    journal = Journal(volume, client)
+    journal.write(
+        JournalEntry(
+            operation_id="op-w",
+            tool="click",
+            result="ok",
+            mutating=True,
+            origin="https://example.invalid",
+            signals=("write_detected", "write_to_unlisted_origin", "declared_category_contradicted", "not-a-signal<x>"),
+            writes=3,
+        )
+    )
+    [entry] = read_lines(paths.project)
+    assert entry["gates"]["signals"] == ["write_detected", "write_to_unlisted_origin", "declared_category_contradicted"]
+    assert entry["gates"]["writes"] == 3
+
+
+def test_an_entry_without_a_write_keeps_the_gates_it_always_had(tmp_path: Path) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    Journal(volume, client).write(JournalEntry(operation_id="op-n", tool="click", result="ok", mutating=True, origin="https://example.invalid"))
+    [entry] = read_lines(paths.project)
+    assert "signals" not in entry["gates"] and "writes" not in entry["gates"]
+
+
+def test_the_rule_of_a_floor_for_an_unlisted_site_is_a_name_the_journal_accepts(tmp_path: Path) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    Journal(volume, client).write(
+        JournalEntry(operation_id="op-r", tool="click", result="decided", mutating=True, origin="https://example.invalid", category="submit", decision="ask", mode="bypass", rule="unlisted_origin")
+    )
+    [entry] = read_lines(paths.project)
+    assert entry["gates"]["rule"] == "unlisted_origin"

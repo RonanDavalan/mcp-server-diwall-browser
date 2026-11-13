@@ -588,3 +588,64 @@ def test_a_link_that_says_pay_and_delete_keeps_only_the_deletion() -> None:
     decision = classify(link, action_kind="click", intent_category=None, snapshot=PLAIN_PAGE)
     assert decision.categories == ("deletion",)
     assert set(decision.signals) == {"vocabulary_deletion", "vocabulary_payment_link"}
+
+
+# --- les écritures : ce qu'un geste fait partir ------------------------------------------------------------
+
+from mcp_server_diwall_browser.gate import WriteRequest, is_write_request, summarize_writes, write_signals  # noqa: E402
+from mcp_server_diwall_browser.origin import parse_origin  # noqa: E402
+
+SITE_A = parse_origin("https://a.example.invalid")
+SITE_B = parse_origin("https://b.example.invalid")
+
+
+@pytest.mark.parametrize(
+    ("method", "resource_type", "expected"),
+    [
+        ("GET", "Document", False),
+        ("get", "Fetch", False),
+        ("HEAD", "Fetch", False),
+        ("OPTIONS", "Preflight", False),
+        ("POST", "Fetch", True),
+        ("POST", "Document", True),
+        ("POST", "Ping", True),
+        ("PUT", "XHR", True),
+        ("DELETE", "Fetch", True),
+        ("PATCH", "Fetch", True),
+        ("GET", "Ping", True),
+        ("FOO", "Fetch", True),
+    ],
+)
+def test_a_write_is_a_request_whose_method_is_not_a_read_or_a_beacon(method: str, resource_type: str, expected: bool) -> None:
+    assert is_write_request(method, resource_type) is expected
+
+
+def test_the_summary_counts_the_writes_names_the_methods_and_the_destinations_and_the_ones_the_list_does_not_admit() -> None:
+    writes = [
+        WriteRequest("1", "POST", "Fetch", SITE_A),
+        WriteRequest("2", "POST", "Fetch", SITE_A),
+        WriteRequest("3", "PUT", "XHR", SITE_B),
+        WriteRequest("4", "POST", "Document", None),
+    ]
+    summary = summarize_writes(writes, lambda origin: origin == SITE_A)
+    assert summary.count == 4
+    assert summary.methods == ("POST", "PUT")
+    assert summary.destinations == ("adresse illisible", SITE_A.canonical, SITE_B.canonical)
+    assert summary.unlisted == ("adresse illisible", SITE_B.canonical)
+
+
+def test_a_method_the_page_invents_is_reduced_to_a_name_the_window_can_show() -> None:
+    summary = summarize_writes([WriteRequest("1", "Pwn<script>" * 4, "Fetch", SITE_A)], lambda origin: True)
+    assert summary.methods == ("autre",)
+
+
+def test_the_signals_of_a_write_say_detected_unlisted_and_contradicted_only_when_they_are() -> None:
+    listed = summarize_writes([WriteRequest("1", "POST", "Fetch", SITE_A)], lambda origin: True)
+    unlisted = summarize_writes([WriteRequest("1", "POST", "Fetch", SITE_B)], lambda origin: False)
+    assert write_signals(listed, None) == ("write_detected",)
+    assert write_signals(listed, "submit") == ("write_detected",)
+    assert write_signals(listed, "payment") == ("write_detected",)
+    assert write_signals(listed, "read") == ("write_detected", "declared_category_contradicted")
+    assert write_signals(listed, "edit") == ("write_detected", "declared_category_contradicted")
+    assert write_signals(unlisted, "read") == ("write_detected", "write_to_unlisted_origin", "declared_category_contradicted")
+    assert write_signals(unlisted, None) == ("write_detected", "write_to_unlisted_origin")

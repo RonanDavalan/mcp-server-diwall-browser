@@ -410,3 +410,30 @@ def test_no_module_but_the_policy_compares_an_origin_with_the_list() -> None:
         text = path.read_text()
         assert not re.search(r"origin_allowed\([^)]*allowed_origins", text), path.name
         assert "AllowedOrigins" not in text, path.name
+
+
+# --- l'origine d'une écriture : admise sans rien demander ---------------------------------------------------
+
+from mcp_server_diwall_browser.origin import parse_origin as _parse_origin  # noqa: E402
+
+
+def test_listed_says_whether_an_origin_is_admitted_without_opening_a_window(tmp_path: Path) -> None:
+    from fixtures.action_support import FakeOriginWindow, make_profile
+
+    asked: list[str] = []
+
+    class Window(FakeOriginWindow):
+        async def ask_origin(self, text: str, origin: str = ""):  # noqa: ANN201
+            asked.append(origin)
+            return await super().ask_origin(text, origin)
+
+    profile = make_profile(tmp_path, allowed=("https://a.example.invalid",), origin_policy="discovery")
+    policy = OriginPolicy(profile=lambda: profile, window=lambda: Window(available=True))
+    assert policy.listed(_parse_origin("https://a.example.invalid")) is True
+    assert policy.listed(_parse_origin("https://b.example.invalid")) is False
+    assert policy.listed(None) is False
+    assert asked == []
+    open_profile = make_profile(tmp_path, allowed=("https://a.example.invalid",), origin_policy="open")
+    open_policy = OriginPolicy(profile=lambda: open_profile, window=lambda: Window(available=True))
+    assert open_policy.listed(_parse_origin("https://b.example.invalid")) is True
+    assert open_policy.listed(_parse_origin("http://127.0.0.1:9")) is False

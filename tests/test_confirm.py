@@ -876,3 +876,51 @@ def test_the_settings_window_asks_a_question_and_says_what_each_answer_does() ->
     assert "pas la demande du modèle" in text and "la fenêtre du geste suit" in text
     answers = [line for line in window.lines if line.startswith("Si vous répondez")]
     assert len(answers) == 2 and "Refuser" in answers[0] and "Accepter" in answers[1]
+
+
+# --- la fenêtre d'une écriture que le serveur a retenue --------------------------------------------------------
+
+from mcp_server_diwall_browser.gate import WriteSummary  # noqa: E402
+
+
+def write_request(**overrides: Any) -> ConfirmRequest:
+    values: dict[str, Any] = {
+        "form_target_origin": None,
+        "amounts": (),
+        "categories": ("submit",),
+        "signals": ("write_detected",),
+        "reason": "write_detected",
+        "element_name": "Continuer",
+        "writes": WriteSummary(count=3, methods=("POST", "PUT"), destinations=("https://shop.example.test",), unlisted=()),
+    }
+    values.update(overrides)
+    return request(**values)
+
+
+def test_the_window_of_a_write_says_how_many_requests_which_methods_and_where_they_go() -> None:
+    lines = build_text(write_request()).splitlines()
+    assert lines[0] == "Envoi à un tiers — bouton « Continuer »"
+    assert "Site : https://shop.example.test" in lines
+    assert any(line.startswith("Pourquoi cette fenêtre : ") and "3 requêtes d'écriture" in line and "POST, PUT" in line for line in lines)
+    assert "Destination : https://shop.example.test" in lines
+    assert not any("site non admis" in line for line in lines)
+    assert lines[-1].endswith("signaux : write_detected")
+
+
+def test_the_window_of_a_write_to_an_unlisted_site_says_so_in_the_destination_line() -> None:
+    summary = WriteSummary(count=1, methods=("POST",), destinations=("https://shop.example.test", "https://tiers.example.test"), unlisted=("https://tiers.example.test",))
+    lines = build_text(write_request(writes=summary, signals=("write_detected", "write_to_unlisted_origin"))).splitlines()
+    assert "Destination : https://shop.example.test" in lines
+    assert "Destination : https://tiers.example.test (site non admis)" in lines
+    assert any("1 requête d'écriture" in line for line in lines)
+
+
+def test_the_window_of_a_write_never_carries_a_body_or_a_path() -> None:
+    summary = WriteSummary(count=1, methods=("POST",), destinations=("https://shop.example.test",), unlisted=())
+    text = build_text(write_request(writes=summary))
+    assert "/" not in text.replace("https://", "").replace("://", "").split("Destination :")[1].splitlines()[0]
+
+
+def test_a_write_window_needs_its_summary() -> None:
+    with pytest.raises(ValueError):
+        write_request(writes=None)

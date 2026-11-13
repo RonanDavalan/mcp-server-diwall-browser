@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Writes page</title>
+<script>
+  // Every control writes to the receiving server in its own way; ``?b=<origin>`` names a second site to write to.
+  var other = new URLSearchParams(location.search).get("b") || "";
+  function post(name, base) { return fetch((base || "") + "/write?e=" + name, { method: "POST", mode: "no-cors", body: "x=" + name }).catch(function () {}); }
+  function read(name) { return fetch("/read?e=" + name).catch(function () {}); }
+</script>
+</head>
+<body>
+<p><button type="button" onclick="post('continue')">Continuer</button></p>
+<p><button type="button" onclick="read('only')">Lire seulement</button></p>
+<p><button type="button" onclick="read('first').then(function () { return post('after-read'); })">Lire puis écrire</button></p>
+<p><button type="button" onclick="post('elsewhere', other)">Écrire ailleurs</button></p>
+<p><button type="button" onclick="setTimeout(function () { post('later-300'); }, 300)">Écrire après 300 ms</button></p>
+<p><button type="button" onclick="setTimeout(function () { post('later-2500'); }, 2500)">Écrire après 2,5 s</button></p>
+<p><button type="button" onclick="var n = 0; var t = setInterval(function () { n++; post('endless'); if (n >= 120) { clearInterval(t); } }, 50)">Écrire sans fin</button></p>
+<p><button type="button" onclick="navigator.sendBeacon('/write?e=beacon', 'x=1')">Écrire par balise</button></p>
+<p><button type="button" onclick="if (confirm('Envoyer ?')) { post('dialog'); }">Envoyer après question</button></p>
+<p><button type="button" onclick="document.title = 'clicked'">Ne rien écrire</button></p>
+<form method="post" action="/write?e=form"><input type="hidden" name="a" value="1"><button type="submit">Envoyer le formulaire</button></form>
+<form method="post" id="elsewhere-form"><input type="hidden" name="a" value="1"><button type="submit">Envoyer ailleurs le formulaire</button></form>
+<script>if (other) { document.getElementById("elsewhere-form").action = other + "/write?e=form-elsewhere"; }</script>
+<select id="choice" onchange="post('select')"><option value="a">Choix A</option><option value="b">Choix B</option></select>
+<button id="keys" type="button" onkeydown="if (event.key === 'Tab') { post('tab-key'); }">Touche</button>
+<button id="enter" type="button" onkeydown="if (event.key === 'Enter') { post('enter-key'); }">Entrée</button>
+<button type="button" onclick="post('then-close'); setTimeout(function () { window.close(); }, 0)">Écrire puis fermer</button>
+</body>
+</html>

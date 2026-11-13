@@ -419,3 +419,19 @@ def test_the_profile_trace_names_the_permissions_it_compares() -> None:
     from mcp_server_diwall_browser import profile_watch
 
     assert "permissions" in profile_watch.COMPARED_NAMES
+
+
+# --- une écriture vers un site hors de la liste ouvre au moins une fenêtre ---------------------------------
+
+from mcp_server_diwall_browser.permissions import SOURCE_UNLISTED, Choice, require_window  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    ("decision", "expected"),
+    [("allow", "ask"), ("ask_once", "ask"), ("ask", "ask"), ("deny", "deny")],
+)
+def test_a_write_to_an_unlisted_site_asks_at_least_and_a_refusal_stays_a_refusal(decision: str, expected: str) -> None:
+    chosen = require_window(Choice(decision, "bypass", "mode", "submit"))
+    assert chosen.decision == expected
+    assert chosen.mode == "bypass" and chosen.category == "submit"
+    assert chosen.rule == (SOURCE_UNLISTED if decision in ("allow", "ask_once") else "mode")

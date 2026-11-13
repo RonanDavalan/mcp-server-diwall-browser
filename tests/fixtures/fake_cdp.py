@@ -197,6 +197,11 @@ class FakeBrowser:
         cdp.on("Target.setDiscoverTargets", {})
         cdp.on("Page.enable", {})
         cdp.on("Inspector.enable", {})
+        # The request suspension: what the code asked of it, in order, and what it did with each paused request.
+        self.fetch_calls: list[tuple[str, dict[str, Any]]] = []
+        self.fetch_error: str | None = None
+        for fetch_method in ("Fetch.enable", "Fetch.disable", "Fetch.continueRequest", "Fetch.failRequest"):
+            cdp.on(fetch_method, handler=self._fetch_call(fetch_method))
         self.dialogs: dict[str, str] = {}
         self.accepted: list[bool] = []
         cdp.on("Page.handleJavaScriptDialog", handler=self._handle_dialog)
@@ -286,6 +291,36 @@ class FakeBrowser:
         self.targets[target_id]["page"] = page
         if url is not None:
             self.targets[target_id]["url"] = url
+
+    def _fetch_call(self, method: str) -> Callable[[dict[str, Any], str | None], Any]:
+        def handler(params: dict[str, Any], session_id: str | None) -> Any:
+            self.fetch_calls.append((method, dict(params)))
+            if self.fetch_error is not None and method == "Fetch.enable":
+                raise FakeCdpError(-32000, self.fetch_error)
+            return {}
+
+        return handler
+
+    def fetch_log(self) -> list[str]:
+        """The suspension calls in order, a request named by what was done to it: ``continue:<id>`` or ``fail:<id>:<reason>``."""
+        log = []
+        for method, params in self.fetch_calls:
+            if method == "Fetch.continueRequest":
+                log.append(f"continue:{params['requestId']}")
+            elif method == "Fetch.failRequest":
+                log.append(f"fail:{params['requestId']}:{params.get('errorReason')}")
+            else:
+                log.append(method)
+        return log
+
+    async def pause(self, target_id: str, request_id: str, method: str, url: str, resource_type: str = "Fetch") -> None:
+        """The page makes a request that the suspension holds."""
+        session_id = next(session for session, target in self.sessions.items() if target == target_id)
+        await self.cdp.emit(
+            "Fetch.requestPaused",
+            {"requestId": request_id, "request": {"url": url, "method": method, "headers": {}}, "resourceType": resource_type, "frameId": "f"},
+            session_id=session_id,
+        )
 
     def _page_read(self, answer: Callable[[Any, dict[str, Any]], Any]) -> Callable[[dict[str, Any], str | None], Any]:
         def handler(params: dict[str, Any], session_id: str | None) -> Any:
