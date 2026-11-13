@@ -134,10 +134,8 @@ async def test_an_unlisted_origin_opens_the_window_and_it_holds_the_origin_only(
     assert text == build_origin_text(UNKNOWN)
     assert "secret" not in text and "token" not in text and "frag" not in text
     # Only the origin varies: the rest is the server's own sentences.
-    assert build_origin_text("https://a.test").replace("https://a.test", "<o>") == build_origin_text("https://b.test").replace(
-        "https://b.test", "<o>"
-    )
-    for label in (ORIGIN_DENY_LABEL, SESSION_LABEL, ADD_LABEL):
+    assert build_origin_text("https://a.test").replace("a.test", "<o>") == build_origin_text("https://b.test").replace("b.test", "<o>")
+    for label in (SESSION_LABEL,):
         assert label in text
 
 

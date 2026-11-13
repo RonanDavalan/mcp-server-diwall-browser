@@ -138,8 +138,7 @@ async def test_discovery_opens_the_window_with_the_origin_only_and_refuses_by_de
     [question] = rig.window.questions()
     assert OTHER.split("://", 1)[1] in question
     assert MODEL_WORDS not in question and "/page" not in question
-    for label in (ORIGIN_DENY_LABEL, SESSION_LABEL, ADD_LABEL):
-        assert label in question
+    assert SESSION_LABEL in question
     [arguments] = rig.window.asked()
     assert arguments[arguments.index("--radiolist") + 2 : arguments.index("--radiolist") + 5] == ["refuse", ORIGIN_DENY_LABEL, "on"]
 

@@ -17,7 +17,7 @@ from mcp_server_diwall_browser.operator_profile import load_profile
 
 OTHER_PAY = OTHER + "/checkout"
 OTHER_PAGE = OTHER + "/page"
-ACK_WINDOW = "Réglage des permissions"
+ACK_WINDOW = "Votre profil retire des fenêtres"
 PAY_BUTTON = "« Payer maintenant »"
 
 
@@ -214,7 +214,7 @@ async def test_bypass_without_the_acknowledgement_stays_manual_and_opens_the_set
         assert code_of(refused) == "confirmation_denied"
         texts = rig.window.questions()
         assert len(texts) == 2 and ACK_WINDOW in texts[0] and PAY_BUTTON in texts[1]
-        assert "rien n'est demandé, paiements, suppressions et changements de secret compris" in texts[0]
+        assert "rien n'est demandé, paiements, suppressions et changements de secret compris" in texts[0].replace('<br>', ' ')
         status = await client.call("status")
         permissions_state = status["server"]["permissions"]
         assert permissions_state["mode"] == "bypass" and permissions_state["acknowledged"] is False

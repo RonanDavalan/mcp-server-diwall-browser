@@ -626,7 +626,7 @@ async def test_kdialog_origin_window_is_a_list_of_three_with_the_refusal_checked
         "--title",
         "Diwall MCP — Site hors de votre liste",
         "--radiolist",
-        "Origine : x",
+        "<big><b>Origine : x</b></big>",
         "refuse",
         "Refuser",
         "on",
@@ -646,7 +646,7 @@ async def test_zenity_origin_window_has_the_default_on_refusal_and_the_session_a
     assert call["args"] == [
         "--question",
         "--title=Diwall MCP — Site hors de votre liste",
-        "--text=Origine : x",
+        "--text=<big><b>Origine : x</b></big>",
         "--ok-label=Ajouter à la liste",
         "--cancel-label=Refuser",
         "--extra-button=Cette séance",
