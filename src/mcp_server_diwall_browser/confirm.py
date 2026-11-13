@@ -268,10 +268,7 @@ def _title(category_title: str, label: str | None) -> str:
 
 def _write_reason(writes: WriteSummary) -> str:
     noun = "requête d'écriture" if writes.count == 1 else "requêtes d'écriture"
-    return (
-        f"ce geste a fait partir de la page {writes.count} {noun} ({', '.join(writes.methods)}) ; "
-        "le serveur les retient, rien n'est encore parti"
-    )
+    return f"{writes.count} {noun} ({', '.join(writes.methods)}), retenue{'' if writes.count == 1 else 's'}"
 
 
 def _headline_name(name: object) -> str:
