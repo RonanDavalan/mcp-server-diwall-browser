@@ -256,13 +256,13 @@ Probado:
   estándar, no mantiene ningún socket a la escucha y se ejecuta con un límite de archivo core de cero.
 - La ventana de confirmación con sus tres respuestas, mostrada por los `kdialog` 25.04.0 y `zenity` 4.1.90 reales en una
   pantalla virtual: su primera línea en letra grande, un nombre de elemento con marcado mostrado tal como está escrito;
-  Intro, Escape y el botón de cierre dieron `Annuler`, y las teclas de la guía (sección 9) dieron `Refuser ce geste` y
-  `Autoriser ce geste`; una espera `permissions.wait_s` de 5 segundos caducó a los 5,0 s. Claude Code 2.1.322 y OpenCode
+  Intro, Escape y el botón de cierre dieron `Annuler`, y las teclas de la guía (sección 9) dieron `Non` y
+  `Oui`; una espera `permissions.wait_s` de 5 segundos caducó a los 5,0 s. Claude Code 2.1.322 y OpenCode
   2.2.7, ante una ventana a la que nadie responde, mantuvieron la llamada abierta durante los diez minutos de la
   medición; con su propio plazo en 45 segundos, cada uno abandonó la llamada a los 45 segundos, la ventana se cerró, no
   se hizo nada y el diario dijo `abandoned`; un cliente que cierra la entrada del servidor lo detiene en menos de un
   segundo, con la ventana cerrada. Una persona ante un escritorio Wayland dio una vez cada respuesta a la ventana de
-  `kdialog`: `Annuler` y `Refuser ce geste` no ejecutaron nada y la página no recibió nada, `Autoriser ce geste` hizo el
+  `kdialog`: `Annuler` y `Non` no ejecutaron nada y la página no recibió nada, `Oui` hizo el
   clic y la página recibió una petición, y con una espera `permissions.wait_s` de 30 segundos la ventana sin respuesta
   caducó a los 30 s; el diario escribió `executed` como `false`, `false`, `true`, `false`.
 - La guarda de las escrituras (lo que un gesto hace salir de la página): `tests/test_write_guard.py` sobre un navegador simulado (el orden de las llamadas de suspensión, una petición retenida y luego

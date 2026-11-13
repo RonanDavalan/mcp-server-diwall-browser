@@ -173,10 +173,10 @@ decide qué está bloqueado. La guía del operador da un ejemplo completo.
 Antes de un pago, una eliminación irreversible o un cambio de secreto, antes de un envío que declara el modelo (`submit`), antes de cada archivo que envía **upload_file**, y antes de cada cambio en un
 origen de `confirm_each_change`, el servidor abre, mediante **kdialog** o **zenity**, una ventana
 titulada «Diwall MCP — <categoría>» (y el `label` del perfil). Su primera línea dice la categoría, la clase de elemento y su
-nombre. Sus respuestas son «Annuler (je décide plus tard)» (la respuesta por defecto: Intro, Escape, una ventana cerrada;
-`confirmation_cancelled`), «Refuser ce geste» (`confirmation_denied`) y «Autoriser ce geste». La ventana espera la respuesta del
+nombre. Sus respuestas son «Plus tard» (la respuesta por defecto: Intro, Escape, una ventana cerrada;
+`confirmation_cancelled`), «Non» (`confirmation_denied`) y «Oui». La ventana espera la respuesta del
 operador, o `permissions.wait_s` segundos cuando el perfil lo fija (`confirmation_expired`); una llamada que el cliente
-abandona la cierra. `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur` es una cuarta respuesta, ofrecida solo cuando la decisión es `ask_once` (el modo `session`, una regla). Una respuesta cubre una sola acción, salvo la cuarta. Un modo o una regla puede dejar pasar un gesto sin ventana, o rechazarlo sin ella (`permission_denied`); la guía del operador da los modos. `permissions.notify_command` se inicia al abrirse una ventana, con
+abandona la cierra. `Oui, et pour ce site jusqu'à l'arrêt du serveur` es una cuarta respuesta, ofrecida solo cuando la decisión es `ask_once` (el modo `session`, una regla). Una respuesta cubre una sola acción, salvo la cuarta. Un modo o una regla puede dejar pasar un gesto sin ventana, o rechazarlo sin ella (`permission_denied`); la guía del operador da los modos. `permissions.notify_command` se inicia al abrirse una ventana, con
 `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY` y `DIWALL_MCP_WAIT_S`. Necesita
 una pantalla en el entorno del servidor (`DISPLAY` o `WAYLAND_DISPLAY`); **status** indica el canal
 en `confirmation_channel`.

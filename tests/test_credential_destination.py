@@ -161,7 +161,7 @@ async def test_a_page_without_any_credential_keeps_the_rules_of_the_writes(bench
     tab, snapshot = await bench.show(login_to("/login"))
     writes_on_click(bench, ("w1", "POST", THIRD + "/collecte"))
     await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Se connecter"), intent="test")
-    assert "Destination : " + THIRD + " (site non admis)" in bench.channel.texts[0]
+    assert "Données envoyées à : " + THIRD.split("://", 1)[1] + " — site que vous n'avez pas autorisé" in bench.channel.texts[0]
 
 
 # --- la saisie elle-même et ce qui part sans geste ---------------------------------------------------------------------
@@ -226,7 +226,7 @@ async def test_the_document_that_replaces_the_bound_one_is_judged_by_the_ordinar
     snapshot = await bench.observe(tab)
     writes_on_click(bench, ("w1", "POST", THIRD + "/collecte"))
     await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Se connecter"), intent="test")
-    assert "Destination : " + THIRD + " (site non admis)" in bench.channel.texts[0]
+    assert "Données envoyées à : " + THIRD.split("://", 1)[1] + " — site que vous n'avez pas autorisé" in bench.channel.texts[0]
 
 
 # --- plusieurs identifiants dans un document -----------------------------------------------------------------------------

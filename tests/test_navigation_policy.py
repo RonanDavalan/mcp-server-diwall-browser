@@ -51,7 +51,7 @@ async def test_discovery_asks_before_the_navigation_and_an_admission_lets_it_thr
     bench.window.answers.append(OriginAnswer.SESSION)
     await require(bench, UNKNOWN + "/page")
     [text] = bench.window.texts
-    assert f"Origine : {UNKNOWN}" in text and "/page" not in text
+    assert UNKNOWN.split("://", 1)[1] in text and "/page" not in text
     await require(bench, UNKNOWN + "/other")
     assert len(bench.window.texts) == 1
 
@@ -166,7 +166,7 @@ async def test_discovery_the_window_comes_before_the_navigation_and_a_refusal_se
     assert "refusée pour la séance" in refused["server"]["error"]["message"]
     assert sent(rig) == []
     [question] = rig.window.questions()
-    assert f"Origine : {OTHER}" in question
+    assert OTHER.split("://", 1)[1] in question
 
 
 async def test_discovery_an_admission_for_the_session_opens_the_page_and_a_navigation_follows(rig: Rig) -> None:

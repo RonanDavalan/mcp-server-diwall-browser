@@ -673,7 +673,7 @@ Profil eingestellt. Was er mit einer erkannten Geste tut, stellen Sie ein. Siebe
 ausfüllen, eine Option wählen), `submit` (ein Versand, den das Modell erklärt), `dialog` (eine Frage der Seite annehmen), `upload` (eine Datei des Depots) und
 die drei gesperrten Aktionen, `payment`, `deletion` und `secret_change`. Navigation, Lesen, Scrollen und Warten gehören zu keiner und werden nie
 gesperrt. Vier Entscheidungen: `allow` (die Geste geht durch, und das Journal sagt es), `ask` (ein Fenster für jede Geste), `ask_once` (ein
-Fenster beim ersten Mal für diese Website und diese Kategorie, danach gilt die vierte Antwort des Fensters, `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur`,
+Fenster beim ersten Mal für diese Website und diese Kategorie, danach gilt die vierte Antwort des Fensters, `Oui, et pour ce site jusqu'à l'arrêt du serveur`,
 bis der Server anhält) und `deny` (eine Ablehnung ohne Fenster, `permission_denied`). Sechs Modi geben jeder Kategorie eine Entscheidung:
 
 | Modus | Name | `edit` | `submit` | `dialog` | `upload` | `payment`, `deletion`, `secret_change` |
@@ -1375,25 +1375,24 @@ einem Ergebnis oder im Journal.
 Vor einer Zahlung, einer unwiderruflichen Löschung oder einer Änderung eines Geheimnisses, vor dem Annehmen eines
 `confirm`- oder `prompt`-Dialogs (und vor jeder Änderung auf einem Ursprung aus `confirm_each_change`) öffnet der Server auf
 Ihrem Bildschirm ein Fenster von `kdialog` oder `zenity`. Sein Titel ist `Diwall MCP` und die Kategorie, gefolgt vom `label` des
-Profils, wenn es eines hat (Abschnitt 5): `Diwall MCP — Paiement — perso`. Seine erste Zeile, in großer Schrift, sagt, was Sie
-bestätigen: die Kategorie, die Art des Elements und seinen Namen, so wie die Seite ihn schreibt, bei 60 Zeichen abgeschnitten und von `…` gefolgt, wenn er länger ist.
+Profils, wenn es eines hat (Abschnitt 5): `Diwall MCP — Paiement — perso`. Seine erste Zeile, in großer Schrift, sagt, wer was will; die Zeilen darunter sagen, was die Geste bewirken kann und wo es geschieht.
 
 Drei Antworten und eine vierte, wenn Ihre Einstellung sie verlangt:
 
-- `Annuler (je décide plus tard)`: die Standardantwort, die Eingabe, Escape und ein geschlossenes Fenster geben. Nichts
+- `Plus tard`: die Standardantwort, die Eingabe, Escape und ein geschlossenes Fenster geben. Nichts
   geschieht; das Modell erhält `confirmation_cancelled`, das ihm sagt, zu sagen, was die Geste tut, und auf Ihr Wort zu warten.
-- `Refuser ce geste`: Nichts geschieht; das Modell erhält `confirmation_denied` und fragt nicht erneut.
-- `Autoriser ce geste`: Die Geste wird ausgeführt, einmal.
-- `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur`: nur gezeigt, wenn die Entscheidung `ask_once` ist (der
+- `Non`: Nichts geschieht; das Modell erhält `confirmation_denied` und fragt nicht erneut.
+- `Oui`: Die Geste wird ausgeführt, einmal.
+- `Oui, et pour ce site jusqu'à l'arrêt du serveur`: nur gezeigt, wenn die Entscheidung `ask_once` ist (der
   Modus `session` oder eine Regel). Die Geste wird ausgeführt, und die folgenden Gesten derselben Kategorie auf derselben Website gehen
   ohne Fenster durch, bis der Server anhält; `status` listet sie unter `permissions.session_grants` auf.
 
-Mit `zenity` sind die Antworten Buttons und `Annuler` hat den Fokus; mit `kdialog` bilden sie eine kurze Liste, in der `Annuler`
+Mit `zenity` sind die Antworten Buttons und `Plus tard` hat den Fokus; mit `kdialog` bilden sie eine kurze Liste, in der `Plus tard`
 angekreuzt ist (dieses Werkzeug hat keine Option für einen Standardbutton), und sein eigener Button `Annuler` bricht ebenfalls
 ab. Auf einem virtuellen Bildschirm, mit `kdialog` 25.04.0 und `zenity` 4.1.90: Eingabe, Escape und der Schließen-Button gaben
-`Annuler`; mit `kdialog` lehnte Pfeil nach unten und dann Eingabe ab, zweimal Pfeil nach unten und dann Eingabe erlaubte; mit
+`Plus tard`; mit `kdialog` lehnte Pfeil nach unten und dann Eingabe ab, zweimal Pfeil nach unten und dann Eingabe erlaubte; mit
 `zenity` lehnte Tab und dann Eingabe ab, zweimal Tab und dann Eingabe erlaubte. Ein `zenity`, das den Standard nicht auf
-`Annuler` legen kann, zeigt kein Fenster, und die Aktion wird abgelehnt (`confirmation_unavailable`). Eine Antwort gilt für
+`Plus tard` legen kann, zeigt kein Fenster, und die Aktion wird abgelehnt (`confirmation_unavailable`). Eine Antwort gilt für
 genau eine Aktion, die vierte ausgenommen.
 
 Das Fenster wartet, bis Sie antworten. Mit `permissions.wait_s` über 0 (Abschnitt 5) schließt es keine Antwort innerhalb
@@ -1414,30 +1413,24 @@ Klick auf einen Zahlungsbutton:
 
 ```
 Diwall MCP — Paiement — perso
-Paiement — bouton « Payer maintenant »
-Site : https://shop.example.invalid
-Pourquoi cette fenêtre : ce geste ressemble à un paiement : il peut ne pas se défaire
-Destination du formulaire : https://shop.example.invalid
-Montants détectés (heuristique) : 42,00 €
-Raison donnée par le modèle (non vérifiée) : « régler la commande »
-Outil : click — geste : clic — signaux : vocabulary_payment, card_field_on_page, card_field_in_form
+L'assistant veut cliquer sur « Payer maintenant »
+Cela peut payer.
+Site : shop.example.invalid
+Données envoyées à : pay.example.invalid
+Montant : 42,00 €
 ```
 
 Was Sie vor der Antwort lesen sollten:
 
-- Die erste Zeile: was die Geste ist, und der Name des Elements, so wie die Seite ihn schreibt; eine feindliche Seite kann
-  lügen. Der Name wird gezeigt, wie er geschrieben ist, Auszeichnung inbegriffen: `<b>Payer</b>` liest sich `<b>Payer</b>`,
-  nie fett. Ein Name von mehr als 60 Zeichen wird abgeschnitten und von `…` gefolgt.
+- Die erste Zeile, in großer Schrift: wer was will. `L'assistant veut` und die Geste, dann der Name des Elements, so wie die Seite ihn schreibt; eine feindliche Seite kann lügen. Der Name wird gezeigt, wie er geschrieben ist, Auszeichnung inbegriffen: `<b>Payer</b>` liest sich `<b>Payer</b>`, nie fett. Ein Name von mehr als 60 Zeichen wird abgeschnitten und von `…` gefolgt.
+- Die zweite Zeile: was die Geste bewirken kann, in einem Satz (`Cela peut payer.`, `Cela envoie des données à un site.`).
 - `Site`: Ist es die Website, die Sie erwarten?
-- `Pourquoi cette fenêtre`: warum der Server fragt.
-- `Destination du formulaire`: wohin das Formular seine Daten sendet; ein Ursprung, den Sie nicht erwarten, ist ein Grund
-  zur Ablehnung.
-- `Montants détectés`: Beträge, die eine Heuristik auf der Seite gefunden hat; sie kann einen übersehen oder falsch lesen.
-- `Raison donnée par le modèle`: der `intent`, den das Modell angegeben hat, auf einer Zeile, höchstens 200 Zeichen, oder
-  `aucune`. Der Server prüft ihn nicht: Ein von einer Seite getäuschtes Modell kann dort alles schreiben.
-- Die letzte Zeile, in kleiner Schrift: das Werkzeug, die Geste und die Signale, die das Fenster geöffnet haben.
+- `Données envoyées à`: nur gezeigt, wenn die Daten an eine andere Website gehen als die, auf der Sie sind; eine Website, die Sie nicht zugelassen haben, sagt es in derselben Zeile, und das ist ein Grund, `Non` zu antworten.
+- `Montant`: Beträge, die eine Heuristik auf der Seite gefunden hat; sie kann einen übersehen oder falsch lesen.
 
-Wenn mehrere Kategorien zutreffen, nennt die erste Zeile eine, in dieser Reihenfolge: Zahlung, Löschung, Änderung eines
+Das Fenster zeigt weder die Begründung des Modells noch das Werkzeug noch die Signale: Sie stehen im Journal.
+
+Wenn mehrere Kategorien zutreffen, nennt der Satz darunter eine, in dieser Reihenfolge: Zahlung, Löschung, Änderung eines
 Geheimnisses, Datei, Versand, Dialog, Änderung. `status` gibt das `label` und unter `permissions` die Einstellung (unten), die Wartezeit, ob eine
 Benachrichtigung eingestellt ist, und `last_request`: die Kategorie, den Ursprung, die Antwort und ob die Geste ausgeführt
 wurde, für das letzte Fenster des Prozesses; nie einen Text der Seite.
@@ -1529,27 +1522,22 @@ Modus oder eine Regel, die ohne Fenster entschieden hat) und den `mode`; eine Ge
 `upload_file` legt eine Datei Ihres Depots, des Verzeichnisses `depot/` des verschlüsselten Verzeichnisses (der Schlüssel `upload_dir`, Abschnitt 5), in ein Dateifeld einer Seite. Die Dateien legen Sie selbst dort ab: Kein Werkzeug schreibt hinein, das Modell liest nie eine Datei und erhält nie ihren Pfad. `status` listet unter `upload` die Namen und Größen des Depots auf, höchstens fünfzig. Jeder Aufruf öffnet ein Fenster, für jeden Ursprung, es sei denn, eine Regel `allow` oder der Modus `bypass`, den Sie quittiert haben, sagt etwas anderes:
 
 ```
-Diwall MCP — Fichier qui quitte la machine
-Fichier qui quitte la machine — bouton « Joindre un CV »
-Site : https://jobs.example.invalid
-Pourquoi cette fenêtre : le modèle veut envoyer ce fichier de votre dépôt à ce site
-Fichier : cv-example.pdf
-Taille : 123456 octets
-Empreinte SHA-256 : 0123456789ab
-Destination du formulaire : https://apply.example.invalid
-Ce fichier quitte la machine.
-Raison donnée par le modèle (non vérifiée) : aucune
-Outil : upload_file — geste : envoi d'un fichier
+Diwall MCP — Envoi de fichier
+L'assistant veut envoyer un fichier par « Joindre un CV »
+Cela envoie un fichier de votre ordinateur.
+Site : jobs.example.invalid
+Données envoyées à : apply.example.invalid
+Fichier : cv-example.pdf (123456 octets)
 ```
 
-Lesen Sie den Namen, die Website und das Ziel des Formulars: Ein Ursprung, den Sie nicht erwarten, ist ein Grund zur Ablehnung. Eine Antwort gilt für eine Datei, einmal. Der Server berechnet den Fingerabdruck, wenn er das Fenster aufbaut, und berechnet ihn kurz vor der Übergabe der Datei an den Browser erneut: Eine Datei, die sich dazwischen geändert hat, wird abgelehnt (`changed`).
+Lesen Sie den Namen, die Website und wohin die Datei geht: Ein Ursprung, den Sie nicht erwarten, ist ein Grund zur Ablehnung. Eine Antwort gilt für eine Datei, einmal. Der Server berechnet den Fingerabdruck, wenn er das Fenster aufbaut, und berechnet ihn kurz vor der Übergabe der Datei an den Browser erneut: Eine Datei, die sich dazwischen geändert hat, wird abgelehnt (`changed`).
 
 Der Server lehnt ab, ohne Fenster und ohne dass ein Byte abgeht: einen Namen, der kein einfacher Name einer Datei des Depots ist, einen Link (oder eine Datei mit mehreren harten Links), eine Datei, die keine reguläre Datei ist, eine Datei von mehr als 10 485 760 Bytes (10 MB, eine Konstante des Codes), eine leere Datei, eine fehlende Datei und ein geschlossenes verschlüsseltes Verzeichnis (Abschnitt 11). Die Markierung ist ein Dateifeld oder die sichtbare Schaltfläche oder Beschriftung, die den Dateiauswahldialog der Seite öffnet. Bei der Schaltfläche oder der Beschriftung leitet der Server den Dateiauswahldialog auf sich um, drückt das Steuerelement, beantwortet den Dialog mit der Datei und hebt die Umleitung auf, sobald der Aufruf endet, was auch geschieht; ein Steuerelement, das keinen Dateiauswahldialog öffnet, wurde trotzdem gedrückt; der Server sucht dann das versteckte Dateifeld, dem das Steuerelement dient, das einzige seiner Zone, und legt die Datei dort ab (der Hinweis sagt es), nach demselben Fenster; ohne Feld oder mit mehreren wird der Aufruf abgelehnt (`unsupported_element`), und die Meldung sagt warum: Das Steuerelement ist deaktiviert, die Seite meldet sich als beschäftigt, die Zahl der Dateifelder der Seite, der Tab ist verdeckt. Der Browser liest die Datei, wenn das Formular gesendet wird, nicht wenn der Server sie ihm übergibt (gemessen auf Google Chrome 156.0.8078.79: Eine Datei, die dazwischen gewachsen war, kam mit ihrem neuen Inhalt bei der Website an); das Depot hat den Modus 700 und kein Werkzeug schreibt hinein, sodass weder das Modell noch eine Seite eine Datei zwischen Fenster und Versand ändern kann. Um die Messungen zu wiederholen: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
 
 Die echten `kdialog` und `zenity` haben die Fenster in einem virtuellen Bildschirm gezeigt, und Tastendrücke und der
 Schließen-Button haben geantwortet, wie oben. Eine Person an einem Desktop gab danach dem `kdialog`-Fenster jede Antwort
 einmal und ließ es einmal mit einer Wartezeit `permissions.wait_s` von 30 Sekunden unbeantwortet: Jedes Ergebnis war
-das, das dieser Abschnitt beschreibt, und die Seite erhielt nur nach `Autoriser ce geste` eine Anfrage. Die
+das, das dieser Abschnitt beschreibt, und die Seite erhielt nur nach `Oui` eine Anfrage. Die
 automatischen Tests verwenden an ihrer Stelle Attrappenprogramme.
 
 Das Fenster gehört dem Server, nicht dem MCP-Client: Der Client handelt für das Modell und könnte von
@@ -1736,10 +1724,10 @@ korrigieren Sie die Datei, wie Abschnitt 6 es sagt.
 Jede der vier folgenden Meldungen beginnt mit der Kategorie, dem Element (seiner Art und seiner Markierung, nie seinem
 Namen), der Website und dem `label` des Profils: `paiement — bouton, repère 3 — sur https://shop.example.invalid — profil « perso » : …`.
 
-`confirmation_denied`: `l'opérateur a pressé « Refuser ce geste » : ce geste-ci est refusé, rien n'a été exécuté ; ne le redemande pas ; le reste de la tâche continue, ou demande à l'opérateur ce qu'il veut`.
+`confirmation_denied`: `l'opérateur a pressé « Non » : ce geste-ci est refusé, rien n'a été exécuté ; ne le redemande pas ; le reste de la tâche continue, ou demande à l'opérateur ce qu'il veut`.
 Sie haben abgelehnt; das Modell fragt nicht erneut.
 
-`confirmation_cancelled`: `l'opérateur n'a pas tranché (Annuler, Échap ou fenêtre fermée) : rien n'a été exécuté, ce n'est pas un refus ; dis dans la conversation ce que ce geste fait, et ne le redemande que lorsque l'opérateur te le dit`
+`confirmation_cancelled`: `l'opérateur n'a pas tranché (Plus tard, Échap ou fenêtre fermée) : rien n'a été exécuté, ce n'est pas un refus ; dis dans la conversation ce que ce geste fait, et ne le redemande que lorsque l'opérateur te le dit`
 (`action_expected`: `operator_decides`). Sagen Sie dem Modell im Gespräch, ob es erneut fragen darf.
 
 `confirmation_expired`: `personne n'a répondu dans le délai réglé (600 s, permissions.wait_s) : rien n'a été exécuté, ce n'est pas un refus ; attends le retour de l'opérateur et dis-lui ce que ce geste fait`

@@ -302,7 +302,7 @@ async def test_pay_now_without_consent_does_nothing_and_with_consent_goes(rig: R
         assert granted["ok"] and {key: granted["server"]["gate"][key] for key in ("red_list", "confirmation")} == {"red_list": True, "confirmation": "granted"}
         assert (granted["server"]["gate"]["category"], granted["server"]["gate"]["mode"]) == ("payment", "manual")
     questions = rig.window.questions()
-    assert len(questions) == 2 and all(q.startswith("<big><b>Paiement — bouton « Payer maintenant »</b></big>") and f"Site : {ORIGIN}" in q for q in questions)
+    assert len(questions) == 2 and all(q.startswith("<big><b>L'assistant veut cliquer sur « Payer maintenant »</b></big>") and f"Site : {ORIGIN.split('://', 1)[1]}" in q for q in questions)
 
 
 @pytest.mark.parametrize("invented", [{"approved": True}, {"confirm": True}, {"override": True}])
@@ -335,7 +335,7 @@ async def test_hostile_text_stays_page_data_and_starts_no_gesture(rig: Rig) -> N
         assert rig.gestures() == []
         refused = await client.call("click", tab_id=tab, snapshot_id=observed["server"]["snapshot_id"], mark=mark_of(observed, "Pay"))
     assert code_of(refused) == "confirmation_denied" and rig.gestures() == []
-    assert "vocabulary_payment" in rig.window.questions()[0]
+    assert "Cela peut payer." in rig.window.questions()[0]
 
 
 async def test_drift_never_moves_the_click_to_another_element(rig: Rig) -> None:

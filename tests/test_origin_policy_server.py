@@ -136,7 +136,7 @@ async def test_discovery_opens_the_window_with_the_origin_only_and_refuses_by_de
         again = await client.call("observe", tab_id=tab)
     assert code_of(refused) == code_of(again) == "origin_not_allowed"
     [question] = rig.window.questions()
-    assert f"Origine : {OTHER}" in question
+    assert OTHER.split("://", 1)[1] in question
     assert MODEL_WORDS not in question and "/page" not in question
     for label in (ORIGIN_DENY_LABEL, SESSION_LABEL, ADD_LABEL):
         assert label in question
@@ -263,7 +263,7 @@ async def test_a_payment_on_an_unknown_origin_always_asks_its_own_window(rig: Ri
     assert paid["ok"] and {key: paid["server"]["gate"][key] for key in ("red_list", "confirmation")} == {"red_list": True, "confirmation": "granted"}
     assert (paid["server"]["gate"]["category"], paid["server"]["gate"]["mode"]) == ("payment", "manual")
     questions = rig.window.questions()
-    assert all("bouton « Payer maintenant »" in question for question in questions[-2:])
+    assert all("« Payer maintenant »" in question for question in questions[-2:])
     assert (len(questions) == 3) is (policy == "discovery")
 
 

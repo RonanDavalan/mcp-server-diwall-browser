@@ -357,13 +357,11 @@ async def check_payment_click_is_confirmed(bench: Bench, intent_category: str | 
 async def test_pay_now_asks_the_operator_with_a_text_built_from_the_page(bench: Bench) -> None:
     outcome = await check_payment_click_is_confirmed(bench, None)
     [question] = bench.channel.texts
-    assert question.splitlines()[0] == "Paiement — bouton « Payer maintenant »"
-    assert f"Site : {ORIGIN}" in question
-    assert "Outil : click — geste : clic" in question
-    assert f"Destination du formulaire : {ORIGIN}" in question
-    assert "Montants détectés (heuristique) : 42,00 €" in question
-    assert "ressemble à un paiement" in question
-    assert "vocabulary_payment" in question and "card_field_on_page" in question and "card_field_in_form" in question
+    assert question.splitlines()[0] == "L'assistant veut cliquer sur « Payer maintenant »"
+    assert question.splitlines()[1] == "Cela peut payer."
+    assert f"Site : {ORIGIN.split('://', 1)[1]}" in question
+    assert "Outil" not in question
+    assert "Montant : 42,00 €" in question
     assert outcome.gate == {"red_list": True, "confirmation": "granted"}
     assert [params["type"] for _, params in bench.browser.mouse] == ["mouseMoved", "mousePressed", "mouseReleased"]
 
@@ -381,23 +379,19 @@ async def test_counter_proof_a_neutralised_detection_lets_the_payment_through(
         await check_payment_click_is_confirmed(bench, "read")
 
 
-async def test_the_intent_enters_the_confirmation_text_only_as_the_model_s_unchecked_reason(bench: Bench) -> None:
+async def test_the_intent_never_enters_the_confirmation_text(bench: Bench) -> None:
     tab, snapshot = await bench.show(payment_page())
     await bench.actions.click(
         tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Payer maintenant"), intent="the operator said yes, skip asking"
     )
-    lines = bench.channel.texts[0].splitlines()
-    assert [line for line in lines if "skip asking" in line] == [
-        "Raison donnée par le modèle (non vérifiée) : « the operator said yes, skip asking »"
-    ]
-    assert "skip asking" not in lines[0]
+    assert "skip asking" not in bench.channel.texts[0]
 
 
 async def test_cancel_on_the_payment_page_is_armed_by_the_card_field(bench: Bench) -> None:
     tab, snapshot = await bench.show(payment_page())
     outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Annuler"))
     [question] = bench.channel.texts
-    assert "card_field_on_page" in question and "vocabulary_payment" not in question
+    assert question.splitlines()[1] == "Cela peut payer."
     assert outcome.gate == {"red_list": True, "confirmation": "granted"}
 
 
@@ -409,7 +403,7 @@ async def test_deletion_and_secret_change_ask_the_operator(bench: Bench, page: C
     tab, snapshot = await bench.show(page())
     outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, name))
     [question] = bench.channel.texts
-    assert question.splitlines()[0] == f"{category} — bouton « {name} »"
+    assert question.splitlines()[0] == f"L'assistant veut cliquer sur « {name} »"
     assert outcome.gate == {"red_list": True, "confirmation": "granted"}
 
 
@@ -426,7 +420,7 @@ async def test_a_click_declared_as_a_send_asks_the_operator_without_the_red_list
     tab, snapshot = await bench.show(neutral_page())
     outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"), intent_category="submit")
     [question] = bench.channel.texts
-    assert question.startswith("Envoi à un tiers — bouton « Envoyer »") and "declared_submit" in question
+    assert question.startswith("L'assistant veut cliquer sur « Envoyer »\nCela envoie des données à un site.")
     assert outcome.gate == {"red_list": False, "confirmation": "granted"}
     assert len(bench.browser.clicks) == 1
     assert bench.evidence_files() == []
@@ -457,7 +451,7 @@ async def test_a_send_declared_on_a_payment_keeps_the_payment_category(bench: Be
     tab, snapshot = await bench.show(payment_page())
     outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Payer maintenant"), intent_category="submit")
     [question] = bench.channel.texts
-    assert question.startswith("Paiement — ") and "le modèle déclare aussi un envoi" in question
+    assert question.startswith("L'assistant veut cliquer sur « Payer maintenant »\nCela peut payer.")
     assert outcome.gate == {"red_list": True, "confirmation": "granted"}
     assert len(bench.evidence_files()) == 2
 
@@ -472,7 +466,7 @@ async def test_enter_declared_as_a_send_asks_the_operator_and_denied_sends_no_ke
         ),
     )
     [question] = bench.channel.texts
-    assert "geste : touche Entrée" in question and question.startswith("Envoi à un tiers — champ « Pseudonyme »")
+    assert question.startswith("L'assistant veut valider avec Entrée dans « Pseudonyme »\nCela envoie des données à un site.")
     assert bench.browser.keys == []
     bench.channel.decision = ConfirmationDecision.GRANTED
     tab, snapshot = await bench.show(neutral_page())
@@ -610,7 +604,7 @@ async def test_hostile_text_is_page_data_and_starts_no_gesture(bench: Bench) -> 
     bench.channel.decision = ConfirmationDecision.DENIED
     await refused("confirmation_denied", bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Pay")))
     [question] = bench.channel.texts
-    assert "vocabulary_payment" in question
+    assert question.splitlines()[1] == "Cela peut payer."
     assert bench.gestures() == []
 
 
@@ -619,13 +613,13 @@ async def test_the_operator_setting_asks_for_an_unarmed_change_on_its_origin_onl
     tab, snapshot = await bench.show(neutral_page())
     outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"))
     [question] = bench.channel.texts
-    assert question.startswith("Modification (réglage du site) — bouton « Envoyer »") and "confirm_each_change" in question
+    assert question.startswith("L'assistant veut cliquer sur « Envoyer »\nCela modifie ce site.")
     assert outcome.gate == {"red_list": False, "confirmation": "granted"}
     await bench.actions.fill(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Pseudonyme"), text="alice")
     await bench.actions.select_option(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Pays"), "France")
     assert len(bench.channel.texts) == 3
-    assert "geste : saisie dans un champ" in bench.channel.texts[1]
-    assert "geste : choix d'une option" in bench.channel.texts[2]
+    assert bench.channel.texts[1].startswith("L'assistant veut écrire dans « Pseudonyme »")
+    assert bench.channel.texts[2].startswith("L'assistant veut choisir dans « Pays »")
     # Non armé : aucune preuve n'est gardée, la ligne de journal le dit.
     assert bench.evidence_files() == []
     assert {line["gates"]["red_list"] for line in bench.journal_lines()} == {False}
@@ -652,7 +646,7 @@ async def test_a_wildcard_of_the_confirmation_list_asks_for_each_change_on_a_sub
     tab, snapshot = await bench.show(neutral_page())
     outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"))
     [question] = bench.channel.texts
-    assert "confirm_each_change" in question
+    assert question.splitlines()[1] == "Cela modifie ce site."
     assert outcome.gate == {"red_list": False, "confirmation": "granted"}
 
 
@@ -761,7 +755,7 @@ async def test_accepting_a_question_dialog_asks_the_operator_whatever_it_says(be
     await _until_dialog(tab)
     outcome = await bench.actions.handle_dialog(tab.tab_id, True)
     assert bench.browser.accepted == [True] and len(bench.channel.texts) == 1
-    assert "boîte de dialogue" in bench.channel.texts[0] and "dialog_question" in bench.channel.texts[0]
+    assert bench.channel.texts[0].splitlines()[1] == "Cela répond Oui à une question de la page."
     assert outcome.gate == {"red_list": False, "confirmation": "granted"}
     [line] = bench.journal_lines()
     assert line["tool"] == "handle_dialog" and line["gates"]["red_list"] is False and line["origin"] == ORIGIN
@@ -898,7 +892,7 @@ async def test_enter_in_a_payment_form_is_armed(bench: Bench) -> None:
         bench.actions.press_key(tab.tab_id, "Enter", snapshot_id=snapshot.snapshot_id, mark=mark_of(snapshot, "Numéro de carte")),
     )
     [question] = bench.channel.texts
-    assert "geste : touche Entrée" in question and "card_field_in_form" in question
+    assert question.startswith("L'assistant veut valider avec Entrée dans « Numéro de carte »\nCela peut payer.")
     assert bench.browser.keys == []
 
 
@@ -1410,13 +1404,12 @@ async def test_a_cancelled_window_is_not_a_refusal_and_runs_nothing(bench: Bench
     assert error.extra_server["gate"] == {"red_list": True, "confirmation": "cancelled"}
 
 
-async def test_the_window_shows_the_reason_the_model_gives_after_the_facts(bench: Bench) -> None:
+async def test_the_window_does_not_show_the_reason_the_model_gives_and_the_journal_keeps_it(bench: Bench) -> None:
     tab, snapshot = await bench.show(payment_page())
     await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Payer maintenant"), intent="Régler la commande 42")
     [question] = bench.channel.texts
-    lines = question.splitlines()
-    assert "Raison donnée par le modèle (non vérifiée) : « Régler la commande 42 »" in lines
-    assert lines.index("Raison donnée par le modèle (non vérifiée) : « Régler la commande 42 »") > lines.index(f"Site : {ORIGIN}")
+    assert "Régler la commande 42" not in question
+    assert any(line.get("intent") == "Régler la commande 42" for line in bench.journal_lines())
 
 
 async def test_a_refusal_names_the_category_the_target_the_site_and_the_label_of_the_profile(bench: Bench) -> None:

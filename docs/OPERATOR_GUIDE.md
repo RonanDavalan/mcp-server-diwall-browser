@@ -679,7 +679,7 @@ decided: `edit` (filling a field, choosing an option), `submit` (a send that the
 the page), `upload` (a file of the deposit), and the three locked actions, `payment`, `deletion` and `secret_change`. Navigation, reading,
 scrolling and waiting are in none of them and are never locked. Four decisions: `allow` (the gesture goes, and the journal
 says so), `ask` (a window for each gesture), `ask_once` (a window the first time for this site and this category, then the
-fourth answer of the window, `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur`, holds until the server stops) and `deny` (a
+fourth answer of the window, `Oui, et pour ce site jusqu'à l'arrêt du serveur`, holds until the server stops) and `deny` (a
 refusal without a window, `permission_denied`). Six modes give a decision to each category:
 
 | Mode | Name | `edit` | `submit` | `dialog` | `upload` | `payment`, `deletion`, `secret_change` |
@@ -1347,25 +1347,23 @@ is not driving. The identifier of the browser is never in a result or in the jou
 Before a payment, an irreversible deletion or a change of secret, before accepting a `confirm` or a
 `prompt` dialog (and before every change on an origin of `confirm_each_change`), the server opens a window on your
 screen with `kdialog` or `zenity`. Its title is `Diwall MCP` and the category, followed by the `label` of the profile
-when it has one (section 5): `Diwall MCP — Paiement — perso`. Its first line, in large type, says what you validate: the
-category, the kind of element, and its name as the page writes it, cut at 60 characters and followed by `…` when it
-is longer.
+when it has one (section 5): `Diwall MCP — Paiement — perso`. Its first line, in large type, says who wants what; the lines under it say what the gesture can cause and where it happens.
 
 Three answers, and a fourth when your setting asks for it:
 
-- `Annuler (je décide plus tard)`: the default answer, the one Enter, Escape and a closed window give. Nothing is done;
+- `Plus tard`: the default answer, the one Enter, Escape and a closed window give. Nothing is done;
   the model receives `confirmation_cancelled`, which tells it to say what the gesture does and to wait for your word.
-- `Refuser ce geste`: nothing is done; the model receives `confirmation_denied` and does not ask again.
-- `Autoriser ce geste`: the gesture is done, once.
-- `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur`: shown only when the decision is `ask_once` (the
+- `Non`: nothing is done; the model receives `confirmation_denied` and does not ask again.
+- `Oui`: the gesture is done, once.
+- `Oui, et pour ce site jusqu'à l'arrêt du serveur`: shown only when the decision is `ask_once` (the
   mode `session`, or a rule). The gesture is done, and the next gestures of the same category on the same site go without a
   window until the server stops; `status` lists them under `permissions.session_grants`.
 
-With `zenity` the answers are buttons and `Annuler` has the focus; with `kdialog` they are a short list where `Annuler` is
+With `zenity` the answers are buttons and `Plus tard` has the focus; with `kdialog` they are a short list where `Plus tard` is
 checked (that tool has no option for a default button), and its own `Annuler` button cancels too. On a virtual screen,
-with `kdialog` 25.04.0 and `zenity` 4.1.90: Enter, Escape and the close button gave `Annuler`; with `kdialog`, Down then
+with `kdialog` 25.04.0 and `zenity` 4.1.90: Enter, Escape and the close button gave `Plus tard`; with `kdialog`, Down then
 Enter refused and Down twice then Enter authorized; with `zenity`, Tab then Enter refused and Tab twice then Enter
-authorized. A `zenity` that cannot put the default on `Annuler` shows no window, and the action is refused
+authorized. A `zenity` that cannot put the default on `Plus tard` shows no window, and the action is refused
 (`confirmation_unavailable`). One answer covers one action only, the fourth excepted.
 
 The window waits until you answer. With `permissions.wait_s` above 0 (section 5), no answer within that many seconds
@@ -1385,28 +1383,24 @@ payment button:
 
 ```
 Diwall MCP — Paiement — perso
-Paiement — bouton « Payer maintenant »
-Site : https://shop.example.invalid
-Pourquoi cette fenêtre : ce geste ressemble à un paiement : il peut ne pas se défaire
-Destination du formulaire : https://shop.example.invalid
-Montants détectés (heuristique) : 42,00 €
-Raison donnée par le modèle (non vérifiée) : « régler la commande »
-Outil : click — geste : clic — signaux : vocabulary_payment, card_field_on_page, card_field_in_form
+L'assistant veut cliquer sur « Payer maintenant »
+Cela peut payer.
+Site : shop.example.invalid
+Données envoyées à : pay.example.invalid
+Montant : 42,00 €
 ```
 
 What to read before answering:
 
-- The first line: what the gesture is, and the name of the element as the page writes it; a hostile page can lie. The
-  name is shown as written, markup included: `<b>Payer</b>` reads `<b>Payer</b>`, never bold. A name of more than 60 characters is cut and followed by `…`.
+- The first line, in large type: who wants what. `L'assistant veut` and the gesture, then the name of the element as the page writes it; a hostile page can lie. The name is shown as written, markup included: `<b>Payer</b>` reads `<b>Payer</b>`, never bold. A name of more than 60 characters is cut and followed by `…`.
+- The second line: what the gesture can cause, in one sentence (`Cela peut payer.`, `Cela envoie des données à un site.`).
 - `Site`: is it the site you expect?
-- `Pourquoi cette fenêtre`: why the server asks.
-- `Destination du formulaire`: where the form sends its data; an origin you do not expect is a reason to refuse.
-- `Montants détectés`: amounts found on the page by a heuristic; it can miss or misread one.
-- `Raison donnée par le modèle`: the `intent` the model gave, on one line, 200 characters at most, or `aucune`. The
-  server does not check it: a model misled by a page can write anything there.
-- The last line, in small type: the tool, the gesture and the signals that opened the window.
+- `Données envoyées à`: shown only when the data goes to another site than the one you are on; a site you have not authorized says so on the same line, and is a reason to answer `Non`.
+- `Montant`: amounts found on the page by a heuristic; it can miss or misread one.
 
-When several categories apply, the first line names one, in this order: payment, deletion, secret change, file, send,
+The window shows neither the reason the model gave, nor the tool, nor the signals: they are in the journal.
+
+When several categories apply, the sentence under it names one, in this order: payment, deletion, secret change, file, send,
 dialog, change. `status` gives the `label`, and under `permissions` the setting (below), the wait, whether an alert is set, and
 `last_request`: the category, the origin, the answer and whether the gesture was done, for the last window of the
 process; never a text of the page.
@@ -1508,20 +1502,15 @@ reads a file and never gets its path. `status` lists the names and sizes of the 
 most. Every call opens a window, on every origin, unless a rule `allow` or the mode `bypass`, which you acknowledged, says otherwise:
 
 ```
-Diwall MCP — Fichier qui quitte la machine
-Fichier qui quitte la machine — bouton « Joindre un CV »
-Site : https://jobs.example.invalid
-Pourquoi cette fenêtre : le modèle veut envoyer ce fichier de votre dépôt à ce site
-Fichier : cv-example.pdf
-Taille : 123456 octets
-Empreinte SHA-256 : 0123456789ab
-Destination du formulaire : https://apply.example.invalid
-Ce fichier quitte la machine.
-Raison donnée par le modèle (non vérifiée) : aucune
-Outil : upload_file — geste : envoi d'un fichier
+Diwall MCP — Envoi de fichier
+L'assistant veut envoyer un fichier par « Joindre un CV »
+Cela envoie un fichier de votre ordinateur.
+Site : jobs.example.invalid
+Données envoyées à : apply.example.invalid
+Fichier : cv-example.pdf (123456 octets)
 ```
 
-Read the name, the site and the destination of the form: an origin you do not expect is a reason to refuse. An answer
+Read the name, the site and where the file goes: an origin you do not expect is a reason to refuse. An answer
 covers one file, once. The server computes the digest when it builds the window and computes it again just before it
 hands the file to the browser: a file that changed in between is refused (`changed`).
 
@@ -1541,7 +1530,7 @@ file between the window and the send. To replay the measures: `.venv/bin/python 
 The windows were shown by the real `kdialog` and `zenity` in a virtual screen and answered by keystrokes and by the
 close button, as above. A person at a desktop then answered the `kdialog` window once with each answer, and left it
 alone once with a 30-second `permissions.wait_s`: each outcome was the one this section describes, and the page received
-a request only after `Autoriser ce geste`. The automated tests use fake programs in their place.
+a request only after `Oui`. The automated tests use fake programs in their place.
 
 The window belongs to the server, not to the MCP client: the client acts for the model and could
 answer by itself, while the server's window is answered by a person, outside the conversation. The
@@ -1737,10 +1726,10 @@ correct the file as section 6 says.
 Each of the four messages below starts with the category, the element (its kind and its mark, never its name), the
 site and the `label` of the profile: `paiement — bouton, repère 3 — sur https://shop.example.invalid — profil « perso » : …`.
 
-`confirmation_denied`: `l'opérateur a pressé « Refuser ce geste » : ce geste-ci est refusé, rien n'a été exécuté ; ne le redemande pas ; le reste de la tâche continue, ou demande à l'opérateur ce qu'il veut`.
+`confirmation_denied`: `l'opérateur a pressé « Non » : ce geste-ci est refusé, rien n'a été exécuté ; ne le redemande pas ; le reste de la tâche continue, ou demande à l'opérateur ce qu'il veut`.
 You refused; the model does not ask again.
 
-`confirmation_cancelled`: `l'opérateur n'a pas tranché (Annuler, Échap ou fenêtre fermée) : rien n'a été exécuté, ce n'est pas un refus ; dis dans la conversation ce que ce geste fait, et ne le redemande que lorsque l'opérateur te le dit`
+`confirmation_cancelled`: `l'opérateur n'a pas tranché (Plus tard, Échap ou fenêtre fermée) : rien n'a été exécuté, ce n'est pas un refus ; dis dans la conversation ce que ce geste fait, et ne le redemande que lorsque l'opérateur te le dit`
 (`action_expected`: `operator_decides`). Tell the model in the conversation whether it may ask again.
 
 `confirmation_expired`: `personne n'a répondu dans le délai réglé (600 s, permissions.wait_s) : rien n'a été exécuté, ce n'est pas un refus ; attends le retour de l'opérateur et dis-lui ce que ce geste fait`

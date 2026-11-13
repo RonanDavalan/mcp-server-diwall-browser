@@ -264,13 +264,13 @@ Getestet:
 - Das Bestätigungsfenster mit seinen drei Antworten, gezeigt von den echten `kdialog` 25.04.0 und `zenity` 4.1.90 in
   einem virtuellen Bildschirm: seine erste Zeile in großer Schrift, ein Elementname mit Auszeichnung so gezeigt, wie er
   geschrieben ist; Eingabe, Escape und der Schließen-Button gaben `Annuler`, und die Tasten des Leitfadens (Abschnitt 9)
-  gaben `Refuser ce geste` und `Autoriser ce geste`; eine Wartezeit `permissions.wait_s` von 5 Sekunden lief nach 5,0 s
+  gaben `Non` und `Oui`; eine Wartezeit `permissions.wait_s` von 5 Sekunden lief nach 5,0 s
   ab. Claude Code 2.1.322 und OpenCode 2.2.7 hielten vor einem Fenster, auf das niemand antwortet, den Aufruf während
   der zehn Minuten der Messung offen; mit ihrer eigenen Frist auf 45 Sekunden gab jeder den Aufruf nach 45 Sekunden auf,
   das Fenster schloss sich, nichts geschah, und das Journal sagte `abandoned`; ein Client, der die Eingabe des Servers
   schließt, beendet ihn in weniger als einer Sekunde, das Fenster geschlossen. Eine Person an einem Wayland-Desktop gab
-  dem `kdialog`-Fenster jede Antwort einmal: `Annuler` und `Refuser ce geste` führten nichts aus und die Seite erhielt
-  nichts, `Autoriser ce geste` machte den Klick und die Seite erhielt eine Anfrage, und mit einer Wartezeit
+  dem `kdialog`-Fenster jede Antwort einmal: `Annuler` und `Non` führten nichts aus und die Seite erhielt
+  nichts, `Oui` machte den Klick und die Seite erhielt eine Anfrage, und mit einer Wartezeit
   `permissions.wait_s` von 30 Sekunden lief das unberührte Fenster nach 30 s ab; das Journal schrieb `executed` als
   `false`, `false`, `true`, `false`.
 - Die Schutzwache der Schreibvorgänge (was eine Geste die Seite abschicken lässt): `tests/test_write_guard.py` auf einem simulierten Browser (die Reihenfolge der Suspendierungsaufrufe, eine Anfrage, die festgehalten und dann

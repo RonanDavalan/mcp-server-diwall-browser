@@ -184,7 +184,7 @@ async def test_discovery_asks_once_and_a_refusal_is_final_for_the_session(tmp_pa
         say("discovery", "the same origin again", again, len(course.window.questions()))
     assert second["server"]["error"]["code"] == again["server"]["error"]["code"] == "origin_not_allowed"
     [question] = course.window.questions()
-    assert f"Origine : {course.second}" in question and "/neutral.html" not in question
+    assert course.second.split("://", 1)[1] in question and "/neutral.html" not in question
 
 
 async def test_discovery_this_session_reads_and_acts_and_the_profile_is_not_rewritten(

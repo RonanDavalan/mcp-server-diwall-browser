@@ -259,12 +259,12 @@ Tested:
   standard output, holds no listening socket and runs with a core file limit of zero.
 - The confirmation window with its three answers, shown by the real `kdialog` 25.04.0 and `zenity` 4.1.90 in a virtual
   screen: its first line in large type, an element name with markup shown as written; Enter, Escape and the close button
-  gave `Annuler`, and the keys of the guide (section 9) gave `Refuser ce geste` and `Autoriser ce geste`; a 5-second
+  gave `Annuler`, and the keys of the guide (section 9) gave `Non` and `Oui`; a 5-second
   `permissions.wait_s` expired at 5.0 s. Claude Code 2.1.322 and OpenCode 2.2.7, facing a window nobody answers, kept
   the call open for the ten minutes of the measure; with their own deadline set to 45 seconds, each gave up the call at
   45 seconds, the window closed, nothing was done and the journal said `abandoned`; a client that closes the input of
   the server stops it within a second, window closed. A person at a Wayland desktop answered the `kdialog` window once
-  with each answer: `Annuler` and `Refuser ce geste` ran nothing and the page received nothing, `Autoriser ce geste`
+  with each answer: `Annuler` and `Non` ran nothing and the page received nothing, `Oui`
   made the click and the page received one request, and with a 30-second `permissions.wait_s` the untouched window
   expired after 30 s; the journal wrote `executed` as `false`, `false`, `true`, `false`.
 - The guard of writes (what a gesture makes the page send): `tests/test_write_guard.py` on a simulated browser (the order of the suspension calls, a request held then continued

@@ -62,7 +62,7 @@ async def test_a_write_is_held_until_the_operator_answers_and_a_refusal_fails_it
     assert "continue:r1" in log
     assert "fail:w1:Aborted" in log and "fail:w2:Aborted" in log
     assert "continue:w1" not in log and "continue:w2" not in log
-    assert len(bench.channel.texts) == 1 and "2 requêtes d'écriture" in bench.channel.texts[0]
+    assert len(bench.channel.texts) == 1 and "Cela envoie des données à un site." in bench.channel.texts[0]
     assert error.extra_server["gate"]["signals"] == ["write_detected"] and error.extra_server["gate"]["writes"] == 2
 
 
@@ -78,7 +78,7 @@ async def test_a_write_to_a_site_the_list_does_not_admit_names_it(bench: Bench) 
     make_the_click_write(bench, "", ("w1", "POST", "https://tiers.example.test/collecte"))
     await clicked(bench)
     text = bench.channel.texts[0]
-    assert "Destination : https://tiers.example.test (site non admis)" in text and "write_to_unlisted_origin" in text
+    assert "Données envoyées à : tiers.example.test — site que vous n'avez pas autorisé" in text
     assert "/collecte" not in text
 
 

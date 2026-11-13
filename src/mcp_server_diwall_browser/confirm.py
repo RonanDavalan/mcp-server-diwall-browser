@@ -26,10 +26,10 @@ from .output import ToolError, bounded_text
 from .permissions import LIMIT_SENTENCE, RED_LIST
 
 TITLE_PREFIX = "Diwall MCP"
-CANCEL_LABEL = "Annuler (je décide plus tard)"
-DENY_LABEL = "Refuser ce geste"
-GRANT_LABEL = "Autoriser ce geste"
-SESSION_GRANT_LABEL = "Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur"
+CANCEL_LABEL = "Plus tard"
+DENY_LABEL = "Non"
+GRANT_LABEL = "Oui"
+SESSION_GRANT_LABEL = "Oui, et pour ce site jusqu'à l'arrêt du serveur"
 ORIGIN_DENY_LABEL = "Refuser"
 SESSION_LABEL = "Cette séance"
 ADD_LABEL = "Ajouter à la liste"
@@ -60,12 +60,31 @@ GESTURES = {
 # Les catégories d'une fenêtre, dans l'ordre où la première ligne les choisit : la plus lourde d'abord.
 CATEGORY_TITLES = {
     "payment": "Paiement",
-    "deletion": "Suppression irréversible",
+    "deletion": "Suppression",
     "secret_change": "Changement de secret",
-    "submit": "Envoi à un tiers",
+    "submit": "Envoi de données",
     "dialog": "Question de la page",
-    "upload": "Fichier qui quitte la machine",
-    "edit": "Modification (réglage du site)",
+    "upload": "Envoi de fichier",
+    "edit": "Modification",
+}
+# Ce que le geste peut avoir pour conséquence, dit en une phrase, la plus lourde catégorie d'abord.
+CONSEQUENCES = {
+    "payment": "Cela peut payer.",
+    "deletion": "Cela peut supprimer, sans retour possible.",
+    "secret_change": "Cela change un mot de passe ou une clé.",
+    "submit": "Cela envoie des données à un site.",
+    "dialog": "Cela répond Oui à une question de la page.",
+    "upload": "Cela envoie un fichier de votre ordinateur.",
+    "edit": "Cela modifie ce site.",
+}
+VERBS = {
+    "click": "cliquer sur",
+    "key": "appuyer sur la touche",
+    "enter_key": "valider avec Entrée dans",
+    "dialog_accept": "répondre Oui à",
+    "fill": "écrire dans",
+    "select_option": "choisir dans",
+    "upload_file": "envoyer un fichier par",
 }
 ROLE_LABELS = {
     "button": "bouton",
@@ -86,18 +105,6 @@ ROLE_LABELS = {
     "spinbutton": "champ numérique",
 }
 REASONS = frozenset({"armed", "operator_setting", "dialog_question", "declared_submit", "upload", "write_detected"})
-_WHY = {
-    "payment": "ce geste ressemble à un paiement : il peut ne pas se défaire",
-    "deletion": "ce geste ressemble à une suppression : elle peut ne pas se défaire",
-    "secret_change": "ce geste ressemble à un changement de secret : il peut ne pas se défaire",
-    "submit": "le modèle déclare que ce geste envoie quelque chose à un tiers",
-    "dialog": (
-        "la page pose une question par une boîte de dialogue : l'accepter lui répond oui, sans qu'elle dise ce que ce oui "
-        "déclenche"
-    ),
-    "upload": "le modèle veut envoyer ce fichier de votre dépôt à ce site",
-    "edit": "votre profil demande une confirmation pour chaque modification sur ce site (confirm_each_change ou permissions)",
-}
 
 _NUMBER = r"\d+(?:[   .,']\d+)*"
 _CURRENCY = r"(?:[€$£]|\b(?:EUR|USD|GBP|CHF)\b)"
@@ -153,7 +160,7 @@ class Choices:
 
 
 def confirm_choices(*, offer_session: bool = False) -> Choices:
-    """Annuler par défaut, puis refuser, puis autoriser ; l'accord de séance seulement quand le réglage l'offre."""
+    """Plus tard par défaut, puis non, puis autoriser ; l'accord de séance seulement quand le réglage l'offre."""
     entries = [("cancel", CANCEL_LABEL), ("deny", DENY_LABEL), ("grant", GRANT_LABEL)]
     if offer_session:
         entries.append(("grant_session", SESSION_GRANT_LABEL))
@@ -266,64 +273,45 @@ def _title(category_title: str, label: str | None) -> str:
     return f"{title} — {label}" if label else title
 
 
-def _write_reason(writes: WriteSummary) -> str:
-    noun = "requête d'écriture" if writes.count == 1 else "requêtes d'écriture"
-    return f"{writes.count} {noun} ({', '.join(writes.methods)}), retenue{'' if writes.count == 1 else 's'}"
-
-
 def _headline_name(name: object) -> str:
     """Le nom de la cible, nettoyé, et coupé à ``HEADLINE_NAME_LIMIT`` caractères suivis de « … » quand il est plus long."""
     cleaned = bounded_text(name, 10 * NAME_LIMIT)
     return cleaned[:HEADLINE_NAME_LIMIT] + "…" if len(cleaned) > HEADLINE_NAME_LIMIT else cleaned
 
 
+def _host(origin: str) -> str:
+    """L'adresse d'un site sans son schéma : ce que l'opérateur lit dans la barre de son navigateur."""
+    return origin.split("://", 1)[-1].rstrip("/")
+
+
 def build_window(request: ConfirmRequest) -> WindowText:
-    """La fenêtre construite d'après l'état lu dans le navigateur à cet instant, puis la raison du modèle."""
+    """La fenêtre construite d'après l'état lu dans le navigateur à cet instant : qui veut faire quoi, avec quelle conséquence."""
     category = primary_category(request)
-    title = CATEGORY_TITLES[category]
     name = _headline_name(request.element_name)
-    headline = f"{title} — {_role_label(bounded_text(request.element_role, 40))} « {name} »"
-    why = _WHY[category]
-    if request.reason == "write_detected":
-        assert request.writes is not None
-        why = _write_reason(request.writes) if category in ("submit", "edit") else why + "; " + _write_reason(request.writes)
-    elif category in ("payment", "deletion", "secret_change") and "submit" in request.categories:
-        why += " ; le modèle déclare aussi un envoi à un tiers"
-    if request.ceiling is not None:
-        why = (
-            f"plafond des gestes sans fenêtre atteint ({request.ceiling} par heure, limits.max_unprompted_per_hour) : "
-            f"ce geste passerait sans fenêtre, le serveur en demande une ; {why}"
-        )
-    lines = [f"Site : {request.origin}", f"Pourquoi cette fenêtre : {why}"]
-    if request.gesture == "upload_file":
-        assert request.file_digest is not None
-        lines += [
-            f"Fichier : {bounded_text(request.file_name, NAME_LIMIT)}",
-            f"Taille : {request.file_size} octets",
-            f"Empreinte SHA-256 : {request.file_digest[:DIGEST_SHOWN]}",
-        ]
+    verb = VERBS[request.gesture]
+    headline = f"L'assistant veut {verb} « {name} »"
+    site = _host(request.origin)
+    lines = [CONSEQUENCES[category], f"Site : {site}"]
+    sent_to: list[tuple[str, bool]] = []
     if request.writes is not None:
-        lines += [
-            f"Destination : {destination}" + (" (site non admis)" if destination in request.writes.unlisted else "")
-            for destination in request.writes.destinations[:MAX_DESTINATIONS]
-        ]
-    if request.form_target_origin:
-        lines.append(f"Destination du formulaire : {request.form_target_origin}")
-    if request.amounts:
-        amounts = ", ".join(bounded_text(amount, 32) for amount in request.amounts[:MAX_AMOUNTS])
-        lines.append(f"Montants détectés (heuristique) : {amounts}")
+        sent_to += [(destination, destination in request.writes.unlisted) for destination in request.writes.destinations[:MAX_DESTINATIONS]]
+    if request.form_target_origin and request.form_target_origin not in (destination for destination, _ in sent_to):
+        sent_to.append((request.form_target_origin, False))
+    for destination, unlisted in sent_to:
+        if destination == request.origin and not unlisted:
+            continue
+        lines.append(f"Données envoyées à : {_host(destination)}" + (" — site que vous n'avez pas autorisé" if unlisted else ""))
     if request.gesture == "upload_file":
-        lines.append("Ce fichier quitte la machine.")
-    reason = bounded_text(request.model_reason, REASON_LIMIT)
-    lines.append(f"Raison donnée par le modèle (non vérifiée) : « {reason} »" if reason else "Raison donnée par le modèle (non vérifiée) : aucune")
-    technical = f"Outil : {request.tool} — geste : {GESTURES[request.gesture]}"
-    if request.signals:
-        technical += " — signaux : " + ", ".join(request.signals)
+        lines.append(f"Fichier : {bounded_text(request.file_name, NAME_LIMIT)} ({request.file_size} octets)")
+    if request.amounts:
+        lines.append("Montant : " + ", ".join(bounded_text(amount, 32) for amount in request.amounts[:MAX_AMOUNTS]))
+    if request.ceiling is not None:
+        lines.append(f"Plafond atteint : {request.ceiling} gestes sans fenêtre par heure ; celui-ci en demande une.")
     return WindowText(
-        title=_title(title, request.label),
+        title=_title(CATEGORY_TITLES[category], request.label),
         headline=headline,
         lines=tuple(lines),
-        technical=technical,
+        technical=None,
         category=category,
         origin=request.origin,
         label=request.label,
@@ -336,25 +324,16 @@ def build_text(request: ConfirmRequest) -> str:
 
 
 def build_origin_text(origin: str, *, navigation: bool = False) -> str:
-    """Le texte de la fenêtre d'une origine hors liste : l'origine, lue par le serveur, et des phrases fixes.
+    """Le texte de la fenêtre d'une origine hors liste : qui veut quoi, puis ce que chaque réponse garde.
 
     ``navigation`` : le modèle veut ouvrir une page de ce site, pas la lire ; l'adresse demandée n'est jamais montrée.
     """
-    if navigation:
-        wants = "le modèle veut ouvrir une page de ce site : la demande part vers lui, avec ce que l'adresse porte."
-        denied = "rien n'est ouvert ni envoyé à ce site."
-        session = "ouverte et lue jusqu'à l'arrêt du serveur, rien n'est écrit."
-    else:
-        wants = "le modèle veut la lire ou y agir."
-        denied = "rien n'en est lu."
-        session = "lue jusqu'à l'arrêt du serveur, rien n'est écrit."
+    verb = "ouvrir" if navigation else "lire"
     return "\n".join(
         [
-            f"Origine : {origin}",
-            f"Cette origine n'est pas dans votre liste de sites autorisés ; {wants}",
-            f"« {ORIGIN_DENY_LABEL} » (réponse par défaut) : {denied}",
-            f"« {SESSION_LABEL} » : {session}",
-            f"« {ADD_LABEL} » : ajoutée à allowed_origins de votre profil.",
+            f"L'assistant veut {verb} un site : {_host(origin)}",
+            "Ce site n'est pas dans votre liste.",
+            f"{SESSION_LABEL} : jusqu'à l'arrêt du serveur. Ajouter : pour toujours.",
         ]
     )
 
@@ -384,9 +363,8 @@ def acknowledgement_window(lines: Sequence[str], label: str | None = None) -> Wi
 
 
 def origin_window(text: str, origin: str, label: str | None = None) -> WindowText:
-    return WindowText(
-        title=_title(ORIGIN_TITLE, label), headline=None, lines=tuple(text.split("\n")), category="origin", origin=origin, label=label
-    )
+    headline, *lines = text.split("\n")
+    return WindowText(title=_title(ORIGIN_TITLE, label), headline=headline, lines=tuple(lines), category="origin", origin=origin, label=label)
 
 
 def _as_window(text: WindowText | str, title: str) -> WindowText:
@@ -826,13 +804,13 @@ _LOWER_TITLES = {key: value[0].lower() + value[1:] for key, value in CATEGORY_TI
 _REFUSALS = {
     ConfirmationDecision.DENIED: (
         "confirmation_denied",
-        "l'opérateur a pressé « Refuser ce geste » : ce geste-ci est refusé, rien n'a été exécuté ; ne le redemande pas ; "
+        "l'opérateur a pressé « Non » : ce geste-ci est refusé, rien n'a été exécuté ; ne le redemande pas ; "
         "le reste de la tâche continue, ou demande à l'opérateur ce qu'il veut",
         None,
     ),
     ConfirmationDecision.CANCELLED: (
         "confirmation_cancelled",
-        "l'opérateur n'a pas tranché (Annuler, Échap ou fenêtre fermée) : rien n'a été exécuté, ce n'est pas un refus ; "
+        "l'opérateur n'a pas tranché (Plus tard, Échap ou fenêtre fermée) : rien n'a été exécuté, ce n'est pas un refus ; "
         "dis dans la conversation ce que ce geste fait, et ne le redemande que lorsque l'opérateur te le dit",
         "operator_decides",
     ),

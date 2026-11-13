@@ -175,10 +175,10 @@ Bedienerhandbuch.
 Vor einer Zahlung, einer unwiderruflichen Löschung oder einer Änderung eines Geheimnisses, vor einem Versand, den das Modell erklärt (`submit`), vor jeder Datei, die **upload_file** sendet, und vor
 jeder Änderung auf einem Ursprung aus `confirm_each_change` öffnet der Server mit **kdialog** oder
 **zenity** ein Fenster mit dem Titel „Diwall MCP — <Kategorie>“ (und dem `label` des Profils). Seine erste Zeile nennt die
-Kategorie, die Art des Elements und seinen Namen. Seine Antworten sind „Annuler (je décide plus tard)“ (die Standardantwort:
-Eingabe, Escape, ein geschlossenes Fenster; `confirmation_cancelled`), „Refuser ce geste“ (`confirmation_denied`) und
-„Autoriser ce geste“. Das Fenster wartet auf die Antwort des Bedieners, oder `permissions.wait_s` Sekunden, wenn das Profil es
-einstellt (`confirmation_expired`); ein Aufruf, den der Client aufgibt, schließt es. `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur` ist eine vierte Antwort, nur angeboten, wenn die Entscheidung `ask_once` ist (der Modus `session`, eine Regel). Eine Antwort gilt für genau eine Aktion, die vierte ausgenommen. Ein Modus oder eine Regel kann eine Geste ohne Fenster durchlassen oder ohne Fenster ablehnen (`permission_denied`); das Bedienerhandbuch nennt die Modi.
+Kategorie, die Art des Elements und seinen Namen. Seine Antworten sind „Plus tard“ (die Standardantwort:
+Eingabe, Escape, ein geschlossenes Fenster; `confirmation_cancelled`), „Non“ (`confirmation_denied`) und
+„Oui“. Das Fenster wartet auf die Antwort des Bedieners, oder `permissions.wait_s` Sekunden, wenn das Profil es
+einstellt (`confirmation_expired`); ein Aufruf, den der Client aufgibt, schließt es. `Oui, et pour ce site jusqu'à l'arrêt du serveur` ist eine vierte Antwort, nur angeboten, wenn die Entscheidung `ask_once` ist (der Modus `session`, eine Regel). Eine Antwort gilt für genau eine Aktion, die vierte ausgenommen. Ein Modus oder eine Regel kann eine Geste ohne Fenster durchlassen oder ohne Fenster ablehnen (`permission_denied`); das Bedienerhandbuch nennt die Modi.
 `permissions.notify_command` wird beim Öffnen eines Fensters gestartet, mit `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`,
 `DIWALL_MCP_CATEGORY` und `DIWALL_MCP_WAIT_S`. Es braucht eine Anzeige in der Umgebung des Servers
 (`DISPLAY` oder `WAYLAND_DISPLAY`); **status** nennt den Kanal in `confirmation_channel`.

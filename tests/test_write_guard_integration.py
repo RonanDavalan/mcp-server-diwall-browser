@@ -85,10 +85,9 @@ async def test_the_window_for_a_write_names_the_method_the_destination_and_the_c
     tab, snapshot = await open_writes(rig)
     await click(rig, tab, snapshot, "Continuer")
     text = rig.channel.texts[0]
-    assert "Envoi à un tiers" in text and "POST" in text and rig.pages.origin in text
-    assert "1 requête" in text or "1 requêtes" in text
-    assert "write_detected" in text
-    assert "site non admis" not in text
+    assert text.splitlines()[:2] == ["L'assistant veut cliquer sur « Continuer »", "Cela envoie des données à un site."]
+    assert rig.pages.origin.split("://", 1)[1] in text
+    assert "autorisé" not in text
 
 
 async def test_a_granted_write_leaves_once_and_the_result_says_a_write_was_detected(rig: Rig) -> None:  # noqa: F811
@@ -246,8 +245,7 @@ async def test_a_write_to_a_site_the_list_does_not_admit_asks_in_accept_submits_
         await click(rig, tab, snapshot, "Écrire ailleurs")
     assert caught.value.code == "confirmation_denied"
     text = rig.channel.texts[0]
-    assert f"Destination : {third_pages.origin} (site non admis)" in text
-    assert "write_to_unlisted_origin" in text
+    assert f"Données envoyées à : {third_pages.origin.split('://', 1)[1]} — site que vous n'avez pas autorisé" in text
     assert await gone(third_pages, "elsewhere", 0) == 0
 
 
@@ -255,7 +253,7 @@ async def test_a_write_to_a_site_the_list_does_not_admit_asks_in_bypass_too(rig:
     set_mode(rig, "bypass")
     tab, snapshot = await open_writes(rig, third_pages)
     await click(rig, tab, snapshot, "Écrire ailleurs")
-    assert len(rig.channel.texts) == 1 and "site non admis" in rig.channel.texts[0]
+    assert len(rig.channel.texts) == 1 and "site que vous n'avez pas autorisé" in rig.channel.texts[0]
     assert await gone(third_pages, "elsewhere", 1) == 1
 
 
@@ -272,7 +270,7 @@ async def test_a_granted_declared_send_still_asks_for_a_write_to_an_unlisted_sit
     set_mode(rig, "accept_submits")
     tab, snapshot = await open_writes(rig, third_pages)
     await click(rig, tab, snapshot, "Écrire ailleurs", intent_category="submit")
-    assert len(rig.channel.texts) == 1 and "site non admis" in rig.channel.texts[0]
+    assert len(rig.channel.texts) == 1 and "site que vous n'avez pas autorisé" in rig.channel.texts[0]
 
 
 async def test_in_read_only_a_write_is_refused_without_a_window(rig: Rig) -> None:  # noqa: F811

@@ -652,7 +652,7 @@ configuran en el perfil. Lo que hace con un gesto que detecta lo configura usted
 elegir una opción), `submit` (un envío que el modelo declara), `dialog` (aceptar una pregunta de la página), `upload` (un archivo del depósito) y las tres
 acciones bloqueadas, `payment`, `deletion` y `secret_change`. La navegación, la lectura, el desplazamiento y la espera no están en ninguna y nunca se
 bloquean. Cuatro decisiones: `allow` (el gesto sale, y el diario lo dice), `ask` (una ventana para cada gesto), `ask_once` (una ventana la primera vez
-para este sitio y esta categoría, y después la cuarta respuesta de la ventana, `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur`,
+para este sitio y esta categoría, y después la cuarta respuesta de la ventana, `Oui, et pour ce site jusqu'à l'arrêt du serveur`,
 vale hasta que el servidor se detenga) y `deny` (un rechazo sin ventana, `permission_denied`). Seis modos dan una decisión a cada categoría:
 
 | Modo | Nombre | `edit` | `submit` | `dialog` | `upload` | `payment`, `deletion`, `secret_change` |
@@ -1307,24 +1307,23 @@ no es conducir. El identificador del navegador nunca está en un resultado ni en
 Antes de un pago, una eliminación irreversible o un cambio de secreto, antes de aceptar un diálogo `confirm` o `prompt` (y
 antes de cada cambio en un origen de `confirm_each_change`), el servidor abre en su pantalla una ventana de `kdialog` o de
 `zenity`. Su título es `Diwall MCP` y la categoría, seguidos del `label` del perfil cuando tiene uno (sección 5):
-`Diwall MCP — Paiement — perso`. Su primera línea, en letra grande, dice lo que usted valida: la categoría, la clase de
-elemento y su nombre tal como lo escribe la página, cortado a 60 caracteres y seguido de `…` cuando es más largo.
+`Diwall MCP — Paiement — perso`. Su primera línea, en letra grande, dice quién quiere qué; las líneas de debajo dicen lo que el gesto puede causar y dónde ocurre.
 
 Tres respuestas, y una cuarta cuando su ajuste la pide:
 
-- `Annuler (je décide plus tard)`: la respuesta por defecto, la que dan Intro, Escape y una ventana cerrada. No se hace nada;
+- `Plus tard`: la respuesta por defecto, la que dan Intro, Escape y una ventana cerrada. No se hace nada;
   el modelo recibe `confirmation_cancelled`, que le dice que explique lo que hace el gesto y espere su palabra.
-- `Refuser ce geste`: no se hace nada; el modelo recibe `confirmation_denied` y no vuelve a pedirlo.
-- `Autoriser ce geste`: el gesto se hace, una vez.
-- `Autoriser ce type de geste sur ce site jusqu'à l'arrêt du serveur`: solo se muestra cuando la decisión es `ask_once` (el
+- `Non`: no se hace nada; el modelo recibe `confirmation_denied` y no vuelve a pedirlo.
+- `Oui`: el gesto se hace, una vez.
+- `Oui, et pour ce site jusqu'à l'arrêt du serveur`: solo se muestra cuando la decisión es `ask_once` (el
   modo `session`, o una regla). El gesto se hace, y los gestos siguientes de la misma categoría en el mismo sitio salen sin
   ventana hasta que el servidor se detenga; `status` los enumera bajo `permissions.session_grants`.
 
-Con `zenity` las respuestas son botones y `Annuler` tiene el foco; con `kdialog` forman una lista corta donde `Annuler` está
+Con `zenity` las respuestas son botones y `Plus tard` tiene el foco; con `kdialog` forman una lista corta donde `Plus tard` está
 marcada (esa herramienta no tiene opción de botón por defecto), y su propio botón `Annuler` también cancela. En una pantalla
-virtual, con `kdialog` 25.04.0 y `zenity` 4.1.90: Intro, Escape y el botón de cierre dieron `Annuler`; con `kdialog`, flecha
+virtual, con `kdialog` 25.04.0 y `zenity` 4.1.90: Intro, Escape y el botón de cierre dieron `Plus tard`; con `kdialog`, flecha
 abajo y luego Intro rechazó y dos veces flecha abajo y luego Intro autorizó; con `zenity`, Tab y luego Intro rechazó y dos
-veces Tab y luego Intro autorizó. Un `zenity` que no puede poner el valor por defecto en `Annuler` no muestra ninguna
+veces Tab y luego Intro autorizó. Un `zenity` que no puede poner el valor por defecto en `Plus tard` no muestra ninguna
 ventana, y la acción se rechaza (`confirmation_unavailable`). Una respuesta cubre una sola acción, salvo la cuarta.
 
 La ventana espera a que usted responda. Con `permissions.wait_s` por encima de 0 (sección 5), la falta de respuesta
@@ -1345,28 +1344,24 @@ en un botón de pago:
 
 ```
 Diwall MCP — Paiement — perso
-Paiement — bouton « Payer maintenant »
-Site : https://shop.example.invalid
-Pourquoi cette fenêtre : ce geste ressemble à un paiement : il peut ne pas se défaire
-Destination du formulaire : https://shop.example.invalid
-Montants détectés (heuristique) : 42,00 €
-Raison donnée par le modèle (non vérifiée) : « régler la commande »
-Outil : click — geste : clic — signaux : vocabulary_payment, card_field_on_page, card_field_in_form
+L'assistant veut cliquer sur « Payer maintenant »
+Cela peut payer.
+Site : shop.example.invalid
+Données envoyées à : pay.example.invalid
+Montant : 42,00 €
 ```
 
 Lo que hay que leer antes de responder:
 
-- La primera línea: qué es el gesto, y el nombre del elemento tal como lo escribe la página; una página hostil puede mentir.
-  El nombre se muestra tal como está escrito, marcado incluido: `<b>Payer</b>` se lee `<b>Payer</b>`, nunca en negrita. Un nombre de más de 60 caracteres se corta y va seguido de `…`.
+- La primera línea, en letra grande: quién quiere qué. `L'assistant veut` y el gesto, luego el nombre del elemento tal como lo escribe la página; una página hostil puede mentir. El nombre se muestra tal como está escrito, marcado incluido: `<b>Payer</b>` se lee `<b>Payer</b>`, nunca en negrita. Un nombre de más de 60 caracteres se corta y va seguido de `…`.
+- La segunda línea: lo que el gesto puede causar, en una frase (`Cela peut payer.`, `Cela envoie des données à un site.`).
 - `Site`: ¿es el sitio que espera?
-- `Pourquoi cette fenêtre`: por qué pregunta el servidor.
-- `Destination du formulaire`: adónde envía sus datos el formulario; un origen que no espera es un motivo para rechazar.
-- `Montants détectés`: importes que una heurística encontró en la página; puede dejar escapar uno o leerlo mal.
-- `Raison donnée par le modèle`: el `intent` que dio el modelo, en una línea, 200 caracteres como máximo, o `aucune`. El
-  servidor no lo comprueba: un modelo engañado por una página puede escribir allí cualquier cosa.
-- La última línea, en letra pequeña: la herramienta, el gesto y las señales que abrieron la ventana.
+- `Données envoyées à`: se muestra solo cuando los datos van a un sitio distinto de aquel en el que está; un sitio que usted no ha autorizado lo dice en la misma línea, y es un motivo para responder `Non`.
+- `Montant`: importes que una heurística encontró en la página; puede dejar escapar uno o leerlo mal.
 
-Cuando se aplican varias categorías, la primera línea nombra una, en este orden: pago, eliminación, cambio de secreto,
+La ventana no muestra ni la razón dada por el modelo, ni la herramienta, ni las señales: están en el diario.
+
+Cuando se aplican varias categorías, la frase de debajo nombra una, en este orden: pago, eliminación, cambio de secreto,
 archivo, envío, diálogo, cambio. `status` da el `label`, y bajo `permissions` el ajuste (más abajo), la espera, si hay un aviso configurado, y
 `last_request`: la categoría, el origen, la respuesta y si el gesto se hizo, para la última ventana del proceso; nunca un
 texto de la página.
@@ -1457,27 +1452,22 @@ modo o una regla que decidió sin ventana) y el `mode`; un gesto que ningún aju
 `upload_file` pone un archivo de su depósito, el directorio `depot/` del directorio cifrado (la clave `upload_dir`, sección 5), en un campo de archivo de una página. Los archivos los deja usted mismo: ninguna herramienta escribe en él, el modelo nunca lee un archivo y nunca recibe su ruta. `status` enumera bajo `upload` los nombres y los tamaños del depósito, cincuenta como máximo. Cada llamada abre una ventana, en cualquier origen, salvo que una regla `allow` o el modo `bypass`, que usted ha acusado, diga otra cosa:
 
 ```
-Diwall MCP — Fichier qui quitte la machine
-Fichier qui quitte la machine — bouton « Joindre un CV »
-Site : https://jobs.example.invalid
-Pourquoi cette fenêtre : le modèle veut envoyer ce fichier de votre dépôt à ce site
-Fichier : cv-example.pdf
-Taille : 123456 octets
-Empreinte SHA-256 : 0123456789ab
-Destination du formulaire : https://apply.example.invalid
-Ce fichier quitte la machine.
-Raison donnée par le modèle (non vérifiée) : aucune
-Outil : upload_file — geste : envoi d'un fichier
+Diwall MCP — Envoi de fichier
+L'assistant veut envoyer un fichier par « Joindre un CV »
+Cela envoie un fichier de votre ordinateur.
+Site : jobs.example.invalid
+Données envoyées à : apply.example.invalid
+Fichier : cv-example.pdf (123456 octets)
 ```
 
-Lea el nombre, el sitio y el destino del formulario: un origen que no espera es una razón para rechazar. Una respuesta vale para un archivo, una vez. El servidor calcula la huella al construir la ventana y la calcula de nuevo justo antes de entregar el archivo al navegador: un archivo que cambió entretanto se rechaza (`changed`).
+Lea el nombre, el sitio y adónde va el archivo: un origen que no espera es una razón para rechazar. Una respuesta vale para un archivo, una vez. El servidor calcula la huella al construir la ventana y la calcula de nuevo justo antes de entregar el archivo al navegador: un archivo que cambió entretanto se rechaza (`changed`).
 
 El servidor rechaza, sin ventana y sin que salga un byte: un nombre que no es un nombre simple de un archivo del depósito, un enlace (o un archivo con varios enlaces duros), un archivo que no es un archivo ordinario, un archivo de más de 10 485 760 bytes (10 MB, una constante del código), un archivo vacío, un archivo ausente y un directorio cifrado cerrado (sección 11). La marca es un campo de archivo, o el botón o la etiqueta visible que abre el selector de archivos de la página. Para el botón o la etiqueta, el servidor desvía hacia sí el selector de archivos, pulsa el control, responde al selector con el archivo y retira el desvío en cuanto termina la llamada, pase lo que pase; un control que no abre ningún selector se ha pulsado de todos modos; el servidor busca entonces el campo de archivo oculto al que sirve ese control, el único de su zona, y deposita allí el archivo (el aviso lo dice), tras la misma ventana; sin campo, o con varios, la llamada se rechaza (`unsupported_element`) y el mensaje dice por qué: el control está desactivado, la página se dice ocupada, el número de campos de archivo de la página, la pestaña está oculta. El navegador lee el archivo cuando se envía el formulario, no cuando el servidor se lo entrega (medido en Google Chrome 156.0.8078.79: un archivo que había crecido entre los dos llegó al sitio con su nuevo contenido); el depósito está en modo 700 y ninguna herramienta escribe en él, así que ni el modelo ni una página pueden cambiar un archivo entre la ventana y el envío. Para repetir las mediciones: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`.
 
 Los `kdialog` y `zenity` reales mostraron las ventanas en una pantalla virtual, y las respondieron pulsaciones de teclas
 y el botón de cierre, como arriba. Después, una persona ante un escritorio dio una vez cada respuesta a la ventana de
 `kdialog`, y la dejó una vez sin respuesta con una espera `permissions.wait_s` de 30 segundos: cada resultado fue el que
-describe esta sección, y la página solo recibió una petición después de `Autoriser ce geste`. Las pruebas automáticas
+describe esta sección, y la página solo recibió una petición después de `Oui`. Las pruebas automáticas
 usan programas simulados en su lugar.
 
 La ventana pertenece al servidor, no al cliente MCP: el cliente actúa por el modelo y podría
@@ -1660,10 +1650,10 @@ corrige el archivo como dice la sección 6.
 Cada uno de los cuatro mensajes siguientes empieza por la categoría, el elemento (su clase y su marca, nunca su nombre), el
 sitio y el `label` del perfil: `paiement — bouton, repère 3 — sur https://shop.example.invalid — profil « perso » : …`.
 
-`confirmation_denied`: `l'opérateur a pressé « Refuser ce geste » : ce geste-ci est refusé, rien n'a été exécuté ; ne le redemande pas ; le reste de la tâche continue, ou demande à l'opérateur ce qu'il veut`.
+`confirmation_denied`: `l'opérateur a pressé « Non » : ce geste-ci est refusé, rien n'a été exécuté ; ne le redemande pas ; le reste de la tâche continue, ou demande à l'opérateur ce qu'il veut`.
 Lo rechazó usted; el modelo no vuelve a pedirlo.
 
-`confirmation_cancelled`: `l'opérateur n'a pas tranché (Annuler, Échap ou fenêtre fermée) : rien n'a été exécuté, ce n'est pas un refus ; dis dans la conversation ce que ce geste fait, et ne le redemande que lorsque l'opérateur te le dit`
+`confirmation_cancelled`: `l'opérateur n'a pas tranché (Plus tard, Échap ou fenêtre fermée) : rien n'a été exécuté, ce n'est pas un refus ; dis dans la conversation ce que ce geste fait, et ne le redemande que lorsque l'opérateur te le dit`
 (`action_expected`: `operator_decides`). Diga al modelo, en la conversación, si puede volver a pedirlo.
 
 `confirmation_expired`: `personne n'a répondu dans le délai réglé (600 s, permissions.wait_s) : rien n'a été exécuté, ce n'est pas un refus ; attends le retour de l'opérateur et dis-lui ce que ce geste fait`

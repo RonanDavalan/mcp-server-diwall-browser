@@ -18,7 +18,7 @@ from mcp_server_diwall_browser.operator_profile import load_profile
 OTHER_PAY = OTHER + "/checkout"
 OTHER_PAGE = OTHER + "/page"
 ACK_WINDOW = "Réglage des permissions"
-PAY_BUTTON = "bouton « Payer maintenant »"
+PAY_BUTTON = "« Payer maintenant »"
 
 
 @pytest.fixture(autouse=True)
@@ -297,7 +297,7 @@ async def test_the_fourth_send_of_the_hour_without_a_window_opens_one(rig: Rig) 
         fourth = await comment(client, "Envoyer", intent_category="submit")
         assert code_of(fourth) == "confirmation_denied"
         [question] = rig.window.questions()
-        assert "plafond des gestes sans fenêtre" in question and "3" in question
+        assert "Plafond atteint : 3 gestes sans fenêtre par heure" in question
         fills = await comment(client, "Pseudonyme")
         assert fills["ok"]
 
