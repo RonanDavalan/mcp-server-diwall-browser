@@ -30,11 +30,14 @@ def third_pages() -> Iterator[PageServer]:
 
 
 @pytest.fixture(autouse=True)
-def realistic_waits(rig: Rig) -> None:  # noqa: F811
+def realistic_waits(rig: Rig, other_pages: PageServer, third_pages: PageServer) -> None:  # noqa: F811
     """La suspension attend une demi-seconde de silence : celle de la mesure, non celle, abrégée, des autres essais."""
     rig.context.write_silence_s = 0.5
     rig.context.write_max_s = 2.0
     rig.context.settle_start_s = 0.05
+    rig.pages.posts.clear()
+    rig.other_pages.posts.clear()
+    third_pages.posts.clear()
 
 
 def set_mode(rig: Rig, mode: str, **limits: int) -> None:  # noqa: F811
@@ -53,6 +56,10 @@ async def open_writes(rig: Rig, third: PageServer | None = None):  # noqa: ANN20
 
 async def click(rig: Rig, tab, snapshot, name: str, **arguments):  # noqa: ANN001, ANN201, F811
     return await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, name), intent="test", **arguments)
+
+
+def mark_of_role(snapshot, role: str) -> int:  # noqa: ANN001
+    return next(element.mark for element in snapshot.elements if element.role == role)
 
 
 async def gone(server: PageServer, name: str, expected: int, delay: float = 0.6) -> int:
@@ -193,21 +200,29 @@ async def test_a_choice_whose_handler_writes_is_seen(rig: Rig) -> None:  # noqa:
     tab, snapshot = await open_writes(rig)
     rig.channel.decision = ConfirmationDecision.DENIED
     with pytest.raises(ToolError) as caught:
-        await rig.actions.select_option(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Choix A"), "b", intent="test")
+        await rig.actions.select_option(tab.tab_id, snapshot.snapshot_id, mark_of_role(snapshot, "combobox"), "b", intent="test")
     assert caught.value.code == "confirmation_denied"
     assert await gone(rig.pages, "select", 0) == 0
 
 
-async def test_accepting_a_question_whose_answer_writes_is_seen_after_the_question_itself(rig: Rig) -> None:  # noqa: F811
+async def test_accepting_a_question_whose_answer_writes_asks_once_for_the_question_and_the_write_rides_that_answer(rig: Rig) -> None:  # noqa: F811
     tab, snapshot = await open_writes(rig)
     await click(rig, tab, snapshot, "Envoyer après question")
     assert tab.dialog is not None
     rig.channel.texts.clear()
     rig.channel.decision = ConfirmationDecision.GRANTED
     await rig.actions.handle_dialog(tab.tab_id, True, intent="test")
-    assert len(rig.channel.texts) == 1
-    assert "write_detected" in rig.channel.texts[0]
+    assert len(rig.channel.texts) == 1 and "Question de la page" in rig.channel.texts[0]
     assert await gone(rig.pages, "dialog", 1) == 1
+
+
+async def test_refusing_the_question_leaves_nothing(rig: Rig) -> None:  # noqa: F811
+    tab, snapshot = await open_writes(rig)
+    await click(rig, tab, snapshot, "Envoyer après question")
+    rig.channel.decision = ConfirmationDecision.DENIED
+    with pytest.raises(ToolError):
+        await rig.actions.handle_dialog(tab.tab_id, True, intent="test")
+    assert await gone(rig.pages, "dialog", 0) == 0
 
 
 # --- les modes et les sites ---------------------------------------------------------------------------------------------
@@ -341,13 +356,16 @@ async def test_a_page_that_crashes_while_its_request_is_held_leaves_the_call_a_r
                 pass
 
     rig.channel.on_ask = crash_the_page
+    handlers = len(rig.attachment.connection._handlers)
+    started = time.monotonic()
     try:
-        await asyncio.wait_for(click(rig, tab, snapshot, "Continuer"), timeout=30)
+        await asyncio.wait_for(click(rig, tab, snapshot, "Continuer"), timeout=45)
     except ToolError as error:
         assert error.code
+    print(f"crash: the call returned after {time.monotonic() - started:.1f} s")
+    assert time.monotonic() - started < 30
     await asyncio.sleep(0.2)
-    handlers_after = len(rig.attachment.connection._handlers)
-    assert handlers_after <= 2
+    assert len(rig.attachment.connection._handlers) == handlers
 
 
 async def test_a_call_cancelled_while_the_window_is_open_fails_the_held_writes(rig: Rig) -> None:  # noqa: F811
