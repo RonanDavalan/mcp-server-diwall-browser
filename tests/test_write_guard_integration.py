@@ -36,7 +36,7 @@ def realistic_waits(rig: Rig, other_pages: PageServer, third_pages: PageServer) 
     rig.context.write_max_s = 2.0
     rig.context.settle_start_s = 0.05
     rig.pages.posts.clear()
-    rig.other_pages.posts.clear()
+    other_pages.posts.clear()
     third_pages.posts.clear()
 
 
