@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Writes and windows page</title>
+<script>
+  // The page opens a window of its own and then writes in its own ways; ``?b=<origin>`` names a second site to write to.
+  var other = new URLSearchParams(location.search).get("b") || "";
+  function post(name, base) { return fetch((base || "") + "/write?e=" + name, { method: "POST", mode: "no-cors", body: "x=" + name }).catch(function () {}); }
+</script>
+</head>
+<body>
+<p><a href="basic.html" target="_blank">Lire dans un nouvel onglet</a></p>
+<p><button type="button" onclick="window.open('basic.html')">Ouvrir la fenêtre d'aide</button></p>
+<p><button type="button" onclick="post('continue')">Continuer</button></p>
+<p><button type="button" onclick="post('elsewhere', other)">Écrire ailleurs</button></p>
+<form method="post" action="/write?e=form"><input type="hidden" name="a" value="1"><button type="submit">Envoyer le formulaire</button></form>
+<form method="post" id="elsewhere-form"><input type="hidden" name="a" value="1"><button type="submit">Envoyer ailleurs le formulaire</button></form>
+<script>if (other) { document.getElementById("elsewhere-form").action = other + "/write?e=form-elsewhere"; }</script>
+</body>
+</html>
