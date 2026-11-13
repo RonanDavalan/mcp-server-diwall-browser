@@ -320,11 +320,23 @@ def _route_4(host: Host, server: Account, port: int) -> Finding:
     return Finding(4, title, OPEN, "le serveur installé s'attache à un port tenu par un autre compte")
 
 
+def _own_copy(host: Host, server: Account) -> bool:
+    """Le code exécuté se trouve dans le domicile du compte qui lance la commande, et ce compte n'est pas celui du serveur."""
+    launcher = host.account_by_uid(host.euid)
+    if launcher is None or launcher.uid == server.uid:
+        return False
+    home = os.path.join(launcher.home, "")
+    return os.path.join(os.path.abspath(host.paths.package_dir), "").startswith(home)
+
+
 def _route_5(host: Host, server: Account) -> Finding:
     title = "Changer ce que le serveur s'autorise"
     config_dir = os.path.join(server.home, ".config", PROJECT_DIR_NAME)
     units = sorted(str(entry) for entry in Path(host.paths.unit_dir).glob(SERVER_UNIT_GLOB)) if Path(host.paths.unit_dir).is_dir() else []
-    targets = [config_dir, os.path.join(config_dir, "profile.json"), *units, host.paths.package_dir]
+    # Le code que la commande exécute est le serveur de ce poste ; une copie dans le domicile du compte qui la lance n'est le
+    # serveur de personne d'autre.
+    own_copy = _own_copy(host, server)
+    targets = [config_dir, os.path.join(config_dir, "profile.json"), *units, *([] if own_copy else [host.paths.package_dir])]
     writable, denied, present = [], [], 0
     for target in targets:
         state = _reach(target)
@@ -338,6 +350,14 @@ def _route_5(host: Host, server: Account) -> Finding:
         return Finding(5, title, OPEN, f"ce compte écrit dans {writable[0]}")
     if denied or present:
         return Finding(5, title, CLOSED_BY_KERNEL, "le profil de l'opérateur, l'unité du service et le code du serveur ne s'écrivent pas depuis ce compte")
+    if own_copy:
+        return Finding(
+            5,
+            title,
+            NOT_MEASURABLE,
+            f"le code exécuté ici est une copie de ce compte ({host.paths.package_dir}), non le serveur de « {server.name} » ; "
+            "lancez la commande du paquet installé pour mesurer ce que ce compte écrit du serveur",
+        )
     return Finding(5, title, NOT_MEASURABLE, f"ni le profil de « {server.name} » ni une unité du service ne se trouvent ici")
 
 
@@ -349,9 +369,15 @@ def _route_6(host: Host, server: Account, mounts: list[str]) -> Finding:
     for mount in mounts:
         journal = os.path.join(mount, PROJECT_DIR_NAME, "journal")
         state = _reach(journal)
+        if state == "absent":
+            # Le journal se crée au premier appel : un compte qui écrit là où il se crée peut y poser le sien.
+            for parent in (os.path.dirname(journal), mount):
+                if _reach(parent) == "reachable":
+                    state = "writable" if _writable(parent) else "absent"
+                    break
         states[journal] = "writable" if state == "reachable" and _writable(journal) else state
     if "writable" in states.values():
-        return Finding(6, title, OPEN, "ce compte écrit dans le dossier du journal")
+        return Finding(6, title, OPEN, "ce compte écrit dans le dossier du journal, ou là où il se crée")
     if "reachable" in states.values():
         return Finding(6, title, NOT_MEASURABLE, "le journal se voit mais ne s'écrit pas depuis ce compte ; ses fichiers n'ont pas été essayés")
     if "absent" in states.values():
@@ -477,10 +503,11 @@ def _operator(host: Host) -> Account | None:
         login = int(Path(host.paths.loginuid).read_text().strip())
     except (OSError, ValueError):
         login = 0xFFFFFFFF
-    if login != 0xFFFFFFFF:
+    if login != 0xFFFFFFFF and login != host.euid:
         return host.account_by_uid(login)
     named = host.environ.get("SUDO_USER")
-    return host.account_by_name(named) if named else None
+    candidate = host.account_by_name(named) if named else None
+    return candidate if candidate is not None and candidate.uid != host.euid else None
 
 
 def _keyboard_events(host: Host) -> list[str]:
@@ -509,7 +536,14 @@ def _route_9(host: Host) -> Finding:
         return Finding(9, title, OPEN, f"ce compte lit les événements du clavier ({readable[0]})")
     operator = _operator(host)
     if operator is None:
-        return Finding(9, title, NOT_MEASURABLE, "le compte de l'opérateur n'est pas connu d'ici (ni session ouverte, ni SUDO_USER) ; les événements du clavier sont fermés à ce compte")
+        return Finding(
+            9,
+            title,
+            NOT_MEASURABLE,
+            "le compte de l'opérateur n'est pas connu d'ici : la session ouverte et SUDO_USER nomment le compte qui lance la commande, "
+            "et un compte ne mesure pas ses propres fichiers ; lancez la commande depuis le compte du modèle par sudo -u, "
+            "sous la session de l'opérateur ; les événements du clavier sont fermés à ce compte",
+        )
     for name in STARTUP_FILES:
         path = os.path.join(operator.home, name)
         if os.path.exists(path) and _writable(path):

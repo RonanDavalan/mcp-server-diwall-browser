@@ -1085,3 +1085,30 @@ def test_a_link_carries_its_address_for_the_gate_only() -> None:
     result = built(Page("Link", [link]))
     assert result.elements[0].role == "link" and result.elements[0].href == "https://shop.example.test/declaration"
     assert "href" not in result.elements[0].public
+
+
+# --- ce que la page recopie d'un secret saisi : masqué dans l'image comme le champ qui l'a reçu -----------------------
+
+
+def echo_page(echoed: str, **kwargs: Any) -> Page:
+    paragraph = El("P", role="paragraph", box=(20, 120, 260, 20), children=[text(echoed, (20, 120, 240, 16))])
+    return Page("Echo", [paragraph, button("Continuer", (20, 160, 100, 20))], **kwargs)
+
+
+def test_a_text_that_repeats_a_registered_secret_is_masked_in_the_image_boxes() -> None:
+    register_secret("echo-secret-7Q")
+    result = built(echo_page("Aperçu de votre saisie : echo-secret-7Q"))
+    assert [box for box in result.sensitive_boxes] == [Box(20, 120, 240, 16)]
+    assert "echo-secret-7Q" not in json.dumps(result.tree_lines)
+
+
+def test_a_text_that_does_not_repeat_a_secret_is_not_masked() -> None:
+    register_secret("echo-secret-7Q")
+    assert built(echo_page("Aperçu de votre saisie : rien")).sensitive_boxes == []
+
+
+def test_a_field_that_repeats_a_registered_secret_in_its_value_is_masked_in_the_image_boxes() -> None:
+    register_secret("echo-secret-7Q")
+    echoed = field_input("Aperçu", (20, 120, 200, 22), value="echo-secret-7Q")
+    result = built(Page("Echo", [echoed, button("Continuer", (20, 160, 100, 20))]))
+    assert Box(20, 120, 200, 22) in result.sensitive_boxes

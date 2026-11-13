@@ -34,7 +34,7 @@ from . import reading as reading_module
 from .browser import DialogBlocking, FrameInfo, Tab, TabRegistry, origin_label
 from .origin import Origin, OriginError, origin_of_url
 from .origin_policy import origin_not_allowed
-from .output import ToolError, ToolOutput, bounded_text, redact_text
+from .output import ToolError, ToolOutput, bounded_text, needs_redaction, redact_text
 from .sensitive_field import ATTRIBUTE_ARGUMENTS, is_sensitive
 
 # Les rôles qui font d'un nœud visible un élément que le modèle peut désigner.
@@ -830,6 +830,7 @@ def mask_boxes(dom: Dom, viewport: Box, fields: dict[int, _Field]) -> tuple[list
         and dom.nodes[index].box.finite()  # type: ignore[union-attr]
         and dom.nodes[index].box.intersects(viewport)  # type: ignore[union-attr]
     ]
+    sensitive += _echo_boxes(dom, viewport)
     frames = [
         node.box
         for node in dom.nodes
@@ -841,6 +842,21 @@ def mask_boxes(dom: Dom, viewport: Box, fields: dict[int, _Field]) -> tuple[list
         and dom.paints(node)
     ]
     return sensitive, frames  # type: ignore[return-value]
+
+
+def _echo_boxes(dom: Dom, viewport: Box) -> list[Box]:
+    """Les boîtes où la page recopie un secret saisi (un aperçu, un récapitulatif, un champ qui reprend la valeur) : le texte
+    en est rédigé, l'image les masque comme le champ qui l'a reçu."""
+    boxes = []
+    for node in dom.nodes:
+        carried = node.text if node.node_type == 3 else (node.input_value or "") + (node.text_value or "")
+        if not carried or not needs_redaction(carried):
+            continue
+        owner = dom.nodes[node.parent] if node.box is None and 0 <= node.parent < len(dom.nodes) else node
+        box = owner.box
+        if box is not None and box.finite() and box.intersects(viewport):
+            boxes.append(box)
+    return boxes
 
 
 def _published_line(item: _Shown) -> str:

@@ -162,6 +162,11 @@ def register_secret(value: str) -> None:
     _registry.add(value)
 
 
+def needs_redaction(text: str) -> bool:
+    """Vrai quand le texte porte un secret enregistré, sous l'une de ses formes ; la valeur n'en sort pas."""
+    return _registry.redact(text) != text
+
+
 def redact_text(text: str) -> str:
     """Remplacer chaque secret enregistré, sous toutes ses formes enregistrées, par un marqueur."""
     return _registry.redact(text)

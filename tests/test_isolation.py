@@ -621,3 +621,40 @@ def _Environment(host: Host) -> setup.Environment:
         mount_checker=unused,
         isolation_host=host,
     )
+
+
+# --- le compte qui lance la commande n'est ni le serveur mesuré ni l'opérateur -------------------------------
+
+
+def test_a_copy_of_the_code_in_the_launching_account_is_not_the_server_of_another_account(poste: Poste) -> None:
+    copy = Path(poste.model.home) / "produit" / "package"
+    copy.mkdir(parents=True)
+    poste.paths = Paths(**{**poste.paths.__dict__, "package_dir": str(copy)})
+    result = finding(probe(poste), 5)
+    assert result.verdict == NOT_MEASURABLE
+    assert "copie" in result.detail and poste.server.name in result.detail
+
+
+def test_the_launching_account_is_not_the_operator_whose_shell_files_route_9_tries(poste: Poste) -> None:
+    Path(poste.model.home).mkdir()
+    (Path(poste.model.home) / ".bashrc").write_text("")
+    (poste.tmp / "loginuid").write_text(f"{poste.model.uid}\n")
+    result = finding(probe(poste), 9)
+    assert result.verdict == NOT_MEASURABLE
+    assert str(poste.model.home) not in result.detail and "lance" in result.detail
+
+
+def test_the_operator_named_by_sudo_replaces_a_login_that_is_the_launching_account(poste: Poste) -> None:
+    Path(poste.operator.home).mkdir()
+    (Path(poste.operator.home) / ".bashrc").write_text("")
+    (poste.tmp / "loginuid").write_text(f"{poste.model.uid}\n")
+    poste.environ["SUDO_USER"] = poste.operator.name
+    result = finding(probe(poste), 9)
+    assert result.verdict == OPEN and str(poste.operator.home) in result.detail
+
+
+def test_a_journal_not_yet_created_in_a_volume_the_account_writes_opens_route_6(poste: Poste) -> None:
+    mount = poste.mount()
+    (mount / PROJECT_DIR_NAME / "journal").rmdir()
+    result = finding(probe(poste), 6)
+    assert result.verdict == OPEN and "journal" in result.detail

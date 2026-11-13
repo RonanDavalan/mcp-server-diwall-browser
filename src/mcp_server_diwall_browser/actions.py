@@ -223,6 +223,9 @@ class ActionContext:
     write_max_s: float = field(default_factory=lambda: write_guard.MAX_S)
     # Les documents d'onglets qui portent un identifiant ; ce que le serveur garde d'un appel à l'autre le fournit.
     guards: write_guard.DocumentGuards | None = None
+    # Les fichiers du dépôt déposés dans un champ d'un document, par onglet : le navigateur les lit quand la page envoie, et chaque
+    # écriture que le document fait partir les vérifie de nouveau avant de partir.
+    deposited: dict[str, list[tuple[str, DepositFile]]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.guards is None:
@@ -904,6 +907,7 @@ class Actions:
         await self._guarded(
             run, tab, profile, verified.frame.origin, gesture="upload_file", role=verified.role, name=verified.name, intent_category=None, perform=deposit
         )
+        context.deposited.setdefault(tab.tab_id, []).append((verified.frame.loader_id, delivered))
         outcome = await self._finish(run, tab, mark=mark)
         outcome.server.update(run.upload or {})
         return outcome
@@ -1568,6 +1572,12 @@ class Actions:
                 except ToolError:
                     await watch.release(False)
                     raise
+            if others and not typing:
+                try:
+                    await self._recheck_deposited(tab, profile)
+                except ToolError:
+                    await watch.release(False)
+                    raise
             await watch.release(True)
             if others and not typing:
                 # La décision des écritures est venue après le geste : leur départ est ce que ``executed`` dit.
@@ -1576,6 +1586,25 @@ class Actions:
             return result
         finally:
             await watch.stop()
+
+    async def _recheck_deposited(self, tab: Tab, profile: Profile) -> None:
+        """Avant qu'une écriture du document parte, les fichiers que l'opérateur a accordés à ce document sont contrôlés de nouveau :
+        le navigateur les lit à l'envoi, et un fichier remplacé ou modifié depuis l'accord n'est pas celui de la fenêtre."""
+        context = self._context
+        held = context.deposited.get(tab.tab_id)
+        if not held:
+            return
+        try:
+            loader_id = (await context.registry.main_frame_info(tab, stop_on_dialog=True)).loader_id
+        except (DialogBlocking, CdpError, ToolError):
+            loader_id = None
+        kept = [(loader, found) for loader, found in held if loader_id is None or loader == loader_id]
+        if kept:
+            context.deposited[tab.tab_id] = kept
+        else:
+            context.deposited.pop(tab.tab_id, None)
+        for _loader, found in kept:
+            recheck(context.volume, profile.deposit_dir, found)
 
     @staticmethod
     def _report_refused_writes(run: _Run, watch: WriteWatch, *, alone: bool, typing: bool) -> None:
