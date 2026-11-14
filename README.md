@@ -24,7 +24,7 @@ reads your machine and ends on the next command to type.
 - `mcp-server-diwall-browser-setup create` makes a durable volume.
 - `mcp-server-diwall-browser-setup open`, `browser` and `close` open the volume, start the browser on its profile,
   and stop both.
-- `mcp-server-diwall-browser-setup normal` puts the normal level in place from the starting workstation (an account for the server, its encrypted directory, the bridge, the rule of the debugging port) after your agreement, one announced step at a time, and `normal --retirer` takes it away; the applications menu offers it as « Diwall MCP: secure my workstation »;
+- `mcp-server-diwall-browser-setup normal` puts the normal level in place from the starting workstation (an account for the server, its encrypted directory, the bridge, the rule of the debugging port) after your agreement, one announced step at a time, and `normal --retirer` takes it away; the applications menu offers it as “Diwall MCP: secure my workstation”;
 
 - `mcp-server-diwall-browser-setup permissions` says the permission setting in force, sets it site by site and acknowledges it, and with `--site` sets one site on your words;
   `--show` only reads, `--mode manual` tightens without a question.

@@ -136,7 +136,7 @@ in English. With no sub-command it runs **check**.
     to give to the MCP client. **sudo** and **gocryptfs** ask for their passwords themselves; the command reads, keeps and
     passes on none. Run again it resumes where it stopped. **\--retirer** undoes exactly what it made, after you type a word
     that it gives, the encrypted directory being deleted. **\--pause** waits for Enter at the end. The messages follow the
-    language of the system (French, English, German, Spanish). The menu entry « Diwall MCP: secure my workstation » runs it.
+    language of the system (French, English, German, Spanish). The menu entry “Diwall MCP: secure my workstation” runs it.
 
 **create** [**\--temporary**]
 :   Makes a volume, the directories of the server in mode 700 and the operator profile, written only once the volume

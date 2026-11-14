@@ -14,9 +14,7 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import socket
-import subprocess
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -678,19 +676,6 @@ def run(system: System, out: TextIO, *, remove: bool = False, pause: bool = Fals
 # --- le poste réel ---------------------------------------------------------------------------------
 
 
-def _run(argv: Sequence[str], input_text: str | None = None, capture: bool = False) -> Outcome:
-    # Sans capture, le programme hérite du terminal : c'est lui, et lui seul, qui demande et lit un mot de passe.
-    # `sudo` lit le sien sur le terminal même quand l'entrée standard porte un fichier.
-    completed = subprocess.run(
-        list(argv),
-        input=input_text,
-        text=True,
-        stdout=subprocess.PIPE if capture else None,
-        check=False,
-    )
-    return Outcome(completed.returncode, completed.stdout or "")
-
-
 def _read_text(path: str) -> str | None:
     try:
         return Path(path).read_text(encoding="utf-8")
@@ -776,16 +761,6 @@ def _bridge_status(path: str, timeout: float = 20.0) -> dict[str, Any] | None:
     return None
 
 
-def _write_record(path: Path, text: str) -> None:
-    """Écrire le fichier de retrait en mode 600, par remplacement atomique."""
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-        handle.write(text)
-    os.replace(temporary, path)
-
-
 def production_system(
     host: isolation.Host,
     environ: Mapping[str, str],
@@ -793,22 +768,26 @@ def production_system(
     record_path: Path,
     prompt: Callable[[str], str],
     is_terminal: Callable[[], bool],
+    which: Callable[[str], str | None],
+    write_record: Callable[[Path, str], None],
+    run: Callable[..., Outcome],
 ) -> System:
+    """Le poste réel ; ``which``, ``write_record`` et ``run`` viennent de ``setup``, le seul module de l'assistant qui écrit un fichier ou lance un programme."""
     operator = host.account_by_uid(host.euid)
     return System(
         environ=environ,
         euid=host.euid,
         operator=operator.name if operator is not None else str(host.euid),
         groups=tuple(host.group_names()),
-        run=_run,
+        run=run,
         read_text=_read_text,
         is_dir=os.path.isdir,
         owner_uid=_owner_uid,
         is_mounted=_is_mounted,
         listener_uids=_listener_uids,
         bridge_status=_bridge_status,
-        which=lambda name: shutil.which(name, path=f"{environ.get('PATH', os.defpath)}:/usr/sbin:/sbin"),
-        write_record=_write_record,
+        which=which,
+        write_record=write_record,
         sleep=time.sleep,
         stamp=lambda: time.strftime("%Y%m%d-%H%M%S"),
         is_terminal=is_terminal,

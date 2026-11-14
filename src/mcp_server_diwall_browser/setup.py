@@ -1242,6 +1242,30 @@ def _isolation(options: argparse.Namespace, env: Environment, out: TextIO) -> No
     out.write((json.dumps(report.as_dict(), ensure_ascii=False) if options.json else isolation.render(report)) + "\n")
 
 
+def _write_private_file(path: Path, text: str) -> None:
+    """Écrire le fichier de retrait de ``normal`` en mode 600, par remplacement atomique, dans un dossier en mode 700."""
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    os.replace(temporary, path)
+
+
+def _which_with_sbin(name: str) -> str | None:
+    """Chercher un programme dans le ``PATH`` de l'utilisateur, puis dans ``/usr/sbin`` : ``nft`` n'est pas dans celui d'un compte ordinaire."""
+    return shutil.which(name) or shutil.which(name, path="/usr/sbin:/sbin")
+
+
+def _run_command(argv: Sequence[str], input_text: str | None = None, capture: bool = False) -> normal.Outcome:
+    """Lancer un programme de ``normal`` : sans capture, il hérite du terminal, qui est le seul guichet d'un mot de passe.
+
+    ``sudo`` lit le sien sur le terminal même quand l'entrée standard porte le contenu d'un fichier.
+    """
+    completed = subprocess.run(list(argv), input=input_text, text=True, stdout=subprocess.PIPE if capture else None, check=False)
+    return normal.Outcome(completed.returncode, completed.stdout or "")
+
+
 def _normal(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
     system = env.normal_system or normal.production_system(
         env.isolation_host,
@@ -1250,6 +1274,9 @@ def _normal(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
         env.home / ".config" / PROJECT_DIR_NAME / "niveau-normal.json",
         env.prompt,
         env.is_terminal,
+        _which_with_sbin,
+        _write_private_file,
+        _run_command,
     )
     normal.run(system, out, remove=options.remove, pause=options.pause)
 

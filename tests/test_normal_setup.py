@@ -109,8 +109,8 @@ def test_the_command_never_asks_for_anything_but_its_confirmation_in_a_default_r
 
 def test_the_record_is_written_in_mode_600_and_replaced_atomically(tmp_path: Path) -> None:
     path = tmp_path / "config" / "mcp-server-diwall-browser" / "niveau-normal.json"
-    normal._write_record(path, '{"a": 1}\n')
-    normal._write_record(path, '{"a": 2}\n')
+    setup._write_private_file(path, '{"a": 1}\n')
+    setup._write_private_file(path, '{"a": 2}\n')
     assert json.loads(path.read_text()) == {"a": 2}
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
     assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
@@ -176,10 +176,10 @@ def test_the_status_found_under_server_is_read_by_the_steps() -> None:
 
 
 def test_the_real_runner_gives_the_terminal_to_the_program_and_returns_its_code() -> None:
-    assert normal._run(["true"]).returncode == 0
-    assert normal._run(["false"]).returncode == 1
-    assert normal._run(["printf", "a b"], capture=True).stdout == "a b"
-    assert normal._run(["cat"], "contenu\n", capture=True).stdout == "contenu\n"
+    assert setup._run_command(["true"]).returncode == 0
+    assert setup._run_command(["false"]).returncode == 1
+    assert setup._run_command(["printf", "a b"], capture=True).stdout == "a b"
+    assert setup._run_command(["cat"], "contenu\n", capture=True).stdout == "contenu\n"
 
 
 def test_the_real_reads_say_none_for_what_is_absent(tmp_path: Path) -> None:
@@ -202,7 +202,7 @@ def test_the_real_system_is_built_with_the_operator_and_the_chromium_preference(
     from mcp_server_diwall_browser import isolation
 
     host = isolation.production_host({})
-    system = normal.production_system(host, {"PATH": "/usr/bin"}, setup.BROWSER_FAMILIES, tmp_path / "r.json", input, lambda: True)
+    system = normal.production_system(host, {"PATH": "/usr/bin"}, setup.BROWSER_FAMILIES, tmp_path / "r.json", input, lambda: True, setup._which_with_sbin, setup._write_private_file, setup._run_command)
     assert system.euid == os.geteuid() and system.operator
     assert system.which("sh")
     assert normal.BROWSER_PREFERENCE[0] == "chromium"
