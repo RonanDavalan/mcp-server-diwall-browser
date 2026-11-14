@@ -1,9 +1,9 @@
 """Outil scroll : déplacer la vue d'un onglet de quelques pixels, jusqu'à une extrémité, ou jusqu'à un élément repéré.
 
 Pourquoi ce module existe :
-    Aller voir n'est jamais verrouillé : défiler ne dépend d'aucune liste de sites et ne demande aucune
-    confirmation. C'est tout de même un geste, il compte donc contre les plafonds, et un repère est
-    contrôlé avant que la vue s'y déplace.
+    Aller voir n'est jamais verrouillé : défiler ne demande aucune confirmation, mais l'onglet doit montrer
+    un site admis, comme pour une lecture. C'est un geste, il compte donc contre les plafonds, et un repère
+    est contrôlé avant que la vue s'y déplace.
 """
 
 from __future__ import annotations
