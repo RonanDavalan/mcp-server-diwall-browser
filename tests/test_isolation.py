@@ -475,6 +475,25 @@ def test_without_the_list_of_devices_every_event_file_counts(poste: Poste) -> No
     assert finding(probe(poste), 9).verdict == OPEN
 
 
+def test_a_screen_that_accepts_the_account_opens_route_9_because_a_client_of_the_screen_reads_the_keyboard(poste: Poste) -> None:
+    x_socket(poste)
+    poste.display = lambda path, cookie: "granted" if cookie is None else "refused"
+    result = finding(probe(poste), 9)
+    assert result.verdict == OPEN and "écran :0" in result.detail and "clavier" in result.detail
+
+
+def test_a_screen_that_accepts_the_account_opens_route_9_even_when_the_operator_is_unknown(poste: Poste) -> None:
+    (poste.tmp / "loginuid").write_text(f"{0xFFFFFFFF}\n")
+    x_socket(poste)
+    poste.display = lambda path, cookie: "granted"
+    assert finding(probe(poste), 9).verdict == OPEN
+
+
+def test_a_screen_that_refuses_the_account_leaves_route_9_to_the_files_and_the_events(poste: Poste) -> None:
+    x_socket(poste)
+    assert finding(probe(poste), 9).verdict != OPEN
+
+
 def test_an_unknown_operator_is_not_measurable(poste: Poste) -> None:
     (poste.tmp / "loginuid").write_text(f"{0xFFFFFFFF}\n")
     assert finding(probe(poste), 9).verdict == NOT_MEASURABLE

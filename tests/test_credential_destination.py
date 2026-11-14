@@ -125,6 +125,20 @@ async def test_a_write_to_another_origin_after_the_fill_fails_without_a_window_i
     assert bench.channel.texts == [] or (mode == "manual" and declared == "submit" and len(bench.channel.texts) == 1)
 
 
+@pytest.mark.parametrize("declared", [None, "submit"])
+async def test_a_form_that_the_page_points_elsewhere_after_the_fill_is_refused_before_any_window(bench: Bench, declared: str | None) -> None:  # noqa: F811
+    bind(bench)
+    page = login_to("/login")
+    tab, snapshot = await bench.show(page)
+    await fill_password(bench, tab, snapshot)
+    page.body[0].attrs["action"] = SSO + "/collecte"
+    arguments = {} if declared is None else {"intent_category": declared}
+    error = await refused(CODE, bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Se connecter"), intent="test", **arguments))
+    assert SSO in error.message and "/collecte" not in error.message
+    assert bench.channel.texts == []
+    assert not any(method.startswith("Input.dispatchMouseEvent") for method in bench.cdp.methods())
+
+
 async def test_a_write_that_the_page_sends_with_the_login_to_a_third_party_fails_alone_and_the_login_goes_out(bench: Bench) -> None:  # noqa: F811
     bind(bench)
     tab, snapshot = await bench.show(login_to("/login"))

@@ -277,6 +277,8 @@ class _Run:
     # Le geste a reçu une décision sur ce qu'il envoie (envoi déclaré, liste rouge, fichier, question de la page, réglage) :
     # ses écritures repartent alors sans seconde fenêtre, sauf vers un site que la liste n'admet pas.
     covered: bool = False
+    # Les destinations hors liste que la fenêtre d'avant le geste a déjà nommées : une seconde fenêtre ne les redemande pas.
+    announced_unlisted: set[str] = field(default_factory=set)
     # Ce que les écritures du geste ont laissé : les signaux et leur nombre ; ``gate_report`` les joint à la décision.
     signals: tuple[str, ...] = ()
     writes: int | None = None
@@ -894,6 +896,7 @@ class Actions:
         run.upload = _upload_fields(found, target)
 
         async def make(ceiling: int | None, with_context: bool) -> ConfirmRequest:
+            unlisted = self._announce_unlisted(run, target)
             return ConfirmRequest(
                 origin=verified.frame.origin.canonical if verified.frame.origin else "",
                 tool=run.tool,
@@ -901,6 +904,7 @@ class Actions:
                 element_role=verified.role,
                 element_name=verified.name,
                 form_target_origin=target,
+                form_target_unlisted=unlisted,
                 amounts=(),
                 categories=decision.categories,
                 signals=decision.signals,
@@ -1403,6 +1407,7 @@ class Actions:
     ) -> None:
         """Soumettre un clic, une touche Entrée, une saisie ou un choix à ce que l'opérateur a réglé."""
         origin = verified.frame.origin
+        await self._refuse_a_form_the_credential_is_not_bound_to(tab, verified, ref, gesture)
         held = permissions.uncategorised(profile.permissions, profile.confirm_each_change, origin)
         categories = [*decision.categories, *(["submit"] if decision.submits else []), *(["edit"] if gesture in ("fill", "select_option") else [])]
         if not categories and held is None:
@@ -1410,6 +1415,7 @@ class Actions:
 
         async def make(ceiling: int | None, with_context: bool) -> ConfirmRequest:
             target, amounts = await self._form_context(tab, verified.frame, ref) if with_context else (None, ())
+            unlisted = self._announce_unlisted(run, target)
             return ConfirmRequest(
                 origin=origin.canonical if origin else "",
                 tool=run.tool,
@@ -1417,6 +1423,7 @@ class Actions:
                 element_role=verified.role,
                 element_name=verified.name,
                 form_target_origin=target,
+                form_target_unlisted=unlisted,
                 amounts=amounts,
                 categories=(*decision.categories, "submit") if decision.submits else decision.categories,
                 signals=decision.signals,
@@ -1427,6 +1434,19 @@ class Actions:
             )
 
         await self._submit(run, tab, profile, origin, tuple(categories), red_list=decision.armed, held=held, make_request=make)
+
+    async def _refuse_a_form_the_credential_is_not_bound_to(self, tab: Tab, verified: Verified, ref: ElementRef, gesture: str) -> None:
+        """Un document qui porte un identifiant n'envoie que vers les origines de son fichier : le geste qui enverrait son formulaire
+        ailleurs est refusé ici, avant toute fenêtre, plutôt que d'en faire accorder une pour un envoi qui échouerait."""
+        guards = self._context.guards
+        if guards is None or not (ref.is_submit_like or gesture == "enter_key"):
+            return
+        guard = await guards.of(tab)
+        if guard is None:
+            return
+        target, _amounts = await self._form_context(tab, verified.frame, ref)
+        if target is not None and target not in {origin.canonical for origin in guard.origins}:
+            raise credentials.mismatch(target, typing=False)
 
     async def _guard_dialog(
         self, run: _Run, tab: Tab, profile: Profile, origin: Origin, dialog: dict[str, str], decision: GateDecision
@@ -1674,7 +1694,7 @@ class Actions:
         run.signals = write_signals(summary, intent_category)
         run.writes = summary.count
         watch.freeze(context.origin_policy.listed)
-        unlisted = bool(summary.unlisted)
+        unlisted = any(destination not in run.announced_unlisted for destination in summary.unlisted)
         if run.covered and not unlisted:
             return
 
@@ -1834,6 +1854,19 @@ class Actions:
         target, _amounts = await self._form_context(tab, frame, ref)
         if target is not None and target not in {origin.canonical for origin in secret.origins}:
             raise credentials.mismatch(target, typing=True)
+
+    def _announce_unlisted(self, run: _Run, target: str | None) -> bool:
+        """La destination du formulaire est-elle hors de la liste ? Si oui, la fenêtre qui part la nomme et la retient dans ``run`` :
+        l'opérateur qui l'a lue n'est pas interrogé une seconde fois pour les écritures du même geste vers ce site."""
+        if target is None:
+            return False
+        try:
+            listed = self._context.origin_policy.listed(origin_of_url(target))
+        except OriginError:
+            listed = False
+        if not listed:
+            run.announced_unlisted.add(target)
+        return not listed
 
     async def _form_context(self, tab: Tab, frame: FrameInfo, ref: ElementRef) -> tuple[str | None, tuple[str, ...]]:
         """Où le formulaire de l'élément envoie et les montants qu'il montre, lus maintenant dans le navigateur."""

@@ -87,6 +87,25 @@ def test_the_text_of_a_declared_send_says_the_button_and_that_data_goes_to_a_sit
     assert lines == ["L'assistant veut cliquer sur « Rejoindre DSI [Club Alliances] »", "Cela envoie des données à un site.", "Site : shop.example.test"]
 
 
+def test_the_first_window_of_a_declared_send_names_a_form_target_the_list_does_not_admit() -> None:
+    lines = build_text(
+        request(
+            reason="declared_submit",
+            categories=("submit",),
+            signals=("declared_submit",),
+            amounts=(),
+            form_target_origin="https://tiers.example.test",
+            form_target_unlisted=True,
+        )
+    ).splitlines()
+    assert lines[-1] == "Données envoyées à : tiers.example.test — site que vous n'avez pas autorisé"
+
+
+def test_a_form_target_the_list_admits_carries_no_mention() -> None:
+    lines = build_text(request(reason="declared_submit", categories=("submit",), signals=("declared_submit",), amounts=(), form_target_origin="https://pay.example.test")).splitlines()
+    assert lines[-1] == "Données envoyées à : pay.example.test"
+
+
 def test_the_window_has_its_title_and_its_headline_apart() -> None:
     window = build_window(request(label="pro"))
     assert window.title == "Diwall MCP — Paiement — pro"

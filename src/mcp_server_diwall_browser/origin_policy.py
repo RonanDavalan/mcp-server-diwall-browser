@@ -55,10 +55,16 @@ def is_local_origin(origin: Origin) -> bool:
     return not address.is_global
 
 
-def navigation_refused(origin: str, *, session: bool) -> ToolError:
+def navigation_refused(origin: str, *, session: bool, local: bool = False) -> ToolError:
     """Le refus d'une adresse que le modèle a demandée : rien n'a été ouvert ni envoyé. Refusée pour la séance quand
-    l'opérateur a répondu non dans la fenêtre."""
-    if session:
+    l'opérateur a répondu non dans la fenêtre ; ``local`` : une adresse de cette machine ou de son réseau, que la politique
+    ``open`` elle-même laisse sur la liste."""
+    if local:
+        message = (
+            f"{origin} est une adresse de cette machine ou de son réseau : même en politique open, le serveur n'y ouvre aucune "
+            f"page et ne lui envoie rien tant que l'opérateur ne l'a pas ajoutée à allowed_origins dans son profil"
+        )
+    elif session:
         message = (
             f"{origin} : l'origine est refusée pour la séance, aucune page de ce site n'est ouverte et rien ne lui est envoyé. "
             f"L'opérateur peut ajouter {origin} à allowed_origins dans son profil"
@@ -124,13 +130,18 @@ class OriginPolicy:
         """Laisser le modèle ouvrir ou charger une adresse de cette origine, ou le refuser avant qu'une requête parte.
 
         ``strict`` : la liste seule. ``discovery`` : la fenêtre d'admission s'ouvre avant la navigation, et un refus vaut pour la
-        séance. ``open`` : rien ne change, les noms locaux compris, dont la lecture reste refusée jusqu'à la liste.
+        séance. ``open`` : toute origine publique passe ; une adresse de cette machine ou de son réseau reste sur la liste,
+        comme pour la lecture.
         """
-        if self.listed(origin) or self._profile().origin_policy == "open":
+        if self.listed(origin):
             return
         if await self.admit(origin, navigation=True):
             return
-        raise navigation_refused(origin.canonical, session=origin.canonical in self._refused)
+        raise navigation_refused(
+            origin.canonical,
+            session=origin.canonical in self._refused,
+            local=self._profile().origin_policy == "open" and is_local_origin(origin),
+        )
 
     def listed(self, origin: Origin | None) -> bool:
         """Cette origine est-elle admise sans rien demander ? La liste, ce que la séance a admis, ou la politique ``open`` pour

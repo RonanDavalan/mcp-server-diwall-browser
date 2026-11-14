@@ -87,11 +87,36 @@ async def test_discovery_stops_asking_after_the_ceiling_of_windows(tmp_path: Pat
     assert caught.value.code == "origin_not_allowed" and len(bench.window.texts) == MAX_WINDOWS
 
 
-@pytest.mark.parametrize("url", [UNKNOWN + "/page", "http://localhost:8000/page", "http://127.0.0.1:9000/page"])
-async def test_open_changes_nothing_for_the_navigation_and_opens_no_window(tmp_path: Path, url: str) -> None:
+async def test_open_lets_a_public_origin_through_without_a_window(tmp_path: Path) -> None:
     bench = Bench(tmp_path, origin_policy="open")
-    await require(bench, url)
+    await require(bench, UNKNOWN + "/page")
     assert bench.window.texts == []
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://localhost:8000/page",
+        "http://127.0.0.1:9000/page",
+        "http://[::1]:9000/page",
+        "http://192.168.1.1/",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://machine." "local/",
+    ],
+)
+async def test_open_refuses_an_address_of_this_machine_or_its_network_before_any_request(tmp_path: Path, url: str) -> None:
+    bench = Bench(tmp_path, origin_policy="open")
+    with pytest.raises(ToolError) as caught:
+        await require(bench, url)
+    assert caught.value.code == "origin_not_allowed" and caught.value.extra_server["origin"] == origin_of_url(url).canonical
+    assert "cette machine" in caught.value.message and "allowed_origins" in caught.value.message
+    assert "discovery" not in caught.value.message and bench.window.texts == []
+
+
+async def test_open_lets_a_listed_local_address_through(tmp_path: Path) -> None:
+    bench = Bench(tmp_path, origin_policy="open")
+    bench.rewrite(origin_policy="open", allowed_origins=[LISTED, "http://localhost:8000"])
+    await require(bench, "http://localhost:8000/page")
 
 
 async def test_the_window_for_a_navigation_says_the_model_wants_to_go_there_and_holds_no_page_word(tmp_path: Path) -> None:
@@ -195,6 +220,18 @@ async def test_open_navigates_anywhere_public_without_a_window(rig: Rig) -> None
     async with connected(rig) as client:
         opened = await client.call("open_tab", url=OTHER_PAGE, intent=MODEL_WORDS)
     assert opened["ok"] and rig.window.questions() == []
+
+
+async def test_open_does_not_open_a_local_address_and_sends_no_request(rig: Rig) -> None:
+    rig.write_profile(origin_policy="open")
+    local = "http://127.0.0.1:9/detour.html"
+    async with connected(rig) as client:
+        tab = await an_open_tab(client)
+        before = sent(rig)
+        refused_open = await client.call("open_tab", url=local, intent=MODEL_WORDS)
+        refused_navigate = await client.call("navigate", tab_id=tab, url=local, intent=MODEL_WORDS)
+    assert code_of(refused_open) == code_of(refused_navigate) == "origin_not_allowed"
+    assert sent(rig) == before and rig.window.questions() == []
 
 
 async def test_a_navigation_the_page_starts_keeps_the_rule_of_the_reading(rig: Rig) -> None:

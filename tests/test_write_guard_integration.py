@@ -273,6 +273,25 @@ async def test_a_granted_declared_send_still_asks_for_a_write_to_an_unlisted_sit
     assert len(rig.channel.texts) == 1 and "site que vous n'avez pas autorisé" in rig.channel.texts[0]
 
 
+async def test_a_declared_send_by_a_form_to_an_unlisted_site_opens_one_window_that_names_the_site(rig: Rig, third_pages: PageServer) -> None:  # noqa: F811
+    set_mode(rig, "manual")
+    tab, snapshot = await open_writes(rig, third_pages)
+    await click(rig, tab, snapshot, "Envoyer ailleurs le formulaire", intent_category="submit")
+    assert len(rig.channel.texts) == 1
+    assert f"Données envoyées à : {third_pages.origin.split('://', 1)[1]} — site que vous n'avez pas autorisé" in rig.channel.texts[0]
+    assert len([path for path, _ in third_pages.posts if path == "/write?e=form-elsewhere"]) == 1
+
+
+async def test_a_declared_send_by_a_form_to_an_unlisted_site_that_is_refused_sends_nothing(rig: Rig, third_pages: PageServer) -> None:  # noqa: F811
+    set_mode(rig, "manual")
+    tab, snapshot = await open_writes(rig, third_pages)
+    rig.channel.decision = ConfirmationDecision.DENIED
+    with pytest.raises(ToolError) as caught:
+        await click(rig, tab, snapshot, "Envoyer ailleurs le formulaire", intent_category="submit")
+    assert caught.value.code == "confirmation_denied" and len(rig.channel.texts) == 1
+    assert len([path for path, _ in third_pages.posts if path == "/write?e=form-elsewhere"]) == 0
+
+
 async def test_in_read_only_a_write_is_refused_without_a_window(rig: Rig) -> None:  # noqa: F811
     set_mode(rig, "read_only")
     tab, snapshot = await open_writes(rig)

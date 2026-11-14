@@ -218,7 +218,7 @@ async def test_bypass_without_the_acknowledgement_stays_manual_and_opens_the_set
         status = await client.call("status")
         permissions_state = status["server"]["permissions"]
         assert permissions_state["mode"] == "bypass" and permissions_state["acknowledged"] is False
-        assert permissions_state["effective_mode"] == "manual"
+        assert permissions_state["effective_mode"] == "manual" and permissions_state["acknowledgement_needed"] is True
         again = await pay(client)
         assert code_of(again) == "confirmation_denied"
     # Le refus tient pour le processus : la question du réglage n'est pas reposée à chaque geste.
@@ -239,6 +239,7 @@ async def test_the_acknowledgement_window_accepted_writes_it_and_the_next_paymen
     record = json.loads((rig.paths.project / "run" / "permissions-ack.json").read_text())
     assert record["channel"] == "window" and record["digest"]
     assert status["server"]["permissions"]["acknowledged"] is True and status["server"]["permissions"]["effective_mode"] == "bypass"
+    assert status["server"]["permissions"]["acknowledgement_needed"] is False
     pictures = sorted(path.name for path in (rig.paths.project / "evidence").rglob("*.png"))
     assert pictures == ["after.png", "after.png", "before.png", "before.png"]
     lines = [line for line in rig.journal_lines() if line.get("tool") == "click"]

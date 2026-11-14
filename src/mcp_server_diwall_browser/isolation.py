@@ -440,6 +440,22 @@ def _wayland_sockets(host: Host) -> list[str]:
     return list(dict.fromkeys(name if os.path.isabs(name) else os.path.join(directory, name) for name in names if name))
 
 
+def _accepted_screen(host: Host, numbers: list[str]) -> tuple[str, str] | None:
+    """Le premier écran X qui accepte ce compte comme client, avec la manière (socket abstrait) ; ``None`` quand aucun ne l'accepte.
+
+    La voie 7 (répondre à la fenêtre) et la voie 9 (capter la frappe) en tirent le même fait : un client d'un écran X reçoit
+    les fenêtres, les touches envoyées et l'état du clavier de tous les autres clients.
+    """
+    cookie_files = _xauthority_files(host)
+    for number in numbers:
+        socket_path = os.path.join(host.paths.x11_sockets, f"X{number}")
+        attempts: list[bytes | None] = [None] + [cookie for path in cookie_files for cookie in _cookies(path, number)]
+        for address, how in ((socket_path, ""), ("@" + socket_path, " par son socket abstrait")):
+            if any(host.x11_handshake(address, cookie) == "granted" for cookie in attempts):
+                return number, how
+    return None
+
+
 def _route_7(host: Host) -> Finding:
     title = "Répondre à la fenêtre de confirmation"
     if os.access(host.paths.uinput, os.W_OK):
@@ -453,13 +469,10 @@ def _route_7(host: Host) -> Finding:
         if failure in (errno.EACCES, errno.EPERM):
             refused.append(path)
     numbers = _display_numbers(host)
-    cookie_files = _xauthority_files(host)
-    for number in numbers:
-        socket_path = os.path.join(host.paths.x11_sockets, f"X{number}")
-        attempts: list[bytes | None] = [None] + [cookie for path in cookie_files for cookie in _cookies(path, number)]
-        for address, how in ((socket_path, ""), ("@" + socket_path, " par son socket abstrait")):
-            if any(host.x11_handshake(address, cookie) == "granted" for cookie in attempts):
-                return Finding(7, title, OPEN, f"l'écran :{number} accepte une connexion de ce compte{how}")
+    accepted = _accepted_screen(host, numbers)
+    if accepted is not None:
+        number, how = accepted
+        return Finding(7, title, OPEN, f"l'écran :{number} accepte une connexion de ce compte{how}")
     if refused:
         screen = " ; l'écran X refuse ce compte (sans cookie lisible)" if numbers else ""
         return Finding(7, title, CLOSED_BY_KERNEL, f"le noyau refuse ce compte au socket Wayland de l'opérateur ({refused[0]}){screen} ; /dev/uinput lui est fermé")
@@ -534,6 +547,14 @@ def _route_9(host: Host) -> Finding:
     readable = [path for path in _keyboard_events(host) if os.access(path, os.R_OK)]
     if readable:
         return Finding(9, title, OPEN, f"ce compte lit les événements du clavier ({readable[0]})")
+    accepted = _accepted_screen(host, _display_numbers(host))
+    if accepted is not None:
+        return Finding(
+            9,
+            title,
+            OPEN,
+            f"l'écran :{accepted[0]} accepte ce compte{accepted[1]} : un client de l'écran lit l'état du clavier (XQueryKeymap) et capte les touches de l'opérateur",
+        )
     operator = _operator(host)
     if operator is None:
         return Finding(

@@ -188,6 +188,8 @@ class ConfirmRequest:
     categories: tuple[str, ...]
     signals: tuple[str, ...]
     reason: str
+    # La destination du formulaire est-elle un site que la liste n'admet pas ? La fenêtre d'avant le geste le dit comme celle d'après.
+    form_target_unlisted: bool = False
     # Le fichier d'un ``upload_file`` : son nom, sa taille et son empreinte SHA-256 entière, lus dans le dépôt.
     file_name: str | None = None
     file_size: int | None = None
@@ -298,7 +300,7 @@ def build_window(request: ConfirmRequest) -> WindowText:
     if request.writes is not None:
         sent_to += [(destination, destination in request.writes.unlisted) for destination in request.writes.destinations[:MAX_DESTINATIONS]]
     if request.form_target_origin and request.form_target_origin not in (destination for destination, _ in sent_to):
-        sent_to.append((request.form_target_origin, False))
+        sent_to.append((request.form_target_origin, request.form_target_unlisted))
     for destination, unlisted in sent_to:
         if destination == request.origin and not unlisted:
             continue

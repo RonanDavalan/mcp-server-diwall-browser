@@ -59,7 +59,7 @@ def _permissions_state(ctx: ToolContext, profile: Profile) -> dict[str, Any]:
     return {
         "mode": setting.mode,
         "effective_mode": "manual" if needs and not acknowledged else setting.mode,
-        "acknowledgement_needed": needs,
+        "acknowledgement_needed": needs and not acknowledged,
         "acknowledged": acknowledged,
         "rules": rules,
         "session_grants": state.guard.session_grants(),
