@@ -53,6 +53,8 @@ refusals that do not depend on the model's judgement.
 | `credential_import` | an operator command, outside the server: converts an old credential file, or a directory of them, to the schema, showing no value |
 | `setup` | an operator program, outside the server and imported by none of its modules: reads the machine, creates or opens the gocryptfs volume, writes the operator profile, sets its permission modes, starts the browser on its profile and closes both; the terminal goes to gocryptfs, which alone reads the password |
 | `isolation` | part of the operator program `setup`, outside the server: tries from the account of the model, read-only, the ten routes to a secret and gives the level reached |
+| `normal` | part of the operator program `setup`, outside the server: puts the normal level in place from the starting workstation (account `diwall-mcp`, its encrypted directory, access to the screen, bridge, rule of the debugging port, browser), step by step, each read from the real state so that a second run changes nothing, and takes it away on `--retirer`; the commands, the files and the state of the workstation are given to it, so each step is tested without touching the system |
+| `normal_texts` | the sentences of `normal` in French, English, German and Spanish, French for any other language |
 | `journal` | the audit journal, one JSON line per call |
 | `operator_profile` | reading the operator profile; with `confirm`, the only modules of the server that read the environment |
 | `profile_watch` | the trace of a change of the origin lists, of the origin policy or of the permissions of the profile: the comparison, the origins last seen, the notice |

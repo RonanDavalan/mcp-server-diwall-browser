@@ -20,6 +20,8 @@ mcp-server-diwall-browser - MCP server that gives a language model the eyes and 
 
 **mcp-server-diwall-browser-setup** **isolation** [*ACCOUNT*] [**\--port** *PORT*] [**\--json**]
 
+**mcp-server-diwall-browser-setup** **normal** [**\--retirer** | **\--remove**] [**\--pause**]
+
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *DIR* **\--mount-dir** *DIR*] [**\--browser** *FAMILY*]
 
 **mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
@@ -124,6 +126,17 @@ in English. With no sub-command it runs **check**.
     `fermée par le serveur`, `ouverte`, `non mesurable d'ici` or `sans objet`, then the level reached. *ACCOUNT* is the
     account the server runs under (`diwall-mcp` if it exists, else the current account). It writes nothing, asks for no
     password, starts no **sudo**.
+
+**normal** [**\--retirer** | **\--remove**] [**\--pause**]
+:   Puts the normal level in place from a starting workstation, or takes it away. It needs a terminal, an administrator
+    account and a Debian, Ubuntu or derived system; it says in three lines the level you have, the level aimed at and what it
+    changes day to day, lists what it will create (the account `diwall-mcp`, its encrypted directory, the access of that
+    account to your screen, the bridge to the server, the rule that closes the debugging port to every other account, its
+    browser), asks for your agreement, then runs eight announced steps and ends on the report of **isolation** and the line
+    to give to the MCP client. **sudo** and **gocryptfs** ask for their passwords themselves; the command reads, keeps and
+    passes on none. Run again it resumes where it stopped. **\--retirer** undoes exactly what it made, after you type a word
+    that it gives, the encrypted directory being deleted. **\--pause** waits for Enter at the end. The messages follow the
+    language of the system (French, English, German, Spanish). The menu entry « Diwall MCP: secure my workstation » runs it.
 
 **create** [**\--temporary**]
 :   Makes a volume, the directories of the server in mode 700 and the operator profile, written only once the volume

@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn, TextIO
 
-from . import hardening, isolation, operator_profile, permissions
+from . import hardening, isolation, normal, operator_profile, permissions
 from .browser import ProcNetError, account_name, parse_proc_net_tcp, read_proc_net_tcp
 from .operator_profile import ENV_VAR
 from .mount import (
@@ -84,11 +84,13 @@ TIGHTENING_MODES = ("manual", "read_only", "dont_ask")
 SITE_OPENING_MODES = ("accept_submits", "session")
 OPENED_BY_THE_RED_LIST = ("payment", "deletion", "secret_change")
 YES = "oui"
+INTERRUPTED = 130
 
 USAGE = (
-    f"usage : {SETUP_COMMAND} {{check,isolation,create,open,browser,close,permissions}}\n"
+    f"usage : {SETUP_COMMAND} {{check,isolation,normal,create,open,browser,close,permissions}}\n"
     "  check [--json]\n"
     "  isolation [COMPTE_DU_SERVEUR] [--port PORT] [--json]\n"
+    "  normal [--retirer] [--pause]\n"
     "  create [--temporary | --crypt-dir CHEMIN --mount-dir CHEMIN] [--browser chrome|chromium|brave]\n"
     "  permissions [--show | --mode manual|read_only|dont_ask | --site ORIGINE --mode accept_submits|session]\n"
     "  open | browser | close"
@@ -131,6 +133,8 @@ class Environment:
     isolation_host: isolation.Host
     # Ce que l'opérateur tape : le texte de la question, la ligne de réponse (``EOFError`` quand le terminal se ferme).
     prompt: Callable[[str], str] = input
+    # Le poste que ``normal`` lit et modifie ; sans valeur, le poste réel (les essais en donnent un simulé).
+    normal_system: normal.System | None = None
 
 
 def _run_interactive(argv: Sequence[str]) -> int:
@@ -1238,6 +1242,18 @@ def _isolation(options: argparse.Namespace, env: Environment, out: TextIO) -> No
     out.write((json.dumps(report.as_dict(), ensure_ascii=False) if options.json else isolation.render(report)) + "\n")
 
 
+def _normal(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
+    system = env.normal_system or normal.production_system(
+        env.isolation_host,
+        env.environ,
+        BROWSER_FAMILIES,
+        env.home / ".config" / PROJECT_DIR_NAME / "niveau-normal.json",
+        env.prompt,
+        env.is_terminal,
+    )
+    normal.run(system, out, remove=options.remove, pause=options.pause)
+
+
 def _check(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
     report = build_report(env)
     out.write((json.dumps(report, ensure_ascii=False) if options.json else render_report(report)) + "\n")
@@ -1266,6 +1282,9 @@ def _parser() -> argparse.ArgumentParser:
     probe.add_argument("account", nargs="?")
     probe.add_argument("--port", type=int, default=isolation.DEFAULT_DEBUG_PORT)
     probe.add_argument("--json", action="store_true")
+    levelled = commands.add_parser("normal", add_help=False, allow_abbrev=False)
+    levelled.add_argument("--retirer", "--remove", dest="remove", action="store_true")
+    levelled.add_argument("--pause", action="store_true")
     tuned = commands.add_parser("permissions", add_help=False, allow_abbrev=False)
     tuned.add_argument("--show", action="store_true")
     # Sans terminal, `--mode` seul ne fait que resserrer ; ouvrir un site demande `--site` : une origine exacte, jamais `bypass`.
@@ -1307,6 +1326,8 @@ def run(argv: Sequence[str], env: Environment, stdout: TextIO, stderr: TextIO) -
             _check(options, env, stdout)
         elif options.command == "isolation":
             _isolation(options, env, stdout)
+        elif options.command == "normal":
+            _normal(options, env, stdout)
         elif options.command == "permissions":
             _permissions(options, env, stdout)
         elif options.command == "create":
@@ -1320,6 +1341,12 @@ def run(argv: Sequence[str], env: Environment, stdout: TextIO, stderr: TextIO) -
     except Refused as refused:
         stderr.write(f"refus {refused.code} : {refused.message}\n")
         return 1
+    except normal.NormalRefused as refused:
+        if not refused.shown:
+            stderr.write(f"refus {refused.code} : {refused.message}\n")
+        return 1
+    except normal.Interrupted:
+        return INTERRUPTED
     except OSError as failure:
         stderr.write(f"refus io_error : {failure.strerror or type(failure).__name__}\n")
         return 1

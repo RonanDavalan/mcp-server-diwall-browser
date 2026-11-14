@@ -49,6 +49,7 @@ The other commands act. Each asks for a terminal, because the password has no ot
 | Command | What it does |
 |---|---|
 | `mcp-server-diwall-browser-setup isolation [ACCOUNT]` | Run from the account of the model, read-only: tries the ten routes by which a model reaches a secret and says which are closed, and the level reached. |
+| `mcp-server-diwall-browser-setup normal` | Puts the normal level in place from the starting workstation, one announced step after the other; `normal --retirer` takes it away (paragraph under the table). |
 | `mcp-server-diwall-browser-setup create --temporary` | A trial, on a temporary volume kept in memory. |
 | `mcp-server-diwall-browser-setup create` | A durable volume, `~/Vaults/Main.enc` opened on `~/Vaults/Main`, and the operator profile. |
 | `mcp-server-diwall-browser-setup open` | Opens the volume of the profile. |
@@ -65,6 +66,8 @@ The trial lives under `$XDG_RUNTIME_DIR`, which is memory, and the assistant ref
 `status`, called by the model, says what blocks and gives, in `next_command`, the sub-command that lifts it: under `encrypted_directory` when the directory blocks, under `browser` when the browser does not answer, and at the top of `server` when there is no profile. When you add the server to an MCP client, restart the client: a session that was already open does not see the new server.
 
 The workstation that this section gives is the reckless level (not recommended): the model and the encrypted directory share your account. The page [Choose your level](https://mcp-diwall.davalan.fr/guides/choose-your-level/) on the project site sets out the three levels and the steps of each.
+
+To move to the normal level without typing its steps, run `mcp-server-diwall-browser-setup normal` in a terminal of your graphical session, or click « Diwall MCP: secure my workstation » in the applications menu. The command reads your workstation and says, in three lines, the level you have, the level aimed at and what it changes day to day; it lists what it will create, asks for your agreement, then announces each of its eight steps with the reason for it. Before changing anything it refuses without a terminal, from `root`, from an account that is not an administrator, on a workstation that is not Debian, Ubuntu or a derivative, without a screen, without a browser of the Chromium family, and when the account `diwall-mcp` already belongs to a privileged group. `sudo` asks for your password and `gocryptfs` asks for the password of the new encrypted directory: the command reads, keeps and passes on neither. Each step reads the real state first: run again, the command resumes where it stopped and changes nothing that is in place. It notes what it made in `~/.config/mcp-server-diwall-browser/niveau-normal.json`, and `mcp-server-diwall-browser-setup normal --retirer` (or `--remove`) takes exactly that away, after you type the word it asks for, because the encrypted directory of `diwall-mcp` and the sessions of your sites that it keeps are deleted. It ends on the report of `isolation`, then on the line to give to your MCP client. `--pause` waits for the Enter key at the end, which a terminal opened by the menu needs. Its messages follow the language of your system (French, English, German or Spanish; French for any other).
 
 ## The final layout
 

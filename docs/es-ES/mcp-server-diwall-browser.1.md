@@ -20,6 +20,8 @@ mcp-server-diwall-browser - servidor MCP que da a un modelo de lenguaje los ojos
 
 **mcp-server-diwall-browser-setup** **isolation** [*CUENTA*] [**\--port** *PUERTO*] [**\--json**]
 
+**mcp-server-diwall-browser-setup** **normal** [**\--retirer** | **\--remove**] [**\--pause**]
+
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *DIRECTORIO* **\--mount-dir** *DIRECTORIO*] [**\--browser** *FAMILIA*]
 
 **mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODO* | **\--site** *ORIGIN* **\--mode** *MODO*]
@@ -99,6 +101,17 @@ El servidor ofrece quince herramientas al modelo.
 
 **isolation** [*CUENTA*] [**\--port** *PUERTO*] [**\--json**]
 :   Lanzado desde la cuenta del modelo, de solo lectura: prueba las diez vías por las que un modelo alcanza un secreto (directorio cifrado, perfil del navegador, puerto de depuración, un oyente en lugar del navegador, perfil y unidad del servidor, diario, ventana de confirmación, memoria, teclado y archivos de arranque, administración) y dice para cada una `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` o `sans objet`, luego el nivel alcanzado. *CUENTA* es la cuenta bajo la que corre el servidor (`diwall-mcp` si existe, si no la cuenta actual). No escribe nada, no pide ninguna contraseña, no lanza ningún **sudo**.
+
+**normal** [**\--retirer** | **\--remove**] [**\--pause**]
+:   Pone el nivel normal desde un equipo de partida, o lo retira. Pide un terminal, una cuenta administradora y un sistema
+    Debian, Ubuntu o derivado; dice en tres líneas el nivel que tiene, el nivel buscado y lo que cambia en el día a día, lista
+    lo que va a crear (la cuenta `diwall-mcp`, su directorio cifrado, el acceso de esa cuenta a su pantalla, el puente hacia
+    el servidor, la regla que cierra el puerto de depuración a toda otra cuenta, su navegador), pide su acuerdo, juega ocho
+    pasos anunciados y termina con el informe de **isolation** y la línea para el cliente MCP. **sudo** y **gocryptfs** piden
+    ellos mismos sus contraseñas; el comando no lee, no guarda ni transmite ninguna. Ejecutado de nuevo, continúa donde se
+    detuvo. **\--retirer** deshace exactamente lo que hizo, después de que escriba una palabra que él da, pues se borra el
+    directorio cifrado. **\--pause** espera la tecla Intro al final. Los mensajes siguen el idioma del sistema (francés,
+    inglés, alemán, español). La entrada del menú «Diwall MCP: proteger mi equipo» lo lanza.
 
 **create** [**\--temporary**]
 :   Crea un volumen, los directorios del servidor en modo 700 y el perfil del operador, escrito solo una vez visto el volumen montado, sin ningún sitio permitido. **\--temporary** crea el volumen bajo `$XDG_RUNTIME_DIR`, que debe ser memoria, y rechaza en otro caso. Sin ella el volumen es `~/Vaults/Main.enc`, abierto en `~/Vaults/Main`.

@@ -24,6 +24,8 @@ es nicht. Nach der Installation lautet der erste Befehl, den Sie selbst in einem
 - `mcp-server-diwall-browser-setup create` legt ein dauerhaftes Volume an.
 - `mcp-server-diwall-browser-setup open`, `browser` und `close` öffnen das Volume, starten den Browser auf seinem Profil
   und beenden beides.
+- `mcp-server-diwall-browser-setup normal` richtet nach Ihrem Einverständnis die Stufe normal vom Ausgangsrechner aus ein (ein Konto für den Server, dessen verschlüsseltes Verzeichnis, die Brücke, die Regel für den Debug-Port), ein angekündigter Schritt nach dem anderen, und `normal --retirer` entfernt sie; das Anwendungsmenü bietet sie als „Diwall MCP: meinen Rechner absichern“ an;
+
 - `mcp-server-diwall-browser-setup permissions` sagt die geltende Einstellung der Berechtigungen, stellt sie Website für Website ein und quittiert sie, und mit `--site` stellt es eine Website auf Ihre Worte hin ein;
   `--show` liest nur, `--mode manual` verschärft ohne Frage.
 

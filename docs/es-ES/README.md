@@ -23,6 +23,8 @@ siguiente comando que debe teclear.
 - `mcp-server-diwall-browser-setup create` crea un volumen duradero.
 - `mcp-server-diwall-browser-setup open`, `browser` y `close` abren el volumen, inician el navegador sobre su perfil y
   detienen ambos.
+- `mcp-server-diwall-browser-setup normal` pone el nivel normal desde el equipo de partida (una cuenta para el servidor, su directorio cifrado, el puente, la regla del puerto de depuración) tras su acuerdo, un paso anunciado cada vez, y `normal --retirer` lo retira; el menú de aplicaciones lo ofrece como «Diwall MCP: proteger mi equipo»;
+
 - `mcp-server-diwall-browser-setup permissions` dice el ajuste de permisos vigente, lo configura sitio por sitio y lo acusa, y con `--site` ajusta un sitio con sus palabras;
   `--show` solo lee, `--mode manual` endurece sin preguntar.
 

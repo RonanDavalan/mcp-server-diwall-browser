@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Diwall MCP: secure my workstation
+Name[de]=Diwall MCP: meinen Rechner absichern
+Name[es]=Diwall MCP: proteger mi equipo
+Name[fr]=Diwall MCP : sécuriser mon poste
+Comment=Put the server, its browser and its encrypted directory under a reserved account
+Comment[de]=Server, Browser und verschlüsseltes Verzeichnis unter ein reserviertes Konto stellen
+Comment[es]=Poner el servidor, su navegador y su directorio cifrado bajo una cuenta reservada
+Comment[fr]=Placer le serveur, son navigateur et son répertoire chiffré sous un compte réservé
+Keywords=security;MCP;browser;account;sécurité;Sicherheit;seguridad;
+Exec=mcp-server-diwall-browser-setup normal --pause
+Icon=fr.davalan.mcp-server-diwall-browser
+Terminal=true
+Categories=System;Security;

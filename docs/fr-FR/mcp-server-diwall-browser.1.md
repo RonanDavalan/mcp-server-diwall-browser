@@ -20,6 +20,8 @@ mcp-server-diwall-browser - serveur MCP qui donne à un modèle de langage les y
 
 **mcp-server-diwall-browser-setup** **isolation** [*COMPTE*] [**\--port** *PORT*] [**\--json**]
 
+**mcp-server-diwall-browser-setup** **normal** [**\--retirer** | **\--remove**] [**\--pause**]
+
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *RÉPERTOIRE* **\--mount-dir** *RÉPERTOIRE*] [**\--browser** *FAMILLE*]
 
 **mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
@@ -100,6 +102,18 @@ Le serveur offre quinze outils au modèle.
 
 **isolation** [*COMPTE*] [**\--port** *PORT*] [**\--json**]
 : Lancée depuis le compte du modèle, en lecture seule : essaie les dix voies par lesquelles un modèle atteint un secret (répertoire chiffré, profil du navigateur, port de débogage, écouteur à la place du navigateur, profil et unité du serveur, journal, fenêtre de confirmation, mémoire, clavier et fichiers de démarrage, administration) et dit pour chacune `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` ou `sans objet`, puis le niveau atteint. *COMPTE* est le compte sous lequel tourne le serveur (`diwall-mcp` s'il existe, sinon le compte courant). Elle n'écrit rien, ne demande aucun mot de passe, ne lance aucun **sudo**.
+
+**normal** [**\--retirer** | **\--remove**] [**\--pause**]
+: Met le niveau normal en place depuis un poste de départ, ou le retire. Elle demande un terminal, un compte administrateur
+    et un système Debian, Ubuntu ou dérivé ; elle dit en trois lignes le niveau que vous avez, le niveau visé et ce que cela
+    change au quotidien, liste ce qu'elle va créer (le compte `diwall-mcp`, son répertoire chiffré, l'accès de ce compte à
+    votre écran, le pont vers le serveur, la règle qui ferme le port de débogage à tout autre compte, son navigateur),
+    demande votre accord, puis joue huit étapes annoncées et se termine sur le rapport d'**isolation** et la ligne à donner
+    au client MCP. **sudo** et **gocryptfs** demandent eux-mêmes leurs mots de passe ; la commande n'en lit, n'en garde ni
+    n'en transmet aucun. Relancée, elle reprend là où elle s'était arrêtée. **\--retirer** défait exactement ce qu'elle a
+    fait, après que vous avez tapé un mot qu'elle donne, le répertoire chiffré étant supprimé. **\--pause** attend la
+    touche Entrée à la fin. Les messages suivent la langue du système (français, anglais, allemand, espagnol). L'entrée
+    du menu « Diwall MCP : sécuriser mon poste » la lance.
 
 **create** [**\--temporary**]
 : Fait un volume, les répertoires du serveur en mode 700 et le profil de l'opérateur, écrit seulement une fois le volume vu monté, sans aucun site autorisé. **\--temporary** fait le volume sous `$XDG_RUNTIME_DIR`, qui doit être de la mémoire, et refuse sinon. Sans elle le volume est `~/Vaults/Main.enc`, ouvert dans `~/Vaults/Main`.
