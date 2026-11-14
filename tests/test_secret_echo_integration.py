@@ -1,0 +1,29 @@
+"""Un secret que la page recopie en texte est masqué dans l'image comme le champ qui l'a reçu, sur un vrai navigateur."""
+
+from __future__ import annotations
+
+import io
+
+import pytest
+from PIL import Image
+from test_actions_integration import Rig, browser_home, launched, other_pages, pages, rig  # noqa: F401 - fixtures
+
+from mcp_server_diwall_browser.output import register_secret
+from mcp_server_diwall_browser.perception import MASK_COLOUR
+
+pytestmark = pytest.mark.browser
+
+
+def masked_share(png: bytes) -> float:
+    pixels = list(Image.open(io.BytesIO(png)).convert("RGB").getdata())
+    return sum(1 for pixel in pixels if pixel == MASK_COLOUR) / len(pixels)
+
+
+async def test_a_text_that_repeats_a_registered_secret_is_masked_in_the_image(rig: Rig) -> None:  # noqa: F811
+    tab = await rig.registry.open_tab(rig.pages.url("echo-secret.html"))
+    before = await rig.perception.observe(tab, image=True)
+    assert before.image_png is not None and masked_share(before.image_png) == 0
+    register_secret("echo-secret-7Q-browser")
+    after = await rig.perception.observe(tab, image=True)
+    assert after.image_png is not None and masked_share(after.image_png) > 0.01
+    assert "echo-secret-7Q-browser" not in str(after.page_content)
