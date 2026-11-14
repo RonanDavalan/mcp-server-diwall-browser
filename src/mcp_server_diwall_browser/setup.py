@@ -1281,6 +1281,7 @@ def _normal(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
         _which_with_sbin,
         _write_private_file,
         _run_command,
+        lambda: shutil.get_terminal_size().columns,
     )
     normal.run(system, out, remove=options.remove, pause=options.pause)
 

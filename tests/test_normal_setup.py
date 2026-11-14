@@ -204,7 +204,7 @@ def test_the_real_system_is_built_with_the_operator_and_the_chromium_preference(
     from mcp_server_diwall_browser import isolation
 
     host = isolation.production_host({})
-    system = normal.production_system(host, {"PATH": "/usr/bin"}, setup.BROWSER_FAMILIES, tmp_path / "r.json", input, lambda: True, setup._which_with_sbin, setup._write_private_file, setup._run_command)
+    system = normal.production_system(host, {"PATH": "/usr/bin"}, setup.BROWSER_FAMILIES, tmp_path / "r.json", input, lambda: True, setup._which_with_sbin, setup._write_private_file, setup._run_command, lambda: 80)
     assert system.euid == os.geteuid() and system.operator
     assert system.which("sh")
     assert normal.BROWSER_PREFERENCE[0] == "chromium"

@@ -60,6 +60,7 @@ class Poste:
         self.interrupt_on: tuple[str, ...] | None = None
         self.level_override: str | None = None
         self.stamp_value = "20261115-100000"
+        self.columns = 0
 
     # --- ce que la commande lit -------------------------------------------------------------------
 
@@ -295,6 +296,7 @@ class Poste:
             record_path=RECORD,
             families=(("chrome", ("google-chrome", "google-chrome-stable")), ("chromium", ("chromium", "chromium-browser")), ("brave", ("brave-browser",))),
             isolation_report=self.isolation_report,
+            columns=lambda: self.columns,
         )
 
     def play(self, *, remove: bool = False, pause: bool = False) -> str:
@@ -984,3 +986,60 @@ def test_a_failing_step_gives_the_first_line_of_the_error_of_the_program() -> No
     caught = refusal(poste)
     assert caught.code == "step_failed"
     assert "Failed to connect to bus" in caught.message and "autre ligne" not in caught.message
+
+
+# --- la largeur du terminal : les phrases se coupent entre deux mots, jamais au milieu d'un mot ----------------
+
+
+def test_long_lines_are_wrapped_between_words_at_the_width_of_the_terminal() -> None:
+    poste = Poste()
+    poste.columns = 60
+    out = poste.play()
+    for line in out.splitlines():
+        if "UNIX-CONNECT" not in line and " " in line.strip():
+            assert len(line) <= 60, line
+    flat = " ".join(out.split())
+    for key in ("change", "why_3", "limits"):
+        assert " ".join(normal_texts.TEXTS["fr"][key].split()) in flat, key
+
+
+def test_a_wrapped_item_keeps_its_indentation_and_continuation_is_indented() -> None:
+    poste = Poste()
+    poste.columns = 50
+    poste.answers = ["non"]
+    lines = poste.play().splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("  - créer le compte"))
+    assert lines[start + 1].startswith("    ")
+
+
+def test_the_lines_to_copy_into_the_client_are_never_wrapped() -> None:
+    poste = Poste()
+    poste.columns = 40
+    out = poste.play()
+    assert "  " + normal_texts.TEXTS["fr"]["client_claude"] + "\n" in out
+
+
+def test_a_very_narrow_terminal_gets_the_minimal_width_not_one_word_per_line() -> None:
+    poste = Poste()
+    poste.columns = 5
+    out = poste.play()
+    assert max(len(line) for line in out.splitlines() if "UNIX-CONNECT" not in line and " " in line.strip()) <= normal.MIN_WIDTH
+    assert max(len(line) for line in out.splitlines() if "UNIX-CONNECT" not in line and " " in line.strip()) > 20
+
+
+def test_a_wide_terminal_does_not_stretch_the_lines_past_a_readable_width() -> None:
+    poste = Poste()
+    poste.columns = 400
+    out = poste.play()
+    assert max(len(line) for line in out.splitlines() if "UNIX-CONNECT" not in line and " " in line.strip()) <= normal.MAX_WIDTH
+
+
+def test_the_removal_takes_away_the_config_folder_it_made_when_it_is_empty() -> None:
+    poste = Poste()
+    poste.play()
+    poste.answers = ["supprimer"]
+    poste.commands.clear()
+    poste.play(remove=True)
+    flat = [argv for argv, _stdin, _inherits in poste.commands]
+    assert ["rm", "-f", str(RECORD)] in flat
+    assert ["rmdir", "--ignore-fail-on-non-empty", str(RECORD.parent)] in flat

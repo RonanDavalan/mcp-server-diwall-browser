@@ -15,6 +15,7 @@ import json
 import os
 import re
 import socket
+import textwrap
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -61,6 +62,9 @@ PROBE_WAIT_S = 2.0
 BROWSER_WAIT_S = 15
 DELUSER_SETTLE_S = 5.0
 RECORD_VERSION = 1
+# La largeur des phrases : celle du terminal, bornée pour rester lisible ; un terminal étroit ne reçoit pas un mot par ligne.
+MIN_WIDTH = 40
+MAX_WIDTH = 100
 
 
 class NormalRefused(Exception):
@@ -112,6 +116,8 @@ class System:
     record_path: Path
     families: Sequence[tuple[str, Sequence[str]]]
     isolation_report: Callable[[str, int], isolation.Report | None]
+    # 0 : pas de coupure (un terminal dont la largeur est inconnue).
+    columns: Callable[[], int] = field(default=lambda: 0)
 
 
 # --- les textes des unités et de la règle ---------------------------------------------------------
@@ -163,8 +169,24 @@ class Context:
     uid: int | None = None
     record: dict[str, Any] = field(default_factory=dict)
 
+    def width(self) -> int | None:
+        columns = self.system.columns()
+        return max(MIN_WIDTH, min(columns, MAX_WIDTH) - 1) if columns > 0 else None
+
+    def line(self, text: str, *, wrap: bool = True) -> None:
+        """Écrire ``text`` ligne à ligne, coupé entre deux mots à la largeur du terminal ; la suite d'une ligne garde son retrait."""
+        for raw in text.split("\n"):
+            if not wrap or not raw.strip() or self.width() is None:
+                self.out.write(raw + "\n")
+                continue
+            indent = len(raw) - len(raw.lstrip())
+            hanging = 2 if raw.lstrip().startswith("- ") else 0
+            self.out.write(
+                textwrap.fill(raw, self.width() or MAX_WIDTH, subsequent_indent=" " * (indent + hanging), break_long_words=False, break_on_hyphens=False) + "\n"
+            )
+
     def say(self, key: str, **fields: Any) -> None:
-        self.out.write(self.texts[key].format(**fields) + "\n")
+        self.line(self.texts[key].format(**fields))
 
     def refuse(self, code: str, **fields: Any) -> NormalRefused:
         return NormalRefused(code, self.texts[code].format(**fields))
@@ -513,7 +535,7 @@ def _tell_plan(ctx: Context, pending: list[Step], packages: list[str]) -> None:
         lines.append(ctx.texts[step.plan].format(account=ACCOUNT, volume=VOLUME_DIR, rule=RULE_FILE))
     lines.append(ctx.texts["plan_record"].format(record=_shown(ctx, ctx.system.record_path)))
     for line in lines:
-        ctx.out.write(f"  - {line}\n")
+        ctx.line(f"  - {line}")
     ctx.say("plan_password")
 
 
@@ -527,18 +549,21 @@ def _tell_report(ctx: Context) -> None:
         raise ctx.refuse("level_not_reached", missing="?")
     ctx.out.write("\n")
     body = [line for line in isolation.render(report).splitlines() if not line.startswith("Niveau atteint")]
-    ctx.out.write("\n".join(body).rstrip() + "\n\n")
+    ctx.line("\n".join(body).rstrip())
+    ctx.out.write("\n")
     ctx.say("level_reached", level=ctx.level_name(report.level))
     if report.level not in (isolation.NORMAL, isolation.UNCOMPROMISING):
         open_routes = [finding for finding in report.findings if finding.route in isolation.NORMAL_ROUTES and finding.verdict not in isolation.CLOSED]
         ctx.say("missing_title")
         for finding in open_routes:
-            ctx.out.write(f"  - {finding.route}. {finding.title} : {isolation.VERDICT_TEXT[finding.verdict]}\n    {finding.detail}\n")
+            ctx.line(f"  - {finding.route}. {finding.title} : {isolation.VERDICT_TEXT[finding.verdict]}\n    {finding.detail}")
         raise ctx.refuse("level_not_reached", missing=", ".join(str(finding.route) for finding in open_routes))
     ctx.say("limits")
     ctx.out.write("\n")
     ctx.say("client_title")
-    ctx.out.write(f"  {ctx.texts['client_claude']}\n  {ctx.texts['client_json']}\n\n")
+    ctx.line(f"  {ctx.texts['client_claude']}", wrap=False)
+    ctx.line(f"  {ctx.texts['client_json']}")
+    ctx.out.write("\n")
     ctx.say("retrait_record", record=_shown(ctx, ctx.system.record_path))
 
 
@@ -568,17 +593,17 @@ def _setup(ctx: Context) -> None:
     _install(ctx)
     for step in STEP_LIST:
         ctx.say("step", n=step.number, title=ctx.texts[f"title_{step.number}"])
-        ctx.out.write(f"  {ctx.texts[f'why_{step.number}']}\n")
+        ctx.line(f"  {ctx.texts[f'why_{step.number}']}")
         if step.done(ctx):
-            ctx.out.write(f"  -> {ctx.texts['already']}\n")
+            ctx.line(f"  -> {ctx.texts['already']}")
             continue
         step.apply(ctx)
         ctx.save_record()
-        ctx.out.write(f"  -> {ctx.texts['done']}\n")
+        ctx.line(f"  -> {ctx.texts['done']}")
     ctx.say("step", n=8, title=ctx.texts["title_8"])
-    ctx.out.write(f"  {ctx.texts['why_8']}\n")
+    ctx.line(f"  {ctx.texts['why_8']}")
     _step_8(ctx)
-    ctx.out.write(f"  -> {ctx.texts['verified']}\n")
+    ctx.line(f"  -> {ctx.texts['verified']}")
     ctx.save_record()
     _tell_report(ctx)
 
@@ -656,6 +681,8 @@ def _remove(ctx: Context) -> None:
         ctx.say("removing", what=ctx.texts["rm_tools"])
         ctx.sudo(["apt-get", "remove", "-y", *packages], 0)
     ctx.run(["rm", "-f", str(system.record_path)], capture=True)
+    # Le dossier de configuration que la commande a pu créer ne reste pas vide ; celui qui garde le profil de l'opérateur n'est pas touché.
+    ctx.run(["rmdir", "--ignore-fail-on-non-empty", str(system.record_path.parent)], capture=True)
     ctx.say("remove_done")
 
 
@@ -780,6 +807,7 @@ def production_system(
     which: Callable[[str], str | None],
     write_record: Callable[[Path, str], None],
     run: Callable[..., Outcome],
+    columns: Callable[[], int],
 ) -> System:
     """Le poste réel ; ``which``, ``write_record`` et ``run`` viennent de ``setup``, le seul module de l'assistant qui écrit un fichier ou lance un programme."""
     operator = host.account_by_uid(host.euid)
@@ -804,6 +832,7 @@ def production_system(
         record_path=record_path,
         families=families,
         isolation_report=lambda account, port: isolation.probe(host, account, port),
+        columns=columns,
     )
 
 
