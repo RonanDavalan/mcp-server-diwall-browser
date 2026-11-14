@@ -16,7 +16,7 @@ from mcp_server_diwall_browser.evidence import DownloadManager
 from mcp_server_diwall_browser.journal import Journal
 from mcp_server_diwall_browser.operator_profile import BrowserSettings
 from mcp_server_diwall_browser.perception import draw_mask
-from mcp_server_diwall_browser.server import Dependencies, ServerState
+from mcp_server_diwall_browser.server import Dependencies, ServerState, ToolContext
 
 
 @dataclass
@@ -110,3 +110,11 @@ async def test_stopping_gives_downloads_back_and_leaves_the_tabs_open(wiring: Wi
     assert wiring.browser.download_behaviors[-1] == {"behavior": "default"}
     assert "Target.closeTarget" not in wiring.fake.methods()
     assert not session.alive and wiring.state.session is None
+
+
+async def test_the_files_the_operator_agreed_to_are_remembered_from_one_call_to_the_next(wiring: Wiring) -> None:
+    """Chaque appel d'outil bâtit ses propres actions : le fichier accordé à un document doit survivre à l'appel qui l'a déposé,
+    sinon le contrôle avant l'envoi de la page n'a plus rien à contrôler."""
+    first = await ToolContext(wiring.state, None).actions()
+    second = await ToolContext(wiring.state, None).actions()
+    assert first._context.deposited is second._context.deposited

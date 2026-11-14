@@ -18,7 +18,7 @@ import shutil
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import metadata
 from typing import Any
 
@@ -47,6 +47,7 @@ from .output import BEFORE_CALL, EXIT_POINT_ATTRIBUTE, ToolError, ToolOutput, To
 from .perception import MaskDrawer, Perception, draw_mask
 from .profile_watch import ProfileTrace
 from .tab_state import TabState
+from .upload import DepositFile
 from .write_guard import DocumentGuards
 
 SERVER_NAME = "mcp-server-diwall-browser"
@@ -145,6 +146,9 @@ class BrowserSession:
     volume: Volume
     # Les documents d'onglets qui portent un identifiant : ils vivent autant que la connexion qui les tient.
     guards: DocumentGuards
+    # Les fichiers du dépôt que l'opérateur a accordés à un document : le navigateur les lit à l'envoi, souvent par un autre appel
+    # que celui qui les a déposés, donc ils vivent aussi longtemps que la connexion.
+    deposited: dict[str, list[tuple[str, DepositFile]]] = field(default_factory=dict)
 
     @property
     def alive(self) -> bool:
@@ -531,6 +535,7 @@ class ToolContext:
                 wait_s=round(self._state.wait_s(profile)),
                 guard=self._state.guard,
                 guards=session.guards,
+                deposited=session.deposited,
             )
         )
 
