@@ -263,10 +263,10 @@ async def test_open_refuses_a_local_name_until_the_operator_lists_it(
     tmp_path: Path, launched: LaunchedBrowser, pages: PageServer, name: str
 ) -> None:
     async with running(tmp_path, launched, pages, origin_policy="open") as course:
-        tab = await course.open(course.at(name))
-        refused = await course.call("observe", tab_id=tab)
+        refused = await course.call("open_tab", url=course.at(name), intent="look at the page")
         say("open", f"the local name {name}", refused, len(course.window.questions()))
         course.rewrite(tmp_path, launched, origin_policy="open", allowed_origins=[pages.origin, f"http://{name}:{pages.port}"])
+        tab = await course.open(course.at(name))
         listed = await course.call("observe", tab_id=tab)
         say("open", f"the local name {name}, listed", listed, len(course.window.questions()))
     assert refused["server"]["error"]["code"] == "origin_not_allowed" and course.window.questions() == []
