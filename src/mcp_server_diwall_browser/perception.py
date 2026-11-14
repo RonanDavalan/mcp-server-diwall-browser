@@ -1512,7 +1512,14 @@ class Perception:
         """
         limit = _wait_timeout(timeout_s)
         if kind == "load":
-            if await self._registry.wait_loaded(tab, timeout_s=limit):
+            try:
+                await self._gate(tab)
+                loaded = await self._registry.wait_loaded(tab, timeout_s=limit)
+                if loaded:
+                    await self._gate(tab)
+            except DialogBlocking:
+                return WaitResult(met=False, dialog_open=True)
+            if loaded:
                 return WaitResult(met=True)
             raise ToolError("wait_timeout", _WAIT_MESSAGE)
         if kind == "text":

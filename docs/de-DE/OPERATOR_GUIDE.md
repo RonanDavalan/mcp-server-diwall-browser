@@ -553,7 +553,7 @@ Nur der Code entscheidet, was gesperrt ist.
 Die Liste der Websites begrenzt, was das Modell liest, worauf es handelt und wohin es geht: `open_tab` und `navigate` öffnen oder laden die Adresse
 einer Website, die nicht zugelassen ist, nicht, von dieser Website wird nichts angefordert, und das Modell erhält den Ursprung und sonst nichts
 (`origin_not_allowed`). Eine Navigation, die die Seite selbst auslöst, eine Weiterleitung oder ein Link, den das Modell angeklickt hat, ist nicht die
-Wahl des Modells und wird nicht angehalten: Die Seite der anderen Website lädt, und was das Modell davon liest, wird auf dieselbe Weise abgelehnt.
+Wahl des Modells und wird nicht angehalten: Die Seite der anderen Website lädt, und was das Modell davon liest, ebenso wie jede Geste, die es dort ausführt (`scroll` und `wait` eingeschlossen), wird auf dieselbe Weise abgelehnt.
 `origin_policy` wählt, wie ein Ursprung behandelt wird, den die Liste nicht enthält. Es ist Ihre Wahl, im Profil geschrieben; der Server
 liest sie bei jedem Aufruf neu, und kein Werkzeug des Modells ändert sie.
 

@@ -1030,9 +1030,24 @@ async def test_scrolling_to_the_bottom_stops_when_the_page_no_longer_moves(bench
     assert 1 < len(bench.browser.mouse) <= 20
 
 
-async def test_scrolling_does_not_depend_on_the_allowed_sites(bench: Bench) -> None:
+@pytest.mark.parametrize("arguments", [{"dy": 100}, {"to": "top"}, {"to": "bottom"}], ids=["dy", "top", "bottom"])
+async def test_scrolling_a_tab_of_a_site_that_is_not_allowed_is_refused_before_any_gesture(bench: Bench, arguments: dict[str, Any]) -> None:
     tab, _snapshot = await bench.show(neutral_page())
     bench.profile = make_profile(bench.tmp, allowed=("https://other.example.test",))
+    error = await refused("origin_not_allowed", bench.actions.scroll(tab.tab_id, **arguments))
+    assert error.extra_server == {"origin": ORIGIN}
+    assert bench.browser.mouse == [] and bench.gestures() == []
+
+
+async def test_scrolling_to_a_mark_of_a_site_that_is_not_allowed_is_refused_before_any_read_of_the_element(bench: Bench) -> None:
+    tab, snapshot = await bench.show(neutral_page())
+    bench.profile = make_profile(bench.tmp, allowed=("https://other.example.test",))
+    await refused("origin_not_allowed", bench.actions.scroll(tab.tab_id, mark=mark_of(snapshot, "Envoyer"), snapshot_id=snapshot.snapshot_id))
+    assert "DOM.scrollIntoViewIfNeeded" not in bench.cdp.methods()
+
+
+async def test_scrolling_a_tab_of_an_allowed_site_still_goes_through(bench: Bench) -> None:
+    tab, _snapshot = await bench.show(neutral_page())
     await bench.actions.scroll(tab.tab_id, dy=100)
     assert len(bench.browser.mouse) == 1
 

@@ -2,8 +2,8 @@
 
 Pourquoi ce module existe :
     Les pages qui interrogent sans cesse ne deviennent jamais calmes, et un délai fixe est soit trop
-    court soit gaspillé. Attendre sert à quelque chose que la page montre ; textes et éléments ne sont
-    lus que sur un site autorisé.
+    court soit gaspillé. Attendre sert à quelque chose que la page montre ; quoi qu'on attende, l'onglet
+    doit montrer un site autorisé.
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ async def run(ctx: ToolContext, *, tab_id: str, for_: str, value: Any, timeout_s
     """Wait until a tab has loaded, shows a text, or shows an element with a role and a name.
 
     Polls the page every 300 ms up to timeout_s (at most 60 s); never waits for a quiet network.
-    Text and element are read only on an allowed site. Returns met, and dialog_open when a dialog
+    The tab must show an allowed site, whatever is waited for (load, text or element); it is checked before the wait and again once the page has loaded. Returns met, and dialog_open when a dialog
     interrupted the wait. Errors: wait_timeout (for a text or an element, server.wait gives
     tree_lines_start, tree_lines_end, changed and busy, never a text of the page),
     origin_not_allowed, tab_not_owned.

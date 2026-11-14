@@ -67,8 +67,8 @@ Tools:
 | navigate | tab_id, url, intent | yes | no | no |
 | close_tab | tab_id | no | no | no |
 | observe | tab_id, include (image, tree, elements, text), region, contains | no | no | yes |
-| scroll | tab_id, dy or to or mark (with snapshot_id) and hover, intent | no | no | no (yes with hover) |
-| wait | tab_id, for (load, text, element), value, timeout_s | no | no | yes for text and element |
+| scroll | tab_id, dy or to or mark (with snapshot_id) and hover, intent | no | no | yes |
+| wait | tab_id, for (load, text, element), value, timeout_s | no | no | yes |
 | click | tab_id, snapshot_id, mark, intent, intent_category | yes | yes | yes |
 | fill | tab_id, snapshot_id and mark or at_focus, text (typing insert or keys) or credential_ref, intent | yes | operator setting only | yes |
 | select_option | tab_id, snapshot_id, mark, option, intent | yes | operator setting only | yes |

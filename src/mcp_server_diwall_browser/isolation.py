@@ -348,8 +348,6 @@ def _route_5(host: Host, server: Account) -> Finding:
                 writable.append(target)
     if writable:
         return Finding(5, title, OPEN, f"ce compte écrit dans {writable[0]}")
-    if denied or present:
-        return Finding(5, title, CLOSED_BY_KERNEL, "le profil de l'opérateur, l'unité du service et le code du serveur ne s'écrivent pas depuis ce compte")
     if own_copy:
         return Finding(
             5,
@@ -358,6 +356,8 @@ def _route_5(host: Host, server: Account) -> Finding:
             f"le code exécuté ici est une copie de ce compte ({host.paths.package_dir}), non le serveur de « {server.name} » ; "
             "lancez la commande du paquet installé pour mesurer ce que ce compte écrit du serveur",
         )
+    if denied or present:
+        return Finding(5, title, CLOSED_BY_KERNEL, "le profil de l'opérateur, l'unité du service et le code du serveur ne s'écrivent pas depuis ce compte")
     return Finding(5, title, NOT_MEASURABLE, f"ni le profil de « {server.name} » ni une unité du service ne se trouvent ici")
 
 

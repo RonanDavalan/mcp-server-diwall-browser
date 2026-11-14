@@ -523,7 +523,7 @@ ou `deletion`) est refusée avec `redlist_in_profile` : seul le code décide de
 La liste des sites borne ce que le modèle lit, ce sur quoi il agit et où il va : `open_tab` et `navigate` n'ouvrent ni ne chargent
 l'adresse d'un site qui n'est pas admis, rien n'est demandé à ce site, et le modèle ne reçoit que l'origine (`origin_not_allowed`).
 Une navigation que la page lance elle-même, une redirection ou un lien que le modèle a cliqué, n'est pas le choix du modèle et n'est
-pas arrêtée : la page de l'autre site se charge, et ce que le modèle en lit est refusé de la même façon. `origin_policy` choisit
+pas arrêtée : la page de l'autre site se charge, et ce que le modèle en lit, comme chaque geste qu'il y fait (`scroll` et `wait` compris), est refusé de la même façon. `origin_policy` choisit
 comment est traitée une origine que la liste ne contient pas. C'est votre choix, écrit dans le profil ; le serveur le relit à
 chaque appel, et aucun outil du modèle ne le change.
 

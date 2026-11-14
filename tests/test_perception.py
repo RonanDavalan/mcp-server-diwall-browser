@@ -856,6 +856,19 @@ async def test_wait_for_obeys_the_allowed_sites(fake: FakeCdp, fake_browser: Fak
     assert content_reads(fake) == []
 
 
+@pytest.mark.parametrize(
+    "kind, value", [("load", None), ("text", "Login"), ("element", {"role": "button", "name": "Login"})], ids=["load", "text", "element"]
+)
+async def test_wait_for_refuses_every_kind_on_a_site_that_is_not_allowed(
+    fake: FakeCdp, fake_browser: FakeBrowser, registry: TabRegistry, kind: str, value: Any
+) -> None:
+    tab = await showing(fake_browser, registry, login_page())
+    with pytest.raises(ToolError) as caught:
+        await perceiver(registry, ["https://other.example.test"]).wait_for(tab, kind=kind, value=value, timeout_s=1)
+    assert caught.value.code == "origin_not_allowed" and caught.value.extra_server == {"origin": ORIGIN}
+    assert content_reads(fake) == []
+
+
 async def test_wait_for_load(fake: FakeCdp, fake_browser: FakeBrowser, registry: TabRegistry) -> None:
     tab = await showing(fake_browser, registry, login_page())
     percept = perceiver(registry)

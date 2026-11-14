@@ -83,7 +83,7 @@ Le serveur offre quinze outils au modèle.
 : Agir sur un élément désigné par son repère. Un champ sensible ne se remplit que depuis un fichier d'identifiants (**fill** avec *credential_ref*), jamais depuis un texte, et un mot de passe n'entre que dans un champ sensible. Un clic, une touche et un texte sont annulés si la page change la cible au dernier instant. Accepter une boîte de dialogue **confirm** ou **prompt** demande une confirmation à l'opérateur. L'*intent_category* `submit`, déclarée sur le dernier clic ou la dernière touche Entrée qui envoie quelque chose à un tiers, ouvre aussi la fenêtre de confirmation. Un clic refusé dit sa cause dans *server.cause* (l'onglet est derrière un autre ou la fenêtre est réduite, la page a bougé sous le pointeur, quelque chose recouvre l'élément) ; dans un onglet derrière un autre, **scroll** déplace la vue sans la molette et le dit. **fill** avec *typing* `keys` envoie chaque caractère comme une touche, pour un éditeur qui n'enregistre qu'après de vraies touches ; *at_focus*, sur **fill** et sur **press_key** avec Entrée, vise l'élément qui a le focus quand aucun repère n'existe pour lui (jamais un cadre) ; **scroll** avec *hover* pose le pointeur sur un élément repéré pour que ce que la page dessine au survol reçoive des repères.
 
 **wait**
-: Attendre le chargement de la page, un texte ou un élément.
+: Attendre le chargement de la page, un texte ou un élément. Comme **scroll**, il est refusé sur un onglet qui montre un site que l'opérateur n'a pas admis, quoi qu'on attende.
 
 **save_evidence**
 : Garder une capture dans le répertoire chiffré.

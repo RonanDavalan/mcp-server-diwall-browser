@@ -94,7 +94,7 @@ The server offers fifteen tools to the model.
 :   Act on an element named by its mark. A sensitive field is filled only from a credential file (**fill** with *credential_ref*), never from a text, and a password enters only a sensitive field. A click, a key and a text are cancelled if the page changes the target at the last instant. Accepting a **confirm** or **prompt** dialog asks the operator for confirmation. The *intent_category* `submit`, declared on the last click or Enter that sends something to a third party, opens the confirmation window too. A refused click names its cause in *server.cause* (the tab is behind another or the window is reduced, the page moved under the pointer, something covers the element); in a tab behind another, **scroll** moves the view without the wheel and says so. **fill** with *typing* `keys` sends each character as a key press, for an editor that saves only after real keys; *at_focus*, on **fill** and on **press_key** with Enter, targets the element that has the focus when no mark exists for it (never a frame); **scroll** with *hover* rests the pointer on a marked element so that what the page draws on hover gets marks.
 
 **wait**
-:   Wait for the load of the page, a text or an element.
+:   Wait for the load of the page, a text or an element. Like **scroll**, it is refused on a tab that shows a site the operator has not admitted, whatever is waited for.
 
 **save_evidence**
 :   Keep a capture in the encrypted directory.

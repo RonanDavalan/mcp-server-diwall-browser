@@ -654,6 +654,29 @@ def test_a_copy_of_the_code_in_the_launching_account_is_not_the_server_of_anothe
     assert "copie" in result.detail and poste.server.name in result.detail
 
 
+@needs_unprivileged
+def test_a_copy_of_the_code_beside_a_server_home_the_kernel_refuses_is_not_closed(poste: Poste) -> None:
+    copy = Path(poste.model.home) / "produit" / "package"
+    copy.mkdir(parents=True)
+    Path(poste.server.home, ".config", PROJECT_DIR_NAME).mkdir(parents=True)
+    Path(poste.server.home).chmod(0o000)
+    poste.paths = Paths(**{**poste.paths.__dict__, "package_dir": str(copy)})
+    result = finding(probe(poste), 5)
+    assert result.verdict == NOT_MEASURABLE
+    assert "copie" in result.detail and poste.server.name in result.detail
+
+
+@needs_unprivileged
+def test_a_copy_of_the_code_does_not_hide_a_profile_the_account_writes(poste: Poste) -> None:
+    copy = Path(poste.model.home) / "produit" / "package"
+    copy.mkdir(parents=True)
+    config = Path(poste.server.home, ".config", PROJECT_DIR_NAME)
+    config.mkdir(parents=True)
+    (config / "profile.json").write_text("{}")
+    poste.paths = Paths(**{**poste.paths.__dict__, "package_dir": str(copy)})
+    assert finding(probe(poste), 5).verdict == OPEN
+
+
 def test_the_launching_account_is_not_the_operator_whose_shell_files_route_9_tries(poste: Poste) -> None:
     Path(poste.model.home).mkdir()
     (Path(poste.model.home) / ".bashrc").write_text("")

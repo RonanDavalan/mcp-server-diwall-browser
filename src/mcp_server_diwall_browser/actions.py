@@ -1189,6 +1189,7 @@ class Actions:
         await context.pacer.before_action("scroll")
         tab = context.registry.get(tab_id)
         context.registry.ensure_no_dialog(tab)
+        run.origin = await self._require_allowed(await self._frame(tab))
         if mark is not None:
             if snapshot_id is None:
                 raise ValueError("scrolling to a mark needs its snapshot_id")

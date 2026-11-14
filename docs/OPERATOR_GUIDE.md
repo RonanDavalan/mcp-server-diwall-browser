@@ -557,7 +557,7 @@ The list of sites bounds what the model reads, what it acts on and where it goes
 do not open or load an address of a site that is not admitted, nothing is requested from that site, and the
 model receives the origin and nothing else (`origin_not_allowed`). A navigation that a page starts itself, a
 redirection or a link that the model clicked, is not the model's choice and is not stopped: the page of the
-other site loads, and what the model reads of it is refused the same way. `origin_policy` chooses how an origin
+other site loads, and what the model reads of it, like every gesture it makes there (`scroll` and `wait` included), is refused the same way. `origin_policy` chooses how an origin
 that the list does not hold is treated. It is your choice, written in the profile; the server reads it again on
 every call, and no tool of the model changes it.
 

@@ -60,7 +60,21 @@ async def test_open_changes_nothing_the_second_site_opens_without_a_window(tmp_p
 async def test_a_redirection_the_page_starts_from_a_listed_site_keeps_the_refused_reading(tmp_path, launched: LaunchedBrowser, pages: PageServer) -> None:  # noqa: ANN001, F811
     async with running(tmp_path, launched, pages, origin_policy="strict") as course:
         tab = await course.open(course.at("127.0.0.1", "redirect.html", f"?to={course.at(SECOND_NAME)}"))
-        await course.call("wait", tab_id=tab, **{"for": "load"})
         observed = await course.call("observe", tab_id=tab)
     assert observed["server"]["error"]["code"] == "origin_not_allowed" and observed["server"]["origin"] == course.second
     assert observed["page_content"] is None and course.window.questions() == []
+
+
+async def test_a_redirection_the_page_starts_leaves_scroll_and_wait_refused_like_the_reading(tmp_path, launched: LaunchedBrowser, pages: PageServer) -> None:  # noqa: ANN001, F811
+    async with running(tmp_path, launched, pages, origin_policy="strict") as course:
+        tab = await course.open(course.at("127.0.0.1", "redirect.html", f"?to={course.at(SECOND_NAME)}"))
+        answers = {
+            "scroll": await course.call("scroll", tab_id=tab, dy=400, intent="look"),
+            "wait load": await course.call("wait", tab_id=tab, **{"for": "load"}),
+            "wait text": await course.call("wait", tab_id=tab, **{"for": "text"}, value="x", timeout_s=1),
+            "observe": await course.call("observe", tab_id=tab),
+        }
+    for name, answer in answers.items():
+        assert answer["ok"] is False and answer["server"]["error"]["code"] == "origin_not_allowed", name
+        assert answer["server"]["origin"] == course.second and answer["page_content"] is None, name
+    assert course.window.questions() == []

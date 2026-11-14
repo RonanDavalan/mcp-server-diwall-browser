@@ -83,7 +83,7 @@ Der Server bietet dem Modell fünfzehn Werkzeuge.
 :   Auf ein Element handeln, das durch seine Markierung bezeichnet ist. Ein sensibles Feld wird nur aus einer Zugangsdatendatei gefüllt (**fill** mit *credential_ref*), nie aus einem Text, und ein Passwort gelangt nur in ein sensibles Feld. Ein Klick, eine Taste und ein Text werden abgebrochen, wenn die Seite das Ziel im letzten Augenblick ändert. Das Annehmen eines **confirm**- oder **prompt**-Dialogs verlangt vom Bediener eine Bestätigung. Die *intent_category* `submit`, erklärt beim letzten Klick oder der letzten Eingabetaste, die etwas an einen Dritten sendet, öffnet ebenfalls das Bestätigungsfenster. Ein abgelehnter Klick nennt seine Ursache in *server.cause* (der Tab liegt hinter einem anderen oder das Fenster ist verkleinert, die Seite hat sich unter dem Zeiger bewegt, etwas verdeckt das Element); in einem Tab hinter einem anderen bewegt **scroll** die Ansicht ohne das Mausrad und sagt es. **fill** mit *typing* `keys` sendet jedes Zeichen als Tastendruck, für einen Editor, der erst nach echten Tastendrücken speichert; *at_focus* bei **fill** und bei **press_key** mit der Eingabetaste zielt auf das Element, das den Fokus hat, wenn für es keine Markierung existiert (nie ein Frame); **scroll** mit *hover* setzt den Zeiger auf ein markiertes Element, damit das, was die Seite beim Überfahren zeichnet, Markierungen erhält.
 
 **wait**
-:   Auf das Laden der Seite, einen Text oder ein Element warten.
+:   Auf das Laden der Seite, einen Text oder ein Element warten. Wie **scroll** wird es in einem Tab abgelehnt, der eine Website zeigt, die der Operator nicht zugelassen hat, worauf auch immer gewartet wird.
 
 **save_evidence**
 :   Eine Aufnahme im verschlüsselten Verzeichnis aufbewahren.

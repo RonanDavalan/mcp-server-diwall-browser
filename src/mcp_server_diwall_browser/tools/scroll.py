@@ -51,12 +51,12 @@ async def run(
 ) -> ToolOutput:
     """Scroll a tab: by dy CSS pixels (-5000 to 5000), to the top or bottom, or to a marked element.
 
-    Exactly one of dy, to and mark; mark goes with its snapshot_id. Never asks for a confirmation and
-    depends on no list of sites. In a tab the browser does not paint (behind another tab, window reduced) the
+    Exactly one of dy, to and mark; mark goes with its snapshot_id. Never asks for a confirmation; the
+    site the tab shows must be allowed, as for observe, and is checked before anything moves. In a tab the browser does not paint (behind another tab, window reduced) the
     view moves without the wheel and the notice tab_in_background says so. hover with a mark rests the pointer on the
-    element after bringing it into view (the origin must be allowed, nothing is clicked): observe afterwards to get marks for
+    element after bringing it into view (nothing is clicked): observe afterwards to get marks for
     what the page draws only on hover. Refused at once while a dialog is open
-    (element_obscured, action_expected handle_dialog). Errors: element_stale, snapshot_stale, limit_reached, tab_not_owned.
+    (element_obscured, action_expected handle_dialog). Errors: origin_not_allowed, element_stale, snapshot_stale, limit_reached, tab_not_owned.
     """
     actions = await ctx.actions()
     outcome = await actions.scroll(tab_id, dy=dy, to=to, mark=mark, snapshot_id=snapshot_id, intent=intent, hover=hover)

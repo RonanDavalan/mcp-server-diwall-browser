@@ -82,7 +82,7 @@ El servidor ofrece quince herramientas al modelo.
 :   Actuar sobre un elemento designado por su marca. Un campo sensible solo se rellena desde un archivo de credenciales (**fill** con *credential_ref*), nunca desde un texto, y una contraseña solo entra en un campo sensible. Un clic, una tecla y un texto se anulan si la página cambia el objetivo en el último instante. Aceptar un diálogo **confirm** o **prompt** pide una confirmación al operador. La *intent_category* `submit`, declarada en el último clic o la última tecla Intro que envía algo a un tercero, abre también la ventana de confirmación. Un clic rechazado dice su causa en *server.cause* (la pestaña está detrás de otra o la ventana está reducida, la página se movió bajo el puntero, algo cubre el elemento); en una pestaña detrás de otra, **scroll** mueve la vista sin la rueda y lo dice. **fill** con *typing* `keys` envía cada carácter como una pulsación de tecla, para un editor que solo guarda tras pulsaciones reales; *at_focus*, en **fill** y en **press_key** con Intro, apunta al elemento que tiene el foco cuando no existe marca para él (nunca un marco); **scroll** con *hover* posa el puntero sobre un elemento marcado para que lo que la página dibuja al pasar el puntero reciba marcas.
 
 **wait**
-:   Esperar la carga de la página, un texto o un elemento.
+:   Esperar la carga de la página, un texto o un elemento. Como **scroll**, se rechaza en una pestaña que muestra un sitio que el operador no ha admitido, sea lo que sea lo que se espere.
 
 **save_evidence**
 :   Guardar una captura en el directorio cifrado.

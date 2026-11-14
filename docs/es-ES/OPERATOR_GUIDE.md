@@ -539,7 +539,7 @@ está bloqueado.
 La lista de sitios limita lo que el modelo lee, en lo que actúa y adónde va: `open_tab` y `navigate` no abren ni cargan la dirección de un sitio que no
 está admitido, nada se pide a ese sitio, y el modelo recibe el origen y nada más (`origin_not_allowed`). Una navegación que lanza la propia página, una
 redirección o un enlace que el modelo ha pulsado, no es elección del modelo y no se detiene: la página del otro sitio se carga, y lo que el modelo lee de
-ella se rechaza del mismo modo. `origin_policy` elige cómo se trata un origen que la lista no contiene. Es su elección, escrita en el perfil; el servidor
+ella, igual que cada gesto que hace allí (`scroll` y `wait` incluidos), se rechaza del mismo modo. `origin_policy` elige cómo se trata un origen que la lista no contiene. Es su elección, escrita en el perfil; el servidor
 la lee de nuevo en cada llamada, y ninguna herramienta del modelo la cambia.
 
 | Política | Un origen que no está en la lista | Qué expone |
