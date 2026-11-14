@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upload next to a link</title>
+</head>
+<body>
+<form id="form" method="post" action="/receive" enctype="multipart/form-data">
+  <input id="file" name="file" type="file" style="display: none">
+  <a id="pick" href="#" onclick="document.getElementById('file').click(); return false">Pick from a link</a>
+  <a id="away" href="/basic.html">Download the template</a>
+  <button id="send" type="submit">Send application</button>
+</form>
+<p id="count">0 files</p>
+</body>
+</html>

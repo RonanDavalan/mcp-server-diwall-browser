@@ -126,6 +126,30 @@ async def test_a_button_that_opens_no_file_chooser_is_unsupported_and_receives_n
     assert await files_of(rig, tab) == [] and await files_of(rig, tab, "file2") == []
 
 
+async def test_a_submit_button_is_refused_before_any_window_and_is_not_pressed(rig: Rig, depot: Path) -> None:
+    tab, snapshot = await rig.open("upload-hidden.html")
+    error = await asyncio.wait_for(refused(rig, tab, snapshot, "Send application", "cv.pdf", "unsupported_element"), timeout=10)
+    assert "envoie le formulaire" in error.message and "pas été pressé" in error.message
+    await asyncio.sleep(0.6)
+    assert rig.channel.texts == [] and rig.pages.received == []
+    assert await files_of(rig, tab) == [] and await files_of(rig, tab, "file2") == []
+
+
+async def test_a_link_to_another_page_is_refused_before_any_window_and_the_page_stays(rig: Rig, depot: Path) -> None:
+    tab, snapshot = await rig.open("upload-link.html")
+    error = await refused(rig, tab, snapshot, "Download the template", "cv.pdf", "unsupported_element")
+    assert "autre adresse" in error.message
+    assert rig.channel.texts == []
+    assert tab.tab_id and (await rig.observe(tab)).snapshot_id
+    assert rig.pages.url("upload-link.html") in (await rig.registry.main_frame_info(tab)).url
+
+
+async def test_a_link_that_stays_on_the_page_and_opens_the_chooser_still_receives_the_file(rig: Rig, depot: Path) -> None:
+    tab, snapshot = await rig.open("upload-link.html")
+    await rig.actions.upload_file(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Pick from a link"), "cv.pdf")
+    assert await files_of(rig, tab) == [["cv.pdf", len(CONTENT)]]
+
+
 async def test_an_element_that_is_not_a_control_is_unsupported_without_a_window(rig: Rig, depot: Path) -> None:
     tab, snapshot = await rig.open("fields.html")
     names = [element.name for element in snapshot.elements if element.role in ("textbox", "searchbox", "combobox")]
