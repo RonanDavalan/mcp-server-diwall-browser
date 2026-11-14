@@ -151,6 +151,13 @@ _PASSWORD_ONLY_IN_SENSITIVE = (
 )
 _EDITABLE_NO_SECRET = "une zone éditable ne reçoit aucun identifiant : un secret n'entre que dans un champ de saisie"
 _NOT_UPLOAD_CONTROL = "cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé"
+_SENDS_THE_FORM = (
+    "ce contrôle envoie le formulaire : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé ; "
+    "pour envoyer le formulaire, le geste est un clic"
+)
+_LEAVES_THE_PAGE = (
+    "ce lien mène à une autre adresse : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé"
+)
 _NO_FILE_CHOOSER = (
     "ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu"
 )
@@ -331,6 +338,14 @@ def _decided(category: str, decision: str, confirmation: str, choice: Choice) ->
 def _target_fields(role: str, name: str) -> dict[str, str]:
     """Ce que le journal dit de la cible d'un clic ou d'une touche : son rôle et le condensat de son nom, jamais le nom."""
     return {"target_role": role or "other", "target_digest": hashlib.sha256(name.encode("utf-8")).hexdigest()[:12]}
+
+
+def _leaves_the_page(ref: ElementRef) -> bool:
+    """Un lien dont l'adresse charge une autre page : ni vide, ni fragment, ni ``javascript:`` (que la page peut brancher sur un sélecteur)."""
+    if ref.tag not in ("a", "area"):
+        return False
+    address = "".join(ref.href.split()).lower()
+    return bool(address) and not address.startswith("#") and not address.startswith("javascript:")
 
 
 def _upload_fields(found: DepositFile, target: str | None) -> dict[str, Any]:
@@ -865,6 +880,12 @@ class Actions:
         direct = ref.tag == "input" and ref.input_type == "file"
         if not direct and ref.role not in UPLOAD_CONTROL_ROLES:
             raise ToolError("unsupported_element", _NOT_UPLOAD_CONTROL)
+        # Presser un bouton d'envoi ou un lien fait partir le formulaire ou la page, et la page figée par la retenue de ses
+        # requêtes ne répond plus : ces contrôles sont refusés avant la fenêtre, sans être pressés.
+        if not direct and ref.is_submit_like:
+            raise ToolError("unsupported_element", _SENDS_THE_FORM)
+        if not direct and _leaves_the_page(ref):
+            raise ToolError("unsupported_element", _LEAVES_THE_PAGE)
         found = inspect_deposit_file(context.volume, profile.deposit_dir, file)
         # Un nouvel accord pour ce fichier remplace le précédent.
         context.deposited[tab.tab_id] = [(loader, held) for loader, held in context.deposited.get(tab.tab_id, []) if held.name != found.name]
