@@ -925,3 +925,16 @@ def test_the_settings_window_says_what_the_detection_does_not_promise() -> None:
     assert "ni la déclaration du modèle" in text and "sans fenêtre" in text
     assert "deny" in text and "paiements" in text
     assert text.index("Partout :") < text.index("Limite : ")
+
+def test_the_acknowledgement_window_says_in_the_name_of_the_site_that_a_like_and_a_publication_are_the_same_write() -> None:
+    from mcp_server_diwall_browser import operator_profile, permissions
+
+    setting = operator_profile.Permissions.model_validate(
+        {"mode": "manual", "rules": [{"origins": ["https://reseau.example.invalid"], "mode": "accept_submits"}]}
+    )
+    window = acknowledgement_window(permissions.open_lines(setting, ()))
+    text = " ".join(window.lines)
+    assert "Sur https://reseau.example.invalid" in text
+    assert "un « j'aime » et une publication partent de la même façon" in text
+    assert "ne les distingue pas" in text
+    assert all(len(line) <= 72 for line in window.lines)

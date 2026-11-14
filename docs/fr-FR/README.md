@@ -24,7 +24,7 @@ l'installation, la première commande, que vous lancez vous-même dans un termin
 - `mcp-server-diwall-browser-setup create` fait un volume durable.
 - `mcp-server-diwall-browser-setup open`, `browser` et `close` ouvrent le volume, lancent le navigateur sur son profil
   et arrêtent les deux.
-- `mcp-server-diwall-browser-setup permissions` dit le réglage des permissions en vigueur, le pose site par site et l'accuse ;
+- `mcp-server-diwall-browser-setup permissions` dit le réglage des permissions en vigueur, le pose site par site et l'accuse, et avec `--site` règle un site sur vos mots ;
   `--show` ne fait que lire, `--mode manual` resserre sans question.
 
 Vous tapez vous-même le mot de passe, à l'invite de `gocryptfs` ; l'assistant ne le lit jamais. Vous ouvrez vous-même
@@ -51,7 +51,7 @@ n'est saisi que sur l'origine exacte à laquelle il est lié et ne part que vers
 
 Ce que le serveur fait d'un geste qu'il détecte, c'est à vous de le régler, pour tous les sites ou un à un : six modes de permission, de `read_only` à `bypass`.
 `manual`, une fenêtre pour chaque geste qui en demande une, est le défaut, et ce que fait un profil sans la clé. Un réglage qui retire des fenêtres
-n'agit qu'après votre accusé, et `mcp-server-diwall-browser-setup permissions` le règle et l'accuse sans écrire de JSON. `bypass` laisse partir
+n'agit qu'après votre accusé, et `mcp-server-diwall-browser-setup permissions` le règle et l'accuse sans écrire de JSON. Un modèle qui a un shell écrit la règle d'un site quand vos propres mots nomment ce site (`permissions --site … --mode accept_submits`) ; une fenêtre demande alors votre accusé avant que rien ne s'ouvre. Sur un réseau social, un « j'aime » et une publication sont la même écriture : ouvrir les envois d'un site ouvre les deux. `bypass` laisse partir
 paiements, suppressions et changements de secret sans fenêtre ; il est fait pour un conteneur, une machine virtuelle, un banc d'essai, ou un site que vous avez
 pesé (section 5 du guide).
 

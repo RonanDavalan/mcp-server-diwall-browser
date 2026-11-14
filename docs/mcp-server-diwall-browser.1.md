@@ -22,7 +22,7 @@ mcp-server-diwall-browser - MCP server that gives a language model the eyes and 
 
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *DIR* **\--mount-dir** *DIR*] [**\--browser** *FAMILY*]
 
-**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODE*]
+**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
 
 **mcp-server-diwall-browser-setup** {**open** | **browser** | **close**}
 
@@ -147,8 +147,8 @@ in English. With no sub-command it runs **check**.
 :   Stops the browser, waits for it to end, then unmounts with `fusermount3 -u`, never lazily. A trial volume is
     destroyed.
 
-**permissions** [**\--show** | **\--mode** *MODE*]
-:   Says the permission setting in force in plain words and sets it. With no option, in a terminal, it offers the general mode and then, site by site, a mode or "like the rest", writes the profile by replacement, says again what will pass without a window, asks the operator to type `oui` and writes the acknowledgement of the setting in the volume. **\--show** writes nothing and needs no terminal. **\--mode** *MODE* (`manual`, `read_only` or `dont_ask`) tightens without a question. No form without a terminal opens a mode.
+**permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
+:   Says the permission setting in force in plain words and sets it. With no option, in a terminal, it offers the general mode and then, site by site, a mode or "like the rest", writes the profile by replacement, says again what will pass without a window, asks the operator to type `oui` and writes the acknowledgement of the setting in the volume. **\--show** writes nothing and needs no terminal. **\--mode** *MODE* (`manual`, `read_only` or `dont_ask`) tightens without a question. The one form without a terminal that opens anything is **\--site** *ORIGIN* **\--mode** `accept_submits` or `session`, for one exact origin: it writes that site's rule after copying the profile to `profile.json.bak-<date>`, writes no acknowledgement (the server stays in `manual` until the operator accepts the window that the first concerned gesture opens) and refuses `bypass`, `"*"`, a wildcard, more than one site and a profile that would let a payment, a deletion or a change of secret through without a window (`site_not_exact`, `one_site_only`, `red_list_open`).
 
 **create**, **open**, **browser** and **close** refuse with `no_terminal` when they have no terminal, and so does **permissions** with no option. A refusal is one
 line, `refus CODE : message`, on the error output; the codes are in the operator guide.

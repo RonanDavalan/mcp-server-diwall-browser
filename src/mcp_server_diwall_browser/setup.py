@@ -43,7 +43,7 @@ from .mount import (
     Volume,
     parse_mountinfo,
 )
-from .origin import OriginError, parse_origin_pattern
+from .origin import OriginError, parse_origin, parse_origin_pattern
 from .output import ToolError
 
 SESSION_DIR_NAME = "mcp-server-diwall-browser-session"
@@ -80,6 +80,9 @@ PERMISSION_MENU = (
     ("bypass", "Sans verrou", "plus aucune fenêtre : pour un conteneur, une machine virtuelle, un banc d'essai, ou un site que vous avez pesé"),
 )
 TIGHTENING_MODES = ("manual", "read_only", "dont_ask")
+# Les deux modes qu'une commande sans terminal peut poser, pour un seul site : l'accusé reste à l'opérateur.
+SITE_OPENING_MODES = ("accept_submits", "session")
+OPENED_BY_THE_RED_LIST = ("payment", "deletion", "secret_change")
 YES = "oui"
 
 USAGE = (
@@ -87,7 +90,7 @@ USAGE = (
     "  check [--json]\n"
     "  isolation [COMPTE_DU_SERVEUR] [--port PORT] [--json]\n"
     "  create [--temporary | --crypt-dir CHEMIN --mount-dir CHEMIN] [--browser chrome|chromium|brave]\n"
-    "  permissions [--show | --mode manual|read_only|dont_ask]\n"
+    "  permissions [--show | --mode manual|read_only|dont_ask | --site ORIGINE --mode accept_submits|session]\n"
     "  open | browser | close"
 )
 
@@ -1144,10 +1147,84 @@ def _permissions_interactive(env: Environment, profile: operator_profile.Profile
     out.write("Réglage accusé : il s'applique.\n")
 
 
+def _exact_site(sites: list[str]) -> str:
+    if len(sites) != 1:
+        raise Refused("one_site_only", "un seul site à la fois : `--site` se donne une fois, avec l'adresse exacte du site")
+    text = sites[0]
+    try:
+        if "*" in text or text != text.strip():
+            raise OriginError("wildcard")
+        return str(parse_origin(text))
+    except OriginError:
+        raise Refused(
+            "site_not_exact",
+            f"« {text} » n'est pas une origine exacte : écrivez le schéma, le nom et rien d'autre (https://chat.example.invalid) ; "
+            "ni joker ni « * », ce réglage ne se pose que pour un site",
+        ) from None
+
+
+def _backup_profile(env: Environment) -> Path:
+    """Copier le profil tel qu'il est vers ``<profil>.bak-<date>`` (droits 600), sans jamais écraser une sauvegarde."""
+    target = _profile_target(env)
+    stamp = time.strftime("%Y-%m-%d")
+    candidates = [target.with_name(f"{target.name}.bak-{stamp}")]
+    candidates.extend(target.with_name(f"{target.name}.bak-{stamp}-{time.strftime('%H%M%S')}-{n}") for n in range(1, 100))
+    content = target.read_bytes()
+    for destination in candidates:
+        try:
+            fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        except FileExistsError:
+            continue
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        return destination
+    raise Refused("backup_failed", "la sauvegarde du profil n'a pas pu être écrite : rien n'a été modifié")
+
+
+def _permissions_site(options: argparse.Namespace, env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:
+    site = _exact_site(options.site)
+    current = _current_permissions(env)
+    new = dict(current)
+    rules = list(new.get("rules", []))
+    index = _site_rule_index(rules, site)
+    written_rule = {"origins": [site], "mode": options.mode}
+    if index is None:
+        rules.append(written_rule)
+    else:
+        rules[index] = written_rule
+    new["rules"] = rules
+    try:
+        before = operator_profile.Permissions.model_validate(current)
+        after = operator_profile.Permissions.model_validate(new)
+    except ValueError:
+        raise Refused("profile_invalid", "ce réglage ne passe pas la lecture du serveur : rien n'a été écrit") from None
+    origin = parse_origin(site)
+    if any(permissions.decide(after, profile.confirm_each_change, origin, category).decision == "allow" for category in OPENED_BY_THE_RED_LIST):
+        raise Refused(
+            "red_list_open",
+            f"le profil laisserait passer sans fenêtre un paiement, une suppression ou un changement de secret sur {site} : "
+            f"`{SETUP_COMMAND} permissions` dans un terminal règle ce site ; rien n'a été écrit",
+        )
+    if before == after:
+        out.write("Rien à changer : ce site a déjà ce réglage.\n")
+        written = profile
+    else:
+        saved = _backup_profile(env)
+        written = _replace_permissions(env, new)
+        out.write(f"Sauvegarde : {_shown(env, saved)}.\nProfil écrit : {_shown(env, written.source)}.\n")
+    _tell_permissions(written, out)
+    _tell_what_passes(env, written, out)
+    out.write(_acknowledgement_line(env, written) + "\n")
+
+
 def _permissions(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
     profile = _load_profile(env)
     if options.show:
         _permissions_show(env, profile, out)
+    elif options.site:
+        _permissions_site(options, env, profile, out)
     elif options.mode is not None:
         _permissions_tighten(options, env, profile, out)
     else:
@@ -1191,8 +1268,9 @@ def _parser() -> argparse.ArgumentParser:
     probe.add_argument("--json", action="store_true")
     tuned = commands.add_parser("permissions", add_help=False, allow_abbrev=False)
     tuned.add_argument("--show", action="store_true")
-    # Aucune forme non interactive n'ouvre un mode : seuls ceux qui resserrent se donnent en option.
-    tuned.add_argument("--mode", choices=list(TIGHTENING_MODES))
+    # Sans terminal, `--mode` seul ne fait que resserrer ; ouvrir un site demande `--site` : une origine exacte, jamais `bypass`.
+    tuned.add_argument("--site", action="append")
+    tuned.add_argument("--mode", choices=[*TIGHTENING_MODES, *SITE_OPENING_MODES])
     for name in ("open", "browser", "close"):
         commands.add_parser(name, add_help=False, allow_abbrev=False)
     return parser
@@ -1207,8 +1285,13 @@ def _options(argv: Sequence[str]) -> argparse.Namespace:
         raise UsageError
     if options.command == "isolation" and not 1 <= options.port <= 65535:
         raise UsageError
-    if options.command == "permissions" and options.show and options.mode is not None:
-        raise UsageError
+    if options.command == "permissions":
+        if options.show and (options.mode is not None or options.site):
+            raise UsageError
+        if options.site and options.mode is None:
+            raise UsageError
+        if options.mode in SITE_OPENING_MODES and not options.site:
+            raise UsageError
     return options
 
 

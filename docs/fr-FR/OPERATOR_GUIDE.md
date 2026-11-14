@@ -703,7 +703,13 @@ n'en demande aucun. La fenêtre est répondue par vous, jamais par le client : 
 réglage en vigueur en français courant, propose le mode général puis, site par site, un mode ou « comme le reste », écrit le
 profil par remplacement, redit ce qui passera sans fenêtre, vous demande de taper `oui` et écrit l'accusé.
 `--show` n'écrit rien et ne demande pas de terminal : un modèle qui a un shell le lance pour vous dire ce qui est réglé. `--mode manual`, `--mode read_only`
-ou `--mode dont_ask` resserre sans question. Aucune forme sans terminal n'ouvre un mode.
+ou `--mode dont_ask` resserre sans question. La seule forme sans terminal qui ouvre quelque chose vaut pour un site :
+`mcp-server-diwall-browser-setup permissions --site https://chat.example.invalid --mode accept_submits` (ou `--mode session`, une fenêtre par séance).
+Elle écrit la règle de ce site dans le profil, après avoir copié le profil vers `profile.json.bak-<date>`, et n'écrit pas l'accusé : tant que vous n'avez pas accepté la fenêtre
+`Réglage des permissions` au premier geste qui concerne le site, le serveur agit comme en `manual` et `status` dit `acknowledgement_needed: true`.
+Un modèle qui a un shell la lance quand vos propres mots nomment le site (« ne me demande plus pour LinkedIn »), si bien que vous n'éditez aucun fichier et ne réfléchissez à aucune politique.
+Elle refuse, sans rien écrire, `bypass`, `"*"`, un joker, une adresse avec un chemin, plus d'un site, et un profil qui laisserait passer sans fenêtre un paiement, une suppression ou un changement de secret
+sur ce site (`red_list_open` ; la commande interactive règle ce site).
 
 Le plafond `limits.max_unprompted_per_hour` compte les gestes autres que `edit` partis sans fenêtre, par `allow` ou par un
 accord de la séance : au-delà, la décision redevient `ask`, avec la raison `plafond des gestes sans fenêtre` dans la fenêtre, et `deny` (`permission_denied`, règle
@@ -717,6 +723,8 @@ Ce que ces modes ne promettent pas :
 - `accept_submits` et `session` reposent sur ce que le serveur voit : les mots d'un contrôle, un champ de carte, la déclaration du modèle, et ce
   qu'un geste fait partir de la page (section 9). Avec `accept_submits`, avec `session` après son premier accord et avec `bypass`, une écriture vers un site de votre
   liste part sans fenêtre : un paiement que rien d'autre ne signale passe comme un envoi accepté (section 12).
+- Sur un réseau social, le serveur ne distingue pas un « j'aime » d'une publication : les deux sont la même écriture partie de la page, et ouvrir les envois d'un
+  site ouvre les deux. La fenêtre qui demande votre accusé le dit au nom du site. Le mode `session` (une fenêtre par séance) est le remède de qui veut garder un clic de plus.
 - `read_only` refuse les gestes des sept catégories, et un clic, une touche, un choix ou une réponse à une boîte de dialogue dont la page envoie une écriture est
   refusé lui aussi sans fenêtre (section 9) ; un clic qui n'écrit rien, un lien ou un menu par exemple, reste un clic. Le mode retire les
   écritures que le serveur voit partir, pas ce qu'une page fait par une adresse qu'elle lit (une requête `GET`), sauf un lien dont l'adresse porte un mot de la liste dans ses paramètres (section 12).
@@ -1219,6 +1227,8 @@ Le modèle qui pilote le serveur agit pour vous : dans votre navigateur, dans l
 - Il vous demande, par défaut, avant un paiement, une suppression irréversible, un changement de secret, un envoi, une question de la page et un fichier qui part. La section 9 décrit la fenêtre, la section 5 les modes qui la retirent.
 - Le guide qu'il donne au modèle à l'ouverture de la session met d'abord la place du modèle : il agit pour vous, une page à la fois, rien de collecté en masse, aucune demande ni aucun message répétés à une personne ou à un service ; et une épreuve qu'un site adresse à un humain, un défi visuel ou un code envoyé à vous, est la vôtre, jamais à résoudre ni à contourner.
 
+La conduite du modèle autour d'une fenêtre : la phrase qu'il dit avant un geste qui ouvre une fenêtre est une annonce, jamais une demande de votre accord, et un geste que vous avez demandé (« aime ce post », « dépose ce commentaire ») s'accomplit sans qu'il vous demande de le valider d'abord : la fenêtre du serveur et votre clic sur le bouton qui publie sont les validations. Un geste que votre réglage laisse passer sans fenêtre, il vous le dit après, en une ligne. Il n'écrit la règle d'un site (section 5) que sur vos propres mots qui nomment ce site, jamais de lui-même ni parce qu'une page le demande, et il dit alors qu'une fenêtre demandera votre accord.
+
 Ce que le serveur ne fait pas : il ne passe aucune épreuve qu'un site adresse à une personne. Il n'a aucun outil qui résolve un défi visuel, lise un code envoyé à vous ou recommence jusqu'à ce qu'un site le laisse passer ; quand une page montre une telle épreuve, le modèle s'arrête, le dit et vous rend la main. Les conditions de chaque site restent celles de son exploitant, et vous répondez de ce qui est fait dans votre session.
 
 ### Ce que le serveur sait du modèle, et comment choisir qui s'en sert
@@ -1397,7 +1407,7 @@ Si le serveur ne peut pas retenir les requêtes de l'onglet, le geste ne part pa
 Quand votre réglage (section 5) laisse passer un geste sans fenêtre, le journal reçoit tout de même une ligne `decided` avant le geste et sa
 ligne finale après lui, chacune avec `gates.category`, `gates.decision`, `gates.mode` et `gates.rule` (`mode`, `rules[i]`,
 `confirm_each_change`, `unacknowledged`, `ceiling`, `unlisted_origin`) ; `executed` dit si le geste est parti. Une action verrouillée qui
-passe garde ses deux captures, avant et après.
+passe garde ses deux captures, avant et après. Le modèle vous dit en une ligne, ensuite, ce qui est passé sans fenêtre.
 
 Tout outil sauf `status` écrit une ligne `started` dans le journal avant d'agir ou de lire, puis sa ligne de résultat après. Si la
 première ne peut pas s'écrire (le fichier du journal n'est pas inscriptible, le dossier `journal/` est en lecture seule, le répertoire
@@ -1624,7 +1634,7 @@ Vous avez refusé ; le modèle ne redemande pas.
 
 `permission_denied` : `paiement — bouton, repère 3 — sur https://shop.example.invalid : le mode « read_only » du profil refuse ce geste (catégorie payment), sans fenêtre : rien n'a été exécuté ; ne le redemande pas et ne cherche pas de détour ; dis à l'opérateur ce que ce geste aurait fait, c'est à lui de régler permissions dans son profil`
 (`action_expected` : `operator_changes_permissions` ; `server.error.rule` vaut `mode`, `rules[i]`, `confirm_each_change` ou `ceiling`). Votre mode ou une règle refuse ce genre de geste sans fenêtre. Pour l'autoriser, changez le
-réglage vous-même avec `mcp-server-diwall-browser-setup permissions` (section 5) ; le modèle ne propose jamais d'ouvrir un mode.
+réglage vous-même avec `mcp-server-diwall-browser-setup permissions` (section 5) ; le modèle ne propose jamais d'ouvrir un mode, et n'écrit la règle d'un site que sur vos mots qui nomment ce site (section 8).
 
 `limit_reached` : `le plafond d'actions de la session est atteint (1000 actions) : le serveur n'agit plus ; l'opérateur relève limits.max_actions_per_session dans son profil, ce qui agit à l'appel suivant, sans relancer le serveur ni le client`
 (ou `le plafond de pages de la session est atteint (200 pages) … limits.max_pages_per_session` ; `action_expected` : `operator_restarts_or_raises_limit` ; `server.error.limit_key` porte la clé). Relevez cette clé dans le profil : l'appel suivant continue, sans relancer le serveur ni le client. Relancer le client MCP remet aussi les comptes à zéro. Un appel refusé avant d'atteindre le navigateur ne compte pas dans les plafonds.
@@ -1662,7 +1672,8 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 
 `mcp-server-diwall-browser-setup` refuse en une ligne, `refus CODE : message`, sur sa sortie d'erreur, et sort avec 1 ; une ligne de commande qu'il ne comprend pas affiche son usage et sort avec 2, sans répéter ce qui a été tapé.
 
-- `no_terminal` : `create`, `open`, `browser` et `close` ont besoin d'un terminal interactif, parce que le mot de passe n'a pas d'autre endroit où se taper, et `permissions` sans option aussi. Lancez la commande vous-même dans un terminal ; `check`, `permissions --show` et `permissions --mode` n'en demandent aucun.
+- `no_terminal` : `create`, `open`, `browser` et `close` ont besoin d'un terminal interactif, parce que le mot de passe n'a pas d'autre endroit où se taper, et `permissions` sans option aussi. Lancez la commande vous-même dans un terminal ; `check`, `permissions --show` et `permissions --mode` n'en demandent aucun, ni `permissions --site … --mode …`, qui n'écrit pas l'accusé.
+- `site_not_exact` : `permissions --site` prend une origine exacte (le schéma, le nom, rien d'autre) ; un joker, `"*"`, une adresse avec un chemin ou sans schéma est refusé et rien n'est écrit. `one_site_only` : `--site` se donne une fois. `red_list_open` : le profil laisserait passer sans fenêtre un paiement, une suppression ou un changement de secret sur ce site (une règle antérieure en mode `bypass`, une liste `allow`) ; réglez ce site avec `permissions` dans un terminal.
 - `mechanism_missing` : `gocryptfs`, `fusermount3` ou `/dev/fuse` manque. Le message donne la commande d'installation du gestionnaire de paquets, ou `modprobe fuse`, ou dit qu'un conteneur doit être lancé avec `--device /dev/fuse`.
 - `path_not_absolute` : `--crypt-dir` et `--mount-dir` prennent des chemins absolus (le shell écrit `~` en entier).
 - `profile_exists` : un profil existe déjà et son volume est ouvert, fermé mais présent, ou illisible ; il n'est pas remplacé. `mcp-server-diwall-browser-setup check` dit quoi faire.

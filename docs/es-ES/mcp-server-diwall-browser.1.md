@@ -22,7 +22,7 @@ mcp-server-diwall-browser - servidor MCP que da a un modelo de lenguaje los ojos
 
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *DIRECTORIO* **\--mount-dir** *DIRECTORIO*] [**\--browser** *FAMILIA*]
 
-**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODO*]
+**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODO* | **\--site** *ORIGIN* **\--mode** *MODO*]
 
 **mcp-server-diwall-browser-setup** {**open** | **browser** | **close**}
 
@@ -115,8 +115,8 @@ El servidor ofrece quince herramientas al modelo.
 **close**
 :   Detiene el navegador, espera a que termine y después desmonta con `fusermount3 -u`, nunca de forma diferida. Un volumen de ensayo se destruye.
 
-**permissions** [**\--show** | **\--mode** *MODO*]
-:   Dice el ajuste de permisos vigente en lenguaje corriente y lo configura. Sin opción, en una terminal, propone el modo general y luego, sitio por sitio, un modo o «como el resto», escribe el perfil por sustitución, vuelve a decir lo que pasará sin ventana, pide al operador que teclee `oui` y escribe el acuse del ajuste en el volumen. **\--show** no escribe nada y no pide terminal. **\--mode** *MODO* (`manual`, `read_only` o `dont_ask`) endurece sin preguntar. Ninguna forma sin terminal abre un modo.
+**permissions** [**\--show** | **\--mode** *MODO* | **\--site** *ORIGIN* **\--mode** *MODO*]
+:   Dice el ajuste de permisos vigente en lenguaje corriente y lo configura. Sin opción, en una terminal, propone el modo general y luego, sitio por sitio, un modo o «como el resto», escribe el perfil por sustitución, vuelve a decir lo que pasará sin ventana, pide al operador que teclee `oui` y escribe el acuse del ajuste en el volumen. **\--show** no escribe nada y no pide terminal. **\--mode** *MODO* (`manual`, `read_only` o `dont_ask`) endurece sin preguntar. La única forma sin terminal que abre algo es **\--site** *ORIGEN* **\--mode** `accept_submits` o `session`, para un origen exacto: escribe la regla de ese sitio tras copiar el perfil a `profile.json.bak-<date>`, no escribe el acuse (el servidor sigue en `manual` hasta que el operador acepta la ventana que abre el primer gesto afectado) y rechaza `bypass`, `"*"`, un comodín, más de un sitio y un perfil que dejaría pasar sin ventana un pago, una eliminación o un cambio de secreto (`site_not_exact`, `one_site_only`, `red_list_open`).
 
 **create**, **open**, **browser** y **close** rechazan con `no_terminal` cuando no tienen terminal, y **permissions** sin opción también. Un rechazo es una línea, `refus CODE : message`, en la salida de error; los códigos están en la guía del operador.
 

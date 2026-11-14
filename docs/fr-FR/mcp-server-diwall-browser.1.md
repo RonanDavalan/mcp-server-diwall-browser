@@ -10,9 +10,9 @@ mcp-server-diwall-browser - serveur MCP qui donne à un modèle de langage les y
 
 **mcp-server-diwall-browser**
 
-**mcp-server-diwall-browser-credential-create** **\--name** *NOM* **\--origin** *ORIGINE*... **\--username** *VALEUR* **\--generate-password**
+**mcp-server-diwall-browser-credential-create** **\--name** *NOM* **\--origin** *ORIGINE*… **\--username** *VALEUR* **\--generate-password**
 
-**mcp-server-diwall-browser-credential-import** **\--source** *FICHIER* **\--name** *NOM* [**\--origin** *ORIGINE*...]
+**mcp-server-diwall-browser-credential-import** **\--source** *FICHIER* **\--name** *NOM* [**\--origin** *ORIGINE*…]
 
 **mcp-server-diwall-browser-credential-import** **\--source-dir** *RÉPERTOIRE*
 
@@ -22,7 +22,7 @@ mcp-server-diwall-browser - serveur MCP qui donne à un modèle de langage les y
 
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *RÉPERTOIRE* **\--mount-dir** *RÉPERTOIRE*] [**\--browser** *FAMILLE*]
 
-**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODE*]
+**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
 
 **mcp-server-diwall-browser-setup** {**open** | **browser** | **close**}
 
@@ -50,7 +50,7 @@ répertoire chiffré.
 
 Le navigateur doit tourner sur un profil à lui, jamais sur le profil habituel de l'opérateur :
 
-    google-chrome --user-data-dir=RÉPERTOIRE --remote-debugging-port=9222
+    google-chrome --user-data-dir=RÉPERTOIRE --remote-debugging-port=9 222
 
 Le serveur refuse un profil par défaut (`profile_dir_is_default`) et un port de débogage joignable
 au-delà de la boucle locale (`debug_endpoint_not_loopback`) ou tenu par un autre compte que le sien (`debug_endpoint_other_account`). Les identifiants, les captures, les
@@ -68,56 +68,56 @@ guide de l'opérateur (voir **FICHIERS**).
 Le serveur offre quinze outils au modèle.
 
 **status**
-:   Ce qui est configuré, ouvert, rattaché et autorisé, et ce qui bloque. Il fonctionne sans rien de configuré.
+: Ce qui est configuré, ouvert, rattaché et autorisé, et ce qui bloque. Il fonctionne sans rien de configuré.
 
 **list_tabs**, **open_tab**, **close_tab**
-:   Les onglets de ce serveur. Le serveur ne travaille que dans les onglets qu'il a ouverts, jamais dans un onglet de l'opérateur.
+: Les onglets de ce serveur. Le serveur ne travaille que dans les onglets qu'il a ouverts, jamais dans un onglet de l'opérateur.
 
 **navigate**
-:   Charger une adresse http ou https dans l'un de ses onglets. L'adresse d'un site que la politique d'origines n'admet pas est refusée avant qu'une requête parte (`origin_not_allowed`) ; avec `discovery`, l'opérateur est interrogé d'abord.
+: Charger une adresse http ou https dans l'un de ses onglets. L'adresse d'un site que la politique d'origines n'admet pas est refusée avant qu'une requête parte (`origin_not_allowed`) ; avec `discovery`, l'opérateur est interrogé d'abord.
 
 **observe**
-:   Rendre l'image aux repères numérotés, l'arbre d'accessibilité et la liste des éléments. Les repères ne valent que pour cette observation. Avec la partie `text`, rendre aussi tout le texte visible de la page, avec ses sauts de ligne, sous le plafond `limits.max_text_chars` du profil.
+: Rendre l'image aux repères numérotés, l'arbre d'accessibilité et la liste des éléments. Les repères ne valent que pour cette observation. Avec la partie `text`, rendre aussi tout le texte visible de la page, avec ses sauts de ligne, sous le plafond `limits.max_text_chars` du profil.
 
 **click**, **fill**, **select_option**, **press_key**, **scroll**, **handle_dialog**
-:   Agir sur un élément désigné par son repère. Un champ sensible ne se remplit que depuis un fichier d'identifiants (**fill** avec *credential_ref*), jamais depuis un texte, et un mot de passe n'entre que dans un champ sensible. Un clic, une touche et un texte sont annulés si la page change la cible au dernier instant. Accepter une boîte de dialogue **confirm** ou **prompt** demande une confirmation à l'opérateur. L'*intent_category* `submit`, déclarée sur le dernier clic ou la dernière touche Entrée qui envoie quelque chose à un tiers, ouvre aussi la fenêtre de confirmation. Un clic refusé dit sa cause dans *server.cause* (l'onglet est derrière un autre ou la fenêtre est réduite, la page a bougé sous le pointeur, quelque chose recouvre l'élément) ; dans un onglet derrière un autre, **scroll** déplace la vue sans la molette et le dit. **fill** avec *typing* `keys` envoie chaque caractère comme une touche, pour un éditeur qui n'enregistre qu'après de vraies touches ; *at_focus*, sur **fill** et sur **press_key** avec Entrée, vise l'élément qui a le focus quand aucun repère n'existe pour lui (jamais un cadre) ; **scroll** avec *hover* pose le pointeur sur un élément repéré pour que ce que la page dessine au survol reçoive des repères.
+: Agir sur un élément désigné par son repère. Un champ sensible ne se remplit que depuis un fichier d'identifiants (**fill** avec *credential_ref*), jamais depuis un texte, et un mot de passe n'entre que dans un champ sensible. Un clic, une touche et un texte sont annulés si la page change la cible au dernier instant. Accepter une boîte de dialogue **confirm** ou **prompt** demande une confirmation à l'opérateur. L'*intent_category* `submit`, déclarée sur le dernier clic ou la dernière touche Entrée qui envoie quelque chose à un tiers, ouvre aussi la fenêtre de confirmation. Un clic refusé dit sa cause dans *server.cause* (l'onglet est derrière un autre ou la fenêtre est réduite, la page a bougé sous le pointeur, quelque chose recouvre l'élément) ; dans un onglet derrière un autre, **scroll** déplace la vue sans la molette et le dit. **fill** avec *typing* `keys` envoie chaque caractère comme une touche, pour un éditeur qui n'enregistre qu'après de vraies touches ; *at_focus*, sur **fill** et sur **press_key** avec Entrée, vise l'élément qui a le focus quand aucun repère n'existe pour lui (jamais un cadre) ; **scroll** avec *hover* pose le pointeur sur un élément repéré pour que ce que la page dessine au survol reçoive des repères.
 
 **wait**
-:   Attendre le chargement de la page, un texte ou un élément.
+: Attendre le chargement de la page, un texte ou un élément.
 
 **save_evidence**
-:   Garder une capture dans le répertoire chiffré.
+: Garder une capture dans le répertoire chiffré.
 
 **upload_file**
-:   Déposer un fichier du dépôt de l'opérateur (`depot/` du répertoire chiffré) dans un champ de fichier d'une page, après une fenêtre de confirmation qui nomme le fichier, sa taille, le début de son empreinte, le site et la destination du formulaire. Le modèle ne lit jamais le fichier et ne reçoit jamais son chemin ; un fichier par appel, 10 Mo au plus.
+: Déposer un fichier du dépôt de l'opérateur (`depot/` du répertoire chiffré) dans un champ de fichier d'une page, après une fenêtre de confirmation qui nomme le fichier, sa taille, le début de son empreinte, le site et la destination du formulaire. Le modèle ne lit jamais le fichier et ne reçoit jamais son chemin ; un fichier par appel, 10 Mo au plus.
 
 # ASSISTANT D'INSTALLATION
 
 **mcp-server-diwall-browser-setup** est un programme à part, que l'opérateur lance dans un terminal. Le serveur ne monte, ne démonte ni ne crée jamais rien ; aucun module du serveur n'importe l'assistant. L'assistant passe le terminal à **gocryptfs**(1) et ne lit, ne garde ni ne transmet jamais le mot de passe. Ses messages sont en français, ses codes en anglais. Sans sous-commande, il lance **check**.
 
 **check** [**\--json**]
-:   Lit la machine et ne change rien ; il n'a besoin ni de terminal ni de mot de passe. Rapporte le mécanisme (**gocryptfs** sous Linux), **fusermount3**, `/dev/fuse`, la commande d'installation du gestionnaire de paquets (`apt`, `dnf`, `zypper` ou `pacman`) quand quelque chose manque, les volumes **gocryptfs** fermés trouvés aux endroits habituels, les volumes montés d'un autre genre (LUKS, eCryptfs, EncFS, CryFS), que le serveur ne prend pas en charge, le profil de l'opérateur et l'état de son volume, les navigateurs trouvés, l'espace d'échange, présent ou absent (son chiffrement n'est pas déterminé), le terminal et l'écran, et se termine sur la commande suivante. **\--json** affiche le même rapport sur une ligne.
+: Lit la machine et ne change rien ; il n'a besoin ni de terminal ni de mot de passe. Rapporte le mécanisme (**gocryptfs** sous Linux), **fusermount3**, `/dev/fuse`, la commande d'installation du gestionnaire de paquets (`apt`, `dnf`, `zypper` ou `pacman`) quand quelque chose manque, les volumes **gocryptfs** fermés trouvés aux endroits habituels, les volumes montés d'un autre genre (LUKS, eCryptfs, EncFS, CryFS), que le serveur ne prend pas en charge, le profil de l'opérateur et l'état de son volume, les navigateurs trouvés, l'espace d'échange, présent ou absent (son chiffrement n'est pas déterminé), le terminal et l'écran, et se termine sur la commande suivante. **\--json** affiche le même rapport sur une ligne.
 
 **isolation** [*COMPTE*] [**\--port** *PORT*] [**\--json**]
-:   Lancée depuis le compte du modèle, en lecture seule : essaie les dix voies par lesquelles un modèle atteint un secret (répertoire chiffré, profil du navigateur, port de débogage, écouteur à la place du navigateur, profil et unité du serveur, journal, fenêtre de confirmation, mémoire, clavier et fichiers de démarrage, administration) et dit pour chacune `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` ou `sans objet`, puis le niveau atteint. *COMPTE* est le compte sous lequel tourne le serveur (`diwall-mcp` s'il existe, sinon le compte courant). Elle n'écrit rien, ne demande aucun mot de passe, ne lance aucun **sudo**.
+: Lancée depuis le compte du modèle, en lecture seule : essaie les dix voies par lesquelles un modèle atteint un secret (répertoire chiffré, profil du navigateur, port de débogage, écouteur à la place du navigateur, profil et unité du serveur, journal, fenêtre de confirmation, mémoire, clavier et fichiers de démarrage, administration) et dit pour chacune `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` ou `sans objet`, puis le niveau atteint. *COMPTE* est le compte sous lequel tourne le serveur (`diwall-mcp` s'il existe, sinon le compte courant). Elle n'écrit rien, ne demande aucun mot de passe, ne lance aucun **sudo**.
 
 **create** [**\--temporary**]
-:   Fait un volume, les répertoires du serveur en mode 700 et le profil de l'opérateur, écrit seulement une fois le volume vu monté, sans aucun site autorisé. **\--temporary** fait le volume sous `$XDG_RUNTIME_DIR`, qui doit être de la mémoire, et refuse sinon. Sans elle le volume est `~/Vaults/Main.enc`, ouvert dans `~/Vaults/Main`.
+: Fait un volume, les répertoires du serveur en mode 700 et le profil de l'opérateur, écrit seulement une fois le volume vu monté, sans aucun site autorisé. **\--temporary** fait le volume sous `$XDG_RUNTIME_DIR`, qui doit être de la mémoire, et refuse sinon. Sans elle le volume est `~/Vaults/Main.enc`, ouvert dans `~/Vaults/Main`.
 
 **create** **\--crypt-dir** *RÉPERTOIRE* **\--mount-dir** *RÉPERTOIRE* [**\--browser** *FAMILLE*]
-:   La même chose, pour d'autres chemins absolus. Un *RÉPERTOIRE* qui contient déjà un volume **gocryptfs** est ouvert, non initialisé. *FAMILLE* est `chrome`, `chromium` ou `brave` ; par défaut le premier trouvé. Un profil dont le volume est ouvert, fermé mais présent ou illisible n'est jamais remplacé ; les chemins du volume d'un profil dont le volume a disparu ou n'est pas **gocryptfs** sont remplacés, et ses sites gardés.
+: La même chose, pour d'autres chemins absolus. Un *RÉPERTOIRE* qui contient déjà un volume **gocryptfs** est ouvert, non initialisé. *FAMILLE* est `chrome`, `chromium` ou `brave` ; par défaut le premier trouvé. Un profil dont le volume est ouvert, fermé mais présent ou illisible n'est jamais remplacé ; les chemins du volume d'un profil dont le volume a disparu ou n'est pas **gocryptfs** sont remplacés, et ses sites gardés.
 
 **open**
-:   Ouvre le volume du profil de l'opérateur.
+: Ouvre le volume du profil de l'opérateur.
 
 **browser**
-:   Lance le navigateur sur le profil gardé dans le volume ouvert, détaché du terminal, avec `--user-data-dir` et `--remote-debugging-port`. Il refuse si le volume n'est pas ouvert.
+: Lance le navigateur sur le profil gardé dans le volume ouvert, détaché du terminal, avec `--user-data-dir` et `--remote-debugging-port`. Il refuse si le volume n'est pas ouvert.
 
 **close**
-:   Arrête le navigateur, attend qu'il se termine, puis démonte avec `fusermount3 -u`, jamais paresseusement. Un volume d'essai est détruit.
+: Arrête le navigateur, attend qu'il se termine, puis démonte avec `fusermount3 -u`, jamais paresseusement. Un volume d'essai est détruit.
 
-**permissions** [**\--show** | **\--mode** *MODE*]
-:   Dit en français courant le réglage des permissions en vigueur et le pose. Sans option, dans un terminal, il propose le mode général puis, site par site, un mode ou « comme le reste », écrit le profil par remplacement, redit ce qui passera sans fenêtre, demande à l'opérateur de taper `oui` et écrit l'accusé du réglage dans le volume. **\--show** n'écrit rien et ne demande pas de terminal. **\--mode** *MODE* (`manual`, `read_only` ou `dont_ask`) resserre sans question. Aucune forme sans terminal n'ouvre un mode.
+**permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
+: Dit en français courant le réglage des permissions en vigueur et le pose. Sans option, dans un terminal, il propose le mode général puis, site par site, un mode ou « comme le reste », écrit le profil par remplacement, redit ce qui passera sans fenêtre, demande à l'opérateur de taper `oui` et écrit l'accusé du réglage dans le volume. **\--show** n'écrit rien et ne demande pas de terminal. **\--mode** *MODE* (`manual`, `read_only` ou `dont_ask`) resserre sans question. La seule forme sans terminal qui ouvre quelque chose est **\--site** *ORIGINE* **\--mode** `accept_submits` ou `session`, pour une origine exacte : elle écrit la règle de ce site après avoir copié le profil vers `profile.json.bak-<date>`, n'écrit pas l'accusé (le serveur reste en `manual` tant que l'opérateur n'a pas accepté la fenêtre que le premier geste concerné ouvre) et refuse `bypass`, `"*"`, un joker, plus d'un site et un profil qui laisserait passer sans fenêtre un paiement, une suppression ou un changement de secret (`site_not_exact`, `one_site_only`, `red_list_open`).
 
 **create**, **open**, **browser** et **close** refusent avec `no_terminal` quand ils n'ont pas de terminal, et **permissions** sans option aussi. Un refus tient en une ligne, `refus CODE : message`, sur la sortie d'erreur ; les codes sont dans le guide de l'opérateur.
 
@@ -132,40 +132,40 @@ son répertoire en mode 700 ; sinon le serveur le refuse (`profile_invalid`). 
 aucun secret.
 
 `schema_version`
-:   Toujours `1`.
+: Toujours `1`.
 
 `secrets_dir`
-:   L'endroit où le répertoire chiffré est ouvert (chemin absolu).
+: L'endroit où le répertoire chiffré est ouvert (chemin absolu).
 
 `secrets_crypt_dir`
-:   Le répertoire chiffré sur le disque (facultatif).
+: Le répertoire chiffré sur le disque (facultatif).
 
 `allowed_origins`
-:   Les sites que le serveur lit, sur lesquels il agit et où il va : des origines, ou des jokers de sous-domaine comme `https://*.example.invalid`. Avec la politique `strict`, aucune autre adresse n'est ouverte, et d'une autre page seule l'origine est rendue.
+: Les sites que le serveur lit, sur lesquels il agit et où il va : des origines, ou des jokers de sous-domaine comme `https://*.example.invalid`. Avec la politique `strict`, aucune autre adresse n'est ouverte, et d'une autre page seule l'origine est rendue.
 
 `origin_policy`
-:   `strict` (le défaut), `discovery` (l'opérateur répond à une fenêtre pour chaque origine que la liste ne contient pas : `Refuser`, `Cette séance` ou `Ajouter à la liste`) ou `open` (tout site public ; les adresses et les noms locaux restent sur la liste). Avec `discovery`, la fenêtre précède l'arrivée du modèle à une adresse, et un refus vaut pour la séance. Toute autre valeur est refusée.
+: `strict` (le défaut), `discovery` (l'opérateur répond à une fenêtre pour chaque origine que la liste ne contient pas : `Refuser`, `Cette séance` ou `Ajouter à la liste`) ou `open` (tout site public ; les adresses et les noms locaux restent sur la liste). Avec `discovery`, la fenêtre précède l'arrivée du modèle à une adresse, et un refus vaut pour la séance. Toute autre valeur est refusée.
 
 `confirm_each_change`
-:   Origines de `allowed_origins` où chaque changement demande une confirmation.
+: Origines de `allowed_origins` où chaque changement demande une confirmation.
 
 `local_model_origins`, `declarations`
-:   Déclarations de l'opérateur, montrées par **status** et sans autre usage.
+: Déclarations de l'opérateur, montrées par **status** et sans autre usage.
 
 `browser`
-:   `family` (`chrome`, `chromium` ou `brave`), `profile_dir` (le `--user-data-dir` du profil dédié) et `debug_port` (de 1024 à 65535, 9222 par défaut).
+: `family` (`chrome`, `chromium` ou `brave`), `profile_dir` (le `--user-data-dir` du profil dédié) et `debug_port` (de 1 024 à 65 535, 9 222 par défaut).
 
 `limits`
-:   `min_action_delay_ms` (250 par défaut), `max_actions_per_session` (1 000) et `max_pages_per_session` (200) et `max_unprompted_per_hour` (30 : les gestes autres que `edit` qui passent sans fenêtre pendant une heure glissante). Un plafond atteint nomme la clé à relever dans `server.error.limit_key` ; la relever agit à l'appel suivant.
+: `min_action_delay_ms` (250 par défaut), `max_actions_per_session` (1 000) et `max_pages_per_session` (200) et `max_unprompted_per_hour` (30 : les gestes autres que `edit` qui passent sans fenêtre pendant une heure glissante). Un plafond atteint nomme la clé à relever dans `server.error.limit_key` ; la relever agit à l'appel suivant.
 
 `upload_dir`
-:   Le dépôt de fichiers que **upload_file** peut envoyer : un chemin absolu dans le répertoire chiffré, `depot/` du dossier du serveur par défaut (facultatif).
+: Le dépôt de fichiers que **upload_file** peut envoyer : un chemin absolu dans le répertoire chiffré, `depot/` du dossier du serveur par défaut (facultatif).
 
 `label`
-:   Le nom du profil, de 1 à 24 lettres minuscules, chiffres ou `-`, à la fin du titre de chaque fenêtre et dans les refus et **status** (facultatif).
+: Le nom du profil, de 1 à 24 lettres minuscules, chiffres ou `-`, à la fin du titre de chaque fenêtre et dans les refus et **status** (facultatif).
 
 `permissions`
-:   `mode`, ce que le serveur fait d'un geste qu'il détecte : `read_only`, `manual` (le défaut), `accept_submits`, `session`, `dont_ask` ou `bypass` ; `rules`, cinquante règles au plus qui donnent à un site son propre mode (`origins`, puis `mode`, ou des listes de catégories `allow`, `ask`, `ask_once` et `deny`) ; un réglage qui retire des fenêtres n'agit qu'après l'accusé de l'opérateur (le guide, section 5) ; `wait_s`, le temps d'attente d'une fenêtre de confirmation, de 0 à 86400 secondes (0, par défaut : jusqu'à la réponse de l'opérateur) ; `notify_command`, un programme lancé à l'ouverture d'une fenêtre, sous forme de liste dont le premier élément est un chemin absolu (facultatif). Le programme doit appartenir à l'opérateur ou à root, et ni lui ni son répertoire ne doivent être modifiables par le groupe ou les autres.
+: `mode`, ce que le serveur fait d'un geste qu'il détecte : `read_only`, `manual` (le défaut), `accept_submits`, `session`, `dont_ask` ou `bypass` ; `rules`, cinquante règles au plus qui donnent à un site son propre mode (`origins`, puis `mode`, ou des listes de catégories `allow`, `ask`, `ask_once` et `deny`) ; un réglage qui retire des fenêtres n'agit qu'après l'accusé de l'opérateur (le guide, section 5) ; `wait_s`, le temps d'attente d'une fenêtre de confirmation, de 0 à 86 400 secondes (0, par défaut : jusqu'à la réponse de l'opérateur) ; `notify_command`, un programme lancé à l'ouverture d'une fenêtre, sous forme de liste dont le premier élément est un chemin absolu (facultatif). Le programme doit appartenir à l'opérateur ou à root, et ni lui ni son répertoire ne doivent être modifiables par le groupe ou les autres.
 
 Une clé qui configurerait les actions verrouillées (paiement, suppression) est refusée : seul le
 code décide de ce qui est verrouillé. Le guide de l'opérateur donne un exemple complet.
@@ -190,19 +190,19 @@ Le serveur retient aussi, depuis juste avant un clic, une touche, le choix d'une
 propre processus, et ne le montre nulle part. Lancez-le vous-même, dans votre shell, avec le répertoire chiffré ouvert.
 
 **\--name** *NOM*
-:   Nom du nouveau fichier, qui devient `NOM.json` dans le répertoire `credentials/`. Un nom déjà pris est refusé.
+: Nom du nouveau fichier, qui devient `NOM.json` dans le répertoire `credentials/`. Un nom déjà pris est refusé.
 
 **\--origin** *ORIGINE*
-:   Une origine complète et exacte (`https://hôte`, avec un port s'il n'est pas celui par défaut, sans chemin). Obligatoire ; peut être répétée.
+: Une origine complète et exacte (`https://hôte`, avec un port s'il n'est pas celui par défaut, sans chemin). Obligatoire ; peut être répétée.
 
 **\--username** *VALEUR*
-:   L'identifiant du compte.
+: L'identifiant du compte.
 
 **\--generate-password**
-:   Obligatoire. Génère un mot de passe de 32 caractères. Aucun mot de passe n'est jamais donné sur la ligne de commande.
+: Obligatoire. Génère un mot de passe de 32 caractères. Aucun mot de passe n'est jamais donné sur la ligne de commande.
 
 **\--help**
-:   Affiche l'usage et se termine avec 0.
+: Affiche l'usage et se termine avec 0.
 
 Il écrit `created: NOM` sur sa sortie standard, n'ouvre aucune connexion et écrit le fichier en mode 600.
 
@@ -214,16 +214,16 @@ processus et sans montrer aucune valeur. Lancez-le vous-même, dans votre shell,
 chiffré ouvert.
 
 **\--source** *FICHIER*
-:   Chemin absolu de l'ancien fichier, sous le répertoire chiffré. Obligatoire avec **\--name**, sauf si **\--source-dir** est donné.
+: Chemin absolu de l'ancien fichier, sous le répertoire chiffré. Obligatoire avec **\--name**, sauf si **\--source-dir** est donné.
 
 **\--name** *NOM*
-:   Nom du nouveau fichier, qui devient `NOM.json` dans le répertoire `credentials/`.
+: Nom du nouveau fichier, qui devient `NOM.json` dans le répertoire `credentials/`.
 
 **\--origin** *ORIGINE*
-:   Une origine complète (`https://hôte`, avec un port s'il n'est pas celui par défaut). Peut être répétée. Sans elle, chaque hôte de l'ancien fichier devient `https://hôte`.
+: Une origine complète (`https://hôte`, avec un port s'il n'est pas celui par défaut). Peut être répétée. Sans elle, chaque hôte de l'ancien fichier devient `https://hôte`.
 
 **\--source-dir** *RÉPERTOIRE*
-:   Chemin absolu d'un répertoire d'anciens fichiers ; chaque fichier qui se termine par `.json` est converti à son tour. Exclut les trois options précédentes.
+: Chemin absolu d'un répertoire d'anciens fichiers ; chaque fichier qui se termine par `.json` est converti à son tour. Exclut les trois options précédentes.
 
 La commande écrit une ligne JSON par fichier sur sa sortie standard. Seuls le nom d'utilisateur et
 le mot de passe sont repris ; un second facteur ne l'est pas. Elle n'écrase rien et ne supprime rien.
@@ -231,54 +231,54 @@ le mot de passe sont repris ; un second facteur ne l'est pas. Elle n'écrase r
 # ENVIRONNEMENT
 
 `MCP_DIWALL_BROWSER_PROFILE`
-:   Chemin absolu du profil de l'opérateur, à la place de l'emplacement habituel.
+: Chemin absolu du profil de l'opérateur, à la place de l'emplacement habituel.
 
 `XDG_RUNTIME_DIR`
-:   Où l'assistant d'installation garde un volume d'essai : de la mémoire, détruite à l'arrêt de la machine.
+: Où l'assistant d'installation garde un volume d'essai : de la mémoire, détruite à l'arrêt de la machine.
 
 `XDG_CONFIG_HOME`
-:   Base de l'emplacement habituel du profil de l'opérateur.
+: Base de l'emplacement habituel du profil de l'opérateur.
 
 `DISPLAY`, `WAYLAND_DISPLAY`
-:   L'affichage sur lequel s'ouvre la fenêtre de confirmation.
+: L'affichage sur lequel s'ouvre la fenêtre de confirmation.
 
 # PAQUETS
 
 Le serveur est livré en paquets natifs, installés depuis le dossier qui contient le fichier téléchargé :
 
 Debian 13, Ubuntu 24.04 et 26.04
-:   `sudo apt install ./mcp-server-diwall-browser_0.0.2-1_all.deb`
+: `sudo apt install ./mcp-server-diwall-browser_0.0.2-1_all.deb`
 
 Fedora 44
-:   `sudo dnf install ./mcp-server-diwall-browser-0.0.2-1.fc44.noarch.rpm`
+: `sudo dnf install ./mcp-server-diwall-browser-0.0.2-1.fc44.noarch.rpm`
 
 openSUSE Leap 16.0
-:   `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.2-1.leap160.noarch.rpm`
+: `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.2-1.leap160.noarch.rpm`
 
 Arch Linux
-:   `sudo pacman -U ./mcp-server-diwall-browser-0.0.2-1-any.pkg.tar.zst`
+: `sudo pacman -U ./mcp-server-diwall-browser-0.0.2-1-any.pkg.tar.zst`
 
 L'installation, le démarrage du serveur par un compte ordinaire et le retrait sont validés en conteneur sur ces systèmes. Un conteneur ne montre ni la fenêtre de confirmation, ni le montage du répertoire chiffré, ni un navigateur. Debian 12 et Ubuntu 22.04 ne sont pas pris en charge : leur Python est plus ancien que 3.12.
 
 # FICHIERS
 
 `/usr/bin/mcp-server-diwall-browser`, `/usr/bin/mcp-server-diwall-browser-credential-create`, `/usr/bin/mcp-server-diwall-browser-credential-import`, `/usr/bin/mcp-server-diwall-browser-setup`
-:   Les quatre commandes.
+: Les quatre commandes.
 
 `/usr/lib/mcp-server-diwall-browser`
-:   Le programme et son environnement virtuel Python, créé par le paquet à l'installation, qui demande une connexion au réseau pour cette étape.
+: Le programme et son environnement virtuel Python, créé par le paquet à l'installation, qui demande une connexion au réseau pour cette étape.
 
 `/usr/share/doc/mcp-server-diwall-browser/fr/OPERATOR_GUIDE.md`
-:   Le guide de l'opérateur : installation, navigateur, répertoire chiffré, profil, identifiants et codes de refus.
+: Le guide de l'opérateur : installation, navigateur, répertoire chiffré, profil, identifiants et codes de refus.
 
 `/usr/share/doc/mcp-server-diwall-browser/OPERATOR_GUIDE.md`
-:   Le même guide, en anglais, langue de la source.
+: Le même guide, en anglais, langue de la source.
 
 `~/.config/mcp-server-diwall-browser/profile.json`
-:   Le profil de l'opérateur.
+: Le profil de l'opérateur.
 
 *secrets_dir*`/mcp-server-diwall-browser/`
-:   Écrit par le serveur dans le seul répertoire chiffré ouvert : `credentials/`, `browser-profile/`, `journal/operations.jsonl`, `evidence/`, `downloads/` et `run/tabs.json`. Il y crée aussi `depot/` : vous y posez les fichiers que **upload_file** peut envoyer.
+: Écrit par le serveur dans le seul répertoire chiffré ouvert : `credentials/`, `browser-profile/`, `journal/operations.jsonl`, `evidence/`, `downloads/` et `run/tabs.json`. Il y crée aussi `depot/` : vous y posez les fichiers que **upload_file** peut envoyer.
 
 # CODE DE SORTIE
 

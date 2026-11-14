@@ -283,3 +283,164 @@ def test_show_repeats_the_limit_for_a_setting_that_opens(poste: Poste) -> None:
     poste.terminal = False
     code, out, _err = play(poste, "permissions", "--show")
     assert code == 0 and LIMIT_WORDS in out
+
+
+# --- ouvrir un site sans terminal : la règle s'écrit, l'accusé reste à l'opérateur -------------------------
+
+
+def backups(poste: Poste) -> list[Path]:
+    return sorted(profile_path(poste).parent.glob(f"{profile_path(poste).name}.bak-*"))
+
+
+def site_rule(poste: Poste, site: str) -> operator_profile.PermissionRule | None:
+    return next((rule for rule in load(poste).permissions.rules if rule.origins == (site,)), None)
+
+
+@pytest.mark.parametrize("mode", ["accept_submits", "session"])
+def test_the_site_form_writes_the_rule_after_a_backup_and_never_the_acknowledgement(poste: Poste, mode: str) -> None:
+    mount_dir = mounted_profile(poste)
+    poste.terminal = False
+    before = profile_path(poste).read_bytes()
+    script = Script()
+    code, out, err = play(poste, "permissions", "--site", SITE, "--mode", mode, prompt=script)
+    assert code == 0, err
+    rule = site_rule(poste, SITE)
+    assert rule is not None and rule.mode == mode and load(poste).permissions.mode == "manual"
+    assert script.asked == []
+    saved = backups(poste)
+    assert len(saved) == 1 and saved[0].read_bytes() == before and (saved[0].stat().st_mode & 0o777) == 0o600
+    assert not ack_path(mount_dir).exists() and not acknowledged(poste, mount_dir)
+    assert "pas encore accusé" in out and "manual" in out
+    assert ("un « j'aime » et une publication partent de la même façon" in out) is (mode == "accept_submits")
+
+
+def test_the_site_form_keeps_the_rest_of_the_profile_and_the_other_rules(poste: Poste) -> None:
+    mounted_profile(poste)
+    rewrite_profile(poste, permissions={"mode": "read_only", "rules": [{"origins": [OTHER], "mode": "dont_ask"}], "wait_s": 30})
+    poste.terminal = False
+    code, _out, err = play(poste, "permissions", "--site", SITE, "--mode", "accept_submits")
+    assert code == 0, err
+    setting = load(poste).permissions
+    assert setting.mode == "read_only" and setting.wait_s == 30
+    assert [(rule.origins, rule.mode) for rule in setting.rules] == [((OTHER,), "dont_ask"), ((SITE,), "accept_submits")]
+
+
+def test_the_site_form_replaces_the_rule_of_the_same_site_and_changes_nothing_when_it_is_already_there(poste: Poste) -> None:
+    mounted_profile(poste)
+    poste.terminal = False
+    assert play(poste, "permissions", "--site", SITE, "--mode", "accept_submits")[0] == 0
+    assert play(poste, "permissions", "--site", SITE, "--mode", "accept_submits")[0] == 0
+    assert len(backups(poste)) == 1
+    assert play(poste, "permissions", "--site", SITE, "--mode", "session")[0] == 0
+    rules = load(poste).permissions.rules
+    assert [(rule.origins, rule.mode) for rule in rules] == [((SITE,), "session")]
+    assert len(backups(poste)) == 2
+
+
+@pytest.mark.parametrize(
+    "site",
+    ["*", "https://*.example.invalid", "https://chat.example.invalid/chemin", "chat.example.invalid", "http://", "https://a.example.invalid https://b.example.invalid", ""],
+)
+def test_the_site_form_refuses_what_is_not_one_exact_origin_and_writes_nothing(poste: Poste, site: str) -> None:
+    mounted_profile(poste)
+    poste.terminal = False
+    before = profile_path(poste).read_bytes()
+    code, _out, err = play(poste, "permissions", "--site", site, "--mode", "accept_submits")
+    assert code == 1 and err.startswith("refus site_not_exact")
+    assert profile_path(poste).read_bytes() == before and backups(poste) == []
+
+
+def test_the_site_form_refuses_more_than_one_site_and_writes_nothing(poste: Poste) -> None:
+    mounted_profile(poste)
+    poste.terminal = False
+    before = profile_path(poste).read_bytes()
+    code, _out, err = play(poste, "permissions", "--site", SITE, "--site", OTHER, "--mode", "accept_submits")
+    assert code == 1 and err.startswith("refus one_site_only")
+    assert profile_path(poste).read_bytes() == before and backups(poste) == []
+
+
+@pytest.mark.parametrize("mode", ["bypass", "automatic", ""])
+def test_the_site_form_never_opens_bypass_nor_an_unknown_mode(poste: Poste, mode: str) -> None:
+    mounted_profile(poste)
+    before = profile_path(poste).read_bytes()
+    code, _out, err = play(poste, "permissions", "--site", SITE, "--mode", mode)
+    assert code == 2 and "usage" in err
+    assert profile_path(poste).read_bytes() == before and backups(poste) == []
+
+
+def test_a_site_without_a_mode_is_a_usage_error(poste: Poste) -> None:
+    mounted_profile(poste)
+    code, _out, err = play(poste, "permissions", "--site", SITE)
+    assert code == 2 and "usage" in err and backups(poste) == []
+
+
+def test_the_site_form_and_show_together_are_a_usage_error(poste: Poste) -> None:
+    mounted_profile(poste)
+    code, _out, err = play(poste, "permissions", "--site", SITE, "--show")
+    assert code == 2 and "usage" in err
+
+
+def test_the_site_form_refuses_a_setting_that_leaves_the_red_list_open_on_that_site(poste: Poste) -> None:
+    mounted_profile(poste)
+    rewrite_profile(poste, permissions={"mode": "manual", "rules": [{"origins": ["*"], "mode": "bypass"}]})
+    poste.terminal = False
+    before = profile_path(poste).read_bytes()
+    code, _out, err = play(poste, "permissions", "--site", SITE, "--mode", "accept_submits")
+    assert code == 1 and err.startswith("refus red_list_open")
+    assert profile_path(poste).read_bytes() == before and backups(poste) == []
+
+
+def test_the_site_form_refuses_a_site_where_a_list_already_allows_a_payment(poste: Poste) -> None:
+    mounted_profile(poste)
+    rewrite_profile(poste, permissions={"mode": "manual", "rules": [{"origins": [SITE], "allow": ["payment"]}]})
+    poste.terminal = False
+    before = profile_path(poste).read_bytes()
+    code, _out, err = play(poste, "permissions", "--site", SITE, "--mode", "session")
+    assert code == 1 and err.startswith("refus red_list_open")
+    assert profile_path(poste).read_bytes() == before and backups(poste) == []
+
+
+def test_the_site_form_on_a_broken_profile_refuses_without_writing(poste: Poste) -> None:
+    mounted_profile(poste)
+    profile_path(poste).write_text("{ ceci n'est pas du JSON")
+    profile_path(poste).chmod(0o600)
+    poste.terminal = False
+    before = profile_path(poste).read_bytes()
+    code, _out, err = play(poste, "permissions", "--site", SITE, "--mode", "accept_submits")
+    assert code == 1 and err.startswith("refus profile_invalid")
+    assert profile_path(poste).read_bytes() == before and backups(poste) == []
+
+
+def test_the_site_form_on_a_profile_with_wide_rights_refuses_without_writing(poste: Poste) -> None:
+    mounted_profile(poste)
+    profile_path(poste).chmod(0o644)
+    poste.terminal = False
+    before = profile_path(poste).read_bytes()
+    code, _out, err = play(poste, "permissions", "--site", SITE, "--mode", "accept_submits")
+    assert code == 1 and err.startswith("refus profile_invalid")
+    assert profile_path(poste).read_bytes() == before and backups(poste) == []
+
+
+def test_the_site_form_works_while_the_volume_is_closed_because_it_writes_no_acknowledgement(poste: Poste) -> None:
+    mounted_profile(poste)
+    assert play(poste, "close")[0] == 0
+    poste.terminal = False
+    code, out, err = play(poste, "permissions", "--site", SITE, "--mode", "accept_submits")
+    assert code == 0, err
+    assert site_rule(poste, SITE) is not None and "illisible, le volume est fermé" in out
+
+
+def test_the_site_form_says_the_limit_in_the_name_of_the_site(poste: Poste) -> None:
+    mounted_profile(poste)
+    poste.terminal = False
+    _code, out, _err = play(poste, "permissions", "--site", "https://reseau.example.invalid", "--mode", "accept_submits")
+    assert "Sur https://reseau.example.invalid : " in out
+    assert "un « j'aime » et une publication partent de la même façon" in out
+    assert permissions.LIMIT_SENTENCE in out
+
+
+def test_the_session_mode_keeps_the_window_the_site_sentence_says_so(poste: Poste) -> None:
+    mounted_profile(poste)
+    poste.terminal = False
+    _code, out, _err = play(poste, "permissions", "--site", SITE, "--mode", "session")
+    assert "une fenêtre" in out and "un « j'aime »" not in out

@@ -23,7 +23,7 @@ siguiente comando que debe teclear.
 - `mcp-server-diwall-browser-setup create` crea un volumen duradero.
 - `mcp-server-diwall-browser-setup open`, `browser` y `close` abren el volumen, inician el navegador sobre su perfil y
   detienen ambos.
-- `mcp-server-diwall-browser-setup permissions` dice el ajuste de permisos vigente, lo configura sitio por sitio y lo acusa;
+- `mcp-server-diwall-browser-setup permissions` dice el ajuste de permisos vigente, lo configura sitio por sitio y lo acusa, y con `--site` ajusta un sitio con sus palabras;
   `--show` solo lee, `--mode manual` endurece sin preguntar.
 
 Usted teclea la contraseña, cuando `gocryptfs` se la pide; el asistente no la lee nunca. Usted inicia sesión en sus
@@ -48,7 +48,7 @@ exacto al que está ligada y solo sale hacia ese origen, en las tres políticas.
 
 Lo que el servidor hace con un gesto que detecta lo configura usted, para todos los sitios o uno por uno: seis modos de permiso, de `read_only` a `bypass`.
 `manual`, una ventana para cada gesto que la pide, es el valor por defecto y lo que hace un perfil sin la clave. Un ajuste que quita ventanas
-solo actúa tras su acuse, y `mcp-server-diwall-browser-setup permissions` lo configura y lo acusa sin escribir JSON. `bypass` deja salir
+solo actúa tras su acuse, y `mcp-server-diwall-browser-setup permissions` lo configura y lo acusa sin escribir JSON. Un modelo que tiene un shell escribe la regla de un sitio cuando sus propias palabras nombran ese sitio (`permissions --site … --mode accept_submits`); una ventana le pide entonces su acuse antes de que se abra nada. En una red social, un «me gusta» y una publicación son la misma escritura: abrir los envíos de un sitio abre los dos. `bypass` deja salir
 pagos, eliminaciones y cambios de secreto sin ventana; está hecho para un contenedor, una máquina virtual, un banco de pruebas, o un sitio que usted ha
 sopesado (sección 5 de la guía).
 

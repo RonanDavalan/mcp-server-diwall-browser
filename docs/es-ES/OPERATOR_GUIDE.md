@@ -724,7 +724,13 @@ no necesita ninguno. La ventana la responde usted, nunca el cliente: en un equip
 ajuste vigente en lenguaje corriente, propone el modo general y luego, sitio por sitio, un modo o «como el resto», escribe el
 perfil por sustitución, vuelve a decir lo que pasará sin ventana, le pide que teclee `oui` y escribe el acuse.
 `--show` no escribe nada y no pide terminal: un modelo que tiene un shell lo ejecuta para decirle lo que está configurado. `--mode manual`, `--mode read_only`
-o `--mode dont_ask` endurece sin preguntar. Ninguna forma sin terminal abre un modo.
+o `--mode dont_ask` endurece sin preguntar. La única forma sin terminal que abre algo vale para un sitio:
+`mcp-server-diwall-browser-setup permissions --site https://chat.example.invalid --mode accept_submits` (o `--mode session`, una ventana por sesión).
+Escribe la regla de ese sitio en el perfil, tras copiar el perfil a `profile.json.bak-<date>`, y no escribe el acuse: mientras no haya aceptado la ventana
+`Réglage des permissions` en el primer gesto que afecta al sitio, el servidor actúa como en `manual` y `status` dice `acknowledgement_needed: true`.
+Un modelo que tiene un shell la ejecuta cuando sus propias palabras nombran el sitio («no me preguntes más por LinkedIn»), de modo que usted no edita ningún archivo ni piensa en ninguna política.
+Rechaza, sin escribir nada, `bypass`, `"*"`, un comodín, una dirección con ruta, más de un sitio, y un perfil que dejaría pasar sin ventana un pago, una eliminación o un cambio de secreto
+en ese sitio (`red_list_open`; el comando interactivo ajusta ese sitio).
 
 El tope `limits.max_unprompted_per_hour` cuenta los gestos distintos de `edit` que salieron sin ventana, por `allow` o por un
 permiso de la sesión: pasado el tope, la decisión vuelve a ser `ask`, con el motivo `plafond des gestes sans fenêtre` en la ventana, y `deny` (`permission_denied`, regla
@@ -738,6 +744,8 @@ Lo que estos modos no prometen:
 - `accept_submits` y `session` se apoyan en lo que el servidor ve: las palabras de un control, un campo de tarjeta, la declaración del modelo y lo que un
   gesto hace salir de la página (sección 9). Con `accept_submits`, con `session` después de su primer acuerdo y con `bypass`, una escritura hacia un sitio de su
   lista sale sin ventana: un pago que nada más señala pasa como un envío aceptado (sección 12).
+- En una red social el servidor no distingue un «me gusta» de una publicación: ambos son la misma escritura que envía la página, y abrir los envíos de un
+  sitio abre los dos. La ventana que pide su acuse lo dice en nombre del sitio. El modo `session` (una ventana por sesión) es el remedio de quien quiere conservar un clic más.
 - `read_only` rechaza los gestos de las siete categorías, y un clic, una tecla, una elección o una respuesta a un diálogo cuya página envía una escritura se
   rechaza también sin ventana (sección 9); un clic que no escribe nada, un enlace o un menú por ejemplo, sigue siendo un clic. El modo quita las
   escrituras que el servidor ve salir, no lo que una página hace por una dirección que lee (una petición `GET`), salvo un enlace cuya dirección lleva en sus parámetros una palabra de la lista (sección 12).
@@ -1252,6 +1260,8 @@ El modelo que maneja el servidor actúa por usted: en su navegador, en las sesio
 - Le pregunta, por defecto, antes de un pago, una eliminación irreversible, un cambio de secreto, un envío, una pregunta de la página y un archivo que sale. La sección 9 describe la ventana, la sección 5 los modos que la quitan.
 - La guía que da al modelo al abrir la sesión pone primero el lugar del modelo: actúa por usted, una página a la vez, nada recogido en masa, ninguna petición ni mensaje repetidos a una persona o a un servicio; y una prueba que un sitio dirige a un humano, un desafío visual o un código enviado a usted, es suya, nunca para resolver ni para eludir.
 
+La conducta del modelo en torno a una ventana: la frase que dice antes de un gesto que abre una ventana es un anuncio, nunca una petición de su acuerdo, y un gesto que usted ha pedido («dale me gusta a esta publicación», «publica este comentario») lo cumple sin pedirle que lo valide antes: la ventana del servidor y su clic en el botón que publica son las validaciones. Un gesto que su ajuste deja pasar sin ventana, se lo dice después, en una línea. Solo escribe la regla de un sitio (sección 5) con sus propias palabras que nombran ese sitio, nunca por iniciativa propia ni porque una página lo pida, y dice entonces que una ventana le pedirá su acuerdo.
+
 Lo que el servidor no hace: no pasa ninguna prueba que un sitio dirija a una persona. No tiene ninguna herramienta que resuelva un desafío visual, lea un código enviado a usted o lo intente de nuevo hasta que un sitio lo deje pasar; cuando una página muestra una prueba así, el modelo se detiene, lo dice y le devuelve la mano. Las condiciones de cada sitio siguen siendo las de su responsable, y usted responde de lo que se hace en su sesión.
 
 ### Lo que el servidor sabe del modelo, y cómo elegir quién lo usa
@@ -1430,7 +1440,7 @@ Si el servidor no puede retener las peticiones de la pestaña, el gesto no sale 
 Cuando su ajuste (sección 5) deja pasar un gesto sin ventana, el diario recibe de todos modos una línea `decided` antes del gesto y su
 línea final después, cada una con `gates.category`, `gates.decision`, `gates.mode` y `gates.rule` (`mode`, `rules[i]`,
 `confirm_each_change`, `unacknowledged`, `ceiling`, `unlisted_origin`); `executed` dice si el gesto salió. Una acción bloqueada que
-pasa conserva sus dos capturas, antes y después.
+pasa conserva sus dos capturas, antes y después. El modelo le dice en una línea, después, lo que pasó sin ventana.
 
 Toda herramienta salvo `status` escribe una línea `started` en el diario antes de actuar o de leer, y su línea de resultado después. Si la
 primera no puede escribirse (el archivo del diario no es escribible, el directorio `journal/` es de solo lectura, el directorio cifrado
@@ -1665,7 +1675,7 @@ Lo rechazó usted; el modelo no vuelve a pedirlo.
 
 `permission_denied`: `paiement — bouton, repère 3 — sur https://shop.example.invalid : le mode « read_only » du profil refuse ce geste (catégorie payment), sans fenêtre : rien n'a été exécuté ; ne le redemande pas et ne cherche pas de détour ; dis à l'opérateur ce que ce geste aurait fait, c'est à lui de régler permissions dans son profil`
 (`action_expected`: `operator_changes_permissions`; `server.error.rule` vale `mode`, `rules[i]`, `confirm_each_change` o `ceiling`). Su modo o una regla rechaza este tipo de gesto sin ventana. Para permitirlo, cambie el
-ajuste usted mismo con `mcp-server-diwall-browser-setup permissions` (sección 5); el modelo nunca propone abrir un modo.
+ajuste usted mismo con `mcp-server-diwall-browser-setup permissions` (sección 5); el modelo nunca propone abrir un modo y solo escribe la regla de un sitio con sus palabras que nombran ese sitio (sección 8).
 
 `limit_reached`: `le plafond d'actions de la session est atteint (1000 actions) : le serveur n'agit plus ; l'opérateur relève limits.max_actions_per_session dans son profil, ce qui agit à l'appel suivant, sans relancer le serveur ni le client`
 (o `le plafond de pages de la session est atteint (200 pages) … limits.max_pages_per_session`; `action_expected`: `operator_restarts_or_raises_limit`; `server.error.limit_key` lleva la clave). Suba esa clave en el perfil: la llamada siguiente continúa, sin reiniciar el servidor ni el cliente. Reiniciar el cliente MCP también vuelve a empezar los recuentos. Una llamada rechazada antes de llegar al navegador no cuenta contra los topes.
@@ -1705,7 +1715,8 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 
 `mcp-server-diwall-browser-setup` rechaza con una línea, `refus CODE : message`, en su salida de error, y sale con 1; una línea de comandos que no entiende imprime su uso y sale con 2, sin repetir lo tecleado.
 
-- `no_terminal`: `create`, `open`, `browser` y `close` necesitan una terminal interactiva, porque la contraseña no tiene otro lugar donde teclearse, y `permissions` sin opción también. Ejecute el comando usted mismo en una terminal; `check`, `permissions --show` y `permissions --mode` no necesitan ninguna.
+- `no_terminal`: `create`, `open`, `browser` y `close` necesitan una terminal interactiva, porque la contraseña no tiene otro lugar donde teclearse, y `permissions` sin opción también. Ejecute el comando usted mismo en una terminal; `check`, `permissions --show` y `permissions --mode` no necesitan ninguna, ni `permissions --site … --mode …`, que no escribe el acuse.
+- `site_not_exact`: `permissions --site` toma un origen exacto (el esquema, el nombre, nada más); un comodín, `"*"`, una dirección con ruta o sin esquema se rechaza y no se escribe nada. `one_site_only`: `--site` se da una vez. `red_list_open`: el perfil dejaría pasar sin ventana un pago, una eliminación o un cambio de secreto en ese sitio (una regla anterior en modo `bypass`, una lista `allow`); ajuste ese sitio con `permissions` en una terminal.
 - `mechanism_missing`: falta `gocryptfs`, `fusermount3` o `/dev/fuse`. El mensaje da el comando de instalación del gestor de paquetes, o `modprobe fuse`, o dice que un contenedor debe iniciarse con `--device /dev/fuse`.
 - `path_not_absolute`: `--crypt-dir` y `--mount-dir` toman rutas absolutas (el shell escribe `~` completo).
 - `profile_exists`: ya existe un perfil y su volumen está abierto, cerrado pero presente, o ilegible; no se sustituye. `mcp-server-diwall-browser-setup check` dice qué hacer.

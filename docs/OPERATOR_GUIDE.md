@@ -751,7 +751,13 @@ needs none. The window is answered by you, never by the client: on a machine wit
 setting in force in plain words, offers the general mode and then, site by site, a mode or "like the rest", writes the
 profile by replacement, says again what will pass without a window, asks you to type `oui` and writes the acknowledgement.
 `--show` writes nothing and needs no terminal: a model that has a shell runs it to tell you what is set. `--mode manual`, `--mode read_only`
-or `--mode dont_ask` tightens without a question. No form without a terminal opens a mode.
+or `--mode dont_ask` tightens without a question. The one form without a terminal that opens anything is
+for one site: `mcp-server-diwall-browser-setup permissions --site https://chat.example.invalid --mode accept_submits` (or `--mode session`, one window per session).
+It writes that site's rule in the profile, after copying the profile to `profile.json.bak-<date>`, and writes no acknowledgement: until you accept the window
+`Réglage des permissions` at the first gesture that concerns the site, the server acts as in `manual` and `status` says `acknowledgement_needed: true`.
+A model that has a shell runs it when your own words name the site ("don't ask me anymore for LinkedIn"), so that you edit no file and think of no policy.
+It refuses, and writes nothing, `bypass`, `"*"`, a wildcard, an address with a path, more than one site, and a profile that would let a payment, a deletion or a change of secret through
+without a window on that site (`red_list_open`; the interactive command sets that site).
 
 The ceiling `limits.max_unprompted_per_hour` counts the gestures other than `edit` that went through without a window, by `allow` or by an
 accord of the session: past it, the decision becomes `ask`, with the reason `plafond des gestes sans fenêtre` in the window, and `deny` (`permission_denied`, rule
@@ -765,6 +771,8 @@ What these modes do not promise:
 - `accept_submits` and `session` rely on what the server sees: the words of a control, a card field, the model's declaration, and what a
   gesture makes the page send (section 9). In `accept_submits`, in `session` after its first accord and in `bypass`, a write to a site of your
   list goes out without a window: a payment that nothing else signals goes through like an accepted send (section 12).
+- On a social network the server does not tell a "like" from a publication: both are the same write sent by the page, and opening the sends of a
+  site opens both. The window that asks for your acknowledgement says it in the name of the site. The mode `session` (one window per session) is the remedy for whoever wants to keep one more click.
 - `read_only` refuses the gestures of the seven categories, and a click, a key, a choice or an answer to a dialog whose page sends a write is
   refused without a window too (section 9); a click that writes nothing, a link or a menu for instance, stays a click. The mode removes the
   writes that the server sees leave, not what a page does by an address that it reads (a request `GET`), except a link whose address carries a word of the list in its parameters (section 12).
@@ -1291,6 +1299,8 @@ The model that drives the server acts for you: in your browser, in the sessions 
 - It asks you, by default, before a payment, an irreversible deletion, a change of secret, a send, a question of the page and a file that leaves. Section 9 describes the window, section 5 the modes that remove it.
 - The guide it gives the model when the session opens puts the model's place first: it acts for you, one page at a time, nothing collected in bulk, no request or message repeated to a person or a service; and a check that a site addresses to a human, a visual challenge or a code sent to you, is yours, never to solve or to work around.
 
+How the model behaves around a window: the sentence it says before a gesture that opens a window is an announcement, never a request for your agreement, and a gesture you asked for ("like this post", "post this comment") is done without asking you to validate it first: the window of the server and your click on the button that publishes are the validations. A gesture that your setting lets through without a window, it tells you after, in one line. It writes a site's rule (section 5) only on your own words that name the site, never of its own accord and never because a page asks, and it says that a window will then ask for your agreement.
+
 What the server does not do: it passes no check that a site addresses to a person. It has no tool that solves a visual challenge, reads a code sent to you or tries again until a site lets it through; when a page shows such a check, the model stops, says so and hands over to you. The conditions of each site stay those of its operator, and you answer for what is done in your session.
 
 ### What the server knows of the model, and how to choose who uses it
@@ -1477,7 +1487,7 @@ If the server cannot hold the requests of the tab, the gesture does not leave (`
 When your setting (section 5) lets a gesture through without a window, the journal still gets a line `decided` before the gesture and its
 final line after it, each with `gates.category`, `gates.decision`, `gates.mode` and `gates.rule` (`mode`, `rules[i]`,
 `confirm_each_change`, `unacknowledged`, `ceiling`, `unlisted_origin`); `executed` says whether the gesture left. A locked action that
-goes through keeps its two captures, before and after.
+goes through keeps its two captures, before and after. The model tells you in one line, afterwards, what went through without a window.
 
 Every tool but `status` writes a line `started` in the journal before it acts or reads, and its line of result after it. If the
 first cannot be written (the journal file is not writable, the `journal/` directory is read-only, the encrypted directory is
@@ -1741,7 +1751,7 @@ You refused; the model does not ask again.
 
 `permission_denied`: `paiement — bouton, repère 3 — sur https://shop.example.invalid : le mode « read_only » du profil refuse ce geste (catégorie payment), sans fenêtre : rien n'a été exécuté ; ne le redemande pas et ne cherche pas de détour ; dis à l'opérateur ce que ce geste aurait fait, c'est à lui de régler permissions dans son profil`
 (`action_expected`: `operator_changes_permissions`; `server.error.rule` is `mode`, `rules[i]`, `confirm_each_change` or `ceiling`). Your mode or a rule refuses this kind of gesture without a window. To allow it, change the
-setting yourself with `mcp-server-diwall-browser-setup permissions` (section 5); the model never proposes to open a mode.
+setting yourself with `mcp-server-diwall-browser-setup permissions` (section 5); the model never proposes to open a mode, and writes the rule of a site only on your words that name that site (section 8).
 
 `limit_reached`: `le plafond d'actions de la session est atteint (1000 actions) : le serveur n'agit plus ; l'opérateur relève limits.max_actions_per_session dans son profil, ce qui agit à l'appel suivant, sans relancer le serveur ni le client`
 (or `le plafond de pages de la session est atteint (200 pages) … limits.max_pages_per_session`; `action_expected`: `operator_restarts_or_raises_limit`;
@@ -1787,7 +1797,10 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 
 - `no_terminal`: `create`, `open`, `browser` and `close` need an interactive terminal, because the password has no
   other place to be typed, and so does `permissions` with no option. Run the command yourself in a terminal; `check`, `permissions --show`
-  and `permissions --mode` need none.
+  and `permissions --mode` need none, nor does `permissions --site … --mode …`, which writes no acknowledgement.
+- `site_not_exact`: `permissions --site` takes one exact origin (the scheme, the name, nothing else); a wildcard, `"*"`, an address with a path or
+  without a scheme is refused and nothing is written. `one_site_only`: `--site` is given once. `red_list_open`: the profile would let a payment, a deletion or a change of
+  secret through without a window on that site (an earlier rule in mode `bypass`, a list `allow`); set that site with `permissions` in a terminal.
 - `mechanism_missing`: `gocryptfs`, `fusermount3` or `/dev/fuse` is missing. The message gives the install command
   of the package manager, or `modprobe fuse`, or says that a container must be started with `--device /dev/fuse`.
 - `path_not_absolute`: `--crypt-dir` and `--mount-dir` take absolute paths (the shell writes `~` in full).

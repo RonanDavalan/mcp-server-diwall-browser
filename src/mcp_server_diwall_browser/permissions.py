@@ -302,16 +302,30 @@ def describe(setting: Permissions, confirm_each_change: Iterable[OriginEntry]) -
     return lines
 
 
+def _same_write(lead: str) -> str:
+    return (
+        f"{lead}, un « j'aime » et une publication partent de la même façon : le serveur ne les distingue pas, "
+        "et ouvrir les envois ouvre les deux ; le mode « Une fois par séance » garde une fenêtre."
+    )
+
+
 def open_lines(setting: Permissions, confirm_each_change: Iterable[OriginEntry]) -> list[str]:
-    """Seulement ce qui passe sans fenêtre alors que ``manual`` en ouvrirait une : ce que l'accusé de l'opérateur couvre."""
+    """Seulement ce qui passe sans fenêtre alors que ``manual`` en ouvrirait une : ce que l'accusé de l'opérateur couvre.
+
+    Là où les envois partent sans fenêtre, une ligne dit au nom du site qu'un « j'aime » et une publication sont la même écriture.
+    """
     lines = []
     if _looser(_decisions_of(setting, None)):
         lines.append(f"Partout : {_tell(_decisions_of(setting, None))}")
+        if _decisions_of(setting, None)["submit"] == "allow":
+            lines.append(_same_write("Partout"))
     for rule in setting.rules:
         decisions = _decisions_of(setting, rule)
         if _looser(decisions):
             where = " et ".join("tous les sites" if text == ALL_ORIGINS else text for text in rule.origins)
             lines.append(f"Sur {where} : {_tell(decisions)}")
+            if decisions["submit"] == "allow":
+                lines.append(_same_write(f"Sur {where}"))
     return lines
 
 

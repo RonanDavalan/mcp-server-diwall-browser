@@ -282,8 +282,18 @@ def test_the_setting_is_told_in_plain_words() -> None:
 
 def test_what_passes_without_a_window_is_told_apart_from_the_rest() -> None:
     lines = permissions.open_lines(config("manual", [{"origins": [SITE], "mode": "accept_submits"}, {"origins": [OTHER], "mode": "read_only"}]), ())
-    assert len(lines) == 1 and lines[0].startswith("Sur https://chat.example.invalid : ")
+    assert len(lines) == 2 and lines[0].startswith("Sur https://chat.example.invalid : ")
+    assert lines[1].startswith("Sur https://chat.example.invalid, un « j'aime » et une publication partent de la même façon")
     assert permissions.open_lines(config("manual"), ()) == []
+
+
+def test_the_site_sentence_is_said_only_where_the_sends_leave_without_a_window() -> None:
+    session = permissions.open_lines(config("manual", [{"origins": [SITE], "mode": "session"}]), ())
+    assert len(session) == 1 and "j'aime" not in session[0]
+    everywhere = permissions.open_lines(config("accept_submits"), ())
+    assert len(everywhere) == 2 and everywhere[1].startswith("Partout, un « j'aime » et une publication")
+    named = permissions.open_lines(config("manual", [{"origins": [SITE], "allow": ["submit"]}]), ())
+    assert len(named) == 2 and "ne les distingue pas" in named[1]
 
 
 # --- le plafond des gestes sans fenêtre et les accords de séance --------------------------------

@@ -24,7 +24,7 @@ es nicht. Nach der Installation lautet der erste Befehl, den Sie selbst in einem
 - `mcp-server-diwall-browser-setup create` legt ein dauerhaftes Volume an.
 - `mcp-server-diwall-browser-setup open`, `browser` und `close` öffnen das Volume, starten den Browser auf seinem Profil
   und beenden beides.
-- `mcp-server-diwall-browser-setup permissions` sagt die geltende Einstellung der Berechtigungen, stellt sie Website für Website ein und quittiert sie;
+- `mcp-server-diwall-browser-setup permissions` sagt die geltende Einstellung der Berechtigungen, stellt sie Website für Website ein und quittiert sie, und mit `--site` stellt es eine Website auf Ihre Worte hin ein;
   `--show` liest nur, `--mode manual` verschärft ohne Frage.
 
 Das Passwort geben Sie selbst an der Eingabeaufforderung von `gocryptfs` ein; der Assistent liest es nie. Bei Ihren Websites
@@ -51,7 +51,7 @@ allen drei Richtlinien nur auf dem genauen Ursprung getippt, an den sie gebunden
 
 Was der Server mit einer erkannten Geste tut, stellen Sie ein, für alle Websites oder eine nach der anderen: sechs Berechtigungsmodi, von `read_only` bis `bypass`.
 `manual`, ein Fenster für jede Geste, die eines verlangt, ist der Standard und das, was ein Profil ohne den Schlüssel tut. Eine Einstellung, die Fenster entfernt,
-wirkt erst nach Ihrer Quittung, und `mcp-server-diwall-browser-setup permissions` stellt sie ein und quittiert sie, ohne JSON zu schreiben. `bypass` lässt
+wirkt erst nach Ihrer Quittung, und `mcp-server-diwall-browser-setup permissions` stellt sie ein und quittiert sie, ohne JSON zu schreiben. Ein Modell mit einer Shell schreibt die Regel einer Website, wenn Ihre eigenen Worte diese Website nennen (`permissions --site … --mode accept_submits`); ein Fenster bittet dann um Ihre Quittung, bevor sich etwas öffnet. In einem sozialen Netzwerk sind ein „Gefällt mir“ und eine Veröffentlichung derselbe Schreibvorgang: Die Sendungen einer Website zu öffnen, öffnet beides. `bypass` lässt
 Zahlungen, Löschungen und Änderungen von Geheimnissen ohne Fenster abgehen; er ist gemacht für einen Container, eine virtuelle Maschine, einen Prüfstand oder eine Website, die Sie
 abgewogen haben (Abschnitt 5 des Handbuchs).
 

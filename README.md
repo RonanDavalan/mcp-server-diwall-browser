@@ -24,7 +24,7 @@ reads your machine and ends on the next command to type.
 - `mcp-server-diwall-browser-setup create` makes a durable volume.
 - `mcp-server-diwall-browser-setup open`, `browser` and `close` open the volume, start the browser on its profile,
   and stop both.
-- `mcp-server-diwall-browser-setup permissions` says the permission setting in force, sets it site by site and acknowledges it;
+- `mcp-server-diwall-browser-setup permissions` says the permission setting in force, sets it site by site and acknowledges it, and with `--site` sets one site on your words;
   `--show` only reads, `--mode manual` tightens without a question.
 
 You type the password yourself, at the prompt of `gocryptfs`; the assistant never reads it. You sign in to your sites
@@ -53,7 +53,7 @@ What the server does with a gesture it detects is yours to set, for every site o
 `manual`, a window for each gesture that asks for one, is the default, and what a profile without the key does. A setting that removes windows
 acts only after you acknowledge it, and `mcp-server-diwall-browser-setup permissions` sets and acknowledges it without writing JSON. `bypass` lets
 payments, deletions and changes of secret leave without a window; it is made for a container, a virtual machine, a test bench, or a site you have
-weighed (section 5 of the guide).
+weighed (section 5 of the guide). A model that has a shell writes one site's rule when your own words name that site (`permissions --site … --mode accept_submits`); a window then asks for your acknowledgement before anything opens. On a social network, a "like" and a publication are the same write: opening the sends of a site opens both.
 
 The server does not take a button's word for what it does. For a click, a key, a choice and an answer to a dialog, it holds the page's writing requests
 until the gesture is decided, once for all of them, whether or not the model declared a send: a write to a site outside your list asks for a window in every mode,
