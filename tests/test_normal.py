@@ -897,6 +897,18 @@ def test_the_removal_takes_back_the_tool_the_command_installed_and_the_include_l
     poste.play(remove=True)
     assert poste.files[NFT_CONF] == conf
     assert "socat" not in poste.packages
+    assert not [path for path in poste.files if path.startswith(NFT_CONF + ".avant-")]
+
+
+def test_the_copy_of_the_firewall_file_stays_when_the_file_was_changed_since() -> None:
+    poste = Poste()
+    poste.active.add("nftables.service")
+    poste.play()
+    poste.files[NFT_CONF] += "# ligne ajoutée à la main\n"
+    poste.answers = ["supprimer"]
+    poste.play(remove=True)
+    assert INCLUDE not in poste.files[NFT_CONF] and "ajoutée à la main" in poste.files[NFT_CONF]
+    assert [path for path in poste.files if path.startswith(NFT_CONF + ".avant-")]
 
 
 def test_the_removal_keeps_a_tool_the_command_did_not_install() -> None:
@@ -943,3 +955,32 @@ def test_pause_also_waits_after_a_refusal_that_a_menu_launch_would_hide() -> Non
     with pytest.raises(normal.NormalRefused):
         poste.play(pause=True)
     assert len(poste.prompts) == 1
+
+
+# --- ce que l'utilisateur voit : ni le bruit des lectures, ni une erreur sans sa cause ---------------------
+
+
+def test_only_the_commands_that_need_the_terminal_inherit_it() -> None:
+    poste = Poste()
+    poste.play()
+    interactive = {" ".join(argv) for argv, _stdin, inherits in poste.commands if inherits}
+    for argv, _stdin, inherits in poste.commands:
+        if argv[0] == "sudo" and argv[1:3] != ["-iu", ACCOUNT] and argv[1:3] != ["apt-get", "install"]:
+            assert not inherits, argv
+    assert any("create" in command for command in interactive)
+    assert any(command.endswith("browser") for command in interactive)
+
+
+def test_a_failing_step_gives_the_first_line_of_the_error_of_the_program() -> None:
+    poste = Poste()
+    original = poste.run
+
+    def failing(argv: Sequence[str], input_text: str | None = None, capture: bool = False) -> normal.Outcome:
+        if list(argv[:3]) == ["sudo", "systemctl", "daemon-reload"]:
+            return normal.Outcome(1, "", "Failed to connect to bus: Aucun fichier ou dossier de ce type\nautre ligne\n")
+        return original(argv, input_text, capture)
+
+    poste.run = failing  # type: ignore[method-assign]
+    caught = refusal(poste)
+    assert caught.code == "step_failed"
+    assert "Failed to connect to bus" in caught.message and "autre ligne" not in caught.message

@@ -180,6 +180,8 @@ def test_the_real_runner_gives_the_terminal_to_the_program_and_returns_its_code(
     assert setup._run_command(["false"]).returncode == 1
     assert setup._run_command(["printf", "a b"], capture=True).stdout == "a b"
     assert setup._run_command(["cat"], "contenu\n", capture=True).stdout == "contenu\n"
+    captured = setup._run_command(["sh", "-c", "echo bruit >&2; echo sortie; exit 3"], capture=True)
+    assert (captured.returncode, captured.stdout, captured.stderr) == (3, "sortie\n", "bruit\n")
 
 
 def test_the_real_reads_say_none_for_what_is_absent(tmp_path: Path) -> None:
@@ -207,3 +209,11 @@ def test_the_real_system_is_built_with_the_operator_and_the_chromium_preference(
     assert system.which("sh")
     assert normal.BROWSER_PREFERENCE[0] == "chromium"
     assert set(normal_texts.TEXTS) == {"fr", "en", "de", "es"}
+
+
+def test_a_program_stopped_by_the_interrupt_key_is_an_interruption_not_a_failed_step() -> None:
+    with pytest.raises(KeyboardInterrupt):
+        setup._run_command(["sh", "-c", "kill -INT $$"], capture=True)
+    with pytest.raises(KeyboardInterrupt):
+        setup._run_command(["sh", "-c", "exit 130"])
+    assert setup._run_command(["sh", "-c", "exit 1"], capture=True).returncode == 1

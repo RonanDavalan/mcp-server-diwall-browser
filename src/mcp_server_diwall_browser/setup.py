@@ -1262,8 +1262,12 @@ def _run_command(argv: Sequence[str], input_text: str | None = None, capture: bo
 
     ``sudo`` lit le sien sur le terminal même quand l'entrée standard porte le contenu d'un fichier.
     """
-    completed = subprocess.run(list(argv), input=input_text, text=True, stdout=subprocess.PIPE if capture else None, check=False)
-    return normal.Outcome(completed.returncode, completed.stdout or "")
+    piped = subprocess.PIPE if capture else None
+    completed = subprocess.run(list(argv), input=input_text, text=True, stdout=piped, stderr=piped, check=False)
+    # La touche d'interruption arrête le programme lancé et cette commande avec lui : ce n'est pas un échec d'étape.
+    if completed.returncode in (-signal.SIGINT, 128 + signal.SIGINT):
+        raise KeyboardInterrupt
+    return normal.Outcome(completed.returncode, completed.stdout or "", completed.stderr or "")
 
 
 def _normal(options: argparse.Namespace, env: Environment, out: TextIO) -> None:

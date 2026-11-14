@@ -85,6 +85,7 @@ class Interrupted(Exception):
 class Outcome:
     returncode: int
     stdout: str = ""
+    stderr: str = ""
 
 
 @dataclass(frozen=True)
@@ -174,10 +175,13 @@ class Context:
     def run(self, argv: Sequence[str], *, input_text: str | None = None, capture: bool = False) -> Outcome:
         return self.system.run(list(argv), input_text, capture)
 
-    def sudo(self, argv: Sequence[str], step: int, *, input_text: str | None = None, capture: bool = False) -> Outcome:
+    def sudo(self, argv: Sequence[str], step: int, *, input_text: str | None = None, capture: bool = True) -> Outcome:
+        """Lancer ``sudo`` : sa sortie est gardée (elle n'est montrée qu'en cas d'échec) ; ``sudo`` demande son mot de passe au terminal, sortie gardée ou non."""
         outcome = self.run(["sudo", *argv], input_text=input_text, capture=capture)
         if outcome.returncode != 0:
             what = " ".join(["sudo", *argv][:5])
+            detail = next((line.strip() for line in outcome.stderr.splitlines() if line.strip()), "")
+            what = f"{what} : {detail}" if detail else what
             raise self.refuse("removal_failed", what=what) if step == 0 else self.refuse("step_failed", n=step, what=what)
         return outcome
 
@@ -379,6 +383,7 @@ def _add_include(ctx: Context) -> None:
     backup = f"{NFT_CONF}.avant-{ctx.system.stamp()}"
     ctx.sudo(["cp", "-p", NFT_CONF, backup], 6)
     ctx.note("backups", backup)
+    ctx.record["nftables_backup"] = backup
     separator = "" if conf.endswith("\n") or not conf else "\n"
     # `tee` écrit dans le fichier en place : son propriétaire et ses droits restent ceux que le poste lui a donnés.
     ctx.sudo(["tee", NFT_CONF], 6, input_text=f"{conf}{separator}{INCLUDE_LINE}\n", capture=True)
@@ -542,7 +547,7 @@ def _install(ctx: Context) -> None:
     if not packages:
         return
     ctx.say("tools_installing", packages=", ".join(packages))
-    ctx.sudo(["apt-get", "install", "-y", *packages], 1)
+    ctx.sudo(["apt-get", "install", "-y", *packages], 1, capture=False)
     for package in packages:
         ctx.note("packages", package)
 
@@ -632,6 +637,10 @@ def _remove(ctx: Context) -> None:
         if ctx.record.get("nftables_newline_added") and kept.endswith("\n"):
             kept = kept[:-1]
         ctx.sudo(["tee", NFT_CONF], 0, input_text=kept, capture=True)
+        # La copie faite avant d'ajouter la ligne ne sert plus quand le fichier est revenu à son contenu d'alors.
+        backup = ctx.record.get("nftables_backup")
+        if isinstance(backup, str) and system.read_text(backup) == kept:
+            ctx.sudo(["rm", "-f", backup], 0)
     if files:
         ctx.sudo(["systemctl", "daemon-reload"], 0)
     if has_account or has_volume:
