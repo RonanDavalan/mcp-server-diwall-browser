@@ -22,7 +22,8 @@ def masked_share(png: bytes) -> float:
 async def test_a_text_that_repeats_a_registered_secret_is_masked_in_the_image(rig: Rig) -> None:  # noqa: F811
     tab = await rig.registry.open_tab(rig.pages.url("echo-secret.html"))
     before = await rig.perception.observe(tab, image=True)
-    assert before.image_png is not None and masked_share(before.image_png) == 0
+    # Le lissage du texte noir donne quelques pixels de la couleur du masque (20 sur 384 540 mesurés) : aucun masque n'en couvre autant.
+    assert before.image_png is not None and masked_share(before.image_png) < 0.001
     register_secret("echo-secret-7Q-browser")
     after = await rig.perception.observe(tab, image=True)
     assert after.image_png is not None and masked_share(after.image_png) > 0.01
