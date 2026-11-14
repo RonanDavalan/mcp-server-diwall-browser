@@ -44,7 +44,8 @@ async def run(ctx: ToolContext, *, tab_id: str, snapshot_id: str, mark: int, fil
     Refused at once, with no window and nothing sent: upload_file_refused with server.error.reason outside_dir
     (the name is not a bare name of the deposit), link, not_regular, too_large (over 10485760 bytes), empty,
     not_found, or changed (the file changed after the window); unsupported_element for an element that is neither
-    a file field nor a control that opens the file chooser; origin_not_allowed; encrypted_dir_closed.
+    a file field nor a control that opens the file chooser, and for a button that sends a form or a link to another
+    address (neither is pressed); origin_not_allowed; encrypted_dir_closed.
     Errors: confirmation_denied, confirmation_cancelled, confirmation_expired, confirmation_unavailable, journal_unavailable, element_stale,
     snapshot_stale, element_obscured, limit_reached.
     """

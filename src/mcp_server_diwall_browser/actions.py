@@ -882,13 +882,13 @@ class Actions:
         direct = ref.tag == "input" and ref.input_type == "file"
         if not direct and ref.role not in UPLOAD_CONTROL_ROLES:
             raise ToolError("unsupported_element", _NOT_UPLOAD_CONTROL)
+        found = inspect_deposit_file(context.volume, profile.deposit_dir, file)
         # Presser un bouton d'envoi ou un lien fait partir le formulaire ou la page, et la page figée par la retenue de ses
         # requêtes ne répond plus : ces contrôles sont refusés avant la fenêtre, sans être pressés.
         if not direct and ref.is_submit_like:
             raise ToolError("unsupported_element", _SENDS_THE_FORM)
         if not direct and _leaves_the_page(ref):
             raise ToolError("unsupported_element", _LEAVES_THE_PAGE)
-        found = inspect_deposit_file(context.volume, profile.deposit_dir, file)
         # Un nouvel accord pour ce fichier remplace le précédent.
         context.deposited[tab.tab_id] = [(loader, held) for loader, held in context.deposited.get(tab.tab_id, []) if held.name != found.name]
         decision = classify(ref, action_kind="click", intent_category=None, snapshot=snapshot)
