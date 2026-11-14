@@ -143,7 +143,8 @@ class AcknowledgementAnswer(enum.Enum):
 @dataclass(frozen=True)
 class Choices:
     """Les réponses d'une fenêtre, dans l'ordre où elle les montre. La première est la réponse par défaut, celle
-    d'Entrée, d'Échap et de la fenêtre fermée ; ``ok`` est celle que zenity place sur son bouton « valider »."""
+    d'Entrée, d'Échap et de la fenêtre fermée ; ``ok`` est celle que zenity place sur son bouton « valider », que zenity montre
+    juste après le bouton par défaut et avant ses boutons supplémentaires : c'est donc la deuxième réponse de la liste."""
 
     entries: tuple[tuple[str, str], ...]
     ok: str
@@ -165,10 +166,10 @@ def confirm_choices(*, offer_session: bool = False) -> Choices:
     entries = [("cancel", CANCEL_LABEL), ("deny", DENY_LABEL), ("grant", GRANT_LABEL)]
     if offer_session:
         entries.append(("grant_session", SESSION_GRANT_LABEL))
-    return Choices(tuple(entries), ok="grant")
+    return Choices(tuple(entries), ok="deny")
 
 
-ORIGIN_CHOICES = Choices((("refuse", ORIGIN_DENY_LABEL), ("session", SESSION_LABEL), ("add", ADD_LABEL)), ok="add")
+ORIGIN_CHOICES = Choices((("refuse", ORIGIN_DENY_LABEL), ("session", SESSION_LABEL), ("add", ADD_LABEL)), ok="session")
 ACK_CHOICES = Choices((("refuse", ACK_REFUSE_LABEL), ("accept", ACK_ACCEPT_LABEL)), ok="accept")
 
 

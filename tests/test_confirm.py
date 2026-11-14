@@ -290,11 +290,11 @@ def channel(tools: FakeTools, **kwargs: Any) -> NativeDialogChannel:
     return NativeDialogChannel(which=tools.which, **kwargs)
 
 
-async def test_zenity_exit_zero_grants_its_extra_refusal_denies_and_one_alone_is_a_cancellation(tools: FakeTools) -> None:
+async def test_zenity_exit_zero_denies_its_extra_allow_grants_and_one_alone_is_a_cancellation(tools: FakeTools) -> None:
     tools.install("zenity", code=0)
-    assert await channel(tools).ask("text") is ConfirmationDecision.GRANTED
-    tools.install("zenity", code=1, output="Non\n")
     assert await channel(tools).ask("text") is ConfirmationDecision.DENIED
+    tools.install("zenity", code=1, output="Oui\n")
+    assert await channel(tools).ask("text") is ConfirmationDecision.GRANTED
     tools.install("zenity", code=1)
     assert await channel(tools).ask("text") is ConfirmationDecision.CANCELLED
 
@@ -344,14 +344,14 @@ async def test_kdialog_grants_only_on_the_grant_entry_and_denies_only_on_the_den
 @pytest.mark.parametrize(
     ("code", "output", "expected"),
     [
-        (0, "", ConfirmationDecision.GRANTED),
-        (1, "Non\n", ConfirmationDecision.DENIED),
+        (0, "", ConfirmationDecision.DENIED),
+        (1, "Oui\n", ConfirmationDecision.GRANTED),
         (1, "", ConfirmationDecision.CANCELLED),
-        (1, "Oui\n", ConfirmationDecision.CANCELLED),
-        (1, "refuser ce geste", ConfirmationDecision.CANCELLED),
+        (1, "Non\n", ConfirmationDecision.CANCELLED),
+        (1, "autoriser ce geste", ConfirmationDecision.CANCELLED),
         (5, "", ConfirmationDecision.EXPIRED),
         (127, "", ConfirmationDecision.CANCELLED),
-        (255, "Non\n", ConfirmationDecision.CANCELLED),
+        (255, "Oui\n", ConfirmationDecision.CANCELLED),
     ],
 )
 async def test_zenity_answers(tools: FakeTools, code: int, output: str, expected: ConfirmationDecision) -> None:
@@ -435,7 +435,7 @@ async def test_kdialog_gets_three_entries_with_cancel_checked_and_a_headline_in_
     ]
 
 
-async def test_zenity_gets_cancel_as_the_default_refuse_as_an_extra_button_and_markup(tools: FakeTools) -> None:
+async def test_zenity_gets_cancel_as_the_default_then_refuse_then_allow_in_the_order_of_the_list_and_markup(tools: FakeTools) -> None:
     tools.install("zenity")
     await channel(tools).ask(build_window(request()))
     [call] = tools.calls()
@@ -445,9 +445,9 @@ async def test_zenity_gets_cancel_as_the_default_refuse_as_an_extra_button_and_m
     assert [argument for argument in call["args"] if not argument.startswith("--text=")] == [
         "--question",
         "--title=Diwall MCP — Paiement",
-        "--ok-label=Oui",
+        "--ok-label=Non",
         "--cancel-label=Plus tard",
-        "--extra-button=Non",
+        "--extra-button=Oui",
         "--default-cancel",
     ]
     assert "--no-markup" not in call["args"]
@@ -647,9 +647,9 @@ async def test_zenity_origin_window_has_the_default_on_refusal_and_the_session_a
         "--question",
         "--title=Diwall MCP — Site hors de votre liste",
         "--text=<big><b>Origine : x</b></big>",
-        "--ok-label=Ajouter à la liste",
+        "--ok-label=Cette séance",
         "--cancel-label=Refuser",
-        "--extra-button=Cette séance",
+        "--extra-button=Ajouter à la liste",
         "--default-cancel",
     ]
 
@@ -679,14 +679,14 @@ async def test_kdialog_origin_answers_only_by_the_tag_it_prints_on_a_good_exit(
 @pytest.mark.parametrize(
     ("code", "output", "expected"),
     [
-        (0, "", OriginAnswer.ADD),
-        (1, "Cette séance\n", OriginAnswer.SESSION),
+        (0, "", OriginAnswer.SESSION),
+        (1, "Ajouter à la liste\n", OriginAnswer.ADD),
         (1, "", OriginAnswer.REFUSED),
-        (1, "Ajouter à la liste\n", OriginAnswer.REFUSED),
-        (1, "cette séance", OriginAnswer.REFUSED),
+        (1, "Cette séance\n", OriginAnswer.REFUSED),
+        (1, "ajouter à la liste", OriginAnswer.REFUSED),
         (5, "", OriginAnswer.EXPIRED),
         (127, "", OriginAnswer.REFUSED),
-        (255, "Cette séance\n", OriginAnswer.REFUSED),
+        (255, "Ajouter à la liste\n", OriginAnswer.REFUSED),
     ],
 )
 async def test_zenity_origin_answers(tools: FakeTools, code: int, output: str, expected: OriginAnswer) -> None:
