@@ -111,8 +111,7 @@ que le répertoire chiffré est ouvert. Il crée `depot/` en mode 700 dès qu'il
   comportement ; le serveur refuse de toute façon un profil par défaut). Les tests ont tourné sous Chromium 141 dans
   l'environnement du projet et sous Chrome 154 sur la machine de l'opérateur ; la suite complète, dont 632 tests de
   navigateur, a passé sous Google Chrome 156.0.8078.79, et les 536 tests de navigateur d'une révision antérieure ont aussi
-  passé sous Chromium 155.0.8059.39 (Debian 13), chacun seul. Chromium 154 n'y était pas disponible. Brave n'a pas été
-  essayé.
+  passé sous Chromium 155.0.8059.39 (Debian 13), chacun seul. Chromium 154 n'y était pas disponible. Avec Brave 157.1.99.57 et Chromium 156.0.8078.79, le banc d'essai du projet passe entier : ses 17 contrôles de lecture d'une page, ses 84 contrôles de sécurité et ses sept scénarios opérationnels.
 - Sur une machine ARM 64 bits, le même paquet et les mêmes commandes s'appliquent, avec le navigateur de la distribution (`chromium` sous Raspberry Pi OS, 155.0.8059.79 sur ce poste). Cela a été mesuré sur un Raspberry Pi 4 Model B de 8 Go : l'installation, le premier lancement, le test de fumée et la suite complète, dont 2 694 tests ont réussi et 1 a été ignoré (cinq de ces tests sont des mesures de ce poste que le dépôt ne contient pas). Le processeur d'un Raspberry Pi 4 n'a pas d'instructions AES, et `gocryptfs` le dit quand il crée un volume : il suggère son option `-xchacha`, que l'assistant d'installation n'emploie pas . Dans un volume tenu en mémoire vive, l'écriture de 200 Mio a couru à 61 Mo/s avec les réglages par défaut et à 116 Mo/s avec `-xchacha`, et la relecture à 75 et 153 Mo/s.
 - `fuse3` et `gocryptfs` pour le répertoire chiffré.
 - `kdialog` ou `zenity` pour la fenêtre de confirmation.
@@ -167,7 +166,7 @@ Hors de KDE, utilisez `zenity` à la place de `kdialog` si vous préférez.
 l'environnement virtuel et l'installation décrits plus bas (sous Debian 13 et Ubuntu 24.04, la commande d'installation est `sudo apt install ./mcp-server-diwall-browser_0.0.2-1_all.deb`, lancée depuis le dossier qui contient le fichier ; les autres distributions sont dans le `README.md`). Il
 installe le serveur sous `/usr/lib/mcp-server-diwall-browser` avec un environnement virtuel à lui, et place trois commandes dans le `PATH` : `mcp-server-diwall-browser`, le serveur, `mcp-server-diwall-browser-credential-import`, la commande de la section 6, et `mcp-server-diwall-browser-setup`, la commande du premier lancement. Dans les blocs de connexion du `README.md` et de la section 2.1, la commande est alors
 `mcp-server-diwall-browser`, sans argument ; dans la section 6, `mcp-server-diwall-browser-credential-import` prend la
-place de `.venv/bin/python -m mcp_server_diwall_browser.credential_import`, et la commande d'installation prend la place de `.venv/bin/python -m mcp_server_diwall_browser.setup`. Le paquet termine son installation en affichant la première commande à taper. Les tests et le test de fumée appartiennent
+place de `.venv/bin/python -m mcp_server_diwall_browser.credential_import`, et la commande du premier lancement prend la place de `.venv/bin/python -m mcp_server_diwall_browser.setup`. Le paquet termine son installation en affichant la première commande à taper. Les tests et le test de fumée appartiennent
 au clone : le paquet ne les livre pas. Tout ce qui vient à partir de la section 3 est identique.
 
 Le reste de cette section est l'installation depuis un clone.
@@ -1780,6 +1779,6 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 - L'échelle de l'écran a été mesurée sur un Chromium 141 sans interface à 1, 1,5 et 2, et non sur un écran de l'opérateur. Le
   zoom de page a été mesuré de 100 à 200 % dans le même navigateur, avec le zoom écrit dans un profil vierge ; le zoom des
   touches Ctrl et + dans un navigateur qui n'est pas sans interface ne l'a pas été.
-- Non testé : Brave, Chrome 154 avec son profil gardé dans le répertoire chiffré, et la confirmation demandée par un
+- Non testé : Chrome 154 avec son profil gardé dans le répertoire chiffré, et la confirmation demandée par un
   client MCP de bureau. Opera 136, avec son profil dans un volume gocryptfs jetable, a été attaché et a observé une page ; il ne fait pas
   partie de l'ensemble testé ci-dessus.

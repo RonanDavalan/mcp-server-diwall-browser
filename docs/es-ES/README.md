@@ -281,7 +281,7 @@ No probado:
 - El asistente de instalación en una máquina con área de intercambio (su informe se probó sobre una lista simulada), y
   su comando `browser` con Brave, Chromium u Opera.
 
-- Brave, y las compilaciones de Google Chrome distintas de la que ejecutó el operador.
+- Brave más allá del banco de pruebas del proyecto, que pasó entero con Brave 157.1.99.57, y las compilaciones de Google Chrome distintas de la que ejecutó el operador.
 - La confirmación pedida a través de un cliente MCP de escritorio (elicitation): probada solo con el cliente del
   SDK de MCP.
 - Chrome 154 con su perfil guardado dentro del directorio cifrado propio del operador.

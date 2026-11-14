@@ -289,7 +289,7 @@ Nicht getestet:
 - Der Einrichtungsassistent auf einem Rechner mit Auslagerungsspeicher (sein Bericht ist an einer simulierten Liste
   erprobt) und sein Befehl `browser` mit Brave, Chromium oder Opera.
 
-- Brave und Google-Chrome-Versionen außer der, die der Bediener verwendet hat.
+- Brave über die Prüfbank des Projekts hinaus, die mit Brave 157.1.99.57 vollständig durchlief, und Google-Chrome-Versionen außer der, die der Bediener verwendet hat.
 - Die über einen Desktop-MCP-Client erfragte Bestätigung (Elicitation): nur mit dem Client des MCP-SDK getestet.
 - Chrome 154 mit seinem Profil im eigenen verschlüsselten Verzeichnis des Bedieners.
 - Der Seitenzoom mit Strg + Taste eines Browsers, der nicht ohne Oberfläche läuft. Das Protokoll hat keinen Befehl

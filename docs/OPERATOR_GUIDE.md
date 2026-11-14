@@ -115,7 +115,7 @@ encrypted directory open (`status` does it): you put there the files that `uploa
   The tests ran on Chromium 141 in the project's environment and on Chrome 154 on the operator's
   machine; the complete suite, 632 browser tests included, passed on Google Chrome 156.0.8078.79, and
   the 536 browser tests of an earlier revision also passed on Chromium 155.0.8059.39 (Debian 13), each
-  alone. Chromium 154 was not available there. Brave was not tried.
+  alone. Chromium 154 was not available there. With Brave 157.1.99.57 and Chromium 156.0.8078.79, the test bench of the project passed whole: its 17 checks of reading a page, its 84 security checks and its seven operational scenarios.
 - On a 64-bit ARM machine the same package and the same commands apply, with the browser of the distribution (`chromium` on Raspberry Pi OS, 155.0.8059.79 there). It was measured on a Raspberry Pi 4 Model B with 8 GB: installation, first launch, smoke test and the complete suite, of which 2694 tests passed and 1 was skipped (five of those tests are measurements of that machine that the repository does not hold). The processor of a Raspberry Pi 4 has no AES instructions, and `gocryptfs` says so when it creates a volume: it suggests its `-xchacha` option, which the setup assistant does not use. In a volume held in memory, writing 200 MiB ran at 61 MB/s with the defaults and at 116 MB/s with `-xchacha`, and reading it back at 75 and 153 MB/s.
 - `fuse3` and `gocryptfs` for the encrypted directory.
 - `kdialog` or `zenity` for the confirmation window.
@@ -1936,6 +1936,6 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   of the operator's. The page zoom was measured at 100 to 200 % in the same browser, with the zoom
   written in a blank profile; the zoom of the Ctrl and + keys in a browser that is not headless was
   not.
-- Not tested: Brave, Chrome 154 with its profile kept in the encrypted directory, and the
+- Not tested: Chrome 154 with its profile kept in the encrypted directory, and the
   confirmation asked through a desktop MCP client. Opera 136 with its profile in a throw-away
   gocryptfs volume was attached and observed a page; it is not part of the tested set above.

@@ -287,7 +287,7 @@ Non testé :
 - Une machine ARM 64 bits autre que ce Raspberry Pi 4 (un Raspberry Pi 5, une autre distribution), une session de bureau Wayland, et une personne qui répond à la fenêtre de confirmation sur ce poste.
 - L'assistant d'installation sur une machine qui a un espace d'échange (son rapport est essayé sur une liste simulée), et
   sa commande `browser` avec Brave, Chromium ou Opera.
-- Brave, et les versions de Google Chrome autres que celle que l'opérateur a employée.
+- Brave au-delà du banc d'essai du projet, qui passe entier avec Brave 157.1.99.57, et les versions de Google Chrome autres que celle que l'opérateur a employée.
 - La confirmation demandée par un client MCP de bureau (sollicitation) : testée avec le seul client du SDK
   MCP.
 - Chrome 154 avec son profil gardé dans le propre répertoire chiffré de l'opérateur.

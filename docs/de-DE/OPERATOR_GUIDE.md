@@ -116,7 +116,7 @@ Der Server legt `journal/`, `evidence/` und `downloads/` selbst an, im Modus 700
   Rechner des Bedieners; die vollständige Suite, die 632 Browser-Tests eingeschlossen, bestand unter
   Google Chrome 156.0.8078.79, und die 536 Browser-Tests einer früheren Revision bestanden ebenfalls
   unter Chromium 155.0.8059.39 (Debian 13), jeweils einzeln. Chromium 154 war dort nicht verfügbar.
-  Brave wurde nicht ausprobiert.
+  Mit Brave 157.1.99.57 und Chromium 156.0.8078.79 lief die Prüfbank des Projekts vollständig durch: ihre 17 Prüfungen des Lesens einer Seite, ihre 84 Sicherheitsprüfungen und ihre sieben Betriebsszenarien.
 - Auf einer 64-Bit-ARM-Maschine gelten dasselbe Paket und dieselben Befehle, mit dem Browser der Distribution (`chromium` unter Raspberry Pi OS, dort 155.0.8059.79). Gemessen wurde auf einem Raspberry Pi 4 Model B mit 8 GB: Installation, erster Start, Smoke-Test und die vollständige Suite, von der 2694 Tests bestanden und 1 übersprungen wurde (fünf dieser Tests sind Messungen dieser Maschine, die das Repository nicht enthält). Der Prozessor eines Raspberry Pi 4 hat keine AES-Befehle, und `gocryptfs` sagt das beim Anlegen eines Volumes: Es schlägt seine Option `-xchacha` vor, die der Einrichtungsassistent nicht verwendet. In einem Volume im Arbeitsspeicher lief das Schreiben von 200 MiB mit den Standardeinstellungen mit 61 MB/s und mit `-xchacha` mit 116 MB/s, das Zurücklesen mit 75 und 153 MB/s.
 - `fuse3` und `gocryptfs` für das verschlüsselte Verzeichnis.
 - `kdialog` oder `zenity` für das Bestätigungsfenster.
@@ -1913,7 +1913,7 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
   gemessen, nicht an einem Bildschirm des Bedieners. Der Seitenzoom wurde im selben Browser bei 100 bis
   200 % gemessen, mit dem Zoom in ein leeres Profil geschrieben; der Zoom mit den Tasten Strg und + in
   einem Browser, der nicht ohne Oberfläche läuft, nicht.
-- Nicht getestet: Brave, Chrome 154 mit seinem im verschlüsselten Verzeichnis liegenden Profil und die
+- Nicht getestet: Chrome 154 mit seinem im verschlüsselten Verzeichnis liegenden Profil und die
   über einen Desktop-MCP-Client erfragte Bestätigung. Opera 136 mit seinem
   Profil in einem gocryptfs-Wegwerf-Volume wurde angebunden und beobachtete eine Seite; es gehört nicht
   zur oben genannten getesteten Menge.

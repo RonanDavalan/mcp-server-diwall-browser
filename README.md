@@ -282,7 +282,7 @@ Not tested:
 - A 64-bit ARM machine other than that Raspberry Pi 4 (a Raspberry Pi 5, another distribution), a Wayland desktop session, and a person answering the confirmation window there.
 - The setup assistant on a machine that has a swap area (its report is tested on a simulated list), and its
   `browser` command with Brave, Chromium or Opera.
-- Brave, and Google Chrome builds other than the one the operator ran.
+- Brave beyond the test bench of the project, which passed whole with Brave 157.1.99.57, and Google Chrome builds other than the one the operator ran.
 - The confirmation asked through a desktop MCP client (elicitation): tested with the client of
   the MCP SDK only.
 - Chrome 154 with its profile kept inside the operator's own encrypted directory.

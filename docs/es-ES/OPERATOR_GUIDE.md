@@ -115,7 +115,7 @@ El servidor crea él mismo `journal/`, `evidence/` y `downloads/`, en modo 700, 
   proyecto y en Chrome 154 en la máquina del operador; la batería completa, con las 632 pruebas de
   navegador incluidas, pasó en Google Chrome 156.0.8078.79, y las 536 pruebas de navegador de una
   revisión anterior también pasaron en Chromium 155.0.8059.39 (Debian 13), cada una por separado.
-  Chromium 154 no estaba disponible allí. No se probó Brave.
+  Chromium 154 no estaba disponible allí. Con Brave 157.1.99.57 y Chromium 156.0.8078.79, el banco de pruebas del proyecto pasó entero: sus 17 comprobaciones de lectura de una página, sus 84 comprobaciones de seguridad y sus siete escenarios operativos.
 - En un equipo ARM de 64 bits se aplican el mismo paquete y los mismos comandos, con el navegador de la distribución (`chromium` en Raspberry Pi OS, 155.0.8059.79 allí). Se midió en una Raspberry Pi 4 Model B de 8 GB: la instalación, el primer arranque, la prueba de humo y la batería completa, de la que pasaron 2694 pruebas y 1 se omitió (cinco de esas pruebas son mediciones de ese equipo que el repositorio no contiene). El procesador de una Raspberry Pi 4 no tiene instrucciones AES, y `gocryptfs` lo dice al crear un volumen: sugiere su opción `-xchacha`, que el asistente de instalación no usa. En un volumen mantenido en memoria, la escritura de 200 MiB se hizo a 61 MB/s con los valores por defecto y a 116 MB/s con `-xchacha`, y la lectura a 75 y 153 MB/s.
 - `fuse3` y `gocryptfs` para el directorio cifrado.
 - `kdialog` o `zenity` para la ventana de confirmación.
@@ -172,7 +172,7 @@ Instala el servidor en `/usr/lib/mcp-server-diwall-browser` con un entorno virtu
 y pone tres comandos en el `PATH`: `mcp-server-diwall-browser`, el servidor, `mcp-server-diwall-browser-credential-import`, el comando de la sección 6, y `mcp-server-diwall-browser-setup`, el comando del primer arranque. En los bloques de conexión del
 `README.md` y de la sección 2.1, el comando es entonces `mcp-server-diwall-browser`, sin argumento; en
 la sección 6, `mcp-server-diwall-browser-credential-import` ocupa el lugar de
-`.venv/bin/python -m mcp_server_diwall_browser.credential_import`, y el comando de instalación ocupa el lugar de `.venv/bin/python -m mcp_server_diwall_browser.setup`. El paquete termina su instalación imprimiendo el primer comando que debe teclear. Las pruebas y la prueba de humo pertenecen
+`.venv/bin/python -m mcp_server_diwall_browser.credential_import`, y el comando del primer arranque ocupa el lugar de `.venv/bin/python -m mcp_server_diwall_browser.setup`. El paquete termina su instalación imprimiendo el primer comando que debe teclear. Las pruebas y la prueba de humo pertenecen
 al clon: el paquete no las entrega. Todo lo que sigue desde la sección 3 es igual.
 
 El resto de esta sección es la instalación desde un clon.
@@ -1825,6 +1825,6 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
   del operador. El zoom de página se midió del 100 al 200 % en el mismo navegador, con el zoom
   escrito en un perfil vacío; el zoom de las teclas Ctrl y + en un navegador que no es sin interfaz no se
   midió.
-- No probado: Brave, Chrome 154 con su perfil guardado en el directorio cifrado, y la
+- No probado: Chrome 154 con su perfil guardado en el directorio cifrado, y la
   confirmación pedida a través de un cliente MCP de escritorio. Opera 136 con su perfil en un volumen
   gocryptfs desechable se conectó y observó una página; no forma parte del conjunto probado de arriba.
