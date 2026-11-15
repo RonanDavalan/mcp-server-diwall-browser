@@ -52,6 +52,25 @@ def test_a_profile_directory_carries_the_mark_of_the_product_that_wrote_it(tmp_p
     assert browser_product.brand_of_profile_dir(str(tmp_path / "chromium")) is None
 
 
+@pytest.mark.parametrize("opera_file", ["browser.js", "partner_speeddials.json", "default_partner_content.json"])
+def test_an_opera_directory_is_known_before_it_has_a_local_state(tmp_path: Path, opera_file: str) -> None:
+    # Mesuré sur Opera 140 : le dossier reçoit ces fichiers dès le démarrage, `Local State` seulement plus tard ; un navigateur
+    # arrêté entre les deux laisse un dossier d'Opera sans la clé qui le dit.
+    fresh = tmp_path / "opera"
+    (fresh / "Default").mkdir(parents=True)
+    (fresh / opera_file).write_text("{}")
+    assert not (fresh / "Local State").exists()
+    assert browser_product.brand_of_profile_dir(str(fresh)) == "opera"
+
+
+def test_the_files_of_a_chromium_profile_carry_no_mark_without_a_local_state(tmp_path: Path) -> None:
+    chromium = tmp_path / "chromium"
+    (chromium / "Default").mkdir(parents=True)
+    for name in ("SingletonLock", "SingletonSocket", "BrowserMetrics-spare.pma", "Crash Reports"):
+        (chromium / name).write_text("")
+    assert browser_product.brand_of_profile_dir(str(chromium)) is None
+
+
 def test_a_directory_without_a_readable_mark_has_none(tmp_path: Path) -> None:
     assert browser_product.brand_of_profile_dir(str(tmp_path / "absent")) is None
     (tmp_path / "empty").mkdir()

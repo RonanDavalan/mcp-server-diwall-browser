@@ -48,6 +48,9 @@ class Poste:
     refuse_mount: bool = False
     busy: bool = False
     browser_stays: bool = False
+    updaters: dict[int, list[str]] = field(default_factory=dict)
+    updater_follows_browser: bool = False
+    updater_stays: bool = False
     runtime_type: str = "tmpfs"
 
     def __post_init__(self) -> None:
@@ -95,6 +98,7 @@ class Poste:
             port_listening=lambda port: port in self.listening,
             port_foreign_holders=lambda port: list(self.foreign_holders.get(port, [])),
             find_browser_pids=self.find_browser_pids,
+            find_updater_pids=self.find_updater_pids,
             stop_processes=self.stop_processes,
             mount_checker=MountChecker(mountinfo_path=str(self.mountinfo), euid=self.euid, stat_fn=self.stat),
             isolation_host=isolation.production_host(os.environ),
@@ -139,12 +143,25 @@ class Poste:
     def find_browser_pids(self, profile_dir: str) -> list[int]:
         return [pid for pid, argv in self.browsers.items() if f"--user-data-dir={profile_dir}" in argv]
 
+    def find_updater_pids(self, profile_dir: str) -> list[int]:
+        return [pid for pid, argv in self.updaters.items() if f"--user-data-dir={profile_dir}/Default" in argv]
+
     def stop_processes(self, pids: list[int], timeout_s: float) -> bool:
+        if any(pid in self.updaters for pid in pids):
+            self.events.append("stop_updater")
+            if self.updater_stays:
+                return False
+            for pid in pids:
+                self.updaters.pop(pid, None)
+            return True
         self.events.append("stop_browser")
         if self.browser_stays:
             return False
         for pid in pids:
-            self.browsers.pop(pid, None)
+            argv = self.browsers.pop(pid, None)
+            if argv is not None and self.updater_follows_browser:
+                profile_dir = next(a.partition("=")[2] for a in argv if a.startswith("--user-data-dir="))
+                self.updaters[9000 + pid] = ["opera_autoupdate", f"--user-data-dir={profile_dir}/Default"]
         return True
 
 
@@ -643,6 +660,66 @@ def test_close_does_not_unmount_while_the_browser_is_still_there(poste: Poste) -
     code, _out, err = play(poste, "close")
     assert code == 1 and "browser_still_running" in err
     assert poste.events == ["stop_browser"] and report_of(poste)["volume"]["state"] == "mounted"
+
+
+def opera_profile(poste: Poste) -> Path:
+    poste.programs["opera"] = "/usr/bin/opera"
+    code, _out, err = play(poste, "create", "--crypt-dir", str(poste.tmp / "Main.enc"), "--mount-dir", str(poste.tmp / "Main"), "--browser", "opera")
+    assert code == 0, err
+    return poste.tmp / "Main"
+
+
+def test_close_stops_the_updater_that_opera_starts_when_it_exits_before_it_unmounts(poste: Poste, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Mesuré sur Opera 140 : l'assistant `opera_autoupdate` naît à l'arrêt du navigateur, survit à `close` et recrée des dossiers
+    # sur le point de montage nu une fois le volume démonté.
+    monkeypatch.setattr(setup, "UPDATER_POLL_S", 0.0)
+    mount_dir = opera_profile(poste)
+    play(poste, "browser")
+    poste.updater_follows_browser = True
+    code, out, err = play(poste, "close")
+    assert code == 0, err
+    assert poste.events == ["stop_browser", "stop_updater", "fusermount3"]
+    assert not poste.updaters and "assistant de mise à jour" in out
+    assert poste.calls[-1] == ["fusermount3", "-u", str(mount_dir)]
+
+
+def test_close_does_not_unmount_while_the_updater_is_still_there(poste: Poste, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(setup, "UPDATER_POLL_S", 0.0)
+    opera_profile(poste)
+    play(poste, "browser")
+    poste.updater_follows_browser = True
+    poste.updater_stays = True
+    code, _out, err = play(poste, "close")
+    assert code == 1 and "browser_still_running" in err and "mise à jour" in err
+    assert poste.events == ["stop_browser", "stop_updater"] and report_of(poste)["volume"]["state"] == "mounted"
+
+
+def test_close_of_another_family_does_not_wait_for_an_updater(poste: Poste, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(setup, "UPDATER_WAIT_S", 3600.0)
+    mounted_profile(poste)
+    play(poste, "browser")
+    poste.updater_follows_browser = True
+    code, _out, err = play(poste, "close")
+    assert code == 0, err
+    assert poste.events == ["stop_browser", "fusermount3"]
+
+
+def test_the_updater_finder_reads_the_data_directory_of_the_updater_only(tmp_path: Path) -> None:
+    profile = str(tmp_path / "profile")
+    (tmp_path / "proc-updater").mkdir()
+    updater = "/usr/lib/x86_64-linux-gnu/opera-stable/opera_autoupdate"
+    proc = fake_proc(
+        tmp_path / "proc-updater",
+        {
+            31: b"\0".join([updater.encode(), f"--user-data-dir={profile}/Default".encode(), b"--pipeid=/run/x"]) + b"\0",
+            32: b"\0".join([updater.encode(), f"--user-data-dir={profile}".encode()]) + b"\0",
+            33: b"\0".join([updater.encode(), f"--user-data-dir={profile}-copy/Default".encode()]) + b"\0",
+            34: b"\0".join([updater.encode(), f"--user-data-dir={tmp_path / 'other'}/Default".encode()]) + b"\0",
+            35: b"\0".join([b"/usr/lib/opera/opera", f"--user-data-dir={profile}".encode(), b"--remote-debugging-port=9222"]) + b"\0",
+        },
+    )
+    assert sorted(setup._find_updater_pids(profile, os.geteuid(), proc_dir=proc)) == [31, 32]
+    assert sorted(setup._find_updater_pids(profile + "/", os.geteuid(), proc_dir=proc)) == [31, 32]
 
 
 def test_close_says_what_to_do_when_the_volume_is_busy(poste: Poste) -> None:

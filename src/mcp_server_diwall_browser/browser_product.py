@@ -21,6 +21,8 @@ BRAVE = "brave"
 DISPLAY_NAMES = {OPERA: "Opera", BRAVE: "Brave"}
 # Les clés de premier niveau que ``Local State`` n'a que sous Opera, et que sous Brave ; Chrome et Chromium n'écrivent aucune des deux.
 _MARKS = ((OPERA, frozenset({"browserjs", "earlybird", "partner_content", "clipboard_injection_guard"})), (BRAVE, frozenset({"brave"})))
+# Les fichiers de la racine qu'Opera écrit au démarrage (mesuré sur Opera 140) et que Chrome, Chromium et Brave n'écrivent pas.
+_FILE_MARKS = ((OPERA, ("browser.js", "partner_speeddials.json", "default_partner_content.json")),)
 _OPERA_TOKEN = re.compile(r"(?:^|\s)OPR/\d")
 
 
@@ -34,8 +36,13 @@ def brand_of_user_agent(user_agent: object) -> str | None:
 def brand_of_profile_dir(profile_dir: str) -> str | None:
     """La marque du produit qui a écrit ce dossier de profil, ou ``None`` : dossier neuf, Chrome, Chromium, ou fichier illisible.
 
-    Ne lit que les noms des clés de premier niveau de ``Local State``, jamais une valeur.
+    Ne lit que les noms des clés de premier niveau de ``Local State``, jamais une valeur, puis les noms des fichiers de la racine :
+    Opera écrit les siens dès le démarrage et ``Local State`` plus tard.
     """
+    return _brand_of_local_state(profile_dir) or _brand_of_root_files(profile_dir)
+
+
+def _brand_of_local_state(profile_dir: str) -> str | None:
     path = os.path.join(profile_dir, LOCAL_STATE)
     try:
         with open(path, "rb") as handle:
@@ -52,6 +59,13 @@ def brand_of_profile_dir(profile_dir: str) -> str | None:
         return None
     for brand, keys in _MARKS:
         if keys & document.keys():
+            return brand
+    return None
+
+
+def _brand_of_root_files(profile_dir: str) -> str | None:
+    for brand, names in _FILE_MARKS:
+        if any(os.path.lexists(os.path.join(profile_dir, name)) for name in names):
             return brand
     return None
 

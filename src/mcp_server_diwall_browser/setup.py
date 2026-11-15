@@ -52,6 +52,10 @@ DEFAULT_CRYPT = ("Vaults", "Main.enc")
 DEFAULT_MOUNT = ("Vaults", "Main")
 CRYPT_SUFFIX = ".enc"
 STOP_TIMEOUT_S = 30.0
+# Opera lance en s'arrêtant un assistant de mise à jour qui écrit dans le profil (mesuré sur Opera 140) : `close` l'attend ce temps au plus.
+UPDATER_NAMES = frozenset({"opera_autoupdate"})
+UPDATER_WAIT_S = 6.0
+UPDATER_POLL_S = 0.5
 # Les paquets qui apportent le mécanisme, par gestionnaire reconnu : (programme, nom court, verbe d'installation).
 PACKAGE_MANAGERS = (
     ("apt-get", "apt", "apt install"),
@@ -139,6 +143,8 @@ class Environment:
     normal_system: normal.System | None = None
     # L'agent utilisateur que répond le navigateur du port ; ``None`` quand il ne répond pas ou ne le dit pas.
     port_user_agent: Callable[[int], str | None] = lambda _port: None
+    # Les assistants de mise à jour qu'un navigateur laisse derrière lui sur un profil ; aucun par défaut.
+    find_updater_pids: Callable[[str], list[int]] = lambda _profile_dir: []
 
 
 def _run_interactive(argv: Sequence[str]) -> int:
@@ -244,6 +250,31 @@ def _find_browser_pids(profile_dir: str, euid: int | None = None, *, proc_dir: s
     return found
 
 
+def _find_updater_pids(profile_dir: str, euid: int | None = None, *, proc_dir: str = "/proc") -> list[int]:
+    """Les assistants de mise à jour du navigateur dont le dossier de données est ce profil ou l'un de ses sous-dossiers."""
+    root = os.path.normpath(profile_dir)
+    owner = os.geteuid() if euid is None else euid
+    found = []
+    for entry in Path(proc_dir).iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if entry.stat().st_uid != owner:
+                continue
+            arguments = _command_line_arguments((entry / "cmdline").read_bytes())
+        except OSError:
+            continue
+        if not arguments or os.path.basename(arguments[0]) not in UPDATER_NAMES:
+            continue
+        for argument in arguments:
+            if argument.startswith("--user-data-dir="):
+                data_dir = os.path.normpath(argument.partition("=")[2])
+                if data_dir == root or data_dir.startswith(root + os.sep):
+                    found.append(int(entry.name))
+                    break
+    return found
+
+
 def _stop_processes(pids: list[int], timeout_s: float) -> bool:
     """Demander l'arrêt par SIGTERM et attendre que chaque processus ait disparu ; faux si le délai passe."""
     for pid in pids:
@@ -293,6 +324,7 @@ def production_environment() -> Environment:
         port_foreign_holders=lambda port: _port_foreign_holders(port, euid),
         port_user_agent=_port_user_agent,
         find_browser_pids=lambda profile_dir: _find_browser_pids(profile_dir, euid),
+        find_updater_pids=lambda profile_dir: _find_updater_pids(profile_dir, euid),
         stop_processes=_stop_processes,
         mount_checker=MountChecker(),
         isolation_host=isolation.production_host(os.environ),
@@ -965,6 +997,24 @@ def _browser(env: Environment, out: TextIO) -> None:
     out.write(f"Navigateur lancé (processus {pid}) sur le profil du volume, détaché de ce terminal. Ouvrez-y vous-même vos sessions sur les sites.\n")
 
 
+def _stop_updaters(env: Environment, profile: operator_profile.Profile, out: TextIO, *, wait: bool) -> None:
+    """Opera lance en s'arrêtant un assistant de mise à jour qui écrit dans le profil : le démontage le précède, sinon le point de montage nu le reçoit."""
+    profile_dir = os.fspath(profile.browser.profile_dir)
+    if profile.browser.family != browser_product.OPERA and browser_product.brand_of_profile_dir(profile_dir) != browser_product.OPERA:
+        return
+    deadline = time.monotonic() + (UPDATER_WAIT_S if wait else 0.0)
+    while True:
+        pids = env.find_updater_pids(profile_dir)
+        if pids:
+            out.write("Fermeture de l'assistant de mise à jour du navigateur avant le démontage.\n")
+            if not env.stop_processes(pids, STOP_TIMEOUT_S):
+                raise Refused("browser_still_running", "l'assistant de mise à jour du navigateur ne s'arrête pas : relancez `close` ; le volume reste ouvert")
+            return
+        if time.monotonic() >= deadline:
+            return
+        time.sleep(UPDATER_POLL_S)
+
+
 def _close(env: Environment, out: TextIO) -> None:
     _require_terminal(env)
     profile = _load_profile(env)
@@ -975,6 +1025,7 @@ def _close(env: Environment, out: TextIO) -> None:
             out.write("Fermeture du navigateur avant le démontage.\n")
             if not env.stop_processes(pids, STOP_TIMEOUT_S):
                 raise Refused("browser_still_running", "le navigateur ne s'arrête pas : fermez sa fenêtre, puis relancez `close` ; le volume reste ouvert")
+        _stop_updaters(env, profile, out, wait=bool(pids))
         if _run_gocryptfs(env, ["fusermount3", "-u", os.fspath(profile.secrets_dir)], out) != 0:
             raise Refused(
                 "volume_busy",
