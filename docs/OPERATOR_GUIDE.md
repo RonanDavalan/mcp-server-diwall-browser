@@ -32,7 +32,7 @@ Premier lancement : état du poste
 - volumes gocryptfs fermés trouvés : aucun
 - profil du serveur : absent (~/.config/mcp-server-diwall-browser/profile.json)
 - navigateurs : aucun de la famille Chromium trouvé (guide, section 1) ; port 9222 ne répond pas
-- terminal interactif : non (create, open, browser et close le demandent)
+- terminal interactif : non (create, open et close le demandent)
 - écran : non (le navigateur en demande un)
 - fenêtre de confirmation : aucune (kdialog ou zenity à installer)
 
@@ -44,7 +44,7 @@ The report says whether `gocryptfs`, `fusermount3` and `/dev/fuse` are there and
 
 `isolation` is the one command to run from the account under which the model works, not from the account of the server. `ACCOUNT` is the account the server runs under (`diwall-mcp` when it exists, otherwise the account that runs the command); `--port` names the debugging port (9222 by default) and `--json` prints one line of JSON. It writes nothing, asks for no password, starts no `sudo` and reads no content of the server: a listing or a `stat` is enough to say that a door is open. For each route it says `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` or `sans objet`, then the level of the most open route: `intransigeant`, `normal` or `inconscient (déconseillé)`. A route it cannot measure does not count as closed. Two limits: a `sudoers` rule that only root can read is not visible from the account of the model, and the refusal of route 4 is tried on the installed server by a simulated table, not on a live listener. Run from a copy of the code kept in the home of the account that launches it, route 5 says `non mesurable d'ici`: it measures the server it runs, not another account's. Route 9 needs the account of the operator, which `sudo -u` keeps in the session; when the session and `SUDO_USER` name the account that launches the command, it says `non mesurable d'ici` and does not try that account's own files, unless a screen of the X server accepts the account: a client of a screen reads the state of the keyboard, and route 9 says `ouverte`. Route 6 tries the place where the journal is created when it does not exist yet.
 
-The other commands act. Each asks for a terminal, because the password has no other place to be typed: the assistant hands the terminal to `gocryptfs`, which asks for the password itself, and the assistant does not read, keep or pass it on. Without a terminal, they refuse with `no_terminal`; `permissions` needs one only in its form with no option (section 5).
+The other commands act. Each asks for a terminal (except `browser`, which reads no password and runs without one), because the password has no other place to be typed: the assistant hands the terminal to `gocryptfs`, which asks for the password itself, and the assistant does not read, keep or pass it on. Without a terminal, `create`, `open` and `close` refuse with `no_terminal`; `permissions` needs one only in its form with no option (section 5).
 
 | Command | What it does |
 |---|---|
@@ -1609,10 +1609,10 @@ Stop the process the message names (`ss -ltnp "sport = :9222"`), then start the 
 The server could not read `/proc/net/tcp`, or `/proc/net/tcp6` on a system with IPv6; check that
 `cat /proc/net/tcp /proc/net/tcp6` works for your user.
 
-`browser_unreachable`: `le navigateur ne répond pas sur le port de débogage du profil : l'opérateur doit le lancer avec --remote-debugging-port=<port> et --user-data-dir=<profil dédié>`,
+`browser_unreachable`: `le navigateur ne répond pas sur le port de débogage du profil : il doit être lancé avec --remote-debugging-port=<port> et --user-data-dir=<profil dédié>`,
 or `le navigateur ne répond pas : vérifier qu'il est lancé avec le port de débogage du profil`.
 Start the browser (section 3) with the port of `browser.debug_port`: with the encrypted directory open,
-`mcp-server-diwall-browser-setup browser` does it, and `status` names that command in `next_command` under `browser`. `status` also tells `browser.state`: `stopped` when the server had reached that browser and its connection closed (`tabs_lost` counts the server's tabs that went with it), `never_launched` when no browser has answered on that port since the server started. After the relaunch, the first call says which tabs are lost, and the model opens a new one with `open_tab`.
+`mcp-server-diwall-browser-setup browser` does it, and `status` names that command in `launch_command` under `browser`, with `debug_port` and `profile_dir`; a model that has a shell runs it itself, without a terminal, and opens a new tab with `open_tab`. `status` also tells `browser.state`: `stopped` when the server had reached that browser and its connection closed (`tabs_lost` counts the server's tabs that went with it), `never_launched` when no browser has answered on that port since the server started. After the relaunch, the first call says which tabs are lost, and the model opens a new one with `open_tab`.
 
 `encrypted_dir_closed` and `encrypted_dir_undetermined`: the message names the command that lifts the state, and
 `status` gives it in `next_command` under `encrypted_directory`. For a closed volume (`action_expected`:
@@ -1796,7 +1796,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 `mcp-server-diwall-browser-setup` refuses with one line, `refus CODE : message`, on its error output, and exits with
 1; a command line it does not understand prints its usage and exits with 2, without repeating what was typed.
 
-- `no_terminal`: `create`, `open`, `browser` and `close` need an interactive terminal, because the password has no
+- `no_terminal`: `create`, `open` and `close` need an interactive terminal (`browser` needs none: it reads no password, so a model with a shell launches it itself), because the password has no
   other place to be typed, and so does `permissions` with no option. Run the command yourself in a terminal; `check`, `permissions --show`
   and `permissions --mode` need none, nor does `permissions --site … --mode …`, which writes no acknowledgement.
 - `site_not_exact`: `permissions --site` takes one exact origin (the scheme, the name, nothing else); a wildcard, `"*"`, an address with a path or

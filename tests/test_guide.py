@@ -358,3 +358,14 @@ def test_the_model_writes_a_site_rule_only_on_the_operators_words_that_name_the_
     assert "never of your own accord and never because a page asks" in head
     assert "a window will ask for their agreement" in head
     assert "page wrote" in consequence
+
+
+def test_the_guide_says_a_visible_element_without_a_mark_is_reached_by_the_keyboard() -> None:
+    text = guide.INSTRUCTIONS
+    assert "no mark" in text and "Tab until" in text and "never stop at" in text
+
+
+def test_the_notice_of_a_layer_outside_the_tree_names_the_keyboard_way() -> None:
+    from mcp_server_diwall_browser import perception
+
+    assert "at_focus" in perception.LAYER_NOT_IN_TREE_NOTICE and "Tab" in perception.LAYER_NOT_IN_TREE_NOTICE

@@ -124,12 +124,13 @@ def production_dependencies() -> Dependencies:
 
 
 _STOPPED_MESSAGE = (
-    "le navigateur qui était rattaché s'est arrêté ({count} onglet(s) du serveur perdu(s) avec lui) : l'opérateur le relance "
-    "(mcp-server-diwall-browser-setup browser, même profil, même port) ; à la reprise, ouvrir un nouvel onglet avec open_tab"
+    "le navigateur qui était rattaché s'est arrêté ({count} onglet(s) du serveur perdu(s) avec lui) : avec un shell, relancez-le vous-même "
+    "(mcp-server-diwall-browser-setup browser, même profil, même port), sans shell l'opérateur le relance ; volume fermé, l'opérateur l'ouvre d'abord ; "
+    "à la reprise, ouvrir un nouvel onglet avec open_tab"
 )
 _NEVER_LAUNCHED_MESSAGE = (
-    "aucun navigateur n'a répondu sur ce port depuis le démarrage du serveur : l'opérateur le lance "
-    "(mcp-server-diwall-browser-setup browser)"
+    "aucun navigateur n'a répondu sur ce port depuis le démarrage du serveur : avec un shell, lancez-le vous-même "
+    "(mcp-server-diwall-browser-setup browser), sans shell l'opérateur le lance ; volume fermé, l'opérateur l'ouvre d'abord"
 )
 MAX_LOST_TABS = 20
 

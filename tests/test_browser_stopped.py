@@ -34,6 +34,7 @@ async def test_a_browser_never_reached_is_said_never_launched(wiring: Wiring) ->
     assert caught.value.code == "browser_unreachable"
     assert caught.value.extra_server["browser_state"] == "never_launched"
     assert "mcp-server-diwall-browser-setup browser" in caught.value.message
+    assert "avec un shell, lancez-le vous-même" in caught.value.message
 
 
 async def test_a_browser_that_stopped_is_said_stopped_with_the_tabs_it_took(wiring: Wiring) -> None:
@@ -48,6 +49,7 @@ async def test_a_browser_that_stopped_is_said_stopped_with_the_tabs_it_took(wiri
     assert caught.value.extra_server["browser_state"] == "stopped"
     assert caught.value.extra_server["tabs_lost"] == 2
     assert "s'est arrêté" in caught.value.message and "mcp-server-diwall-browser-setup browser" in caught.value.message
+    assert "avec un shell, relancez-le vous-même" in caught.value.message
 
 
 async def test_status_tells_stopped_from_never_launched(wiring: Wiring) -> None:
@@ -67,6 +69,13 @@ async def test_status_of_a_browser_never_launched(wiring: Wiring) -> None:
     structured, _image = await status_tool.run(ToolContext(wiring.state, None))
     browser = structured["server"]["browser"]
     assert browser["attached"] is False and browser["state"] == "never_launched" and "tabs_lost" not in browser
+    assert isinstance(browser["debug_port"], int) and browser["profile_dir"] and browser["launch_command"] == "mcp-server-diwall-browser-setup browser"
+
+
+async def test_status_of_an_attached_browser_gives_no_launch_command(wiring: Wiring) -> None:
+    structured, _image = await status_tool.run(ToolContext(wiring.state, None))
+    browser = structured["server"]["browser"]
+    assert browser["attached"] is True and "launch_command" not in browser
 
 
 async def test_a_tab_lost_with_the_browser_is_named_when_the_browser_is_back(wiring: Wiring) -> None:

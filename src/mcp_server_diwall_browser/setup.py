@@ -569,7 +569,7 @@ def render_report(report: dict[str, Any]) -> str:
     )
     swap = report["swap"]
     lines.append(f"- espace d'échange : présent ; {swap['note']}" if swap["present"] else "- espace d'échange : absent")
-    lines.append(f"- terminal interactif : {'oui' if report['terminal']['interactive'] else 'non (create, open, browser et close le demandent)'}")
+    lines.append(f"- terminal interactif : {'oui' if report['terminal']['interactive'] else 'non (create, open et close le demandent)'}")
     lines.append(f"- écran : {'oui' if report['display']['available'] else 'non (le navigateur en demande un)'}")
     lines.append(f"- fenêtre de confirmation : {report['confirmation_window']['tool'] or 'aucune (kdialog ou zenity à installer)'}")
     step = report["next_step"]
@@ -890,7 +890,7 @@ def _open(env: Environment, out: TextIO) -> None:
 
 
 def _browser(env: Environment, out: TextIO) -> None:
-    _require_terminal(env)
+    # Aucun mot de passe n'est lu ici : le volume doit déjà être ouvert, et un modèle qui a un shell sans terminal peut lancer le navigateur.
     profile = _load_profile(env)
     verdict = _verdict(env, profile.secrets_dir, profile.secrets_crypt_dir)
     if verdict.state is not MountState.MOUNTED or verdict.error_code is not None:

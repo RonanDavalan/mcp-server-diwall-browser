@@ -350,7 +350,7 @@ def test_check_with_a_profile_that_cannot_be_read_says_why_and_shows_no_value(po
 # --- create, open, browser, close sans terminal --------------------------------------------------
 
 
-@pytest.mark.parametrize("subcommand", [["create"], ["create", "--temporary"], ["open"], ["browser"], ["close"]])
+@pytest.mark.parametrize("subcommand", [["create"], ["create", "--temporary"], ["open"], ["close"]])
 def test_the_commands_that_act_refuse_without_a_terminal_and_say_why(poste: Poste, subcommand: list[str]) -> None:
     poste.terminal = False
     before = tree(poste.tmp)
@@ -537,6 +537,23 @@ def test_the_browser_starts_detached_on_the_profile_of_the_volume(poste: Poste) 
     assert poste.spawned == [["/usr/bin/google-chrome", f"--user-data-dir={profile.browser.profile_dir}", "--remote-debugging-port=9222"]]
     assert "remote-debugging-address" not in " ".join(poste.spawned[0])
     assert "Navigateur lancé" in out
+
+
+def test_the_browser_starts_without_a_terminal_because_it_reads_no_password(poste: Poste) -> None:
+    mounted_profile(poste)
+    poste.terminal = False
+    code, out, err = play(poste, "browser")
+    assert code == 0, err
+    assert len(poste.spawned) == 1 and "Navigateur lancé" in out
+
+
+def test_the_browser_without_a_terminal_keeps_every_other_refusal(poste: Poste) -> None:
+    mounted_profile(poste)
+    play(poste, "close")
+    poste.terminal = False
+    code, _out, err = play(poste, "browser")
+    assert code == 1 and "volume_not_mounted" in err and "no_terminal" not in err
+    assert poste.spawned == []
 
 
 def test_the_browser_is_never_started_outside_the_mounted_state(poste: Poste) -> None:

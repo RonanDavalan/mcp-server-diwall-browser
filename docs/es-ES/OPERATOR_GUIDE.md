@@ -33,7 +33,7 @@ Premier lancement : état du poste
 - volumes gocryptfs fermés trouvés : aucun
 - profil du serveur : absent (~/.config/mcp-server-diwall-browser/profile.json)
 - navigateurs : aucun de la famille Chromium trouvé (guide, section 1) ; port 9222 ne répond pas
-- terminal interactif : non (create, open, browser et close le demandent)
+- terminal interactif : non (create, open et close le demandent)
 - écran : non (le navigateur en demande un)
 - fenêtre de confirmation : aucune (kdialog ou zenity à installer)
 
@@ -45,7 +45,7 @@ El informe dice si `gocryptfs`, `fusermount3` y `/dev/fuse` están y, cuando alg
 
 `isolation` es el comando que se lanza desde la cuenta bajo la que trabaja el modelo, no desde la cuenta del servidor. `ACCOUNT` es la cuenta bajo la que corre el servidor (`diwall-mcp` si existe, si no la cuenta que lanza el comando); `--port` nombra el puerto de depuración (9222 por defecto) y `--json` imprime una línea de JSON. No escribe nada, no pide ninguna contraseña, no lanza ningún `sudo` y no lee ningún contenido del servidor: un listado o un `stat` basta para decir que una puerta está abierta. Para cada vía dice `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` o `sans objet`, luego el nivel de la vía más abierta: `intransigeant`, `normal` o `inconscient (déconseillé)`. Una vía que no puede medir no cuenta como cerrada. Dos límites: una regla de `sudoers` que solo lee root no es visible desde la cuenta del modelo, y el rechazo de la vía 4 se prueba sobre el servidor instalado con una tabla simulada, no sobre un oyente real. Lanzada desde una copia del código guardada en el domicilio de la cuenta que la lanza, la vía 5 dice `non mesurable d'ici`: mide el servidor que ejecuta, no el de otra cuenta. La vía 9 necesita la cuenta del operador, que `sudo -u` conserva en la sesión; cuando la sesión y `SUDO_USER` nombran la cuenta que lanza el comando, dice `non mesurable d'ici` y no prueba los archivos de esa cuenta, salvo que una pantalla del servidor X acepte la cuenta: un cliente de una pantalla lee el estado del teclado, y la vía 9 dice `ouverte`. La vía 6 prueba el lugar donde se crea el diario cuando todavía no existe.
 
-Los demás comandos actúan. Cada uno pide una terminal, porque la contraseña no tiene otro lugar donde teclearse: el asistente pasa la terminal a `gocryptfs`, que pide él mismo la contraseña, y el asistente no la lee, no la guarda ni la transmite. Sin terminal, rechazan con `no_terminal`; `permissions` solo pide una en su forma sin opción (sección 5).
+Los demás comandos actúan. Cada uno pide una terminal (salvo `browser`, que no lee ninguna contraseña y se ejecuta sin ella), porque la contraseña no tiene otro lugar donde teclearse: el asistente pasa la terminal a `gocryptfs`, que pide él mismo la contraseña, y el asistente no la lee, no la guarda ni la transmite. Sin terminal, `create`, `open` y `close` rechazan con `no_terminal`; `permissions` solo pide una en su forma sin opción (sección 5).
 
 | Comando | Lo que hace |
 |---|---|
@@ -1550,9 +1550,9 @@ Detenga el proceso que nombra el mensaje (`ss -ltnp "sport = :9222"`) y luego la
 El servidor no pudo leer `/proc/net/tcp`, ni `/proc/net/tcp6` en un sistema con IPv6; compruebe que
 `cat /proc/net/tcp /proc/net/tcp6` funciona para su usuario.
 
-`browser_unreachable`: `le navigateur ne répond pas sur le port de débogage du profil : l'opérateur doit le lancer avec --remote-debugging-port=<port> et --user-data-dir=<profil dédié>`,
+`browser_unreachable`: `le navigateur ne répond pas sur le port de débogage du profil : il doit être lancé avec --remote-debugging-port=<port> et --user-data-dir=<profil dédié>`,
 o `le navigateur ne répond pas : vérifier qu'il est lancé avec le port de débogage du profil`.
-Inicie el navegador (sección 3) con el puerto de `browser.debug_port`: con el directorio cifrado abierto, `mcp-server-diwall-browser-setup browser` lo hace, y `status` nombra ese comando en `next_command`, bajo `browser`. `status` dice además `browser.state`: `stopped` cuando el servidor había alcanzado ese navegador y su conexión se cerró (`tabs_lost` cuenta las pestañas del servidor que se fueron con él), `never_launched` cuando ningún navegador ha respondido en ese puerto desde que arrancó el servidor. Tras el reinicio, la primera llamada dice qué pestañas se perdieron, y el modelo abre una nueva con `open_tab`.
+Inicie el navegador (sección 3) con el puerto de `browser.debug_port`: con el directorio cifrado abierto, `mcp-server-diwall-browser-setup browser` lo hace, y `status` nombra ese comando en `launch_command`, bajo `browser`, con `debug_port` y `profile_dir`; un modelo con shell lo lanza él mismo, sin terminal, y abre después una pestaña nueva con `open_tab`. `status` dice además `browser.state`: `stopped` cuando el servidor había alcanzado ese navegador y su conexión se cerró (`tabs_lost` cuenta las pestañas del servidor que se fueron con él), `never_launched` cuando ningún navegador ha respondido en ese puerto desde que arrancó el servidor. Tras el reinicio, la primera llamada dice qué pestañas se perdieron, y el modelo abre una nueva con `open_tab`.
 
 `encrypted_dir_closed` y `encrypted_dir_undetermined`: el mensaje nombra el comando que levanta el estado, y `status` lo da en `next_command`, bajo `encrypted_directory`. Para un volumen cerrado (`action_expected`: `operator_opens_directory`): `le répertoire chiffré est fermé : l'opérateur l'ouvre avec mcp-server-diwall-browser-setup open, puis relancer`.
 Cuando el perfil no dice dónde está el volumen en el disco (`secrets_crypt_dir`), el servidor no distingue un volumen cerrado de uno nunca creado (`action_expected`: `operator_opens_directory`):
@@ -1718,7 +1718,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 
 `mcp-server-diwall-browser-setup` rechaza con una línea, `refus CODE : message`, en su salida de error, y sale con 1; una línea de comandos que no entiende imprime su uso y sale con 2, sin repetir lo tecleado.
 
-- `no_terminal`: `create`, `open`, `browser` y `close` necesitan una terminal interactiva, porque la contraseña no tiene otro lugar donde teclearse, y `permissions` sin opción también. Ejecute el comando usted mismo en una terminal; `check`, `permissions --show` y `permissions --mode` no necesitan ninguna, ni `permissions --site … --mode …`, que no escribe el acuse.
+- `no_terminal`: `create`, `open` y `close` necesitan una terminal interactiva (`browser` no la necesita: no lee ninguna contraseña, un modelo con shell lo lanza él mismo), porque la contraseña no tiene otro lugar donde teclearse, y `permissions` sin opción también. Ejecute el comando usted mismo en una terminal; `check`, `permissions --show` y `permissions --mode` no necesitan ninguna, ni `permissions --site … --mode …`, que no escribe el acuse.
 - `site_not_exact`: `permissions --site` toma un origen exacto (el esquema, el nombre, nada más); un comodín, `"*"`, una dirección con ruta o sin esquema se rechaza y no se escribe nada. `one_site_only`: `--site` se da una vez. `red_list_open`: el perfil dejaría pasar sin ventana un pago, una eliminación o un cambio de secreto en ese sitio (una regla anterior en modo `bypass`, una lista `allow`); ajuste ese sitio con `permissions` en una terminal.
 - `mechanism_missing`: falta `gocryptfs`, `fusermount3` o `/dev/fuse`. El mensaje da el comando de instalación del gestor de paquetes, o `modprobe fuse`, o dice que un contenedor debe iniciarse con `--device /dev/fuse`.
 - `path_not_absolute`: `--crypt-dir` y `--mount-dir` toman rutas absolutas (el shell escribe `~` completo).

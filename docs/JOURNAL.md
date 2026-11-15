@@ -2584,3 +2584,11 @@ list of delivered files for the four families), and the Spanish README and manua
 - Control. `tests/test_normal.py` (a simulated workstation that changes state at each command: refusals, languages, steps, resumption, second run, removal, width of the terminal) and `tests/test_normal_setup.py` (the command line, the bridge socket, the record file, the runner); the refusal tests were seen failing before the code. Played for real on two Debian 13 workstations, `pab` (KDE on X11) and `tau` (Cinnamon 6.4 on Wayland), from the reckless level: level normal reached, second run with an equal state, interruption at step 5 and resumption, removal with an equal state, the menu entry answered at the keyboard and captured.
 - Result. Without a browser, on `neo`: 3057 passed, 1 skipped, 772 deselected.
 
+
+## 2026-11-15 — A stopped browser is started by the session that has a shell
+
+- Problem. A model with a shell and no terminal reached a stopped browser and stopped: `setup browser` answered `no_terminal` and every message said the operator launches it.
+- `setup browser`. It needs no terminal any more: it reads no password. Every other refusal stays (volume not mounted, port held by another account, port already answering, no screen, no browser). `create`, `open` and `close` keep their terminal.
+- Messages. The `browser_unreachable` messages (stopped, never launched) and the model guide say: with a shell, launch `mcp-server-diwall-browser-setup browser` yourself, then `open_tab`; without a shell the operator does; a closed encrypted directory is opened by the operator first.
+- `status`. Under `browser`, when the browser is not attached: `launch_command`, `debug_port` and `profile_dir` (the declared profile, never a secret) next to `next_command`.
+- Control. `tests/test_setup.py` (the browser starts without a terminal; closed volume refuses with `volume_not_mounted`) and `tests/test_browser_stopped.py` (both messages, the three keys), seen failing before the code. The command was played without a terminal on `neo`: the browser answered on `127.0.0.1:9222`.

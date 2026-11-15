@@ -84,7 +84,7 @@ _LOOPBACK_V6 = ipaddress.IPv6Address("::1")
 _LOOPBACK_WS_HOSTS = frozenset({"127.0.0.1", "[::1]"})
 
 _UNREACHABLE_MESSAGE = (
-    "le navigateur ne répond pas sur le port de débogage du profil : l'opérateur doit le lancer "
+    "le navigateur ne répond pas sur le port de débogage du profil : il doit être lancé "
     "avec --remote-debugging-port=<port> et --user-data-dir=<profil dédié>"
 )
 _NOT_LOOPBACK_MESSAGE = (

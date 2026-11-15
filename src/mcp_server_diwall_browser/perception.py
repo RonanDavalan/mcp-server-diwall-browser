@@ -68,7 +68,8 @@ HREF_LIMIT = 2048
 # Dit au modèle qu'un champ est masqué, pour qu'il ne prenne pas une valeur absente pour un champ vide.
 LAYER_NOT_IN_TREE_NOTICE = (
     "layer_not_in_tree : une couche dessinée au-dessus de la page n'a aucune ligne dans l'arbre et recouvre des éléments "
-    "(covered) : un clic sur eux est refusé ; l'image montre ce qu'elle porte"
+    "(covered) : un clic sur eux est refusé ; l'image montre ce qu'elle porte ; un élément visible sans repère s'atteint au clavier : "
+    "Tab jusqu'à lui (le focus se lit sur l'image), puis press_key Entrée avec at_focus"
 )
 TEXT_AREA_UNMARKED_NOTICE = (
     "text_area_unmarked : {count} zone(s) de texte visible(s) sans repère (retirée de l'arbre par la page, bloc inerte "

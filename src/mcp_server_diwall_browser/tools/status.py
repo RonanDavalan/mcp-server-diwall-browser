@@ -127,7 +127,15 @@ async def run(ctx: ToolContext) -> ToolOutput:
         session = await ctx.browser()
     except (ToolError, CdpError, OSError) as exc:
         code = exc.code if isinstance(exc, ToolError) else "browser_unreachable"
-        server["browser"] = {"attached": False, "code": code, "next_command": f"{SETUP_COMMAND} browser"}
+        launch = f"{SETUP_COMMAND} browser"
+        server["browser"] = {
+            "attached": False,
+            "code": code,
+            "next_command": launch,
+            "launch_command": launch,
+            "debug_port": profile.browser.debug_port,
+            "profile_dir": profile.browser.profile_dir,
+        }
         if isinstance(exc, ToolError):
             server["browser"]["message"] = exc.message
             for key, name in (("browser_state", "state"), ("tabs_lost", "tabs_lost")):
