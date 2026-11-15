@@ -157,7 +157,7 @@ in English. With no sub-command it runs **check**.
     `--user-data-dir` and `--remote-debugging-port`. It refuses unless the volume is open, and it refuses (`profile_dir_of_another_browser`) a profile directory that carries the mark of another product than the declared family, such as the `Local State` of Opera in a directory declared `chromium`. It needs no terminal and reads no password, so a model that has a shell launches it itself.
 
 **close**
-:   Stops the browser, waits for it to end, then unmounts with `fusermount3 -u`, never lazily. A trial volume is
+:   Stops the browser, waits for it to end, then unmounts with `fusermount3 -u`, never lazily; with Opera it also stops the update helper that Opera starts when it exits. A trial volume is
     destroyed.
 
 **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
