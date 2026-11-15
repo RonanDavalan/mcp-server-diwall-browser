@@ -1,6 +1,6 @@
 """Une écriture est ce que la page envoie : une interrogation qui part en ``POST`` n'est pas retenue.
 
-Deux niveaux, sans navigateur : la règle seule (``gate.request_reads``), puis deux clics de bout en bout sur le faux navigateur,
+Deux niveaux, sans navigateur : la règle seule (``gate.read_verdict``), puis deux clics de bout en bout sur le faux navigateur,
 l'un dont la page lit par ``POST`` (onglet « Following », bouton de notifications), l'autre dont la page écrit.
 """
 
@@ -13,14 +13,14 @@ import pytest
 from fixtures.action_pages import neutral_page
 from test_actions import ORIGIN, Bench, bench, mark_of  # noqa: F401 - bench is a fixture
 
-from mcp_server_diwall_browser.gate import is_write_request, request_reads
+from mcp_server_diwall_browser.gate import is_write_request, read_verdict
 
 FORM = {"content-type": "application/x-www-form-urlencoded"}
 JSON_HEADERS = {"content-type": "application/json"}
 
 
 def reads(method: str = "POST", resource_type: str = "Fetch", *, same_origin: bool = True, headers: dict[str, str] | None = None, body: str | None = None) -> bool:
-    return request_reads(method, resource_type, same_origin=same_origin, headers=headers or {}, body=body)
+    return read_verdict(method, resource_type, same_origin=same_origin, headers=headers or {}, body=body) == "read"
 
 
 @pytest.mark.parametrize(
@@ -80,6 +80,25 @@ def test_the_conditions_are_each_necessary() -> None:
     assert not reads(headers=FORM, body="fb_api_req_friendly_name=ProfileQuery&x=" + "a" * 70000)
 
 
+@pytest.mark.parametrize(
+    ("kwargs", "why"),
+    [
+        ({}, "read"),
+        ({"method": "PUT"}, "not_post"),
+        ({"resource_type": "Ping"}, "not_fetch"),
+        ({"same_origin": False}, "other_origin"),
+        ({"body": None}, "no_body"),
+        ({"body": "fb_api_req_friendly_name=ProfileQuery&x=" + "a" * 70000}, "body_too_large"),
+        ({"body": "doc_id=1"}, "no_declaration"),
+        ({"body": "fb_api_req_friendly_name=LikeMutation"}, "writing_operation"),
+        ({"body": "fb_api_req_friendly_name=ProfileQuery&fb_api_req_friendly_name=LikeMutation"}, "writing_operation"),
+    ],
+)
+def test_the_verdict_names_why_a_post_is_not_released(kwargs: dict[str, Any], why: str) -> None:
+    call = {"method": "POST", "resource_type": "Fetch", "same_origin": True, "headers": FORM, "body": "fb_api_req_friendly_name=ProfileQuery", **kwargs}
+    assert read_verdict(**call) == why
+
+
 def test_a_get_is_not_the_business_of_this_rule() -> None:
     assert not is_write_request("GET", "Fetch")
     assert is_write_request("POST", "Fetch")
@@ -116,3 +135,8 @@ async def test_a_click_whose_page_writes_by_post_is_held_and_contradicts_the_dec
     outcome = await click_that_posts(bench, headers=FORM, post_data="fb_api_req_friendly_name=CometUFIFeedbackReactMutation&doc_id=1")
     assert outcome.gate["signals"] == ["write_detected", "declared_category_contradicted"]
     assert outcome.gate["writes"] == 1
+
+
+async def test_the_gate_of_a_held_write_says_what_was_held_and_why(bench: Bench) -> None:  # noqa: F811
+    outcome = await click_that_posts(bench, headers=FORM, post_data="doc_id=1")
+    assert outcome.gate["write_detail"] == ["1 POST Fetch " + ORIGIN + " no_declaration"]

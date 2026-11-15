@@ -25,7 +25,7 @@ from typing import Any
 from . import credentials
 from .browser import DialogBlocking, Tab, TabRegistry
 from .cdp import CdpError
-from .gate import MAX_BODY_BYTES, WriteRequest, is_write_request, request_reads
+from .gate import MAX_BODY_BYTES, WriteRequest, is_write_request, read_verdict
 from .origin import Origin, OriginError, origin_of_url
 from .output import ToolError
 
@@ -178,15 +178,16 @@ class WriteWatch:
         if not is_write_request(method, resource_type):
             return self._track(self._continue(request_id))
         destination = _origin_of(request.get("url"))
-        if self._bound is None and request_reads(
+        why = read_verdict(
             method,
             resource_type,
             same_origin=destination is not None and destination == self._document,
             headers=request.get("headers") if isinstance(request.get("headers"), dict) else None,
             body=_body_of(request),
-        ):
+        )
+        if why == "read" and self._bound is None:
             return self._track(self._continue(request_id))
-        write = WriteRequest(request_id, method, resource_type, destination)
+        write = WriteRequest(request_id, method, resource_type, destination, "bound_document" if why == "read" else why)
         if self._verdict is None:
             self._held[request_id] = write
             return None

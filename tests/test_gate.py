@@ -675,3 +675,22 @@ def test_a_link_whose_address_parameters_name_an_action_of_the_list_arms_whateve
 def test_a_link_whose_path_only_names_the_list_or_whose_parameters_do_not_stays_unarmed(href: str) -> None:
     link = Ref("Voir le reçu", role="link", href=href)
     assert classify(link, action_kind="click", intent_category=None, snapshot=PLAIN_PAGE) == NOT_ARMED
+
+
+def test_the_summary_groups_the_writes_by_method_type_destination_and_reason_and_never_shows_more() -> None:
+    writes = [
+        WriteRequest("1", "POST", "Fetch", SITE_A, "no_declaration"),
+        WriteRequest("2", "POST", "Fetch", SITE_A, "no_declaration"),
+        WriteRequest("3", "POST", "Ping", SITE_B, "not_fetch"),
+        WriteRequest("4", "Pwn<script>", "Evil<type>", None, "<why>"),
+    ]
+    summary = summarize_writes(writes, lambda origin: True)
+    assert summary.detail == (
+        "2 POST Fetch " + SITE_A.canonical + " no_declaration",
+        "1 POST Ping " + SITE_B.canonical + " not_fetch",
+        "1 autre autre adresse illisible autre",
+    )
+    many = [WriteRequest(str(n), "POST", "Fetch", SITE_A, "no_declaration") for n in range(3)] + [
+        WriteRequest("x" + str(n), "POST", "Fetch", parse_origin("https://s%d.invalid" % n), "no_declaration") for n in range(20)
+    ]
+    assert len(summarize_writes(many, lambda origin: True).detail) == 8

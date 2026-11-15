@@ -346,6 +346,24 @@ def test_a_write_detected_leaves_its_signals_and_its_count_in_the_gates_and_noth
     assert entry["gates"]["writes"] == 3
 
 
+def test_the_detail_of_the_writes_is_kept_as_short_closed_lines_and_nothing_else(tmp_path: Path) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    Journal(volume, client).write(
+        JournalEntry(
+            operation_id="op-d",
+            tool="click",
+            result="ok",
+            mutating=True,
+            origin="https://example.invalid",
+            signals=("write_detected",),
+            writes=2,
+            write_detail=("2 POST Fetch https://example.invalid no_declaration", "1 POST Ping https://x.invalid?a=b#c not_fetch", "x" * 500),
+        )
+    )
+    [entry] = read_lines(paths.project)
+    assert entry["gates"]["write_detail"] == ["2 POST Fetch https://example.invalid no_declaration"]
+
+
 def test_an_entry_without_a_write_keeps_the_gates_it_always_had(tmp_path: Path) -> None:
     paths, _fake, volume = mounted_volume(tmp_path)
     Journal(volume, client).write(JournalEntry(operation_id="op-n", tool="click", result="ok", mutating=True, origin="https://example.invalid"))

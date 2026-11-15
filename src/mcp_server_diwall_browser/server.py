@@ -326,6 +326,7 @@ class ServerState:
             rule=_text_or_none(gate.get("rule")),
             signals=tuple(item for item in gate.get("signals", ()) if isinstance(item, str)) if isinstance(gate.get("signals"), list) else (),
             writes=gate.get("writes") if isinstance(gate.get("writes"), int) else None,
+            write_detail=tuple(item for item in gate.get("write_detail", ()) if isinstance(item, str)) if isinstance(gate.get("write_detail"), list) else (),
         )
         try:
             journal = self.journal(self.profile())

@@ -363,17 +363,23 @@ def _json_declarations(body: str) -> list[bool] | None:
     return verdicts
 
 
-def request_reads(
+def read_verdict(
     method: str, resource_type: str, *, same_origin: bool, headers: Mapping[str, str] | None, body: str | None
-) -> bool:
-    """Vrai pour un ``POST`` qui ne fait que lire : de type ``XHR`` ou ``Fetch``, vers l'origine du document, au corps lisible de
+) -> str:
+    """``read`` pour un ``POST`` qui ne fait que lire : de type ``XHR`` ou ``Fetch``, vers l'origine du document, au corps lisible de
     64 Ko au plus, dont chaque opération déclarée (document GraphQL, ``fb_api_req_friendly_name``, ``operationName``, en-tête
-    ``X-FB-Friendly-Name`` ou ``X-Apollo-Operation-Name``) est une lecture et dont aucune n'est une écriture. Rien de déclaré,
-    une déclaration ambiguë ou un corps illisible : une écriture."""
-    if str(method).upper() != "POST" or resource_type not in READ_RESOURCE_TYPES or not same_origin:
-        return False
-    if body is None or len(body.encode("utf-8", "replace")) > MAX_BODY_BYTES:
-        return False
+    ``X-FB-Friendly-Name`` ou ``X-Apollo-Operation-Name``) est une lecture et dont aucune n'est une écriture. Sinon la raison
+    pour laquelle la requête reste une écriture, parmi ``WRITE_REASONS``."""
+    if str(method).upper() != "POST":
+        return "not_post"
+    if resource_type not in READ_RESOURCE_TYPES:
+        return "not_fetch"
+    if not same_origin:
+        return "other_origin"
+    if body is None:
+        return "no_body"
+    if len(body.encode("utf-8", "replace")) > MAX_BODY_BYTES:
+        return "body_too_large"
     verdicts: list[bool] = []
     for header, value in (headers or {}).items():
         if str(header).lower() in _OPERATION_NAME_HEADERS:
@@ -386,7 +392,17 @@ def request_reads(
             key, _equal, value = pair.partition("=")
             if unquote_plus(key) in _OPERATION_NAME_KEYS:
                 verdicts.append(_name_reads(unquote_plus(value)))
-    return bool(verdicts) and all(verdicts)
+    if not verdicts:
+        return "no_declaration"
+    return "read" if all(verdicts) else "writing_operation"
+
+
+# Les raisons qui gardent une requête dans les écritures, dites par le journal ; ``bound_document`` : le document porte un identifiant.
+WRITE_REASONS = frozenset(
+    {"not_post", "not_fetch", "other_origin", "no_body", "body_too_large", "no_declaration", "writing_operation", "bound_document"}
+)
+MAX_WRITE_DETAIL = 8
+_TYPE_RE = re.compile(r"[A-Za-z]{1,20}")
 
 
 @dataclass(frozen=True)
@@ -397,6 +413,7 @@ class WriteRequest:
     method: str
     resource_type: str
     destination: Origin | None
+    why: str = ""
 
 
 @dataclass(frozen=True)
@@ -408,6 +425,8 @@ class WriteSummary:
     methods: tuple[str, ...]
     destinations: tuple[str, ...]
     unlisted: tuple[str, ...]
+    # Une ligne par groupe de requêtes de même méthode, type, destination et raison : « 2 POST Fetch <origine> <raison> ».
+    detail: tuple[str, ...] = ()
 
 
 def summarize_writes(writes: Sequence[WriteRequest], listed: Callable[[Origin | None], bool]) -> WriteSummary:
@@ -415,7 +434,14 @@ def summarize_writes(writes: Sequence[WriteRequest], listed: Callable[[Origin | 
     methods = sorted({_method_name(write.method) for write in writes})
     destinations = sorted({_destination(write.destination) for write in writes})
     unlisted = sorted({_destination(write.destination) for write in writes if not listed(write.destination)})
-    return WriteSummary(count=len(writes), methods=tuple(methods), destinations=tuple(destinations), unlisted=tuple(unlisted))
+    groups: dict[tuple[str, str, str, str], int] = {}
+    for write in writes:
+        kind = write.resource_type if _TYPE_RE.fullmatch(write.resource_type) else UNKNOWN_METHOD
+        why = write.why if write.why in WRITE_REASONS else UNKNOWN_METHOD
+        key = (_method_name(write.method), kind, _destination(write.destination), why)
+        groups[key] = groups.get(key, 0) + 1
+    detail = tuple(f"{count} {' '.join(key)}" for key, count in sorted(groups.items(), key=lambda item: (-item[1], item[0]))[:MAX_WRITE_DETAIL])
+    return WriteSummary(count=len(writes), methods=tuple(methods), destinations=tuple(destinations), unlisted=tuple(unlisted), detail=detail)
 
 
 def write_signals(summary: WriteSummary, intent_category: str | None) -> tuple[str, ...]:

@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .credentials import Secret
-from .gate import WRITE_SIGNALS
+from .gate import MAX_WRITE_DETAIL, WRITE_SIGNALS
 from .mount import SETUP_COMMAND, Volume
 from .operator_profile import DEFAULT_ORIGIN_POLICY, ORIGIN_POLICIES, PERMISSION_CATEGORIES, PERMISSION_MODES
 from .origin import OriginError, origin_of_url
@@ -56,6 +56,7 @@ TARGET_ROLES = frozenset(
     }
 )
 _DIGEST_RE = re.compile(r"[0-9a-f]{12}")
+_WRITE_DETAIL_RE = re.compile(r"[0-9]{1,4} [A-Za-z]{1,20} [A-Za-z]{1,20} (?:https?://[A-Za-z0-9.\-]{1,253}(?::[0-9]{1,5})?|adresse illisible) [a-z_]{1,20}")
 FIELDS = (
     "ts",
     "operation_id",
@@ -132,6 +133,8 @@ class JournalEntry:
     # Ce que les écritures d'un geste ont laissé : les signaux (liste fermée) et leur nombre.
     signals: tuple[str, ...] = ()
     writes: int | None = None
+    # Une ligne par groupe d'écritures retenues : nombre, méthode, type, origine de destination et raison ; jamais l'adresse entière ni le corps.
+    write_detail: tuple[str, ...] = ()
 
 
 class Journal:
@@ -272,6 +275,9 @@ class Journal:
             record["gates"]["signals"] = signals
         if isinstance(entry.writes, int) and not isinstance(entry.writes, bool) and entry.writes >= 0 and signals:
             record["gates"]["writes"] = entry.writes
+            detail = [line for line in entry.write_detail if _WRITE_DETAIL_RE.fullmatch(line)][:MAX_WRITE_DETAIL]
+            if detail:
+                record["gates"]["write_detail"] = detail
         if entry.touched:
             record["touched"] = _plain_text({key: value for key, value in entry.touched.items() if value is not None})
         return (json.dumps(record, ensure_ascii=True, separators=(",", ":")) + "\n").encode("ascii")

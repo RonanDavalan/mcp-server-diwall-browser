@@ -292,6 +292,7 @@ class _Run:
     # Ce que les écritures du geste ont laissé : les signaux et leur nombre ; ``gate_report`` les joint à la décision.
     signals: tuple[str, ...] = ()
     writes: int | None = None
+    write_detail: tuple[str, ...] = ()
     # L'instant où le geste a fini d'agir : l'attente d'un chargement qu'il a lancé court depuis là, non depuis la fin de la garde.
     gesture_ended: float | None = None
 
@@ -301,6 +302,8 @@ class _Run:
         if self.signals:
             report["signals"] = list(self.signals)
             report["writes"] = self.writes if self.writes is not None else 0
+            if self.write_detail:
+                report["write_detail"] = list(self.write_detail)
         return report
 
     def gesture_sent(self, requests: RequestLog) -> None:
@@ -1711,6 +1714,7 @@ class Actions:
         summary = summarize_writes(watch.writes, context.origin_policy.listed)
         run.signals = write_signals(summary, intent_category)
         run.writes = summary.count
+        run.write_detail = summary.detail
         watch.freeze(context.origin_policy.listed)
         unlisted = any(destination not in run.announced_unlisted for destination in summary.unlisted)
         if run.covered and not unlisted:
@@ -1951,6 +1955,8 @@ class Actions:
         if run.signals:
             gate["signals"] = list(run.signals)
             gate["writes"] = run.writes if run.writes is not None else 0
+            if run.write_detail:
+                gate["write_detail"] = list(run.write_detail)
         return ActionOutcome(server=server, typed_marker=typed_marker, gate=gate, permission=dict(run.permission))
 
     async def _origin_after(self, run: _Run, tab: Tab) -> str | None:
