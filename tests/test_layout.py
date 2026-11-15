@@ -114,7 +114,8 @@ def test_optional_import_check_catches_a_fallback() -> None:
 # --- no real data in the repository --------------------------------------------------------------------------
 
 # Names reserved for examples and tests: they can never designate a real host.
-ALLOWED_HOSTS = {"example.invalid", "example.test", "localhost", "127.0.0.1", "[::1]"}
+# `www.w3.org` is not an address that is reached: it is the XML namespace identifier that every SVG file carries.
+ALLOWED_HOSTS = {"example.invalid", "example.test", "localhost", "127.0.0.1", "[::1]", "www.w3.org"}
 # The addresses of the project itself, which the documentation gives to the reader: any other path on the same hosts is judged as a host.
 OWN_ADDRESSES = ("https://github.com/RonanDavalan/mcp-server-diwall-browser", "https://mcp-diwall.davalan.fr",
                  # The README plays its clip from a video uploaded to GitHub: the forge serves it under this prefix, and nowhere else.

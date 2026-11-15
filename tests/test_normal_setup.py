@@ -7,6 +7,7 @@ import json
 import os
 import socket
 import stat
+import sys
 import threading
 from pathlib import Path
 from typing import Any
@@ -21,7 +22,7 @@ def _environment(poste: Poste) -> setup.Environment:
     unused: Any = lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("appel inattendu"))  # noqa: E731
     return setup.Environment(
         environ=poste.environ,
-        home=Path("/home/alice"),
+        home=Path("/srv/alice"),
         euid=1002,
         mountinfo_path="/nonexistent",
         swaps_path="/nonexistent",
@@ -213,7 +214,7 @@ def test_the_real_system_is_built_with_the_operator_and_the_chromium_preference(
 
 def test_a_program_stopped_by_the_interrupt_key_is_an_interruption_not_a_failed_step() -> None:
     with pytest.raises(KeyboardInterrupt):
-        setup._run_command(["sh", "-c", "kill -INT $$"], capture=True)
+        setup._run_command([sys.executable, "-c", "import os, signal; signal.signal(signal.SIGINT, signal.SIG_DFL); os.kill(os.getpid(), signal.SIGINT)"], capture=True)
     with pytest.raises(KeyboardInterrupt):
         setup._run_command(["sh", "-c", "exit 130"])
     assert setup._run_command(["sh", "-c", "exit 1"], capture=True).returncode == 1

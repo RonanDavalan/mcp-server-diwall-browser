@@ -25,7 +25,7 @@ PORT_UNIT = "/etc/systemd/system/mcp-server-diwall-browser-port.service"
 RULE = "/etc/nftables.d/diwall-mcp.nft"
 NFT_CONF = "/etc/nftables.conf"
 INCLUDE = 'include "/etc/nftables.d/diwall-mcp.nft"'
-RECORD = Path("/home/alice/.config/mcp-server-diwall-browser/niveau-normal.json")
+RECORD = Path("/srv/alice/.config/mcp-server-diwall-browser/niveau-normal.json")
 DEBIAN = 'PRETTY_NAME="Debian GNU/Linux 13"\nID=debian\n'
 UBUNTU = 'NAME="Ubuntu"\nID=ubuntu\nID_LIKE=debian\n'
 FEDORA = 'NAME="Fedora Linux"\nID=fedora\n'
