@@ -323,8 +323,11 @@ def is_write_request(method: str, resource_type: str) -> bool:
 # Une interrogation qui part en ``POST`` (GraphQL) n'écrit rien : la requête qui déclare une opération de lecture, vers l'origine
 # du document, n'est pas retenue. Tout ce qui n'est pas déclaré sans équivoque reste une écriture.
 READ_RESOURCE_TYPES = frozenset({"XHR", "Fetch"})
-MAX_BODY_BYTES = 64 * 1024
+MAX_BODY_BYTES = 256 * 1024
 _OPERATION_NAME_KEYS = ("fb_api_req_friendly_name", "operationName")
+# Les sites de Meta chargent la page d'un lien par un ``POST`` de formulaire dont les clés disent la route demandée : ``route_url``
+# ou ``route_urls[0]``, ``route_urls[1]``… ; c'est une navigation, que ce soit un ``GET`` ailleurs.
+_ROUTE_KEY_RE = re.compile(r"route_urls?(?:\[[0-9]{1,3}\])?")
 _OPERATION_NAME_HEADERS = ("x-fb-friendly-name", "x-apollo-operation-name")
 _WRITING_OPERATION_RE = re.compile(r"mutation|subscription", re.IGNORECASE)
 _QUERY_DOCUMENT_RE = re.compile(r"(?:\{|query\b)")
@@ -332,7 +335,7 @@ _COMMENT_RE = re.compile(r"#[^\n]*")
 
 
 def _name_reads(name: object) -> bool:
-    return isinstance(name, str) and name.endswith("Query") and not _WRITING_OPERATION_RE.search(name)
+    return isinstance(name, str) and name.removesuffix("_subscribe").endswith("Query") and not _WRITING_OPERATION_RE.search(name)
 
 
 def _document_reads(document: object) -> bool:
@@ -367,8 +370,9 @@ def read_verdict(
     method: str, resource_type: str, *, same_origin: bool, headers: Mapping[str, str] | None, body: str | None
 ) -> str:
     """``read`` pour un ``POST`` qui ne fait que lire : de type ``XHR`` ou ``Fetch``, vers l'origine du document, au corps lisible de
-    64 Ko au plus, dont chaque opération déclarée (document GraphQL, ``fb_api_req_friendly_name``, ``operationName``, en-tête
-    ``X-FB-Friendly-Name`` ou ``X-Apollo-Operation-Name``) est une lecture et dont aucune n'est une écriture. Sinon la raison
+    256 Ko au plus, dont chaque opération déclarée (document GraphQL, ``fb_api_req_friendly_name``, ``operationName``, en-tête
+    ``X-FB-Friendly-Name`` ou ``X-Apollo-Operation-Name``) est une lecture et dont aucune n'est une écriture, ou qui demande une route
+    (``route_url``, ``route_urls[n]``) sans déclarer d'opération. Sinon la raison
     pour laquelle la requête reste une écriture, parmi ``WRITE_REASONS``."""
     if str(method).upper() != "POST":
         return "not_post"
@@ -381,6 +385,7 @@ def read_verdict(
     if len(body.encode("utf-8", "replace")) > MAX_BODY_BYTES:
         return "body_too_large"
     verdicts: list[bool] = []
+    routes = False
     for header, value in (headers or {}).items():
         if str(header).lower() in _OPERATION_NAME_HEADERS:
             verdicts.append(_name_reads(value))
@@ -390,8 +395,13 @@ def read_verdict(
     else:
         for pair in body.split("&"):
             key, _equal, value = pair.partition("=")
-            if unquote_plus(key) in _OPERATION_NAME_KEYS:
+            decoded = unquote_plus(key)
+            if decoded in _OPERATION_NAME_KEYS:
                 verdicts.append(_name_reads(unquote_plus(value)))
+            elif _ROUTE_KEY_RE.fullmatch(decoded):
+                routes = True
+    if routes and not verdicts:
+        return "read"
     if not verdicts:
         return "no_declaration"
     return "read" if all(verdicts) else "writing_operation"

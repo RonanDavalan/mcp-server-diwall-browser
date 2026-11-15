@@ -29,6 +29,7 @@ def reads(method: str = "POST", resource_type: str = "Fetch", *, same_origin: bo
         "fb_api_req_friendly_name=PolarisProfileFollowingQuery&doc_id=123&variables=%7B%7D",
         "av=1&fb_api_req_friendly_name=CometNotificationsDropdownQuery&doc_id=9",
         "operationName=ProfileQuery&variables=%7B%7D",
+        "fb_api_req_friendly_name=PolarisFeedRootPaginationCachedQuery_subscribe&doc_id=1",
         json.dumps({"query": "query Following($id: ID!) { user(id: $id) { name } }"}),
         json.dumps({"query": "{ viewer { name } }"}),
         json.dumps([{"query": "query A { a }"}, {"query": "query B { b }"}]),
@@ -52,6 +53,7 @@ def test_a_header_that_declares_a_query_reads() -> None:
         json.dumps({"query": "subscription S { s }"}),
         "fb_api_req_friendly_name=ProfileQuery&fb_api_req_friendly_name=LikeMutation",
         "fb_api_req_friendly_name=LikeMutationQuery",
+        "fb_api_req_friendly_name=LikeMutation_subscribe",
         "doc_id=1&variables=%7B%7D",
         "",
         "{pas du json",
@@ -77,7 +79,34 @@ def test_the_conditions_are_each_necessary() -> None:
     assert not reads(resource_type="Ping", **GOOD)
     assert not reads(same_origin=False, **GOOD)
     assert not reads(headers=FORM, body=None)
-    assert not reads(headers=FORM, body="fb_api_req_friendly_name=ProfileQuery&x=" + "a" * 70000)
+    assert not reads(headers=FORM, body="fb_api_req_friendly_name=ProfileQuery&x=" + "a" * 300000)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "__a=1&__req=3&fb_dtsg=x&route_urls%5B0%5D=%2Fnotifications%2F&route_urls%5B1%5D=%2F",
+        "__a=1&client_previous_actor_id=1&route_url=%2Fgroups%2F&lsd=x",
+        "route_urls[0]=/&routing_namespace=fb_comet",
+    ],
+)
+def test_a_post_that_asks_for_a_route_reads(body: str) -> None:
+    assert reads(headers=FORM, body=body)
+    assert reads(headers=FORM, body=body + "&__aaid=0&" + "x=" + "a" * 90000)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "route_urls[0]=/&fb_api_req_friendly_name=LikeMutation",
+        "route_urls[0]=/&queries[0]=%7B%22doc_id%22%3A%221%22%7D&fb_api_req_friendly_name=CometRecordProductUsageMutationMutation",
+        "queries[0]=%7B%22doc_id%22%3A%221%22%7D&lsd=x",
+        "xroute_url=/&lsd=x",
+        "route_urlx=/&lsd=x",
+    ],
+)
+def test_a_route_does_not_release_a_mutation_nor_a_look_alike_key(body: str) -> None:
+    assert not reads(headers=FORM, body=body)
 
 
 @pytest.mark.parametrize(
@@ -88,7 +117,7 @@ def test_the_conditions_are_each_necessary() -> None:
         ({"resource_type": "Ping"}, "not_fetch"),
         ({"same_origin": False}, "other_origin"),
         ({"body": None}, "no_body"),
-        ({"body": "fb_api_req_friendly_name=ProfileQuery&x=" + "a" * 70000}, "body_too_large"),
+        ({"body": "fb_api_req_friendly_name=ProfileQuery&x=" + "a" * 300000}, "body_too_large"),
         ({"body": "doc_id=1"}, "no_declaration"),
         ({"body": "fb_api_req_friendly_name=LikeMutation"}, "writing_operation"),
         ({"body": "fb_api_req_friendly_name=ProfileQuery&fb_api_req_friendly_name=LikeMutation"}, "writing_operation"),
