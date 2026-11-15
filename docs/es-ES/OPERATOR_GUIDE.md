@@ -1556,9 +1556,9 @@ Inicie el navegador (sección 3) con el puerto de `browser.debug_port`: con el d
 
 `encrypted_dir_closed` y `encrypted_dir_undetermined`: el mensaje nombra el comando que levanta el estado, y `status` lo da en `next_command`, bajo `encrypted_directory`. Para un volumen cerrado (`action_expected`: `operator_opens_directory`): `le répertoire chiffré est fermé : l'opérateur l'ouvre avec mcp-server-diwall-browser-setup open, puis relancer`.
 Cuando el perfil no dice dónde está el volumen en el disco (`secrets_crypt_dir`), el servidor no distingue un volumen cerrado de uno nunca creado (`action_expected`: `operator_opens_directory`):
-`le répertoire chiffré n'est pas confirmé : fermé ou jamais créé ; l'opérateur lance mcp-server-diwall-browser-setup check, qui dit lequel des deux, puis relancer`.
+`le répertoire chiffré n'est pas confirmé : fermé ou jamais créé ; lancer mcp-server-diwall-browser-setup check (lecture seule, sans terminal), qui dit lequel des deux, puis relancer`.
 Cuando `secrets_crypt_dir` no contiene ningún volumen:
-`aucun volume chiffré à l'emplacement déclaré dans le profil : l'opérateur lance mcp-server-diwall-browser-setup check, puis mcp-server-diwall-browser-setup create`.
+`aucun volume chiffré à l'emplacement déclaré dans le profil : lancer mcp-server-diwall-browser-setup check, puis l'opérateur crée le volume avec mcp-server-diwall-browser-setup create`.
 Ejecute el comando y pida después al modelo que lo intente de nuevo. A mano, abra el volumen como en la sección 4.
 
 `mount_not_gocryptfs`: `le répertoire déclaré n'est pas un volume gocryptfs monté pour l'utilisateur du serveur seul : refus par précaution ; mcp-server-diwall-browser-setup check dit ce qui est en place et la voie gocryptfs`.
@@ -1570,7 +1570,7 @@ sección 4.
 El servidor no pudo leer `/proc/self/mountinfo` ni el estado del directorio; compruebe que
 `cat /proc/self/mountinfo` funciona para su usuario.
 
-`project_root_missing`: `le répertoire chiffré est ouvert mais le dossier du serveur n'y est pas : l'opérateur lance mcp-server-diwall-browser-setup check, qui donne la commande à taper, puis relancer`.
+`project_root_missing`: `le répertoire chiffré est ouvert mais le dossier du serveur n'y est pas : lancer mcp-server-diwall-browser-setup check, qui donne la commande à faire taper à l'opérateur, puis relancer`.
 El comando es `mkdir -m 700 ~/Vaults/Main/mcp-server-diwall-browser`, y el mismo para su directorio `credentials`, con la ruta de su propio volumen.
 
 `volume_path_refused`: `un répertoire du volume chiffré n'est pas privé (mode 700, propriétaire du serveur) : refus par précaution`,

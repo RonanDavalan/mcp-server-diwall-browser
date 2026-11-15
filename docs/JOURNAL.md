@@ -2592,3 +2592,10 @@ list of delivered files for the four families), and the Spanish README and manua
 - Messages. The `browser_unreachable` messages (stopped, never launched) and the model guide say: with a shell, launch `mcp-server-diwall-browser-setup browser` yourself, then `open_tab`; without a shell the operator does; a closed encrypted directory is opened by the operator first.
 - `status`. Under `browser`, when the browser is not attached: `launch_command`, `debug_port` and `profile_dir` (the declared profile, never a secret) next to `next_command`.
 - Control. `tests/test_setup.py` (the browser starts without a terminal; closed volume refuses with `volume_not_mounted`) and `tests/test_browser_stopped.py` (both messages, the three keys), seen failing before the code. The command was played without a terminal on `neo`: the browser answered on `127.0.0.1:9222`.
+
+## 2026-11-15 — The manual pages and the volume messages follow `setup browser`
+
+- Problem. The four manual pages still said `browser` refuses with `no_terminal`, and the three volume messages (`mount.py`: not confirmed, never initialized, project folder missing) said the operator runs `setup check`, a read-only command a model with a shell can run itself.
+- Manual pages. `create`, `open` and `close` refuse without a terminal; `browser` needs none and reads no password (English, French, German, Spanish).
+- Volume messages. They say to run `setup check` (read-only, no terminal); creating the volume and typing the command that `check` gives stay the operator's. The same sentences are quoted in the four operator guides, aligned.
+- Control. `parite_guides.py` and `parite_traduction.py`: 0 differences; suite without a browser on `neo` (see the pilot file of the session).

@@ -125,7 +125,7 @@ Le serveur offre quinze outils au modèle.
 : Ouvre le volume du profil de l'opérateur.
 
 **browser**
-: Lance le navigateur sur le profil gardé dans le volume ouvert, détaché du terminal, avec `--user-data-dir` et `--remote-debugging-port`. Il refuse si le volume n'est pas ouvert.
+: Lance le navigateur sur le profil gardé dans le volume ouvert, détaché du terminal, avec `--user-data-dir` et `--remote-debugging-port`. Il refuse si le volume n'est pas ouvert. Il n'a pas besoin de terminal et ne lit aucun mot de passe : un modèle qui a un shell le lance lui-même.
 
 **close**
 : Arrête le navigateur, attend qu'il se termine, puis démonte avec `fusermount3 -u`, jamais paresseusement. Un volume d'essai est détruit.
@@ -133,7 +133,7 @@ Le serveur offre quinze outils au modèle.
 **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
 : Dit en français courant le réglage des permissions en vigueur et le pose. Sans option, dans un terminal, il propose le mode général puis, site par site, un mode ou « comme le reste », écrit le profil par remplacement, redit ce qui passera sans fenêtre, demande à l'opérateur de taper `oui` et écrit l'accusé du réglage dans le volume. **\--show** n'écrit rien et ne demande pas de terminal. **\--mode** *MODE* (`manual`, `read_only` ou `dont_ask`) resserre sans question. La seule forme sans terminal qui ouvre quelque chose est **\--site** *ORIGINE* **\--mode** `accept_submits` ou `session`, pour une origine exacte : elle écrit la règle de ce site après avoir copié le profil vers `profile.json.bak-<date>`, n'écrit pas l'accusé (le serveur reste en `manual` tant que l'opérateur n'a pas accepté la fenêtre que le premier geste concerné ouvre) et refuse `bypass`, `"*"`, un joker, plus d'un site et un profil qui laisserait passer sans fenêtre un paiement, une suppression ou un changement de secret (`site_not_exact`, `one_site_only`, `red_list_open`).
 
-**create**, **open**, **browser** et **close** refusent avec `no_terminal` quand ils n'ont pas de terminal, et **permissions** sans option aussi. Un refus tient en une ligne, `refus CODE : message`, sur la sortie d'erreur ; les codes sont dans le guide de l'opérateur.
+**create**, **open** et **close** refusent avec `no_terminal` quand ils n'ont pas de terminal, et **permissions** sans option aussi. Un refus tient en une ligne, `refus CODE : message`, sur la sortie d'erreur ; les codes sont dans le guide de l'opérateur.
 
 # PROFIL DE L'OPÉRATEUR
 

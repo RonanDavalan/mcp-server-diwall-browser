@@ -1619,9 +1619,9 @@ Start the browser (section 3) with the port of `browser.debug_port`: with the en
 `operator_opens_directory`): `le répertoire chiffré est fermé : l'opérateur l'ouvre avec mcp-server-diwall-browser-setup open, puis relancer`.
 When the profile does not say where the volume lies on the disk (`secrets_crypt_dir`), the server cannot tell a
 closed volume from one never created (`action_expected`: `operator_opens_directory`):
-`le répertoire chiffré n'est pas confirmé : fermé ou jamais créé ; l'opérateur lance mcp-server-diwall-browser-setup check, qui dit lequel des deux, puis relancer`.
+`le répertoire chiffré n'est pas confirmé : fermé ou jamais créé ; lancer mcp-server-diwall-browser-setup check (lecture seule, sans terminal), qui dit lequel des deux, puis relancer`.
 When `secrets_crypt_dir` holds no volume:
-`aucun volume chiffré à l'emplacement déclaré dans le profil : l'opérateur lance mcp-server-diwall-browser-setup check, puis mcp-server-diwall-browser-setup create`.
+`aucun volume chiffré à l'emplacement déclaré dans le profil : lancer mcp-server-diwall-browser-setup check, puis l'opérateur crée le volume avec mcp-server-diwall-browser-setup create`.
 Run the command, then ask the model to try again. By hand, open the volume as in section 4.
 
 `mount_not_gocryptfs`: `le répertoire déclaré n'est pas un volume gocryptfs monté pour l'utilisateur du serveur seul : refus par précaution ; mcp-server-diwall-browser-setup check dit ce qui est en place et la voie gocryptfs`.
@@ -1635,7 +1635,7 @@ unmount and open it again as in section 4.
 The server could not read `/proc/self/mountinfo` or the directory's state; check that
 `cat /proc/self/mountinfo` works for your user.
 
-`project_root_missing`: `le répertoire chiffré est ouvert mais le dossier du serveur n'y est pas : l'opérateur lance mcp-server-diwall-browser-setup check, qui donne la commande à taper, puis relancer`.
+`project_root_missing`: `le répertoire chiffré est ouvert mais le dossier du serveur n'y est pas : lancer mcp-server-diwall-browser-setup check, qui donne la commande à faire taper à l'opérateur, puis relancer`.
 The command is `mkdir -m 700 ~/Vaults/Main/mcp-server-diwall-browser` and the same for its `credentials`
 directory, with your own volume path.
 

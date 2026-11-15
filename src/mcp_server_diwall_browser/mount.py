@@ -191,17 +191,17 @@ _STATE_MESSAGES: dict[MountState, str] = {
         f"le répertoire chiffré est fermé : l'opérateur l'ouvre avec {SETUP_COMMAND} open, puis relancer"
     ),
     MountState.CLOSED_OR_ABSENT: (
-        "le répertoire chiffré n'est pas confirmé : fermé ou jamais créé ; l'opérateur lance "
-        f"{SETUP_COMMAND} check, qui dit lequel des deux, puis relancer"
+        "le répertoire chiffré n'est pas confirmé : fermé ou jamais créé ; lancer "
+        f"{SETUP_COMMAND} check (lecture seule, sans terminal), qui dit lequel des deux, puis relancer"
     ),
     MountState.NEVER_INITIALIZED: (
-        "aucun volume chiffré à l'emplacement déclaré dans le profil : l'opérateur lance "
-        f"{SETUP_COMMAND} check, puis {SETUP_COMMAND} create"
+        "aucun volume chiffré à l'emplacement déclaré dans le profil : lancer "
+        f"{SETUP_COMMAND} check, puis l'opérateur crée le volume avec {SETUP_COMMAND} create"
     ),
 }
 _PROJECT_ROOT_MISSING_MESSAGE = (
-    "le répertoire chiffré est ouvert mais le dossier du serveur n'y est pas : l'opérateur lance "
-    f"{SETUP_COMMAND} check, qui donne la commande à taper, puis relancer"
+    "le répertoire chiffré est ouvert mais le dossier du serveur n'y est pas : lancer "
+    f"{SETUP_COMMAND} check, qui donne la commande à faire taper à l'opérateur, puis relancer"
 )
 _OUTSIDE_MESSAGE = "un chemin du répertoire chiffré mène hors du volume : refus par précaution"
 _LINK_MESSAGE = "un chemin du répertoire chiffré passe par un lien symbolique : refus par précaution"

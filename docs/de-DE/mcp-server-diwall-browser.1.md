@@ -126,7 +126,7 @@ Der Server bietet dem Modell fünfzehn Werkzeuge.
 :   Öffnet das Volume des Bedienerprofils.
 
 **browser**
-:   Startet den Browser auf dem im geöffneten Volume liegenden Profil, vom Terminal gelöst, mit `--user-data-dir` und `--remote-debugging-port`. Er lehnt ab, wenn das Volume nicht geöffnet ist.
+:   Startet den Browser auf dem im geöffneten Volume liegenden Profil, vom Terminal gelöst, mit `--user-data-dir` und `--remote-debugging-port`. Er lehnt ab, wenn das Volume nicht geöffnet ist. Er braucht kein Terminal und liest kein Passwort: Ein Modell mit Shell startet ihn selbst.
 
 **close**
 :   Beendet den Browser, wartet, bis er beendet ist, und hängt dann mit `fusermount3 -u` aus, nie verzögert. Ein Versuchs-Volume wird zerstört.
@@ -134,7 +134,7 @@ Der Server bietet dem Modell fünfzehn Werkzeuge.
 **permissions** [**\--show** | **\--mode** *MODUS* | **\--site** *ORIGIN* **\--mode** *MODUS*]
 :   Sagt die geltende Einstellung der Berechtigungen in einfachen Worten und stellt sie ein. Ohne Option, in einem Terminal, bietet er den allgemeinen Modus an und dann, Website für Website, einen Modus oder „wie der Rest“, schreibt das Profil durch Ersetzen, sagt erneut, was ohne Fenster durchgeht, bittet den Bediener, `oui` einzutippen, und schreibt die Quittung der Einstellung ins Volume. **\--show** schreibt nichts und verlangt kein Terminal. **\--mode** *MODUS* (`manual`, `read_only` oder `dont_ask`) verschärft ohne Frage. Die einzige Form ohne Terminal, die etwas öffnet, ist **\--site** *URSPRUNG* **\--mode** `accept_submits` oder `session`, für einen genauen Ursprung: Sie schreibt die Regel dieser Website, nachdem sie das Profil nach `profile.json.bak-<date>` kopiert hat, schreibt die Quittung nicht (der Server bleibt in `manual`, bis der Bediener das Fenster annimmt, das die erste betroffene Geste öffnet) und lehnt `bypass`, `"*"`, einen Platzhalter, mehr als eine Website und ein Profil ab, das eine Zahlung, eine Löschung oder eine Änderung eines Geheimnisses ohne Fenster durchließe (`site_not_exact`, `one_site_only`, `red_list_open`).
 
-**create**, **open**, **browser** und **close** lehnen mit `no_terminal` ab, wenn sie kein Terminal haben, ebenso **permissions** ohne Option. Eine Ablehnung ist eine Zeile, `refus CODE : message`, auf der Fehlerausgabe; die Codes stehen im Bedienerhandbuch.
+**create**, **open** und **close** lehnen mit `no_terminal` ab, wenn sie kein Terminal haben, ebenso **permissions** ohne Option. Eine Ablehnung ist eine Zeile, `refus CODE : message`, auf der Fehlerausgabe; die Codes stehen im Bedienerhandbuch.
 
 # BEDIENERPROFIL
 
