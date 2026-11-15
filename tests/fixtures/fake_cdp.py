@@ -320,12 +320,26 @@ class FakeBrowser:
                 log.append(method)
         return log
 
-    async def pause(self, target_id: str, request_id: str, method: str, url: str, resource_type: str = "Fetch") -> None:
-        """The page makes a request that the suspension holds."""
+    async def pause(
+        self,
+        target_id: str,
+        request_id: str,
+        method: str,
+        url: str,
+        resource_type: str = "Fetch",
+        *,
+        headers: dict[str, str] | None = None,
+        post_data: str | None = None,
+    ) -> None:
+        """The page makes a request that the suspension holds; a body and headers are what the browser announces of it."""
         session_id = next(session for session, target in self.sessions.items() if target == target_id)
+        request: dict[str, Any] = {"url": url, "method": method, "headers": dict(headers or {})}
+        if post_data is not None:
+            request["postData"] = post_data
+            request["hasPostData"] = True
         await self.cdp.emit(
             "Fetch.requestPaused",
-            {"requestId": request_id, "request": {"url": url, "method": method, "headers": {}}, "resourceType": resource_type, "frameId": "f"},
+            {"requestId": request_id, "request": request, "resourceType": resource_type, "frameId": "f"},
             session_id=session_id,
         )
 
@@ -388,9 +402,21 @@ class FakeBrowser:
         return found
 
     def _describe_node(self, target_id: str, page: Any, params: dict[str, Any]) -> Any:
-        element = self._node(page, params.get("backendNodeId"))
+        # Un nœud se désigne par son identité ou par l'objet que le navigateur a donné pour lui.
+        element = self._object(params["objectId"]) if "objectId" in params else self._node(page, params.get("backendNodeId"))
         node_type = 3 if element.tag == "#text" else 1
-        return {"node": {"nodeId": 0, "backendNodeId": element.backend_id, "nodeType": node_type, "nodeName": element.tag, "localName": element.tag.lower(), "nodeValue": ""}}
+        attributes = [item for pair in getattr(element, "attrs", {}).items() for item in pair]
+        return {
+            "node": {
+                "nodeId": 0,
+                "backendNodeId": element.backend_id,
+                "nodeType": node_type,
+                "nodeName": element.tag,
+                "localName": element.tag.lower(),
+                "nodeValue": "",
+                "attributes": attributes,
+            }
+        }
 
     def _resolve_node(self, target_id: str, page: Any, params: dict[str, Any]) -> Any:
         element = self._node(page, params.get("backendNodeId"))

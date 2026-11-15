@@ -61,6 +61,7 @@ refusals that do not depend on the model's judgement.
 | `cdp` | the DevTools client, its list of allowed methods and its constant scripts |
 | `browser` | attachment checks, tabs the server owns, navigation, dialogs |
 | `browser_product` | the family the profile declares against the product found (Opera by its user agent) and the mark a profile directory carries |
+| `focus` | where the keyboard focus is: role, mark and the name the browser reads, for `observe` |
 | `perception` | snapshot, marks, tree, image, masks, what is kept under the caps, waiting for a text or an element |
 | `observation_filter` | the optional `region` and `contains` of `observe`: they shrink the tree and the elements, reading only lines already redacted |
 | `reading` | the whole visible text of a page for `observe` with `include: ["text"]`: blocks with their line breaks, never a field value, under the profile ceiling; the text of the frames of the same origin |

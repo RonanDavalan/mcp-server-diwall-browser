@@ -64,6 +64,7 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `cdp` | der DevTools-Client, seine Liste erlaubter Methoden und seine konstanten Skripte |
 | `browser` | Prüfungen der Anbindung, Tabs, die dem Server gehören, Navigation, Dialoge |
 | `browser_product` | die Familie, die das Profil angibt, gegen das gefundene Produkt (Opera an seinem User-Agent) und die Kennzeichnung eines Profilverzeichnisses |
+| `focus` | wo der Tastaturfokus ist: Rolle, Markierung und der Name, den der Browser liest, für `observe` |
 | `perception` | Snapshot, Markierungen, Baum, Bild, Masken, was unter den Obergrenzen behalten wird, Warten auf einen Text oder ein Element |
 | `observation_filter` | das optionale `region` und `contains` von `observe`: Sie verkleinern den Baum und die Elemente und lesen nur bereits geschwärzte Zeilen |
 | `reading` | der gesamte sichtbare Text einer Seite für `observe` mit `include: ["text"]`: Blöcke mit ihren Zeilenumbrüchen, nie ein Feldwert, unter der Obergrenze des Profils; der Text der Frames desselben Ursprungs |

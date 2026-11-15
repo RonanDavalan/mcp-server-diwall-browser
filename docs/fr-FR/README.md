@@ -146,7 +146,7 @@ L'image ci-dessus a été produite par `scripts/smoke_test.py` à partir de la p
 rectangle plein, et sa valeur est retenue dans le texte que reçoit le modèle (`redacted_fields` vaut 1).
 
 Le modèle écrit là où une page l'attend : un champ dans une racine d'ombre ouverte, un éditeur qui n'enregistre qu'après de
-vraies touches (`typing` réglé à `keys`), l'élément qui a le focus quand aucun repère n'existe pour lui (`at_focus`, jamais
+vraies touches (`typing` réglé à `keys`), l'élément qui a le focus quand aucun repère n'existe pour lui, atteint par `Tab` et pressé avec `at_focus` (une barre haute dessinée hors de l'arbre ; `observe` dit où est le focus ; jamais
 dans un cadre), une liste personnalisée choisie par le chemin que le refus nomme, un bouton que la page ne dessine qu'au
 survol (`hover`), un fichier envoyé par le champ caché d'un bouton qui n'ouvre aucun sélecteur de fichiers ; un
 téléchargement qui dépasse le clic est rapporté avec son état. `mcp-server-diwall-browser-credential-create` écrit un fichier

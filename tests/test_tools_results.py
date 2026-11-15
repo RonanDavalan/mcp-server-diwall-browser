@@ -197,7 +197,7 @@ async def test_close_check_catches_a_tool_that_closes_nothing(rig: Rig) -> None:
 # --- observe ----------------------------------------------------------------------------------------
 
 # Ce que la perception énonce d'une observation, et ce que le point de sortie ajoute à chaque résultat.
-OBSERVE_SERVER_KEYS = {"tab_id", "snapshot_id", "origin", "loader_id", "viewport", "counters", "dialog_open"}
+OBSERVE_SERVER_KEYS = {"tab_id", "snapshot_id", "origin", "loader_id", "viewport", "counters", "dialog_open", "focused"}
 ENVELOPE_SERVER_KEYS = {"operation_id", "tool", "notices", "capture"}
 VIEWPORT_KEYS = {"width", "height", "scroll_x", "scroll_y", "content_height"}
 COUNTER_KEYS = {"marks", "marks_truncated", "tree_lines", "tree_truncated", "omitted_not_visible", "redacted_fields", "frames_masked"}

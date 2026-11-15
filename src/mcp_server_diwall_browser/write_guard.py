@@ -14,6 +14,8 @@ Pourquoi ce module existe :
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import contextlib
 import logging
 import time
@@ -23,7 +25,7 @@ from typing import Any
 from . import credentials
 from .browser import DialogBlocking, Tab, TabRegistry
 from .cdp import CdpError
-from .gate import WriteRequest, is_write_request
+from .gate import MAX_BODY_BYTES, WriteRequest, is_write_request, request_reads
 from .origin import Origin, OriginError, origin_of_url
 from .output import ToolError
 
@@ -54,9 +56,12 @@ class WriteWatch:
         clock: Callable[[], float] = time.monotonic,
         bound: frozenset[Origin] | None = None,
         guard: DocumentGuard | None = None,
+        document: Origin | None = None,
     ) -> None:
         self._registry = registry
         self._tab = tab
+        # L'origine du document de l'onglet : une interrogation en ``POST`` qui déclare une lecture n'est retenue que vers elle.
+        self._document = document
         # Les origines que l'identifiant du document nomme : une écriture vers une autre échoue, quelle que soit la décision.
         self._bound = bound
         self._guard = guard
@@ -172,7 +177,16 @@ class WriteWatch:
         resource_type = params.get("resourceType") if isinstance(params.get("resourceType"), str) else ""
         if not is_write_request(method, resource_type):
             return self._track(self._continue(request_id))
-        write = WriteRequest(request_id, method, resource_type, _origin_of(request.get("url")))
+        destination = _origin_of(request.get("url"))
+        if self._bound is None and request_reads(
+            method,
+            resource_type,
+            same_origin=destination is not None and destination == self._document,
+            headers=request.get("headers") if isinstance(request.get("headers"), dict) else None,
+            body=_body_of(request),
+        ):
+            return self._track(self._continue(request_id))
+        write = WriteRequest(request_id, method, resource_type, destination)
         if self._verdict is None:
             self._held[request_id] = write
             return None
@@ -216,6 +230,31 @@ class WriteWatch:
         if self._remove is not None:
             self._remove()
             self._remove = None
+
+
+def _body_of(request: dict[str, Any]) -> str | None:
+    """Le corps d'une requête tel que le navigateur l'annonce, ``None`` quand il n'en dit rien ou quand il est trop long à lire."""
+    body = request.get("postData")
+    if isinstance(body, str):
+        return body
+    entries = request.get("postDataEntries")
+    if not isinstance(entries, list) or not entries:
+        return None
+    parts: list[bytes] = []
+    size = 0
+    for entry in entries:
+        encoded = entry.get("bytes") if isinstance(entry, dict) else None
+        if not isinstance(encoded, str):
+            return None
+        try:
+            chunk = base64.b64decode(encoded, validate=True)
+        except (binascii.Error, ValueError):
+            return None
+        size += len(chunk)
+        if size > MAX_BODY_BYTES:
+            return None
+        parts.append(chunk)
+    return b"".join(parts).decode("utf-8", "replace")
 
 
 def _origin_of(url: object) -> Origin | None:

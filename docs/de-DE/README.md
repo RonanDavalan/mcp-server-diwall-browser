@@ -147,7 +147,7 @@ die Seite selbst ausgefüllt hat, wird durch ein ausgefülltes Rechteck verdeckt
 vorenthalten, den das Modell erhält (`redacted_fields` ist 1).
 
 Das Modell schreibt dort, wo eine Seite es erwartet: ein Feld in einer offenen Schattenwurzel, ein Editor, der erst nach echten
-Tastendrücken speichert (`typing` auf `keys`), das Element mit dem Fokus, wenn für es keine Markierung existiert (`at_focus`,
+Tastendrücken speichert (`typing` auf `keys`), das Element mit dem Fokus, wenn für es keine Markierung existiert, mit `Tab` erreicht und mit `at_focus` gedrückt (eine außerhalb des Baums gezeichnete obere Leiste; `observe` sagt, wo der Fokus ist; `at_focus`,
 nie in einem Frame), eine benutzerdefinierte Liste, die über den Weg gewählt wird, den die Ablehnung nennt, eine Schaltfläche,
 die die Seite nur beim Überfahren zeichnet (`hover`), eine Datei, die über das versteckte Feld einer Schaltfläche gesendet
 wird, die keinen Dateiauswahldialog öffnet; ein Download, der den Klick überdauert, wird mit seinem Zustand gemeldet.

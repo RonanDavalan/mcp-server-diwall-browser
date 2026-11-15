@@ -1,0 +1,118 @@
+"""Une écriture est ce que la page envoie : une interrogation qui part en ``POST`` n'est pas retenue.
+
+Deux niveaux, sans navigateur : la règle seule (``gate.request_reads``), puis deux clics de bout en bout sur le faux navigateur,
+l'un dont la page lit par ``POST`` (onglet « Following », bouton de notifications), l'autre dont la page écrit.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+from fixtures.action_pages import neutral_page
+from test_actions import ORIGIN, Bench, bench, mark_of  # noqa: F401 - bench is a fixture
+
+from mcp_server_diwall_browser.gate import is_write_request, request_reads
+
+FORM = {"content-type": "application/x-www-form-urlencoded"}
+JSON_HEADERS = {"content-type": "application/json"}
+
+
+def reads(method: str = "POST", resource_type: str = "Fetch", *, same_origin: bool = True, headers: dict[str, str] | None = None, body: str | None = None) -> bool:
+    return request_reads(method, resource_type, same_origin=same_origin, headers=headers or {}, body=body)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "fb_api_req_friendly_name=PolarisProfileFollowingQuery&doc_id=123&variables=%7B%7D",
+        "av=1&fb_api_req_friendly_name=CometNotificationsDropdownQuery&doc_id=9",
+        "operationName=ProfileQuery&variables=%7B%7D",
+        json.dumps({"query": "query Following($id: ID!) { user(id: $id) { name } }"}),
+        json.dumps({"query": "{ viewer { name } }"}),
+        json.dumps([{"query": "query A { a }"}, {"query": "query B { b }"}]),
+    ],
+)
+def test_a_post_that_declares_a_query_reads(body: str) -> None:
+    assert reads(headers=FORM if "=" in body and not body.startswith(("{", "[")) else JSON_HEADERS, body=body)
+
+
+def test_a_header_that_declares_a_query_reads() -> None:
+    assert reads(headers={"X-FB-Friendly-Name": "PolarisProfileFollowingQuery"}, body="doc_id=1")
+    assert reads(headers={"x-apollo-operation-name": "ProfileQuery"}, body="{}")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "fb_api_req_friendly_name=CometUFIFeedbackReactMutation&doc_id=1",
+        json.dumps({"query": "mutation Like($id: ID!) { like(id: $id) { ok } }"}),
+        json.dumps([{"query": "query A { a }"}, {"query": "mutation B { b }"}]),
+        json.dumps({"query": "subscription S { s }"}),
+        "fb_api_req_friendly_name=ProfileQuery&fb_api_req_friendly_name=LikeMutation",
+        "fb_api_req_friendly_name=LikeMutationQuery",
+        "doc_id=1&variables=%7B%7D",
+        "",
+        "{pas du json",
+    ],
+)
+def test_a_post_that_writes_or_declares_nothing_is_a_write(body: str) -> None:
+    assert not reads(headers=FORM, body=body)
+
+
+def test_a_header_that_names_a_mutation_is_a_write() -> None:
+    assert not reads(headers={"X-FB-Friendly-Name": "LikeMutation"}, body="doc_id=1")
+    assert not reads(headers={"X-FB-Friendly-Name": "ProfileQuery", "X-Apollo-Operation-Name": "PayMutation"}, body="doc_id=1")
+
+
+GOOD = {"headers": FORM, "body": "fb_api_req_friendly_name=ProfileQuery"}
+
+
+def test_the_conditions_are_each_necessary() -> None:
+    assert reads(**GOOD)
+    assert not reads("PUT", **GOOD)
+    assert not reads("DELETE", **GOOD)
+    assert not reads(resource_type="Document", **GOOD)
+    assert not reads(resource_type="Ping", **GOOD)
+    assert not reads(same_origin=False, **GOOD)
+    assert not reads(headers=FORM, body=None)
+    assert not reads(headers=FORM, body="fb_api_req_friendly_name=ProfileQuery&x=" + "a" * 70000)
+
+
+def test_a_get_is_not_the_business_of_this_rule() -> None:
+    assert not is_write_request("GET", "Fetch")
+    assert is_write_request("POST", "Fetch")
+
+
+# --- de bout en bout sur le faux navigateur --------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def quick_silence(bench: Bench) -> None:  # noqa: F811
+    bench.context.write_silence_s = 0.05
+    bench.context.write_max_s = 0.5
+
+
+async def click_that_posts(bench: Bench, **request: Any) -> Any:  # noqa: F811
+    async def on_click(target_id: str, hit_id: int) -> None:
+        await bench.browser.pause(target_id, "p1", "POST", ORIGIN + "/api/graphql/", "Fetch", **request)
+
+    bench.browser.on_click = on_click
+    tab, snapshot = await bench.show(neutral_page())
+    return await bench.actions.click(
+        tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"), intent="ouvrir l'onglet", intent_category="read"
+    )
+
+
+async def test_a_click_whose_page_reads_by_post_is_not_a_write(bench: Bench) -> None:  # noqa: F811
+    outcome = await click_that_posts(bench, headers=FORM, post_data="fb_api_req_friendly_name=PolarisProfileFollowingQuery&doc_id=1")
+    assert "signals" not in outcome.gate and "writes" not in outcome.gate
+    assert bench.channel.texts == []
+    assert "continue:p1" in bench.browser.fetch_log()
+
+
+async def test_a_click_whose_page_writes_by_post_is_held_and_contradicts_the_declaration(bench: Bench) -> None:  # noqa: F811
+    outcome = await click_that_posts(bench, headers=FORM, post_data="fb_api_req_friendly_name=CometUFIFeedbackReactMutation&doc_id=1")
+    assert outcome.gate["signals"] == ["write_detected", "declared_category_contradicted"]
+    assert outcome.gate["writes"] == 1

@@ -10,6 +10,7 @@ Pourquoi ce module existe :
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 import time
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
@@ -153,6 +154,41 @@ def vocabulary_categories(texts: Iterable[object]) -> list[str]:
     return found
 
 
+# Les noms de contrôle qui changent l'identité sous laquelle un site agit (profil, page, compte). Le nom est écrit par la page :
+# la liste penche vers l'avis, un faux positif ajoute une phrase, un faux négatif tait un changement de compte.
+IDENTITY_SWITCH_PHRASES: tuple[str, ...] = (
+    "basculer sur",
+    "changer de profil",
+    "changer de compte",
+    "passer au profil",
+    "passer au compte",
+    "switch to",
+    "switch profile",
+    "switch profiles",
+    "switch account",
+    "switch accounts",
+    "wechseln zu",
+    "profil wechseln",
+    "konto wechseln",
+    "cambiar a",
+    "cambiar de perfil",
+    "cambiar de cuenta",
+)
+_IDENTITY_SWITCH = tuple(tuple(normalize(phrase).split()) for phrase in IDENTITY_SWITCH_PHRASES)
+
+
+ACCOUNT_SWITCH_NOTICE = (
+    "account_switch : le nom de ce contrôle dit un changement d'identité (profil, page ou compte) : si c'est le cas, le geste "
+    "change qui agit sur le site, c'est un changement d'état du compte et non une navigation ; observer ensuite pour savoir "
+    "quelle identité agit, et revenir par le même chemin si ce n'était pas voulu"
+)
+
+
+def account_switch(texts: Iterable[object]) -> bool:
+    """Vrai quand un nom de contrôle dit un changement d'identité : le geste change qui agit sur le site."""
+    return any(phrase_in(phrase, normalize(text).split()) for text in texts for phrase in _IDENTITY_SWITCH)
+
+
 class GateElement(Protocol):
     """Ce que la porte lit d'un élément repéré (rempli par la perception)."""
 
@@ -282,6 +318,75 @@ _METHOD_RE = re.compile(r"[A-Z]{3,10}")
 def is_write_request(method: str, resource_type: str) -> bool:
     """Vrai pour une requête qui écrit : une méthode qui n'est ni ``GET``, ni ``HEAD``, ni ``OPTIONS``, ou une balise d'envoi."""
     return str(method).upper() not in READ_METHODS or resource_type in BEACON_TYPES
+
+
+# Une interrogation qui part en ``POST`` (GraphQL) n'écrit rien : la requête qui déclare une opération de lecture, vers l'origine
+# du document, n'est pas retenue. Tout ce qui n'est pas déclaré sans équivoque reste une écriture.
+READ_RESOURCE_TYPES = frozenset({"XHR", "Fetch"})
+MAX_BODY_BYTES = 64 * 1024
+_OPERATION_NAME_KEYS = ("fb_api_req_friendly_name", "operationName")
+_OPERATION_NAME_HEADERS = ("x-fb-friendly-name", "x-apollo-operation-name")
+_WRITING_OPERATION_RE = re.compile(r"mutation|subscription", re.IGNORECASE)
+_QUERY_DOCUMENT_RE = re.compile(r"(?:\{|query\b)")
+_COMMENT_RE = re.compile(r"#[^\n]*")
+
+
+def _name_reads(name: object) -> bool:
+    return isinstance(name, str) and name.endswith("Query") and not _WRITING_OPERATION_RE.search(name)
+
+
+def _document_reads(document: object) -> bool:
+    if not isinstance(document, str):
+        return False
+    text = _COMMENT_RE.sub("", document).strip()
+    return bool(_QUERY_DOCUMENT_RE.match(text)) and not _WRITING_OPERATION_RE.search(text)
+
+
+def _json_declarations(body: str) -> list[bool] | None:
+    """Une déclaration par opération d'un corps JSON ; ``None`` quand le corps n'est pas du JSON de la forme attendue."""
+    try:
+        parsed = json.loads(body)
+    except ValueError:
+        return None
+    operations = parsed if isinstance(parsed, list) else [parsed]
+    if not operations or not all(isinstance(operation, dict) for operation in operations):
+        return None
+    verdicts = []
+    for operation in operations:
+        if "query" in operation:
+            verdicts.append(_document_reads(operation["query"]))
+        elif "operationName" in operation:
+            verdicts.append(_name_reads(operation["operationName"]))
+        elif len(operations) > 1:
+            # Dans une liste d'opérations, une opération sans déclaration ne se cache pas derrière celles qui en ont une.
+            verdicts.append(False)
+    return verdicts
+
+
+def request_reads(
+    method: str, resource_type: str, *, same_origin: bool, headers: Mapping[str, str] | None, body: str | None
+) -> bool:
+    """Vrai pour un ``POST`` qui ne fait que lire : de type ``XHR`` ou ``Fetch``, vers l'origine du document, au corps lisible de
+    64 Ko au plus, dont chaque opération déclarée (document GraphQL, ``fb_api_req_friendly_name``, ``operationName``, en-tête
+    ``X-FB-Friendly-Name`` ou ``X-Apollo-Operation-Name``) est une lecture et dont aucune n'est une écriture. Rien de déclaré,
+    une déclaration ambiguë ou un corps illisible : une écriture."""
+    if str(method).upper() != "POST" or resource_type not in READ_RESOURCE_TYPES or not same_origin:
+        return False
+    if body is None or len(body.encode("utf-8", "replace")) > MAX_BODY_BYTES:
+        return False
+    verdicts: list[bool] = []
+    for header, value in (headers or {}).items():
+        if str(header).lower() in _OPERATION_NAME_HEADERS:
+            verdicts.append(_name_reads(value))
+    declared = _json_declarations(body) if body.lstrip().startswith(("{", "[")) else None
+    if declared is not None:
+        verdicts.extend(declared)
+    else:
+        for pair in body.split("&"):
+            key, _equal, value = pair.partition("=")
+            if unquote_plus(key) in _OPERATION_NAME_KEYS:
+                verdicts.append(_name_reads(unquote_plus(value)))
+    return bool(verdicts) and all(verdicts)
 
 
 @dataclass(frozen=True)

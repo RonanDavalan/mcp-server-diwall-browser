@@ -32,6 +32,7 @@ from PIL import Image, ImageDraw, ImageFile, ImageFont
 from . import observation_filter
 from . import reading as reading_module
 from .browser import DialogBlocking, FrameInfo, Tab, TabRegistry, origin_label
+from .cdp import CdpError
 from .origin import Origin, OriginError, origin_of_url
 from .origin_policy import origin_not_allowed
 from .output import ToolError, ToolOutput, bounded_text, needs_redaction, redact_text
@@ -66,14 +67,19 @@ NAME_LIMIT = 200
 VALUE_LIMIT = 120
 HREF_LIMIT = 2048
 # Dit au modèle qu'un champ est masqué, pour qu'il ne prenne pas une valeur absente pour un champ vide.
+# La voie d'un élément visible qui n'a pas de repère : dite à chaque endroit où le modèle pourrait s'arrêter.
+KEYBOARD_ROUTE = (
+    "un élément visible sans repère s'atteint au clavier : Tab jusqu'à lui (l'image montre l'anneau du focus, observe dit "
+    "server.focused), puis press_key Entrée avec at_focus, ou fill avec at_focus pour une zone de texte ; "
+    "ne jamais conclure « impossible » devant un élément sans repère"
+)
 LAYER_NOT_IN_TREE_NOTICE = (
     "layer_not_in_tree : une couche dessinée au-dessus de la page n'a aucune ligne dans l'arbre et recouvre des éléments "
-    "(covered) : un clic sur eux est refusé ; l'image montre ce qu'elle porte ; un élément visible sans repère s'atteint au clavier : "
-    "Tab jusqu'à lui (le focus se lit sur l'image), puis press_key Entrée avec at_focus"
+    "(covered) : un clic sur eux est refusé ; l'image montre ce qu'elle porte ; " + KEYBOARD_ROUTE
 )
 TEXT_AREA_UNMARKED_NOTICE = (
     "text_area_unmarked : {count} zone(s) de texte visible(s) sans repère (retirée de l'arbre par la page, bloc inerte "
-    "ou plafond de repères) : l'image la montre, aucun fill ne la vise"
+    "ou plafond de repères) : l'image la montre ; " + KEYBOARD_ROUTE
 )
 PAGE_NOT_PAINTED_NOTICE = (
     "page_not_painted : l'arbre de la page est vide : elle se construit encore, son onglet n'est pas peint "
@@ -962,6 +968,7 @@ def build(
     notices: list[str] = masked_notices
     if hidden_layers:
         notices.append(LAYER_NOT_IN_TREE_NOTICE)
+        counters["layers_not_in_tree"] = hidden_layers
     try:
         tree_lines = (tree_builder or _tree)(walk.shown, walk.depths, counters)
     except Exception:  # noqa: BLE001 - un arbre en échec est retenu, jamais publié à moitié nettoyé
@@ -1427,11 +1434,14 @@ class Perception:
         region: str | None = None,
         contains: str | None = None,
         text_limit: int | None = None,
+        focus: bool = False,
     ) -> Observation:
         """Lit la page une fois, vérifie son origine avant et après, et construit ce que voit le modèle.
 
         ``region`` et ``contains`` réduisent l'arbre et les éléments rendus (``observation_filter``).
-        ``text_limit`` demande aussi le texte entier de la page, sous ce nombre de caractères (``reading``)."""
+        ``text_limit`` demande aussi le texte entier de la page, sous ce nombre de caractères (``reading``).
+        ``focus`` dit aussi quel élément a le focus (``server.focused``, ``page_content.focused``) ; une observation qui sert
+        une action ne le demande pas."""
         changed = 0
         unreachable_retry = True
         while True:
@@ -1454,7 +1464,27 @@ class Perception:
             observation = self._observation(tab, reading, image=image, region=region, contains=contains, text_limit=text_limit)
             if await self._in_background(tab):
                 observation.server.setdefault("notices", []).append(TAB_IN_BACKGROUND_NOTICE)
+            if focus:
+                await self._add_focus(tab, observation)
             return observation
+
+    async def _add_focus(self, tab: Tab, observation: Observation) -> None:
+        """Ajouter où est le focus. Le nom lu est écrit par la page : il va sous ``page_content``, jamais sous ``server``.
+        Une lecture que le navigateur ne rend pas laisse l'observation sans ``focused``."""
+        from .focus import read_focus
+
+        if observation.snapshot is None:
+            return
+        try:
+            found = await read_focus(self._registry, tab, observation.snapshot)
+        except (DialogBlocking, ToolError, CdpError):
+            return
+        if found is None:
+            observation.server["focused"] = None
+            return
+        observation.server["focused"] = {"role": found.role, "marked": found.marked, "named": found.named}
+        if found.named and observation.page_content is not None:
+            observation.page_content["focused"] = {"name": redact_text(found.name)}
 
     async def _in_background(self, tab: Tab) -> bool:
         """Le document de l'onglet est-il caché ? Illisible : non."""

@@ -61,6 +61,7 @@ rechazos que no dependen del criterio del modelo.
 | `cdp` | el cliente de DevTools, su lista de métodos permitidos y sus scripts constantes |
 | `browser` | comprobaciones de la conexión, pestañas que posee el servidor, navegación, diálogos |
 | `browser_product` | la familia que declara el perfil frente al producto encontrado (Opera por su agente de usuario) y la marca de un directorio de perfil |
+| `focus` | dónde está el foco del teclado: rol, marca y el nombre que lee el navegador, para `observe` |
 | `perception` | instantánea, marcas, árbol, imagen, máscaras, lo que se conserva bajo los topes, espera de un texto o de un elemento |
 | `observation_filter` | los parámetros opcionales `region` y `contains` de `observe`: reducen el árbol y los elementos, leyendo solo líneas ya censuradas |
 | `reading` | todo el texto visible de una página para `observe` con `include: ["text"]`: bloques con sus saltos de línea, nunca el valor de un campo, bajo el tope del perfil; el texto de los marcos del mismo origen |

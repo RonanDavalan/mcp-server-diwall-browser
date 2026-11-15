@@ -53,7 +53,10 @@ async def run(
     A page has at most 150 marks and 400 tree lines (marks_truncated, tree_truncated in counters): what is in a
     layer above the page, such as a banner or a dialog, is kept first and listed under an overlay line, then what
     is in view. An element in view under such a layer carries covered true: a click on it is refused.
-    The result has server (tab_id, snapshot_id, origin, viewport, counters) and page_content (title, tree, elements).
+    The result has server (tab_id, snapshot_id, origin, viewport, counters, focused) and page_content (title, tree, elements).
+    server.focused says which element has the keyboard focus, whatever you include: null when none, else role, marked (it has
+    a mark) and named; the name the page gives it is page_content.focused.name. Tab moves the focus, and an element with no
+    mark is reached by Tab then press_key Enter with at_focus.
     The tree cuts a text at 200 characters and joins its lines; include text gives page_content.text, a list of blocks
     (paragraphs, lines of a code block, one line per line break) read word for word from what a person sees, never the
     value of a field. With contains, only the blocks whose whole text carries it; with region, only that landmark.
@@ -71,7 +74,7 @@ async def run(
     tab = session.registry.get(tab_id)
     text_limit = ctx.profile().limits.max_text_chars if "text" in parts else None
     observation = await session.perception.observe(
-        tab, image="image" in parts, region=region, contains=contains, text_limit=text_limit
+        tab, image="image" in parts, region=region, contains=contains, text_limit=text_limit, focus=True
     )
     page_content = observation.page_content
     if page_content is not None:

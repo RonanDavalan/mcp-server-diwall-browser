@@ -1039,6 +1039,8 @@ another document. `scroll` with `hover` rests the pointer on a marked element wi
 only on hover then have a mark in the next observation. A field in an open shadow root is typed into like any other, the server
 following the focus into the root; a closed root cannot be read and its field is refused (`element_obscured`).
 
+`observe` says where the focus is, whatever it returns: `server.focused` is `null` when no element has it, else it holds `role`, `marked` (the element has a mark) and `named`, and the name that the page gives the element is in `page_content.focused.name`, read from its accessible name, its description (the tooltip), its `aria-label`, then its `title`; a focus with no name has `named: false` and only the image shows it. The model thus knows where `Tab` has led it without counting on the image alone. A control whose name says a change of identity (`Basculer sur …`, `Switch to …`, `Wechseln zu …`, `Cambiar a …`, a change of profile or of account) leaves the notice `account_switch` in `server.notices`: it changes the identity under which the site acts, which is a change of the account's state and not a navigation.
+
 ### Reading the whole text of a page, and what a page does not show
 
 The tree cuts a name at 200 characters and gives a code block or an address as one line. `observe` with
@@ -1059,7 +1061,7 @@ stay out of sight. A frame that paints nothing (hidden, transparent) is neither 
 Three notices and one counter say what a page keeps from the model. `layer_not_in_tree`: a layer drawn above the page
 (a cookie banner that the page takes out of the tree) covers elements, which carry `covered: true`. `page_not_painted`:
 the tree is empty, the page is still building, its tab is not painted or it holds no text (an image, a canvas); wait for a text, observe again, else open the
-page in a new tab. `text_area_unmarked`, with `counters.text_areas_unmarked`: a text area that a person sees has no mark.
+page in a new tab. `text_area_unmarked`, with `counters.text_areas_unmarked`: a text area that a person sees has no mark. The notice `layer_not_in_tree` (with `counters.layers_not_in_tree`), the notice `text_area_unmarked`, the refusal `unsupported_element` of Enter without a mark and the refusal `element_obscured` under a layer that is not in the tree all say the same way out: an element that is visible and has no mark is reached with the keyboard, `Tab` up to it, then `press_key` Enter with `at_focus` (`fill` with `at_focus` for a text area); the model never concludes that it is impossible.
 
 A choice whose radio button or checkbox the page hides behind a styled label (an opacity of zero, one pixel, a position
 off the screen) has a mark named by the label, placed on the label, and a click on it reaches the label; a control that
@@ -1471,7 +1473,7 @@ you press yourself or the window of the server; the model never asks you to type
 
 A control names itself as the page wants, and a page sends by a form, a script or a beacon: the words of a button say nothing of what it does. For a click, a key, the choice of
 an option and an answer to a dialog, the server therefore holds the requests of the tab from just before the gesture. A request that only reads (`GET`, `HEAD`,
-`OPTIONS`) goes on at once; a request that writes (any other method, a beacon, a form that posts) waits for the decision. The server waits for the page to fall
+`OPTIONS`) goes on at once; a request that writes (any other method, a beacon, a form that posts) waits for the decision. A request that the page sends by `POST` only to read, as Facebook and Instagram do when a menu or a tab opens, is not a write: sent by `XHR` or `fetch` to the origin of the page and declaring a query (a GraphQL document that is a `query`, or an operation name, `fb_api_req_friendly_name`, `operationName` or the header `X-FB-Friendly-Name`, that ends in `Query` and holds neither `Mutation` nor `Subscription`), it goes on at once like a `GET`. What is not declared without doubt stays a write: another origin, a form, a body that is absent, unreadable or larger than 64 KiB, a mutation; and a document that carries a credential keeps the strict rule. The server waits for the page to fall
 silent, half a second without a new request and three seconds at most (measured on the test bench: the longest pause between two requests of one gesture
 was 74 ms), then decides once for all the writes of the gesture:
 
@@ -1688,7 +1690,7 @@ the server does not try again by itself, the model observes again. `server.cause
 `seule une liste de choix native (select) se règle ainsi ; une liste personnalisée se choisit par son chemin : click sur son repère pour l'ouvrir, observer, click sur le repère de l'option ; ou au clavier : press_key ArrowDown puis Enter avec le repère de l'option`,
 `cet élément ne se remplit pas : un champ de texte ou une zone de texte est attendu`,
 `une zone éditable ne reçoit aucun identifiant : un secret n'entre que dans un champ de saisie`,
-`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus`,
+`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus : un élément visible sans repère s'atteint au clavier : Tab jusqu'à lui (l'image montre l'anneau du focus, observe dit server.focused), puis press_key Entrée avec at_focus, ou fill avec at_focus pour une zone de texte ; ne jamais conclure « impossible » devant un élément sans repère`,
 `aucune boîte de dialogue n'est ouverte dans cet onglet`. The model chooses another way.
 
 `upload_file_refused`: nothing was sent; `server.error.reason` says why. `outside_dir`: `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé`

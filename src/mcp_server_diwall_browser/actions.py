@@ -38,7 +38,17 @@ from .confirm import (
     request_confirmation,
 )
 from .evidence import DOWNLOAD_FINISH_WAIT_S, IN_PROGRESS, IN_PROGRESS_NOTICE, DownloadManager, EvidenceWriter
-from .gate import NOT_ARMED, SIGNAL_CREDENTIAL_WRITE_REFUSED, GateDecision, Pacer, classify, summarize_writes, write_signals
+from .gate import (
+    ACCOUNT_SWITCH_NOTICE,
+    NOT_ARMED,
+    SIGNAL_CREDENTIAL_WRITE_REFUSED,
+    GateDecision,
+    Pacer,
+    account_switch,
+    classify,
+    summarize_writes,
+    write_signals,
+)
 from .journal import Journal, JournalEntry, call_fields
 from .mount import Volume, safe_name
 from . import permissions
@@ -47,7 +57,8 @@ from .origin import Origin, OriginError, form_target_origin, origin_of_url
 from .origin_policy import OriginPolicy, origin_not_allowed
 from .output import ToolError, bounded_text, current_operation_id, new_operation_id
 from .permissions import Choice, PermissionGuard
-from .perception import EDITABLE_VALUES, LIGHT_SNAPSHOT_PARAMS, NAME_LIMIT, Box, Dom, ElementRef, Perception, Snapshot, name_hash
+from .focus import NO_FOCUS_TAGS
+from .perception import EDITABLE_VALUES, KEYBOARD_ROUTE, LIGHT_SNAPSHOT_PARAMS, NAME_LIMIT, Box, Dom, ElementRef, Perception, Snapshot, name_hash
 from .sensitive_field import ATTRIBUTE_ARGUMENTS, is_sensitive
 from .upload import NAME_LIMIT as FILE_NAME_LIMIT
 from .upload import DepositFile, inspect_deposit_file, recheck
@@ -85,7 +96,6 @@ CUSTOM_LIST_ROLES = frozenset({"combobox", "listbox", "menu", "button", "textbox
 KEYS_LIMIT = 2000
 KEYS_PER_GUARD = 100
 # Les éléments qui ne sont pas une cible de saisie : le document lui-même, et ce qui porte un autre document.
-NO_FOCUS_TAGS = frozenset({"body", "html", "#document"})
 FRAME_TAGS = frozenset({"iframe", "frame", "object", "embed"})
 SETTLE_START_S = 0.5
 SETTLE_LOAD_S = 10.0
@@ -404,6 +414,8 @@ class Actions:
         call_fields().update(_target_fields(verified.role, verified.name))
         run.origin = await self._require_allowed(verified.frame)
         decision = classify(ref, action_kind="click", intent_category=intent_category, snapshot=snapshot)
+        if account_switch(ref.gate_texts):
+            run.notices.append(ACCOUNT_SWITCH_NOTICE)
         await self._guard(run, tab, profile, "click", ref, verified, decision)
         if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await self.verify_element(tab, snapshot, ref)
@@ -423,13 +435,13 @@ class Actions:
                 )
             except ToolError as refusal:
                 if refusal.code == "element_obscured":
-                    raise await self._with_cause(tab, refusal) from None
+                    raise await self._with_cause(tab, refusal, snapshot) from None
                 raise
             return await self._finish(run, tab, mark=mark)
         finally:
             await context.downloads.forbid()
 
-    async def _with_cause(self, tab: Tab, refusal: ToolError) -> ToolError:
+    async def _with_cause(self, tab: Tab, refusal: ToolError, snapshot: Snapshot) -> ToolError:
         """Le même refus, avec la cause que le navigateur dit : onglet derrière, élément qui recouvre, page qui a bougé.
 
         Un onglet que le navigateur ne peint pas ne retient aucune pression : la page y paraît avoir changé sous le pointeur
@@ -445,6 +457,8 @@ class Actions:
             extra["cause"] = "unreadable"
         else:
             extra["cause"] = "covered"
+            if snapshot.counters.get("layers_not_in_tree"):
+                message = f"{message} ; la couche qui recouvre n'a pas de ligne dans l'arbre : {KEYBOARD_ROUTE}"
         return ToolError("element_obscured", message, extra_server=extra)
 
     async def _in_background(self, tab: Tab) -> bool:
@@ -1052,7 +1066,7 @@ class Actions:
 
         else:
             if snapshot_id is None or mark is None:
-                raise ToolError("unsupported_element", "la touche Entrée exige un repère (snapshot_id et mark), ou at_focus")
+                raise ToolError("unsupported_element", "la touche Entrée exige un repère (snapshot_id et mark), ou at_focus : " + KEYBOARD_ROUTE)
             tab, snapshot, ref = self._target(tab_id, snapshot_id, mark)
             run.mark = mark
             verified = await self.verify_element(tab, snapshot, ref)
@@ -1064,6 +1078,8 @@ class Actions:
         call_fields().update(_target_fields(verified.role, verified.name))
         await self._focus_into(tab, ref, verified.object_id, select=False)
         decision = classify(ref, action_kind="enter_key", intent_category=intent_category, snapshot=snapshot)
+        if account_switch(ref.gate_texts):
+            run.notices.append(ACCOUNT_SWITCH_NOTICE)
         await self._guard(run, tab, profile, "enter_key", ref, verified, decision)
         if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await again()
@@ -1604,6 +1620,7 @@ class Actions:
             max_s=context.write_max_s,
             bound=guard.origins if guard is not None else None,
             guard=guard,
+            document=origin,
         )
         await watch.start()
         try:
