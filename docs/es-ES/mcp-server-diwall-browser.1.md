@@ -39,8 +39,8 @@ El servidor no funciona sin un directorio cifrado: el perfil del navegador al qu
 ## El servidor
 
 **mcp-server-diwall-browser** es un servidor del Model Context Protocol (MCP). Se conecta, mediante
-el Chrome DevTools Protocol, a un navegador de la familia Chromium (Google Chrome, Chromium o
-Brave) que el operador ha iniciado. Da al modelo de lenguaje que ejecuta el cliente MCP la misma
+el Chrome DevTools Protocol, a un navegador de la familia Chromium (Google Chrome, Chromium, Brave u
+Opera) que el operador ha iniciado. Da al modelo de lenguaje que ejecuta el cliente MCP la misma
 captura de pantalla y el mismo árbol de accesibilidad que al operador, y el medio de actuar en la
 misma sesión ya abierta.
 
@@ -117,13 +117,13 @@ El servidor ofrece quince herramientas al modelo.
 :   Crea un volumen, los directorios del servidor en modo 700 y el perfil del operador, escrito solo una vez visto el volumen montado, sin ningún sitio permitido. **\--temporary** crea el volumen bajo `$XDG_RUNTIME_DIR`, que debe ser memoria, y rechaza en otro caso. Sin ella el volumen es `~/Vaults/Main.enc`, abierto en `~/Vaults/Main`.
 
 **create** **\--crypt-dir** *DIRECTORIO* **\--mount-dir** *DIRECTORIO* [**\--browser** *FAMILIA*]
-:   Lo mismo, para otras rutas absolutas. Un *DIRECTORIO* que ya contiene un volumen **gocryptfs** se abre, no se inicializa. *FAMILIA* es `chrome`, `chromium` o `brave`; por defecto, la primera encontrada. Un perfil cuyo volumen está abierto, cerrado pero presente o ilegible nunca se sustituye; las rutas del volumen de un perfil cuyo volumen ha desaparecido o no es **gocryptfs** se sustituyen, y se conservan sus sitios.
+:   Lo mismo, para otras rutas absolutas. Un *DIRECTORIO* que ya contiene un volumen **gocryptfs** se abre, no se inicializa. *FAMILIA* es `chrome`, `chromium`, `brave` u `opera`; por defecto, la primera encontrada. Un perfil cuyo volumen está abierto, cerrado pero presente o ilegible nunca se sustituye; las rutas del volumen de un perfil cuyo volumen ha desaparecido o no es **gocryptfs** se sustituyen, y se conservan sus sitios.
 
 **open**
 :   Abre el volumen del perfil del operador.
 
 **browser**
-:   Inicia el navegador sobre el perfil guardado en el volumen abierto, desligado de la terminal, con `--user-data-dir` y `--remote-debugging-port`. Rechaza si el volumen no está abierto. No necesita terminal ni lee ninguna contraseña: un modelo que tiene shell lo inicia él mismo.
+:   Inicia el navegador sobre el perfil guardado en el volumen abierto, desligado de la terminal, con `--user-data-dir` y `--remote-debugging-port`. Rechaza si el volumen no está abierto, y rechaza (`profile_dir_of_another_browser`) un directorio de perfil que lleva la marca de otro producto distinto de la familia declarada, como el `Local State` de Opera en un directorio declarado `chromium`. No necesita terminal ni lee ninguna contraseña: un modelo que tiene shell lo inicia él mismo.
 
 **close**
 :   Detiene el navegador, espera a que termine y después desmonta con `fusermount3 -u`, nunca de forma diferida. Un volumen de ensayo se destruye.
@@ -164,7 +164,7 @@ archivo no contiene ningún secreto.
 :   Declaraciones del operador, que **status** muestra y que no sirven para nada más.
 
 `browser`
-:   `family` (`chrome`, `chromium` o `brave`), `profile_dir` (el `--user-data-dir` del perfil propio) y `debug_port` (de 1024 a 65535, 9222 por defecto).
+:   `family` (`chrome`, `chromium`, `brave` u `opera`), `profile_dir` (el `--user-data-dir` del perfil propio) y `debug_port` (de 1024 a 65535, 9222 por defecto).
 
 `limits`
 :   `min_action_delay_ms` (250 por defecto), `max_actions_per_session` (1000) y `max_pages_per_session` (200) y `max_unprompted_per_hour` (30: los gestos distintos de `edit` que pasan sin ventana en una hora deslizante). Un tope alcanzado nombra la clave que hay que subir en `server.error.limit_key`; subirla actúa en la llamada siguiente.

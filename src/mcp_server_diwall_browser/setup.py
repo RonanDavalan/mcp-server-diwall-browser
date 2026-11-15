@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import http.client
 import json
 import os
 import re
@@ -28,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn, TextIO
 
-from . import hardening, isolation, normal, operator_profile, permissions
+from . import browser_product, hardening, isolation, normal, operator_profile, permissions
 from .browser import ProcNetError, account_name, parse_proc_net_tcp, read_proc_net_tcp
 from .operator_profile import ENV_VAR
 from .mount import (
@@ -63,6 +64,7 @@ BROWSER_FAMILIES = (
     ("chrome", ("google-chrome", "google-chrome-stable")),
     ("chromium", ("chromium", "chromium-browser")),
     ("brave", ("brave-browser",)),
+    ("opera", ("opera",)),
 )
 CONFIRMATION_TOOLS = ("kdialog", "zenity")
 # Ce que le noyau dit d'un volume chiffré que le serveur ne prend pas en charge, par type de système de fichiers.
@@ -91,7 +93,7 @@ USAGE = (
     "  check [--json]\n"
     "  isolation [COMPTE_DU_SERVEUR] [--port PORT] [--json]\n"
     "  normal [--retirer] [--pause]\n"
-    "  create [--temporary | --crypt-dir CHEMIN --mount-dir CHEMIN] [--browser chrome|chromium|brave]\n"
+    "  create [--temporary | --crypt-dir CHEMIN --mount-dir CHEMIN] [--browser chrome|chromium|brave|opera]\n"
     "  permissions [--show | --mode manual|read_only|dont_ask | --site ORIGINE --mode accept_submits|session]\n"
     "  open | browser | close"
 )
@@ -135,6 +137,8 @@ class Environment:
     prompt: Callable[[str], str] = input
     # Le poste que ``normal`` lit et modifie ; sans valeur, le poste réel (les essais en donnent un simulé).
     normal_system: normal.System | None = None
+    # L'agent utilisateur que répond le navigateur du port ; ``None`` quand il ne répond pas ou ne le dit pas.
+    port_user_agent: Callable[[int], str | None] = lambda _port: None
 
 
 def _run_interactive(argv: Sequence[str]) -> int:
@@ -161,6 +165,23 @@ def _port_listening(port: int) -> bool:
             return True
     except OSError:
         return False
+
+
+def _port_user_agent(port: int) -> str | None:
+    """Ce que le navigateur du port annonce de lui, par la lecture que le serveur fait lui-même, en boucle locale et sans rien écrire."""
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2.0)
+    try:
+        connection.request("GET", "/json/version")
+        response = connection.getresponse()
+        body = response.read(64 * 1024 + 1)
+        if response.status != 200 or len(body) > 64 * 1024:
+            return None
+        agent = json.loads(body.decode("utf-8")).get("User-Agent")
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):
+        return None
+    finally:
+        connection.close()
+    return agent if isinstance(agent, str) else None
 
 
 def _port_foreign_holders(port: int, euid: int | None = None) -> list[int]:
@@ -270,6 +291,7 @@ def production_environment() -> Environment:
         spawn_detached=_spawn_detached,
         port_listening=_port_listening,
         port_foreign_holders=lambda port: _port_foreign_holders(port, euid),
+        port_user_agent=_port_user_agent,
         find_browser_pids=lambda profile_dir: _find_browser_pids(profile_dir, euid),
         stop_processes=_stop_processes,
         mount_checker=MountChecker(),
@@ -457,12 +479,7 @@ def build_report(env: Environment) -> dict[str, Any]:
         },
         "profile": profile_info,
         "volume": volume,
-        "browser": {
-            "installed": _browser_names(env),
-            "port": port,
-            "listening": env.port_listening(port),
-            "held_by_other_account": [{"uid": uid, "name": account_name(uid)} for uid in env.port_foreign_holders(port)],
-        },
+        "browser": _browser_report(env, profile, port),
         "swap": {
             "present": _swap_present(env),
             "encryption": "undetermined",
@@ -474,6 +491,23 @@ def build_report(env: Environment) -> dict[str, Any]:
     }
     report["next_step"] = _next_step(env, report, missing, profile, closed)
     return report
+
+
+def _browser_report(env: Environment, profile: operator_profile.Profile | None, port: int) -> dict[str, Any]:
+    holders = [{"uid": uid, "name": account_name(uid)} for uid in env.port_foreign_holders(port)]
+    listening = env.port_listening(port)
+    agent = env.port_user_agent(port) if listening and not holders else None
+    declared = profile.browser.family if profile is not None else None
+    return {
+        "installed": _browser_names(env),
+        "port": port,
+        "listening": listening,
+        "held_by_other_account": holders,
+        "declared_family": declared,
+        "profile_dir_brand": browser_product.brand_of_profile_dir(profile.browser.profile_dir) if profile is not None else None,
+        "product_brand": browser_product.brand_of_user_agent(agent),
+        "notice": browser_product.family_gap(declared, agent) if declared is not None else None,
+    }
 
 
 def _next_step(
@@ -563,6 +597,15 @@ def render_report(report: dict[str, Any]) -> str:
     port_state = "répond" if browser["listening"] else "ne répond pas"
     if browser["held_by_other_account"]:
         port_state += f", tenu par un autre compte ({_holders_text(browser['held_by_other_account'])})"
+    if browser["declared_family"] is not None:
+        marks = [f"famille déclarée : {browser['declared_family']}"]
+        if browser["profile_dir_brand"]:
+            marks.append(f"le dossier de profil porte la marque de {browser_product.display_name(browser['profile_dir_brand'])}")
+        if browser["product_brand"]:
+            marks.append(f"produit rattaché : {browser_product.display_name(browser['product_brand'])}")
+        lines.append("- navigateur du profil : " + " ; ".join(marks))
+        if browser["notice"]:
+            lines.append(f"  notice : {browser['notice']}")
     lines.append(
         f"- navigateurs : {', '.join(browser['installed']) or 'aucun de la famille Chromium trouvé (guide, section 1)'} ; "
         f"port {browser['port']} {port_state}"
@@ -909,6 +952,9 @@ def _browser(env: Environment, out: TextIO) -> None:
     if env.port_listening(profile.browser.debug_port):
         out.write(f"Un navigateur répond déjà sur le port {profile.browser.debug_port} : il n'est pas relancé.\n")
         return
+    found = browser_product.brand_of_profile_dir(profile.browser.profile_dir)
+    if found is not None and found != profile.browser.family:
+        raise Refused("profile_dir_of_another_browser", browser_product.other_product_message(profile.browser.profile_dir, profile.browser.family, found))
     if not (env.environ.get("DISPLAY") or env.environ.get("WAYLAND_DISPLAY")):
         raise Refused("no_display", "aucun écran (DISPLAY ni WAYLAND_DISPLAY) : le navigateur n'a pas où s'afficher")
     executable = _executable(env, profile.browser.family)

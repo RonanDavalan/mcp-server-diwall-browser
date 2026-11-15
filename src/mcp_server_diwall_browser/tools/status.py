@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from .. import browser_product
 from ..cdp import CdpError
 from ..mount import SETUP_COMMAND, next_command, verdict_error
 from .. import permissions
@@ -135,6 +136,7 @@ async def run(ctx: ToolContext) -> ToolOutput:
             "launch_command": launch,
             "debug_port": profile.browser.debug_port,
             "profile_dir": profile.browser.profile_dir,
+            "declared_family": profile.browser.family,
         }
         if isinstance(exc, ToolError):
             server["browser"]["message"] = exc.message
@@ -143,7 +145,16 @@ async def run(ctx: ToolContext) -> ToolOutput:
                     server["browser"][name] = exc.extra_server[key]
     else:
         described = session.attachment.describe()
-        server["browser"] = {"attached": True, "product": described["product"], "version": described["version"]}
+        server["browser"] = {
+            "attached": True,
+            "product": described["product"],
+            "version": described["version"],
+            "declared_family": profile.browser.family,
+            "brand": browser_product.brand_of_user_agent(session.attachment.user_agent),
+        }
+        gap = browser_product.family_gap(profile.browser.family, session.attachment.user_agent)
+        if gap is not None:
+            notices.append(gap)
         notices.extend(session.registry.drain_notices())
         notices.extend(session.downloads.drain_notices())
         recent = session.downloads.recent()

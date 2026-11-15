@@ -48,7 +48,7 @@ the client: a session that was already open does not see the new server.
 ## The server
 
 **mcp-server-diwall-browser** is a Model Context Protocol (MCP) server. It attaches to a
-browser of the Chromium family (Google Chrome, Chromium or Brave) that the operator has
+browser of the Chromium family (Google Chrome, Chromium, Brave or Opera) that the operator has
 started, through the Chrome DevTools Protocol, and gives the language model that the MCP
 client runs the same screenshot and the same accessibility tree as the operator, and the
 means to act in the same signed-in session.
@@ -145,7 +145,7 @@ in English. With no sub-command it runs **check**.
 
 **create** **\--crypt-dir** *DIR* **\--mount-dir** *DIR* [**\--browser** *FAMILY*]
 :   The same, for other absolute paths. A *DIR* that already holds a **gocryptfs** volume is opened, not initialised.
-    *FAMILY* is `chrome`, `chromium` or `brave`; by default the first one found. A profile whose volume is open,
+    *FAMILY* is `chrome`, `chromium`, `brave` or `opera`; by default the first one found. A profile whose volume is open,
     closed but present or unreadable is never replaced; the volume paths of a profile whose volume is gone or is not
     **gocryptfs** are replaced, and its sites kept.
 
@@ -154,7 +154,7 @@ in English. With no sub-command it runs **check**.
 
 **browser**
 :   Starts the browser on the profile kept in the open volume, detached from the terminal, with
-    `--user-data-dir` and `--remote-debugging-port`. It refuses unless the volume is open. It needs no terminal and reads no password, so a model that has a shell launches it itself.
+    `--user-data-dir` and `--remote-debugging-port`. It refuses unless the volume is open, and it refuses (`profile_dir_of_another_browser`) a profile directory that carries the mark of another product than the declared family, such as the `Local State` of Opera in a directory declared `chromium`. It needs no terminal and reads no password, so a model that has a shell launches it itself.
 
 **close**
 :   Stops the browser, waits for it to end, then unmounts with `fusermount3 -u`, never lazily. A trial volume is
@@ -197,7 +197,7 @@ holds no secret.
 :   Statements of the operator, shown by **status** and used for nothing else.
 
 `browser`
-:   `family` (`chrome`, `chromium` or `brave`), `profile_dir` (the `--user-data-dir` of the dedicated profile) and `debug_port` (from 1024 to 65535, 9222 by default).
+:   `family` (`chrome`, `chromium`, `brave` or `opera`), `profile_dir` (the `--user-data-dir` of the dedicated profile) and `debug_port` (from 1024 to 65535, 9222 by default).
 
 `limits`
 :   `min_action_delay_ms` (250 by default), `max_actions_per_session` (1000) and `max_pages_per_session` (200) and `max_unprompted_per_hour` (30: the gestures other than `edit` that go through without a window in a sliding hour). A ceiling that is reached names the key to raise in `server.error.limit_key`; raising it acts at the next call.

@@ -95,7 +95,7 @@ Um zur Stufe normal zu wechseln, ohne ihre Schritte zu tippen, starten Sie `mcp-
 
 Die Rolle jeder Komponente:
 
-- Der Browser (Chrome, Chromium oder Brave) wird vom Bediener auf dem eigenen Profil gestartet, mit
+- Der Browser (Chrome, Chromium, Brave oder Opera) wird vom Bediener auf dem eigenen Profil gestartet, mit
   einem Debugging-Port auf der Loopback-Schnittstelle. Der Server verbindet sich mit ihm; er startet
   oder schließt ihn nie.
 - Der MCP-Client (zum Beispiel Claude Code) startet den Server als Kindprozess und spricht mit ihm
@@ -112,7 +112,7 @@ Der Server legt `journal/`, `evidence/` und `downloads/` selbst an, im Modus 700
 
 - Linux. Dieses Handbuch ist für Debian 13 geschrieben, wo die Tests des Projekts liefen.
 - Python 3.12 oder neuer.
-- Ein Browser der Chromium-Familie: Google Chrome, Chromium oder Brave. Der Server prüft die Version des Browsers nicht. Chrome 136 und neuer ignorieren den Debugging-Port beim
+- Ein Browser der Chromium-Familie: Google Chrome, Chromium, Brave oder Opera. Der Server prüft die Version des Browsers nicht. Chrome 136 und neuer ignorieren den Debugging-Port beim
   Standardprofil des Browsers, was ein Grund dafür ist, dass der Server ein eigenes Profil braucht
   (dieses Verhalten hat das Projekt nicht gemessen; der Server lehnt ein Standardprofil in jedem Fall
   ab). Die Tests liefen unter Chromium 141 in der Umgebung des Projekts und unter Chrome 154 auf dem
@@ -362,6 +362,7 @@ Ist das verschlüsselte Verzeichnis geöffnet, startet `mcp-server-diwall-browse
 google-chrome --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome" --remote-debugging-port=9222
 chromium --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chromium" --remote-debugging-port=9222
 brave-browser --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/brave" --remote-debugging-port=9222
+opera --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/opera" --remote-debugging-port=9222
 ```
 
 Passen Sie `~/Vaults/Main` an den Ort an, an dem Sie das verschlüsselte Verzeichnis öffnen. Die beiden
@@ -510,8 +511,9 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   kein natives Fenster gezeigt werden kann.
 - Die beiden Erklärungen sind Ihre Behauptungen: Der Server kann sie nicht prüfen und zeigt sie in
   `status` so an, wie sie geschrieben sind.
-- `browser.family`: `chrome`, `chromium` oder `brave`; sie sagt dem Server, wo dieser Browser sein
-  Standardprofil ablegt, das er ablehnt.
+- `browser.family`: `chrome`, `chromium`, `brave` oder `opera`; sie sagt dem Server, wo dieser Browser sein
+  Standardprofil ablegt, das er ablehnt. Geben Sie den Browser an, den Sie wirklich starten: `status` und `mcp-server-diwall-browser-setup check` nennen die
+  angegebene Familie und das gefundene Produkt (Opera erkennt man an seinem User-Agent), und eine Abweichung zwischen beiden ist ein Hinweis, nie eine Ablehnung.
 - `browser.profile_dir`: das `--user-data-dir` des eigenen Profils (absoluter Pfad). `status` sagt in
   `profile_encrypted`, ob dieser Pfad im geöffneten verschlüsselten Verzeichnis liegt; das ist, was das
   Profil angibt; es zeigt nicht, wo der Browser seine Daten ablegt.
@@ -1808,6 +1810,7 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
 - `volume_missing`, `crypt_dir_unknown`, `volume_not_openable`: `open` kann nicht öffnen, was das Profil nennt (ein beendeter Versuch existiert nicht mehr; das Profil sagt nicht, wo das Volume liegt; sein Zustand verbietet es). `mcp-server-diwall-browser-setup check` sagt, welcher Fall es ist.
 - `volume_not_mounted`: `browser` startet nur, wenn das Volume geöffnet ist, weil das Profil des Browsers darin liegt; `permissions` schreibt eine Einstellung, die Fenster entfernt, nur, wenn es dort seine Quittung schreiben kann. Führen Sie `open` aus.
 - `input_closed`: Das Terminal schloss sich, während `permissions` fragte; nichts wurde geschrieben.
+- `profile_dir_of_another_browser`: `browser` startet nichts, wenn das Profilverzeichnis die Kennzeichnung eines anderen Produkts trägt als des angegebenen (das `Local State` von Opera in einem als `chromium` angegebenen Verzeichnis, und umgekehrt). Ein Browser, der dort startet, würde das Verzeichnis eines anderen Produkts lesen und könnte es migrieren, mit Cookies, die ein anderer Schlüsselbund verschlüsselt hat. Geben Sie in `browser.family` das Produkt an, dem das Verzeichnis gehört, oder geben Sie `browser.profile_dir` ein neues Verzeichnis für den angegebenen Browser.
 - `no_display`, `browser_missing`: Der Browser braucht einen Bildschirm (`DISPLAY` oder `WAYLAND_DISPLAY`) und einen Browser der Familie des Profils im `PATH`.
 - `browser_still_running`: Der Browser hat sich nicht innerhalb von dreißig Sekunden beendet. Schließen Sie sein Fenster und führen Sie `close` erneut aus; das Volume bleibt inzwischen geöffnet.
 - `volume_busy`, `unmount_failed`: Ein Programm benutzt das Volume noch, oder es ist nach dem Versuch noch eingehängt. Schließen Sie diese Programme und führen Sie `close` erneut aus; ein verzögertes Aushängen wird nie verwendet (Abschnitt 4).

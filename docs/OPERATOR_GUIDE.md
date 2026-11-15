@@ -93,7 +93,7 @@ To move to the normal level without typing its steps, run `mcp-server-diwall-bro
 
 The role of each component:
 
-- The browser (Chrome, Chromium or Brave) is started by the operator, on the dedicated profile,
+- The browser (Chrome, Chromium, Brave or Opera) is started by the operator, on the dedicated profile,
   with a debugging port on the loopback interface. The server attaches to it; it never starts or
   closes it.
 - The MCP client (for example Claude Code) starts the server as a child process and talks to it
@@ -112,7 +112,7 @@ encrypted directory open (`status` does it): you put there the files that `uploa
 
 - Linux. This guide is written for Debian 13, where the project's tests ran.
 - Python 3.12 or later.
-- A browser of the Chromium family: Google Chrome, Chromium or Brave. The server does not check the version of the browser. Chrome 136 and later ignore the debugging port on the
+- A browser of the Chromium family: Google Chrome, Chromium, Brave or Opera. The server does not check the version of the browser. Chrome 136 and later ignore the debugging port on the
   browser's default profile, which is one reason the server needs a dedicated profile (this
   behaviour was not measured by the project; the server refuses a default profile in any case).
   The tests ran on Chromium 141 in the project's environment and on Chrome 154 on the operator's
@@ -361,6 +361,7 @@ options, on the profile of the volume. By hand, start it with one of these comma
 google-chrome --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome" --remote-debugging-port=9222
 chromium --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chromium" --remote-debugging-port=9222
 brave-browser --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/brave" --remote-debugging-port=9222
+opera --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/opera" --remote-debugging-port=9222
 ```
 
 Adapt `~/Vaults/Main` to where you open the encrypted directory. The two values must be
@@ -510,8 +511,9 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   native window can be shown.
 - The two declarations are your assertions: the server cannot check them, and shows them in
   `status` as written.
-- `browser.family`: `chrome`, `chromium` or `brave`; it tells the server where that browser keeps
-  its default profile, which it refuses.
+- `browser.family`: `chrome`, `chromium`, `brave` or `opera`; it tells the server where that browser keeps
+  its default profile, which it refuses. Declare the browser you really start: `status` and `mcp-server-diwall-browser-setup check` say the family
+  declared and the product found (Opera is told by its user agent), and a gap between the two is a notice, never a refusal.
 - `browser.profile_dir`: the `--user-data-dir` of the dedicated profile (absolute path). `status`
   says in `profile_encrypted` whether this path lies in the open encrypted directory; that is what the profile declares; it does not show where the browser keeps its data.
 - `browser.debug_port`: the `--remote-debugging-port`, from 1024 to 65535 (default `9222`).
@@ -1824,6 +1826,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - `volume_not_mounted`: `browser` starts only when the volume is open, because the profile of the browser lives in it;
   `permissions` writes a setting that removes windows only when it can write its acknowledgement there. Run `open`.
 - `input_closed`: the terminal closed while `permissions` was asking; nothing was written.
+- `profile_dir_of_another_browser`: `browser` starts nothing when the profile directory carries the mark of another product than the one declared (the `Local State` of Opera in a directory declared `chromium`, and the other way round). Starting a browser there would read and could migrate the directory of another product, with cookies sealed by another keyring. Declare in `browser.family` the product whose directory it is, or give `browser.profile_dir` a new directory for the browser you declare.
 - `no_display`, `browser_missing`: the browser needs a screen (`DISPLAY` or `WAYLAND_DISPLAY`) and a browser of the
   family of the profile on the `PATH`.
 - `browser_still_running`: the browser did not stop within thirty seconds. Close its window, then run `close` again;

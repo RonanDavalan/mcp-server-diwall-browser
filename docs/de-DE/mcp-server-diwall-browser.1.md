@@ -39,8 +39,8 @@ Der Server arbeitet nicht ohne verschlüsseltes Verzeichnis: Das Profil des Brow
 ## Der Server
 
 **mcp-server-diwall-browser** ist ein Model-Context-Protocol-Server (MCP). Er verbindet sich über
-das Chrome DevTools Protocol mit einem Browser der Chromium-Familie (Google Chrome, Chromium oder
-Brave), den der Bediener gestartet hat. Er gibt dem Sprachmodell, das der MCP-Client betreibt,
+das Chrome DevTools Protocol mit einem Browser der Chromium-Familie (Google Chrome, Chromium, Brave oder
+Opera), den der Bediener gestartet hat. Er gibt dem Sprachmodell, das der MCP-Client betreibt,
 dieselbe Bildschirmaufnahme und denselben Barrierefreiheitsbaum wie dem Bediener und die Mittel,
 in derselben bereits angemeldeten Sitzung zu handeln.
 
@@ -120,13 +120,13 @@ Der Server bietet dem Modell fünfzehn Werkzeuge.
 :   Legt ein Volume an, die Verzeichnisse des Servers im Modus 700 und das Bedienerprofil, geschrieben erst, nachdem das Volume eingehängt gesehen wurde, ohne erlaubte Website. **\--temporary** legt das Volume unter `$XDG_RUNTIME_DIR` an, das Arbeitsspeicher sein muss, und lehnt sonst ab. Ohne sie ist das Volume `~/Vaults/Main.enc`, geöffnet unter `~/Vaults/Main`.
 
 **create** **\--crypt-dir** *VERZEICHNIS* **\--mount-dir** *VERZEICHNIS* [**\--browser** *FAMILIE*]
-:   Dasselbe, für andere absolute Pfade. Ein *VERZEICHNIS*, das schon ein **gocryptfs**-Volume enthält, wird geöffnet, nicht initialisiert. *FAMILIE* ist `chrome`, `chromium` oder `brave`; standardmäßig die erste gefundene. Ein Profil, dessen Volume geöffnet, geschlossen aber vorhanden oder unlesbar ist, wird nie ersetzt; die Volume-Pfade eines Profils, dessen Volume verschwunden oder nicht **gocryptfs** ist, werden ersetzt, und seine Websites bleiben.
+:   Dasselbe, für andere absolute Pfade. Ein *VERZEICHNIS*, das schon ein **gocryptfs**-Volume enthält, wird geöffnet, nicht initialisiert. *FAMILIE* ist `chrome`, `chromium`, `brave` oder `opera`; standardmäßig die erste gefundene. Ein Profil, dessen Volume geöffnet, geschlossen aber vorhanden oder unlesbar ist, wird nie ersetzt; die Volume-Pfade eines Profils, dessen Volume verschwunden oder nicht **gocryptfs** ist, werden ersetzt, und seine Websites bleiben.
 
 **open**
 :   Öffnet das Volume des Bedienerprofils.
 
 **browser**
-:   Startet den Browser auf dem im geöffneten Volume liegenden Profil, vom Terminal gelöst, mit `--user-data-dir` und `--remote-debugging-port`. Er lehnt ab, wenn das Volume nicht geöffnet ist. Er braucht kein Terminal und liest kein Passwort: Ein Modell mit Shell startet ihn selbst.
+:   Startet den Browser auf dem im geöffneten Volume liegenden Profil, vom Terminal gelöst, mit `--user-data-dir` und `--remote-debugging-port`. Er lehnt ab, wenn das Volume nicht geöffnet ist, und er lehnt ein Profilverzeichnis ab (`profile_dir_of_another_browser`), das die Kennzeichnung eines anderen Produkts als der angegebenen Familie trägt, etwa das `Local State` von Opera in einem als `chromium` angegebenen Verzeichnis. Er braucht kein Terminal und liest kein Passwort: Ein Modell mit Shell startet ihn selbst.
 
 **close**
 :   Beendet den Browser, wartet, bis er beendet ist, und hängt dann mit `fusermount3 -u` aus, nie verzögert. Ein Versuchs-Volume wird zerstört.
@@ -167,7 +167,7 @@ Die Datei enthält kein Geheimnis.
 :   Erklärungen des Bedieners, die **status** anzeigt und die sonst nichts bewirken.
 
 `browser`
-:   `family` (`chrome`, `chromium` oder `brave`), `profile_dir` (das `--user-data-dir` des eigenen Profils) und `debug_port` (von 1024 bis 65535, standardmäßig 9222).
+:   `family` (`chrome`, `chromium`, `brave` oder `opera`), `profile_dir` (das `--user-data-dir` des eigenen Profils) und `debug_port` (von 1024 bis 65535, standardmäßig 9222).
 
 `limits`
 :   `min_action_delay_ms` (standardmäßig 250), `max_actions_per_session` (1000) und `max_pages_per_session` (200) und `max_unprompted_per_hour` (30: die Gesten außer `edit`, die in einer gleitenden Stunde ohne Fenster durchgehen). Eine erreichte Obergrenze nennt den zu erhöhenden Schlüssel in `server.error.limit_key`; das Erhöhen wirkt beim nächsten Aufruf.

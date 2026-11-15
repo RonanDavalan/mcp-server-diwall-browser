@@ -51,6 +51,7 @@ DEFAULT_DATA_DIRS: dict[str, tuple[str, ...]] = {
     "chrome": ("google-chrome",),
     "chromium": ("chromium",),
     "brave": ("BraveSoftware", "Brave-Browser"),
+    "opera": ("opera",),
 }
 
 # Réponse du navigateur quand un appel nomme une session qui n'existe plus.
@@ -352,8 +353,9 @@ class _BrowserProfile(Protocol):
 class BrowserAttachment:
     """Une connexion au navigateur de l'opérateur, faite seulement après que chaque contrôle a réussi."""
 
-    def __init__(self, connection: CdpConnection, *, product: str, version: str, profile_dir_declared: str) -> None:
+    def __init__(self, connection: CdpConnection, *, product: str, version: str, profile_dir_declared: str, user_agent: str = "") -> None:
         self._connection = connection
+        self._user_agent = user_agent
         self._product = product
         self._version = version
         self._profile_dir_declared = profile_dir_declared
@@ -361,6 +363,11 @@ class BrowserAttachment:
     @property
     def connection(self) -> CdpConnection:
         return self._connection
+
+    @property
+    def user_agent(self) -> str:
+        """L'agent utilisateur annoncé par le navigateur ; seul le jeton ``OPR/`` y nomme un produit (``browser_product``)."""
+        return self._user_agent
 
     @classmethod
     async def attach(
@@ -402,7 +409,8 @@ class BrowserAttachment:
             raise
         product_text = version.get("product")
         product, _, number = (product_text if isinstance(product_text, str) else "").partition("/")
-        return cls(connection, product=product, version=number, profile_dir_declared=settings.profile_dir)
+        agent = version.get("userAgent")
+        return cls(connection, product=product, version=number, profile_dir_declared=settings.profile_dir, user_agent=agent if isinstance(agent, str) else "")
 
     def describe(self) -> dict[str, str]:
         return {

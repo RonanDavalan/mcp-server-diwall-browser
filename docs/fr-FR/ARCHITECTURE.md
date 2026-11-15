@@ -58,6 +58,7 @@ du jugement du modèle.
 | `profile_watch` | la trace d'un changement des listes d'origines, de la politique d'origines ou des permissions du profil : la comparaison, les origines vues en dernier, l'avis |
 | `cdp` | le client DevTools, sa liste de méthodes autorisées et ses scripts constants |
 | `browser` | contrôles d'attachement, onglets que le serveur possède, navigation, boîtes de dialogue |
+| `browser_product` | la famille que le profil déclare face au produit trouvé (Opera par son agent utilisateur) et la marque que porte un dossier de profil |
 | `perception` | instantané, repères, arbre, image, masques, ce qui est gardé sous les plafonds, attente d'un texte ou d'un élément |
 | `observation_filter` | les paramètres facultatifs `region` et `contains` de `observe` : ils réduisent l'arbre et les éléments, en ne lisant que des lignes déjà expurgées |
 | `reading` | tout le texte visible d'une page pour `observe` avec `include: ["text"]` : des blocs avec leurs sauts de ligne, jamais la valeur d'un champ, sous le plafond du profil ; le texte des cadres de la même origine |

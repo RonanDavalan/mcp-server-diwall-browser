@@ -793,3 +793,140 @@ def test_the_real_port_probe_sees_a_listening_socket_and_a_closed_one() -> None:
 def test_a_device_mapper_named_luks_is_an_encrypted_device_when_sysfs_cannot_say() -> None:
     assert setup._is_crypt_device("/dev/mapper/luks-0000") is True
     assert setup._is_crypt_device("/dev/mapper/vg-root") is False
+
+
+# --- la famille Opera et le produit du dossier ----------------------------------------------------
+
+OPERA_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 OPR/140.0.0.0"
+CHROME_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36"
+
+
+def declare_family(poste: Poste, family: str) -> Path:
+    """Réécrit la famille du profil du poste et rend son dossier de profil du navigateur."""
+    path = profile_path(poste)
+    document = json.loads(path.read_text())
+    document["browser"]["family"] = family
+    path.write_text(json.dumps(document))
+    return Path(document["browser"]["profile_dir"])
+
+
+def mark_directory(directory: Path, keys: tuple[str, ...]) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "Local State").write_text(json.dumps({key: {} for key in keys}))
+
+
+def test_create_proposes_opera_only_when_nothing_else_is_installed(poste: Poste) -> None:
+    poste.programs["opera"] = "/usr/bin/opera"
+    code, _out, err = play(poste, "create")
+    assert code == 0, err
+    assert load(poste).browser.family == "chrome"
+    play(poste, "close")
+    profile_path(poste).unlink()
+    del poste.programs["google-chrome"]
+    code, _out, err = play(poste, "create", "--crypt-dir", str(poste.tmp / "Seul.enc"), "--mount-dir", str(poste.tmp / "Seul"))
+    assert code == 0, err
+    assert load(poste).browser.family == "opera"
+
+
+def test_create_accepts_opera_by_name(poste: Poste) -> None:
+    poste.programs["opera"] = "/usr/bin/opera"
+    code, _out, err = play(poste, "create", "--browser", "opera")
+    assert code == 0, err
+    assert load(poste).browser.family == "opera"
+
+
+def test_check_lists_opera_among_the_browsers_it_finds(poste: Poste) -> None:
+    poste.programs["opera"] = "/usr/bin/opera"
+    assert "opera" in report_of(poste)["browser"]["installed"]
+
+
+def test_the_browser_of_the_family_opera_starts_the_opera_executable(poste: Poste) -> None:
+    poste.programs["opera"] = "/usr/bin/opera"
+    mounted_profile(poste)
+    profile_dir = declare_family(poste, "opera")
+    code, out, err = play(poste, "browser")
+    assert code == 0, err
+    assert poste.spawned == [["/usr/bin/opera", f"--user-data-dir={profile_dir}", "--remote-debugging-port=9222"]]
+    assert "Navigateur lancé" in out
+
+
+def test_the_browser_refuses_the_directory_of_another_product_and_starts_nothing(poste: Poste) -> None:
+    mounted_profile(poste)
+    profile_dir = declare_family(poste, "chromium")
+    poste.programs["chromium"] = "/usr/bin/chromium"
+    mark_directory(profile_dir, ("browserjs", "earlybird", "os_crypt"))
+    code, _out, err = play(poste, "browser")
+    assert code == 1 and "profile_dir_of_another_browser" in err
+    assert "Opera" in err and "browser.family" in err and "browser.profile_dir" in err
+    assert poste.spawned == []
+    poste.terminal = False
+    code, _out, err = play(poste, "browser")
+    assert code == 1 and "profile_dir_of_another_browser" in err and poste.spawned == []
+
+
+def test_the_browser_refuses_opera_on_the_directory_of_brave(poste: Poste) -> None:
+    poste.programs["opera"] = "/usr/bin/opera"
+    mounted_profile(poste)
+    profile_dir = declare_family(poste, "opera")
+    mark_directory(profile_dir, ("brave", "os_crypt"))
+    code, _out, err = play(poste, "browser")
+    assert code == 1 and "profile_dir_of_another_browser" in err and "Brave" in err and poste.spawned == []
+
+
+def test_the_browser_starts_on_a_directory_with_no_mark_of_another_product(poste: Poste) -> None:
+    mounted_profile(poste)
+    profile_dir = declare_family(poste, "chrome")
+    mark_directory(profile_dir, ("legacy", "os_crypt"))
+    code, _out, err = play(poste, "browser")
+    assert code == 0, err
+    assert len(poste.spawned) == 1
+
+
+def test_the_browser_that_already_answers_is_not_refused_for_the_mark_of_its_directory(poste: Poste) -> None:
+    mounted_profile(poste)
+    mark_directory(declare_family(poste, "chromium"), ("browserjs", "os_crypt"))
+    poste.listening.add(9222)
+    code, out, _err = play(poste, "browser")
+    assert code == 0 and "déjà" in out and poste.spawned == []
+
+
+def test_check_says_the_declared_family_and_the_product_it_finds(poste: Poste) -> None:
+    mounted_profile(poste)
+    mark_directory(declare_family(poste, "chromium"), ("browserjs", "os_crypt"))
+    poste.listening.add(9222)
+    report = report_of(poste, port_user_agent=lambda port: OPERA_UA)
+    browser = report["browser"]
+    assert browser["declared_family"] == "chromium"
+    assert browser["profile_dir_brand"] == "opera" and browser["product_brand"] == "opera"
+    assert "Opera" in browser["notice"] and "chromium" in browser["notice"]
+    code, out, _err = play(poste, "check", port_user_agent=lambda port: OPERA_UA)
+    assert code == 0 and "famille déclarée : chromium" in out and "Opera" in out
+
+
+def test_check_has_no_notice_when_the_family_and_the_product_agree(poste: Poste) -> None:
+    poste.programs["opera"] = "/usr/bin/opera"
+    mounted_profile(poste)
+    mark_directory(declare_family(poste, "opera"), ("browserjs", "os_crypt"))
+    poste.listening.add(9222)
+    browser = report_of(poste, port_user_agent=lambda port: OPERA_UA)["browser"]
+    assert browser["declared_family"] == "opera" and browser["notice"] is None
+    browser = report_of(poste, port_user_agent=lambda port: CHROME_UA)["browser"]
+    assert "opera" in browser["notice"]
+    browser = report_of(poste)["browser"]
+    assert browser["product_brand"] is None and browser["notice"] is None
+
+
+def test_check_asks_nothing_of_a_port_that_does_not_answer_or_belongs_to_another_account(poste: Poste) -> None:
+    mounted_profile(poste)
+    asked: list[int] = []
+
+    def agent(port: int) -> str:
+        asked.append(port)
+        return OPERA_UA
+
+    report_of(poste, port_user_agent=agent)
+    assert asked == []
+    poste.listening.add(9222)
+    poste.foreign_holders[9222] = [poste.euid + 1]
+    report_of(poste, port_user_agent=agent)
+    assert asked == []

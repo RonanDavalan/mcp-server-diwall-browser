@@ -94,7 +94,7 @@ Para pasar al nivel normal sin teclear sus pasos, ejecute `mcp-server-diwall-bro
 
 El papel de cada componente:
 
-- El navegador (Chrome, Chromium o Brave) lo inicia el operador, con el perfil dedicado y un puerto
+- El navegador (Chrome, Chromium, Brave u Opera) lo inicia el operador, con el perfil dedicado y un puerto
   de depuración en la interfaz de bucle local. El servidor se conecta a él; nunca lo inicia ni lo
   cierra.
 - El cliente MCP (por ejemplo Claude Code) inicia el servidor como proceso hijo y habla con él por la
@@ -111,7 +111,7 @@ El servidor crea él mismo `journal/`, `evidence/` y `downloads/`, en modo 700, 
 
 - Linux. Esta guía está escrita para Debian 13, donde se ejecutaron las pruebas del proyecto.
 - Python 3.12 o posterior.
-- Un navegador de la familia Chromium: Google Chrome, Chromium o Brave. El servidor no comprueba la versión del navegador. Chrome 136 y posteriores ignoran el puerto de depuración
+- Un navegador de la familia Chromium: Google Chrome, Chromium, Brave u Opera. El servidor no comprueba la versión del navegador. Chrome 136 y posteriores ignoran el puerto de depuración
   en el perfil predeterminado del navegador, que es una de las razones por las que el servidor
   necesita un perfil dedicado (el proyecto no midió este comportamiento; el servidor rechaza un perfil
   predeterminado en cualquier caso). Las pruebas se ejecutaron en Chromium 141 en el entorno del
@@ -356,6 +356,7 @@ Con el directorio cifrado abierto, `mcp-server-diwall-browser-setup browser` ini
 google-chrome --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome" --remote-debugging-port=9222
 chromium --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chromium" --remote-debugging-port=9222
 brave-browser --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/brave" --remote-debugging-port=9222
+opera --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/opera" --remote-debugging-port=9222
 ```
 
 Adapte `~/Vaults/Main` al lugar donde abre el directorio cifrado. Los dos valores deben ser
@@ -497,8 +498,9 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   puede mostrar ninguna ventana nativa.
 - Las dos declaraciones son afirmaciones suyas: el servidor no puede comprobarlas, y las muestra en
   `status` tal como están escritas.
-- `browser.family`: `chrome`, `chromium` o `brave`; le dice al servidor dónde guarda ese navegador
-  su perfil predeterminado, que el servidor rechaza.
+- `browser.family`: `chrome`, `chromium`, `brave` u `opera`; le dice al servidor dónde guarda ese navegador
+  su perfil predeterminado, que el servidor rechaza. Declare el navegador que inicia de verdad: `status` y `mcp-server-diwall-browser-setup check` dicen la familia
+  declarada y el producto encontrado (Opera se reconoce por su agente de usuario), y una diferencia entre ambos es un aviso, nunca un rechazo.
 - `browser.profile_dir`: el `--user-data-dir` del perfil dedicado (ruta absoluta). `status`
   dice en `profile_encrypted` si esta ruta está en el directorio cifrado abierto; es lo que dice
   el perfil, no el lugar donde el navegador guarda sus datos.
@@ -1731,6 +1733,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 - `volume_missing`, `crypt_dir_unknown`, `volume_not_openable`: `open` no puede abrir lo que nombra el perfil (un ensayo terminado ya no existe; el perfil no dice dónde está el volumen; su estado lo prohíbe). `mcp-server-diwall-browser-setup check` dice cuál es.
 - `volume_not_mounted`: `browser` solo se inicia cuando el volumen está abierto, porque el perfil del navegador vive en él; `permissions` solo escribe un ajuste que quita ventanas si puede escribir allí su acuse. Ejecute `open`.
 - `input_closed`: la terminal se cerró mientras `permissions` preguntaba; no se escribió nada.
+- `profile_dir_of_another_browser`: `browser` no inicia nada cuando el directorio de perfil lleva la marca de otro producto distinto del declarado (el `Local State` de Opera en un directorio declarado `chromium`, y al revés). Iniciar un navegador ahí leería, y podría migrar, el directorio de otro producto, con cookies cifradas por otro llavero. Declare en `browser.family` el producto al que pertenece el directorio, o dé a `browser.profile_dir` un directorio nuevo para el navegador declarado.
 - `no_display`, `browser_missing`: el navegador necesita una pantalla (`DISPLAY` o `WAYLAND_DISPLAY`) y un navegador de la familia del perfil en el `PATH`.
 - `browser_still_running`: el navegador no se detuvo en treinta segundos. Cierre su ventana y ejecute de nuevo `close`; el volumen sigue abierto entretanto.
 - `volume_busy`, `unmount_failed`: un programa sigue usando el volumen, o sigue montado tras el intento. Cierre esos programas y ejecute de nuevo `close`; nunca se usa un desmontaje diferido (sección 4).

@@ -72,7 +72,7 @@ class Declarations(_Strict):
 
 
 class BrowserSettings(_Strict):
-    family: Literal["chrome", "chromium", "brave"]
+    family: Literal["chrome", "chromium", "brave", "opera"]
     profile_dir: StrictStr
     debug_port: StrictInt = Field(default=9222, ge=1024, le=65535)
 

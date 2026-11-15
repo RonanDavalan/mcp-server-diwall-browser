@@ -93,7 +93,7 @@ Pour passer au niveau normal sans taper ses étapes, lancez `mcp-server-diwall-b
 
 Le rôle de chaque composant :
 
-- Le navigateur (Chrome, Chromium ou Brave) est lancé par l'opérateur, sur le profil dédié, avec un port de débogage sur
+- Le navigateur (Chrome, Chromium, Brave ou Opera) est lancé par l'opérateur, sur le profil dédié, avec un port de débogage sur
   l'interface de bouclage. Le serveur s'y attache ; il ne le lance ni ne le ferme jamais.
 - Le client MCP (par exemple Claude Code) lance le serveur comme processus fils et lui parle par l'entrée et la sortie
   standard. Le modèle de langage travaille par le client.
@@ -109,7 +109,7 @@ que le répertoire chiffré est ouvert. Il crée `depot/` en mode 700 dès qu'il
 
 - Linux. Ce guide est écrit pour Debian 13, où les tests du projet ont tourné.
 - Python 3.12 ou plus récent.
-- Un navigateur de la famille Chromium : Google Chrome, Chromium ou Brave. Le serveur ne vérifie pas la version du navigateur. Chrome 136 et les versions suivantes ignorent le port de débogage sur le profil par défaut du
+- Un navigateur de la famille Chromium : Google Chrome, Chromium, Brave ou Opera. Le serveur ne vérifie pas la version du navigateur. Chrome 136 et les versions suivantes ignorent le port de débogage sur le profil par défaut du
   navigateur, ce qui est une des raisons pour lesquelles le serveur exige un profil dédié (le projet n'a pas mesuré ce
   comportement ; le serveur refuse de toute façon un profil par défaut). Les tests ont tourné sous Chromium 141 dans
   l'environnement du projet et sous Chrome 154 sur la machine de l'opérateur ; la suite complète, dont 632 tests de
@@ -344,6 +344,7 @@ Le répertoire chiffré étant ouvert, `mcp-server-diwall-browser-setup browser`
 google-chrome --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome" --remote-debugging-port=9222
 chromium --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chromium" --remote-debugging-port=9222
 brave-browser --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/brave" --remote-debugging-port=9222
+opera --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/opera" --remote-debugging-port=9222
 ```
 
 Adaptez `~/Vaults/Main` à l'endroit où vous ouvrez le répertoire chiffré. Les deux valeurs doivent être celles de votre
@@ -483,8 +484,9 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   peut être affichée.
 - Les deux déclarations sont vos affirmations : le serveur ne peut pas les vérifier, et les montre dans `status` telles
   qu'écrites.
-- `browser.family` : `chrome`, `chromium` ou `brave` ; elle dit au serveur où ce navigateur garde son profil par défaut,
-  qu'il refuse.
+- `browser.family` : `chrome`, `chromium`, `brave` ou `opera` ; elle dit au serveur où ce navigateur garde son profil par défaut,
+  qu'il refuse. Déclarez le navigateur que vous lancez vraiment : `status` et `mcp-server-diwall-browser-setup check` disent la famille
+  déclarée et le produit trouvé (Opera se reconnaît à son agent utilisateur), et un écart entre les deux est une notice, jamais un refus.
 - `browser.profile_dir` : le `--user-data-dir` du profil dédié (chemin absolu). `status` dit dans `profile_encrypted` si ce
   chemin se trouve dans le répertoire chiffré ouvert ; c'est ce que dit le profil, cela ne montre pas où le navigateur
   garde ses données.
@@ -1688,6 +1690,7 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 - `volume_missing`, `crypt_dir_unknown`, `volume_not_openable` : `open` ne peut pas ouvrir ce que le profil nomme (un essai terminé n'existe plus ; le profil ne dit pas où est le volume ; son état l'interdit). `mcp-server-diwall-browser-setup check` dit lequel.
 - `volume_not_mounted` : `browser` ne se lance que quand le volume est ouvert, parce que le profil du navigateur y vit ; `permissions` n'écrit un réglage qui retire des fenêtres que s'il peut y écrire son accusé. Lancez `open`.
 - `input_closed` : le terminal s'est fermé pendant que `permissions` posait une question ; rien n'a été écrit.
+- `profile_dir_of_another_browser` : `browser` ne lance rien quand le dossier de profil porte la marque d'un autre produit que celui qui est déclaré (le `Local State` d'Opera dans un dossier déclaré `chromium`, et l'inverse). Lancer un navigateur dessus lirait, et pourrait migrer, le dossier d'un autre produit, avec des cookies chiffrés par un autre trousseau. Déclarez dans `browser.family` le produit à qui est le dossier, ou donnez à `browser.profile_dir` un dossier neuf pour le navigateur déclaré.
 - `no_display`, `browser_missing` : le navigateur a besoin d'un écran (`DISPLAY` ou `WAYLAND_DISPLAY`) et d'un navigateur de la famille du profil dans le `PATH`.
 - `browser_still_running` : le navigateur ne s'est pas arrêté en trente secondes. Fermez sa fenêtre, puis relancez `close` ; le volume reste ouvert entre-temps.
 - `volume_busy`, `unmount_failed` : un programme utilise encore le volume, ou il est toujours monté après la tentative. Fermez ces programmes, puis relancez `close` ; un démontage paresseux n'est jamais employé (section 4).
