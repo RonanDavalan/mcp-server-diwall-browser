@@ -178,3 +178,13 @@ async def test_a_list_wrapped_in_its_label_is_chosen(rig: Rig) -> None:  # noqa:
         mark = next(e.mark for e in snapshot.elements if e.name == "Enveloppe")
         await rig.actions.select_option(tab.tab_id, snapshot.snapshot_id, mark, "Deux")
         assert await raw.evaluate("window.__audit['wrapped']") == 1
+
+
+async def test_a_button_renamed_by_the_effect_of_the_click_is_ok_with_a_notice_and_the_page_receives_one_click(rig: Rig) -> None:  # noqa: F811
+    tab = await rig.registry.open_tab(rig.pages.url("rename-after-click.html"))
+    async with rig.raw(tab) as raw:
+        snapshot = await rig.observe(tab)
+        mark = next(e.mark for e in snapshot.elements if e.name == "Run")
+        outcome = await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark)
+        assert any(notice.startswith("page_changed_after_click") for notice in outcome.server["notices"]), outcome.server["notices"]
+        assert await raw.evaluate("[window.__audit.sent, window.__audit.stopped]") == [1, 0]

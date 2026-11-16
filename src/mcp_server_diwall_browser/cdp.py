@@ -235,18 +235,19 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
         # Garde d'identité d'une pression ou d'une touche : un écouteur de la fenêtre, le premier de la phase de capture, qui annule
         # l'évènement destiné au contrôle quand son nom, son rôle ou sa balise ne sont plus ceux qui ont été observés. Il lit dans
         # la tâche même qui remet l'évènement à la page : un nom que la page change toutes les 2 ms ne peut pas passer entre la
-        # lecture et le geste. Sa levée rend 0 (rien refusé), 1 (refusé avant que la page ait rien reçu) ou 2 (refusé après un
-        # appui ou une touche reçus) ; ``state`` rend la même chose sans lever la garde ; elle s'éteint seule après 3 s.
+        # lecture et le geste. Sa levée rend 0 (rien refusé), 1 (refusé avant que la page ait rien reçu), 2 (évènement annulé après un
+        # appui ou une touche reçus) ou 3 (nom changé seulement après le dernier évènement livré : le geste a agi, comme un bouton
+        # d'envoi qui devient « Stop ») ; ``state`` rend la même chose sans lever la garde ; elle s'éteint seule après 3 s.
         "guard_identity": InternalScript(
             "call_function_on",
             "function(wanted) { " + _NAME_HELPERS + "const target = this; const tag = target.tagName; "
             "const role = target.getAttribute('role'); "
             "const same = () => target.tagName === tag && target.getAttribute('role') === role && named(target, wanted); "
-            "let state = same() ? 0 : 1; let received = false; "
+            "let state = same() ? 0 : 1; let received = false; let cancelled = false; "
             "const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'keydown', 'keypress', 'keyup']; "
-            "const differ = () => { if (state === 0) { state = received ? 2 : 1; } }; "
+            "const differ = () => { if (state === 0) { state = received ? (cancelled ? 2 : 3) : 1; } }; "
             "const guard = (event) => { if (!event.composedPath().includes(target)) { return; } "
-            "if (!same()) { differ(); event.preventDefault(); event.stopImmediatePropagation(); } "
+            "if (!same()) { cancelled = true; differ(); event.preventDefault(); event.stopImmediatePropagation(); } "
             "else if (['pointerdown', 'mousedown', 'keydown'].includes(event.type)) { received = true; } }; "
             "const release = () => { clearTimeout(timer); for (const type of types) { window.removeEventListener(type, guard, true); } "
             "if (!same()) { differ(); } return state; }; "

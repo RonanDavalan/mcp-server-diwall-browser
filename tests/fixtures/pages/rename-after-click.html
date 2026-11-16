@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Renommé après le clic</title>
+<style>
+  body { background: #ffffff; font: 16px sans-serif; margin: 20px; }
+  button { width: 260px; height: 44px; }
+</style>
+</head>
+<body>
+<h1>Conversation</h1>
+<button id="b" type="button">Run</button>
+<script>
+  const button = document.getElementById("b");
+  const audit = { sent: 0, stopped: 0 };
+  window.__audit = audit;
+  // Le bouton d'envoi devient « Stop » par l'effet de l'envoi : le clic a agi, le nom change ensuite.
+  button.addEventListener("click", function () {
+    if (button.textContent === "Run") { audit.sent += 1; button.textContent = "Stop"; } else { audit.stopped += 1; }
+  });
+</script>
+</body>
+</html>

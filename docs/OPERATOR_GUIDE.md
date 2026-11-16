@@ -1870,7 +1870,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   yourself.
 - While a dialog is open, every other action in that tab is refused at once (`element_obscured`).
 - In a tab behind another, or in a reduced window, the browser paints nothing: a click is refused (`element_obscured`, `cause: tab_in_background`), `scroll` moves the view without the wheel (the page gets no wheel event; the notice `tab_in_background` says so) and `observe` carries the same notice.
-- Enter that reaches the element and makes the page move the focus returns `ok` with the notice `page_changed_after_key`: the key arrived, the page reacted, the end of the key was cancelled, and the server does not state the effect; observe to read it.
+- Enter that reaches the element and makes the page move the focus returns `ok` with the notice `page_changed_after_key`: the key arrived, the page reacted, the end of the key was cancelled, and the server does not state the effect; observe to read it. A click whose button is renamed by the effect of the click itself (a Run button that becomes Stop) returns `ok` with the notice `page_changed_after_click`: the click was delivered, so never repeat it; observe to read the effect.
 - Visibility is approximate: the server does not compute contrast or `overflow` clipping, so text
   you cannot read can still reach the model.
 - An observation holds at most 150 marks and 400 tree lines (`marks_truncated`,

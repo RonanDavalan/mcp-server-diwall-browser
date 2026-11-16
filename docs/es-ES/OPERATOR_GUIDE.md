@@ -1772,7 +1772,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
   usted mismo.
 - Mientras hay un diálogo abierto, toda otra acción en esa pestaña se rechaza de inmediato (`element_obscured`).
 - En una pestaña detrás de otra, o en una ventana reducida, el navegador no pinta nada: un clic se rechaza (`element_obscured`, `cause: tab_in_background`), `scroll` mueve la vista sin la rueda (la página no recibe ningún evento de rueda; el aviso `tab_in_background` lo dice) y `observe` lleva el mismo aviso.
-- Una tecla Entrar que llega al elemento y hace que la página mueva el foco devuelve `ok` con el aviso `page_changed_after_key`: la tecla llegó, la página reaccionó, el final de la tecla se canceló, y el servidor no constata el efecto; observar para leerlo.
+- Una tecla Entrar que llega al elemento y hace que la página mueva el foco devuelve `ok` con el aviso `page_changed_after_key`: la tecla llegó, la página reaccionó, el final de la tecla se canceló, y el servidor no constata el efecto; observar para leerlo. Un clic cuyo botón es renombrado por el efecto del propio clic (un botón Run que pasa a Stop) devuelve `ok` con el aviso `page_changed_after_click`: el clic se entregó, así que nunca se repite; observar para leer el efecto.
 - La visibilidad es aproximada: el servidor no calcula el contraste ni el recorte por `overflow`, así que un texto
   que usted no puede leer puede llegar igualmente al modelo.
 - Una observación contiene como máximo 150 marcas y 400 líneas del árbol (`marks_truncated`,

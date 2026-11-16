@@ -1729,7 +1729,7 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
   Répondez-y vous-même.
 - Tant qu'une boîte de dialogue est ouverte, toute autre action dans cet onglet est refusée aussitôt (`element_obscured`).
 - Dans un onglet derrière un autre, ou une fenêtre réduite, le navigateur ne peint rien : un clic y est refusé (`element_obscured`, `cause: tab_in_background`), `scroll` déplace la vue sans la molette (la page ne reçoit aucun évènement de molette ; l'avis `tab_in_background` le dit) et `observe` porte le même avis.
-- Une touche Entrée qui atteint l'élément et fait déplacer le focus par la page rend `ok` avec l'avis `page_changed_after_key` : la touche est arrivée, la page a réagi, la fin de la touche a été annulée, et le serveur ne constate pas l'effet ; observer pour le lire.
+- Une touche Entrée qui atteint l'élément et fait déplacer le focus par la page rend `ok` avec l'avis `page_changed_after_key` : la touche est arrivée, la page a réagi, la fin de la touche a été annulée, et le serveur ne constate pas l'effet ; observer pour le lire. Un clic dont le bouton est renommé par l'effet du clic lui-même (un bouton Run qui devient Stop) rend `ok` avec l'avis `page_changed_after_click` : le clic est parti, on ne le rejoue donc jamais ; observer pour lire l'effet.
 - La visibilité est approximative : le serveur ne calcule ni le contraste ni le rognage par `overflow`, si bien qu'un texte
   que vous ne pouvez pas lire peut tout de même parvenir au modèle.
 - Une observation tient au plus 150 repères et 400 lignes d'arbre (`marks_truncated`, `tree_truncated`). Quand une page en

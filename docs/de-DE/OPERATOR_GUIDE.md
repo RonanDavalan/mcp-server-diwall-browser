@@ -1852,7 +1852,7 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
 - Solange ein Dialog offen ist, wird jede andere Aktion in diesem Tab sofort abgelehnt
   (`element_obscured`).
 - In einem Tab hinter einem anderen oder in einem verkleinerten Fenster malt der Browser nichts: Ein Klick wird abgelehnt (`element_obscured`, `cause: tab_in_background`), `scroll` bewegt die Ansicht ohne das Mausrad (die Seite erhält kein Mausrad-Ereignis; der Hinweis `tab_in_background` sagt es) und `observe` trägt denselben Hinweis.
-- Eine Eingabetaste, die das Element erreicht und die Seite den Fokus verschieben lässt, ergibt `ok` mit dem Hinweis `page_changed_after_key`: Die Taste ist angekommen, die Seite hat reagiert, das Ende der Taste wurde abgebrochen, und der Server stellt die Wirkung nicht fest; beobachten, um sie zu lesen.
+- Eine Eingabetaste, die das Element erreicht und die Seite den Fokus verschieben lässt, ergibt `ok` mit dem Hinweis `page_changed_after_key`: Die Taste ist angekommen, die Seite hat reagiert, das Ende der Taste wurde abgebrochen, und der Server stellt die Wirkung nicht fest; beobachten, um sie zu lesen. Ein Klick, dessen Schaltfläche durch die Wirkung des Klicks selbst umbenannt wird (eine Schaltfläche Run, die zu Stop wird), ergibt `ok` mit dem Hinweis `page_changed_after_click`: Der Klick wurde zugestellt, er wird also nie wiederholt; beobachten, um die Wirkung zu lesen.
 - Die Sichtbarkeit ist ungefähr: Der Server berechnet weder Kontrast noch das Abschneiden durch
   `overflow`, sodass Text, den Sie nicht lesen können, das Modell dennoch erreichen kann.
 - Eine Beobachtung enthält höchstens 150 Markierungen und 400 Baumzeilen (`marks_truncated`,

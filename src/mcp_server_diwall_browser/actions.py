@@ -87,7 +87,7 @@ MAX_SCROLL = 5000
 HIDDEN = "hidden"
 # La levée de la garde de saisie dit ce qu'elle a refusé : rien, une entrée avant que la cible ait rien reçu, ou une
 # entrée après une touche que la cible a reçue.
-GUARD_NOTHING, GUARD_EARLY, GUARD_LATE = 0, 1, 2
+GUARD_NOTHING, GUARD_EARLY, GUARD_LATE, GUARD_DELIVERED = 0, 1, 2, 3
 SCROLL_TO_ATTEMPTS = 20
 # La saisie par touches : combien de caractères un appel tape au plus, et combien sous une même garde de saisie (qui s'éteint seule
 # au bout de trois secondes).
@@ -132,6 +132,10 @@ _PAGE_CHANGED_AFTER_KEY = (
     "la fin de la touche (son relâchement) a été annulée, l'effet n'est pas constaté par le serveur, observer pour le lire"
 )
 _NO_OFFSET = "la position de la page n'a pas pu être lue : ce qui recouvre la cible n'est pas connu, rien n'a été cliqué"
+_PAGE_CHANGED_AFTER_CLICK = (
+    "page_changed_after_click : le clic est arrivé sur le contrôle, puis son nom a changé : la page a réagi au clic (un bouton d'envoi "
+    "devient « Stop ») ; l'effet n'est pas constaté par le serveur, observer pour le lire ; ne pas rejouer le clic"
+)
 _TARGET_CHANGED = (
     "le nom ou le rôle du contrôle a changé entre l'observation et le geste : rien n'a été cliqué ; observer la page de nouveau avant d'agir"
 )
@@ -515,7 +519,11 @@ class Actions:
                 raise _target_changed(_TARGET_CHANGED)
             if not reached:
                 raise ToolError("element_obscured", _PRESS_MISSED)
-        if identity.state != GUARD_NOTHING and not run.dialog_opened:
+        if run.dialog_opened:
+            return
+        if identity.state == GUARD_DELIVERED:
+            run.notices.append(_PAGE_CHANGED_AFTER_CLICK)
+        elif identity.state != GUARD_NOTHING:
             raise _target_changed(_TARGET_CHANGED)
 
     async def _pressed_node(self, tab: Tab, ref: ElementRef, x: int, y: int) -> int:
@@ -1096,7 +1104,7 @@ class Actions:
                         await self._with_gate(run, self._key(run, tab, key))
                 if identity.state == GUARD_EARLY:
                     raise _target_changed(_KEY_TARGET_CHANGED)
-                if identity.state == GUARD_LATE:
+                if identity.state in (GUARD_LATE, GUARD_DELIVERED):
                     run.notices.append(_PAGE_CHANGED_AFTER_KEY)
 
             await self._guarded(
