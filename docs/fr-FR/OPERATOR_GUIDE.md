@@ -985,6 +985,8 @@ le serveur suivant le focus dans la racine ; une racine fermée ne se lit pas 
 
 `observe` dit où est le focus, quoi qu'il rende : `server.focused` vaut `null` quand aucun élément ne l'a, sinon il porte `role`, `marked` (l'élément a un repère) et `named`, et le nom que la page donne à l'élément est dans `page_content.focused.name`, lu sur son nom d'accessibilité, sa description (l'infobulle), son `aria-label`, puis son `title` ; un focus sans nom a `named: false` et seule l'image le montre. Le modèle sait ainsi où `Tab` l'a mené sans compter sur l'image seule. Un contrôle dont le nom dit un changement d'identité (`Basculer sur …`, `Switch to …`, `Wechseln zu …`, `Cambiar a …`, un changement de profil ou de compte) laisse l'avis `account_switch` dans `server.notices` : il change l'identité sous laquelle le site agit, ce qui est un changement d'état du compte et non une navigation.
 
+Un conteneur sans rôle qui enveloppe une image (la case d'une grille de vignettes) a son propre repère quand la page l'écoute ou le met dans l'ordre de `Tab`, et qu'aucun lien ni bouton déjà repéré ne le contient ni ne s'y trouve ; le repère porte le nom que la page lui donne : son `aria-label`, sinon le texte, l'`aria-label` ou l'`alt` de ce qu'il contient (`role` `generic`, `clickable_generic` vrai). Un clic, ou Entrée, sur ce repère ouvre la vignette. Une case que rien ne nomme a un repère au nom vide ; seule son image dit ce qu'elle est.
+
 ### Lire le texte entier d'une page, et ce qu'une page ne montre pas
 
 L'arbre coupe un nom à 200 caractères et rend un bloc de code ou une adresse en une seule ligne. `observe` avec

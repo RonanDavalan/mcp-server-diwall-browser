@@ -1041,6 +1041,8 @@ following the focus into the root; a closed root cannot be read and its field is
 
 `observe` says where the focus is, whatever it returns: `server.focused` is `null` when no element has it, else it holds `role`, `marked` (the element has a mark) and `named`, and the name that the page gives the element is in `page_content.focused.name`, read from its accessible name, its description (the tooltip), its `aria-label`, then its `title`; a focus with no name has `named: false` and only the image shows it. The model thus knows where `Tab` has led it without counting on the image alone. A control whose name says a change of identity (`Basculer sur …`, `Switch to …`, `Wechseln zu …`, `Cambiar a …`, a change of profile or of account) leaves the notice `account_switch` in `server.notices`: it changes the identity under which the site acts, which is a change of the account's state and not a navigation.
 
+A container with no role that wraps an image (the cell of a grid of thumbnails) has its own mark when the page listens to it or puts it in the order of `Tab`, and when no link or button that already has a mark contains it or lies inside it; the mark carries the name the page gives it: its `aria-label`, otherwise the text, the `aria-label` or the `alt` of what it holds (`role` `generic`, `clickable_generic` true). A click, or Enter, on that mark opens the thumbnail. A cell that nothing names has a mark with an empty name; only its image says what it is.
+
 ### Reading the whole text of a page, and what a page does not show
 
 The tree cuts a name at 200 characters and gives a code block or an address as one line. `observe` with

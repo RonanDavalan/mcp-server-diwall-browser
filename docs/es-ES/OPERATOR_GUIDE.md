@@ -1012,6 +1012,8 @@ raíz cerrada no se puede leer y su campo se rechaza (`element_obscured`).
 
 `observe` dice dónde está el foco, devuelva lo que devuelva: `server.focused` vale `null` cuando ningún elemento lo tiene, y si no lleva `role`, `marked` (el elemento tiene una marca) y `named`, y el nombre que la página da al elemento está en `page_content.focused.name`, leído de su nombre accesible, de su descripción (la información emergente), de su `aria-label` y luego de su `title`; un foco sin nombre tiene `named: false` y solo la imagen lo muestra. Así el modelo sabe adónde lo ha llevado `Tab` sin fiarse solo de la imagen. Un control cuyo nombre dice un cambio de identidad (`Basculer sur …`, `Switch to …`, `Wechseln zu …`, `Cambiar a …`, un cambio de perfil o de cuenta) deja el aviso `account_switch` en `server.notices`: cambia la identidad con la que actúa el sitio, lo que es un cambio de estado de la cuenta y no una navegación.
 
+Un contenedor sin rol que envuelve una imagen (la casilla de una cuadrícula de miniaturas) tiene su propia marca cuando la página lo escucha o lo pone en el orden de `Tab`, y cuando ningún enlace ni botón que ya tenga marca lo contiene ni está dentro de él; la marca lleva el nombre que la página le da: su `aria-label` o, si no, el texto, el `aria-label` o el `alt` de lo que contiene (`role` `generic`, `clickable_generic` verdadero). Un clic, o Intro, sobre esa marca abre la miniatura. Una casilla que nada nombra tiene una marca de nombre vacío; solo su imagen dice qué es.
+
 ### Leer el texto entero de una página, y lo que una página no muestra
 
 El árbol corta un nombre a los 200 caracteres y da un bloque de código o una dirección en una sola línea. `observe` con
