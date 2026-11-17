@@ -197,10 +197,12 @@ class FakeBrowser:
         cdp.on("Target.setDiscoverTargets", {})
         cdp.on("Page.enable", {})
         cdp.on("Inspector.enable", {})
-        cdp.on("Emulation.setFocusEmulationEnabled", {})
+        cdp.on("Emulation.setFocusEmulationEnabled", handler=self._focus_emulation)
         # The request suspension: what the code asked of it, in order, and what it did with each paused request.
         self.fetch_calls: list[tuple[str, dict[str, Any]]] = []
         self.fetch_error: str | None = None
+        # Les requêtes que le navigateur ne connaît plus quand le serveur les relâche : la page a changé de document ou l'onglet est parti.
+        self.fetch_gone: set[str] = set()
         for fetch_method in ("Fetch.enable", "Fetch.disable", "Fetch.continueRequest", "Fetch.failRequest"):
             cdp.on(fetch_method, handler=self._fetch_call(fetch_method))
         self.dialogs: dict[str, str] = {}
@@ -235,6 +237,10 @@ class FakeBrowser:
         self.on_press: Callable[[str, int | None], Any] | None = None
         # Les onglets passés derrière : la page ne s'y peint pas, la pression n'y est pas retenue, la molette n'y répond pas.
         self.hidden: set[str] = set()
+        # Un onglet caché que la garde des envois tient pour visible (le navigateur mesuré : l'émulation du focus rend la page
+        # visible et retient la pression) ; à faux, un navigateur qui n'honore pas l'émulation.
+        self.focus_emulated: set[str] = set()
+        self.emulation_effective = True
         self.window_scrolls: list[tuple[str, int]] = []
         self.dom_events: list[tuple[str, int, str]] = []
         self.download_behaviors: list[dict[str, Any]] = []
@@ -299,11 +305,23 @@ class FakeBrowser:
         if url is not None:
             self.targets[target_id]["url"] = url
 
+    def _unseen(self, target_id: str) -> bool:
+        """L'onglet est-il caché pour la page maintenant : derrière un autre, et rien ne le tient pour visible."""
+        return target_id in self.hidden and not (self.emulation_effective and target_id in self.focus_emulated)
+
+    def _focus_emulation(self, params: dict[str, Any], session_id: str | None) -> Any:
+        target = self.sessions.get(session_id) if session_id is not None else None
+        if target is not None:
+            (self.focus_emulated.add if params.get("enabled") else self.focus_emulated.discard)(target)
+        return {}
+
     def _fetch_call(self, method: str) -> Callable[[dict[str, Any], str | None], Any]:
         def handler(params: dict[str, Any], session_id: str | None) -> Any:
             self.fetch_calls.append((method, dict(params)))
             if self.fetch_error is not None and method == "Fetch.enable":
                 raise FakeCdpError(-32000, self.fetch_error)
+            if method in ("Fetch.continueRequest", "Fetch.failRequest") and params.get("requestId") in self.fetch_gone:
+                raise FakeCdpError(-32602, "Invalid InterceptionId.")
             return {}
 
         return handler
@@ -520,7 +538,7 @@ class FakeBrowser:
     def _evaluate(self, target_id: str, page: Any, params: dict[str, Any]) -> Any:
         expression = params.get("expression")
         if expression == INTERNAL_SCRIPTS["tab_visibility"].text:
-            return {"result": {"type": "string", "value": "hidden" if target_id in self.hidden else "visible"}}
+            return {"result": {"type": "string", "value": "hidden" if self._unseen(target_id) else "visible"}}
         if expression == INTERNAL_SCRIPTS["window_object"].text:
             self.objects["window-" + target_id] = _Window(target_id)
             return {"result": {"type": "object", "objectId": "window-" + target_id}}
@@ -542,7 +560,7 @@ class FakeBrowser:
             return {}
         if params.get("type") == "mousePressed" and params.get("button") == "left":
             found = self.hit(page, params["x"], params["y"])
-            self.pressed[target_id] = -1 if target_id in self.hidden else found.backend_id if found is not None else None
+            self.pressed[target_id] = -1 if self._unseen(target_id) else found.backend_id if found is not None else None
             identity = self.identity_guards.get(target_id)
             if identity is not None:
                 identity.press()
@@ -731,6 +749,7 @@ class _IdentityGuard:
         self.element = element
         self.wanted = wanted
         self.pressed = False
+        self.released = False
         self._state = 0 if self.matches() else 1
 
     def matches(self) -> bool:
@@ -756,6 +775,7 @@ class _IdentityGuard:
     def release(self) -> bool:
         if not self.matches():
             self._differs()
+        self.released = self._state == 0
         return self._state == 0
 
     def peek(self) -> int:
@@ -765,6 +785,9 @@ class _IdentityGuard:
 
     @property
     def outcome(self) -> int:
+        # 3 : rien n'a été annulé, le nom n'a changé qu'après le dernier évènement livré à la page.
+        if self._state == 0 and self.released and not self.matches():
+            return 3
         return self._state
 
 

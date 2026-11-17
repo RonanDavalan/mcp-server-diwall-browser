@@ -44,6 +44,7 @@ async def run(
     A download the click starts goes to the encrypted directory; one that a page starts more than half a
     second after a load ends is refused, and the operator downloads it.
     Refused at once while a dialog is open (element_obscured, action_expected handle_dialog).
+    The answer says executed: false when nothing of the gesture reached the page (observe again, then retry) and executed: true when it did (never repeat it blindly: observe to read what changed). effect says what a gesture that reached the page made leave the browser: sent, not_sent, partial, unknown (a request was cut off) or none_seen; server.gate.write_detail gives each group of requests its state (sent, failed, interrupted).
     Errors: element_stale, snapshot_stale, element_obscured, origin_not_allowed, confirmation_denied, confirmation_cancelled,
     confirmation_expired, confirmation_unavailable, journal_unavailable, capture_unavailable, limit_reached.
     """

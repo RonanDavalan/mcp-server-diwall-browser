@@ -441,16 +441,45 @@ class WriteSummary:
     detail: tuple[str, ...] = ()
 
 
-def summarize_writes(writes: Sequence[WriteRequest], listed: Callable[[Origin | None], bool]) -> WriteSummary:
-    """Résumer des écritures ; ``listed`` dit si une origine est admise sans fenêtre."""
+# Ce que le serveur sait d'une écriture qu'il a retenue : relâchée vers le réseau (``sent``), refusée par lui (``failed``), ou
+# que le navigateur ne connaissait plus quand il l'a relâchée ou refusée (``interrupted`` : la page a changé de document,
+# l'onglet est parti). ``sent`` ne dit pas que le site a répondu : la réponse se lit dans la page.
+WRITE_SENT, WRITE_FAILED, WRITE_INTERRUPTED = "sent", "failed", "interrupted"
+WRITE_STATES = (WRITE_SENT, WRITE_FAILED, WRITE_INTERRUPTED)
+# Ce qu'un geste qui a atteint la page a fait partir, dit par les états de ses écritures.
+EFFECT_NONE_SEEN, EFFECT_SENT, EFFECT_NOT_SENT, EFFECT_PARTIAL, EFFECT_UNKNOWN = "none_seen", "sent", "not_sent", "partial", "unknown"
+EFFECTS = (EFFECT_NONE_SEEN, EFFECT_SENT, EFFECT_NOT_SENT, EFFECT_PARTIAL, EFFECT_UNKNOWN)
+# Les outils dont le résultat dit si le geste a atteint la page (``executed``) : un client qui le lit sait s'il peut recommencer.
+GESTURE_TOOLS = frozenset({"click", "fill", "select_option", "press_key", "upload_file", "handle_dialog"})
+
+
+def effect_of(states: Sequence[str]) -> str:
+    """Ce qu'un geste a fait partir d'après l'état de chaque écriture vue : une écriture interrompue rend tout incertain,
+    des écritures parties et d'autres refusées sont partielles."""
+    if not states:
+        return EFFECT_NONE_SEEN
+    if WRITE_INTERRUPTED in states:
+        return EFFECT_UNKNOWN
+    if WRITE_SENT in states:
+        return EFFECT_PARTIAL if WRITE_FAILED in states else EFFECT_SENT
+    return EFFECT_NOT_SENT
+
+
+def summarize_writes(
+    writes: Sequence[WriteRequest], listed: Callable[[Origin | None], bool], states: Sequence[str] | None = None
+) -> WriteSummary:
+    """Résumer des écritures ; ``listed`` dit si une origine est admise sans fenêtre. ``states`` : l'état de chaque écriture,
+    dans le même ordre, quand le serveur l'a relâchée ou refusée ; chaque ligne de détail le porte alors à la fin."""
     methods = sorted({_method_name(write.method) for write in writes})
     destinations = sorted({_destination(write.destination) for write in writes})
     unlisted = sorted({_destination(write.destination) for write in writes if not listed(write.destination)})
-    groups: dict[tuple[str, str, str, str], int] = {}
-    for write in writes:
+    groups: dict[tuple[str, ...], int] = {}
+    for index, write in enumerate(writes):
         kind = write.resource_type if _TYPE_RE.fullmatch(write.resource_type) else UNKNOWN_METHOD
         why = write.why if write.why in WRITE_REASONS else UNKNOWN_METHOD
         key = (_method_name(write.method), kind, _destination(write.destination), why)
+        if states is not None and states[index] in WRITE_STATES:
+            key = (*key, states[index])
         groups[key] = groups.get(key, 0) + 1
     detail = tuple(f"{count} {' '.join(key)}" for key, count in sorted(groups.items(), key=lambda item: (-item[1], item[0]))[:MAX_WRITE_DETAIL])
     return WriteSummary(count=len(writes), methods=tuple(methods), destinations=tuple(destinations), unlisted=tuple(unlisted), detail=detail)

@@ -168,4 +168,4 @@ async def test_a_click_whose_page_writes_by_post_is_held_and_contradicts_the_dec
 
 async def test_the_gate_of_a_held_write_says_what_was_held_and_why(bench: Bench) -> None:  # noqa: F811
     outcome = await click_that_posts(bench, headers=FORM, post_data="doc_id=1")
-    assert outcome.gate["write_detail"] == ["1 POST Fetch " + ORIGIN + " no_declaration"]
+    assert outcome.gate["write_detail"] == ["1 POST Fetch " + ORIGIN + " no_declaration sent"]

@@ -1514,6 +1514,7 @@ was 74 ms), then decides once for all the writes of the gesture:
 - Accepted, the requests go on; refused, cancelled, expired or abandoned, they fail on the browser's side, the page receives nothing, and the model receives the code of the window (`confirmation_denied`...).
 - A gesture whose writes went out without a window (mode, rule or accord of the session) counts in the ceiling `limits.max_unprompted_per_hour`; a click that wrote nothing does not.
 - The result and the journal carry the signals `write_detected`, `write_to_unlisted_origin` and, when the model had declared `read` or `edit`, `declared_category_contradicted`, with the number of writes (`server.gate.signals`, `server.gate.writes`; `gates.signals` and `gates.writes` in the journal), and the journal adds `gates.write_detail`: one line per group of held writes, the count, the method, the type, the destination origin and the reason it stayed a write (`no_declaration`, `writing_operation`, `other_origin`, `body_too_large`…), never a full address or a body.
+- The result of a gesture says what it did. `server.executed` is `true` when a press, a key, a text, a choice, a file or an answer to a dialog reached the page, even if the answer is an error, and `false` when nothing did (refused before the press): the model can then observe again and try again. `server.effect` (present when `executed` is `true`) says what left the browser: `sent` (every write seen was released to the network), `not_sent` (every write failed: you refused, the site is outside your list, a credential is bound to other sites), `partial`, `unknown` (a request was cut off because the page left its document or the tab was closed) or `none_seen` (no write seen). Each line of `write_detail` ends with the state of its group of requests: `sent`, `failed` or `interrupted`. `sent` does not say that the site answered: the answer is read on the page. The journal carries `executed` and `effect` on the line of the result.
 
 A site that writes at every click (statistics) opens a window per click in `manual`; the remedy is the mode `session`, or a rule for that site (section 5).
 If the server cannot hold the requests of the tab, the gesture does not leave (`write_guard_unavailable`).
@@ -1522,7 +1523,7 @@ If the server cannot hold the requests of the tab, the gesture does not leave (`
 
 When your setting (section 5) lets a gesture through without a window, the journal still gets a line `decided` before the gesture and its
 final line after it, each with `gates.category`, `gates.decision`, `gates.mode` and `gates.rule` (`mode`, `rules[i]`,
-`confirm_each_change`, `unacknowledged`, `ceiling`, `unlisted_origin`); `executed` says whether the gesture left. A locked action that
+`confirm_each_change`, `unacknowledged`, `ceiling`, `unlisted_origin`); `executed` says whether the gesture reached the page. A locked action that
 goes through keeps its two captures, before and after. The model tells you in one line, afterwards, what went through without a window.
 
 Every tool but `status` writes a line `started` in the journal before it acts or reads, and its line of result after it. If the

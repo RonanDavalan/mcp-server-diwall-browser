@@ -416,7 +416,7 @@ def test_a_whole_page_without_extractor_is_read_in_blocks_in_order() -> None:
 
 BLOCKS = [
     ("h", 2, ["Un titre"]),
-    ("p", ["du ", ("strong", ["gras"]), " et ", ("em", ["italique"]), " et ", ("code", "code"), " puis ", ("a", "https://exemple.fr/x", ["un lien"])]),
+    ("p", ["du ", ("strong", ["gras"]), " et ", ("em", ["italique"]), " et ", ("code", "code"), " puis ", ("a", "https://example.test/x", ["un lien"])]),
     ("list", False, [[("p", ["un"])], [("p", ["deux"]), ("list", True, [[("p", ["a"])], [("p", ["b"])]])]]),
     ("pre", "python", "def f():\n    return 1\n\n```\nfin"),
     ("quote", [("p", ["cité"])]),
@@ -428,7 +428,7 @@ BLOCKS = [
 def test_markdown_keeps_the_structure_the_line_breaks_and_the_code() -> None:
     out = render_markdown_blocks(BLOCKS)
     assert "## Un titre" in out
-    assert "du **gras** et *italique* et `code` puis [un lien](https://exemple.fr/x)" in out
+    assert "du **gras** et *italique* et `code` puis [un lien](https://example.test/x)" in out
     assert "- un\n- deux\n  1. a\n  2. b" in out
     assert "````python\ndef f():\n    return 1\n\n```\nfin\n````" in out
     assert "> cité" in out
@@ -438,7 +438,7 @@ def test_markdown_keeps_the_structure_the_line_breaks_and_the_code() -> None:
 
 def test_html_is_a_closed_list_of_tags_with_no_script_and_no_handler() -> None:
     out = render_html_blocks([*BLOCKS, ("p", [("img", "une image", "data:image/png;base64,AAAA"), ("img", "autre", None)])])
-    assert "<h2>Un titre</h2>" in out and "<strong>gras</strong>" in out and '<a href="https://exemple.fr/x"' in out
+    assert "<h2>Un titre</h2>" in out and "<strong>gras</strong>" in out and '<a href="https://example.test/x"' in out
     assert '<img alt="une image" src="data:image/png;base64,AAAA">' in out and '<img alt="autre">' in out
     for forbidden in ("<script", "onclick", "onerror", "javascript:"):
         assert forbidden not in out.lower()

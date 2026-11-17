@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .credentials import Secret
-from .gate import MAX_WRITE_DETAIL, WRITE_SIGNALS
+from .gate import EFFECTS, MAX_WRITE_DETAIL, WRITE_SIGNALS
 from .mount import SETUP_COMMAND, Volume
 from .operator_profile import DEFAULT_ORIGIN_POLICY, ORIGIN_POLICIES, PERMISSION_CATEGORIES, PERMISSION_MODES
 from .origin import OriginError, origin_of_url
@@ -56,7 +56,7 @@ TARGET_ROLES = frozenset(
     }
 )
 _DIGEST_RE = re.compile(r"[0-9a-f]{12}")
-_WRITE_DETAIL_RE = re.compile(r"[0-9]{1,4} [A-Za-z]{1,20} [A-Za-z]{1,20} (?:https?://[A-Za-z0-9.\-]{1,253}(?::[0-9]{1,5})?|adresse illisible) [a-z_]{1,20}")
+_WRITE_DETAIL_RE = re.compile(r"[0-9]{1,4} [A-Za-z]{1,20} [A-Za-z]{1,20} (?:https?://[A-Za-z0-9.\-]{1,253}(?::[0-9]{1,5})?|adresse illisible) [a-z_]{1,20}(?: (?:sent|failed|interrupted))?")
 FIELDS = (
     "ts",
     "operation_id",
@@ -120,6 +120,8 @@ class JournalEntry:
     page_complete: bool | None = None
     # Après une fenêtre : le geste est-il parti, et combien de millisecondes la fenêtre a-t-elle attendu.
     executed: bool | None = None
+    # Ce que le geste a fait partir, parmi ``gate.EFFECTS`` ; absent quand le geste n'a rien atteint de la page.
+    effect: str | None = None
     wait_ms: int | None = None
     # Pour un clic et une touche : le nom de la touche, le rôle de la cible et les douze premiers caractères
     # hexadécimaux du SHA-256 de son nom accessible, jamais le nom.
@@ -262,6 +264,8 @@ class Journal:
                 record["page_complete"] = entry.page_complete is True
         if entry.executed is not None:
             record["executed"] = entry.executed is True
+        if entry.effect in EFFECTS:
+            record["effect"] = entry.effect
         if isinstance(entry.wait_ms, int) and not isinstance(entry.wait_ms, bool) and entry.wait_ms >= 0:
             record["wait_ms"] = entry.wait_ms
         if entry.key is not None:

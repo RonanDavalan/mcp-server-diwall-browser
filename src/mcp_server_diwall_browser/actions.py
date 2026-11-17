@@ -40,12 +40,14 @@ from .confirm import (
 from .evidence import DOWNLOAD_FINISH_WAIT_S, IN_PROGRESS, IN_PROGRESS_NOTICE, DownloadManager, EvidenceWriter
 from .gate import (
     ACCOUNT_SWITCH_NOTICE,
+    GESTURE_TOOLS,
     NOT_ARMED,
     SIGNAL_CREDENTIAL_WRITE_REFUSED,
     GateDecision,
     Pacer,
     account_switch,
     classify,
+    effect_of,
     summarize_writes,
     write_signals,
 )
@@ -59,7 +61,19 @@ from .output import ToolError, bounded_text, current_operation_id, new_operation
 from . import page_saver
 from .permissions import Choice, PermissionGuard
 from .focus import NO_FOCUS_TAGS
-from .perception import EDITABLE_VALUES, KEYBOARD_ROUTE, LIGHT_SNAPSHOT_PARAMS, NAME_LIMIT, Box, Dom, ElementRef, Perception, Snapshot, name_hash
+from .perception import (
+    EDITABLE_VALUES,
+    KEYBOARD_ROUTE,
+    LIGHT_SNAPSHOT_PARAMS,
+    NAME_LIMIT,
+    Box,
+    Dom,
+    ElementRef,
+    Perception,
+    Snapshot,
+    SnapshotFormatError,
+    name_hash,
+)
 from .sensitive_field import ATTRIBUTE_ARGUMENTS, is_sensitive
 from .upload import NAME_LIMIT as FILE_NAME_LIMIT
 from .upload import DepositFile, inspect_deposit_file, recheck
@@ -90,6 +104,8 @@ HIDDEN = "hidden"
 # entrée après une touche que la cible a reçue.
 GUARD_NOTHING, GUARD_EARLY, GUARD_LATE, GUARD_DELIVERED = 0, 1, 2, 3
 SCROLL_TO_ATTEMPTS = 20
+# Ce que la garde des envois ajoute à la décision d'un geste quand elle a disposé de ses écritures.
+_WRITE_KEYS = frozenset({"signals", "writes", "write_detail"})
 # La saisie par touches : combien de caractères un appel tape au plus, et combien sous une même garde de saisie (qui s'éteint seule
 # au bout de trois secondes).
 # Les rôles d'une liste personnalisée : le contrôle que ``select_option`` ne règle pas, et le chemin qu'il nomme.
@@ -307,6 +323,11 @@ class _Run:
     signals: tuple[str, ...] = ()
     writes: int | None = None
     write_detail: tuple[str, ...] = ()
+    # L'onglet du clic refusé était-il encore caché pendant le geste, la garde des envois posée ? Lu avant qu'elle soit levée :
+    # elle tient la page pour visible, et un clic y passe ; ce que l'onglet est après le geste ne dit pas pourquoi le clic a manqué.
+    hidden_during_gesture: bool | None = None
+    # Chaque écriture vue et ce que le serveur en a fait, quand la garde des envois a fini de disposer d'elles.
+    fates: tuple[tuple[Any, str], ...] = ()
     # L'instant où le geste a fini d'agir : l'attente d'un chargement qu'il a lancé court depuis là, non depuis la fin de la garde.
     gesture_ended: float | None = None
 
@@ -321,12 +342,23 @@ class _Run:
         return report
 
     def gesture_sent(self, requests: RequestLog) -> None:
-        """Le premier événement du geste est parti : après une fenêtre ou un réglage qui l'a laissé passer, le journal et ``status`` le disent."""
+        """Un évènement du geste a atteint la page : le résultat et le journal le disent (``executed``) ; après une fenêtre ou un
+        réglage qui l'a laissé passer, ``status`` aussi."""
         self.dispatched = True
-        if self.asked or self.unprompted:
+        if self.tool in GESTURE_TOOLS:
             call_fields()["executed"] = True
-            if self.request_entry is not None:
-                requests.executed(self.request_entry)
+        if (self.asked or self.unprompted) and self.request_entry is not None:
+            requests.executed(self.request_entry)
+
+    def unreached(self, requests: RequestLog) -> None:
+        """Les évènements du geste ont été annulés avant d'atteindre la page : rien n'a été exécuté, et il n'y a rien à dire de ce qui part."""
+        self.dispatched = False
+        if self.tool in GESTURE_TOOLS:
+            fields = call_fields()
+            fields["executed"] = False
+            fields.pop("effect", None)
+        if self.request_entry is not None:
+            requests.not_executed(self.request_entry)
 
 
 _NAME = re.compile(r"[a-z][a-z0-9-]{0,31}")
@@ -452,21 +484,23 @@ class Actions:
                 )
             except ToolError as refusal:
                 if refusal.code == "element_obscured":
-                    raise await self._with_cause(tab, refusal, snapshot) from None
+                    raise await self._with_cause(run, tab, refusal, snapshot) from None
                 raise
             return await self._finish(run, tab, mark=mark)
         finally:
             await context.downloads.forbid()
 
-    async def _with_cause(self, tab: Tab, refusal: ToolError, snapshot: Snapshot) -> ToolError:
+    async def _with_cause(self, run: _Run, tab: Tab, refusal: ToolError, snapshot: Snapshot) -> ToolError:
         """Le même refus, avec la cause que le navigateur dit : onglet derrière, élément qui recouvre, page qui a bougé.
 
-        Un onglet que le navigateur ne peint pas ne retient aucune pression : la page y paraît avoir changé sous le pointeur
-        alors qu'elle n'a pas bougé. La visibilité du document est ce qui le distingue d'un vrai recouvrement.
+        Un onglet que le navigateur ne peint pas ne retient aucune pression quand rien ne le tient pour visible : la page y paraît
+        avoir changé sous le pointeur alors qu'elle n'a pas bougé. La visibilité du document pendant le geste est ce qui le
+        distingue d'un vrai recouvrement ; la garde des envois tient la page pour visible, et un clic y passe.
         """
         extra = dict(refusal.extra_server)
         message = refusal.message
-        if await self._in_background(tab):
+        hidden = run.hidden_during_gesture if run.hidden_during_gesture is not None else await self._in_background(tab)
+        if hidden:
             extra["cause"], message = "tab_in_background", _BACKGROUND
         elif message == _PRESS_MISSED:
             extra["cause"] = "page_moved"
@@ -487,6 +521,14 @@ class Actions:
         return _script_value(result) == HIDDEN
 
     async def _click_at(self, run: _Run, tab: Tab, ref: ElementRef) -> None:
+        try:
+            await self._click_at_node(run, tab, ref)
+        except ToolError as refusal:
+            if refusal.code == "element_obscured":
+                run.hidden_during_gesture = await self._in_background(tab)
+            raise
+
+    async def _click_at_node(self, run: _Run, tab: Tab, ref: ElementRef) -> None:
         backend = ref.click_backend_id
         await self._read(tab, "DOM.scrollIntoViewIfNeeded", {"backendNodeId": backend})
         centre_x, centre_y = await self._centre(tab, backend)
@@ -496,45 +538,59 @@ class Actions:
         scroll_x, scroll_y = await self._viewport(tab, strict=True)
         backend = await self._pressed_node(tab, ref, round(centre_x + scroll_x), round(centre_y + scroll_y))
         await self._gesture(
-            run, tab, [("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y, "button": "none", "clickCount": 0})]
+            run,
+            tab,
+            [("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x, "y": y, "button": "none", "clickCount": 0})],
+            hover=True,
         )
         if run.dialog_opened:
             return
         await self._recheck_before_press(tab, backend, x, y)
-        async with self._identity_guard(tab, await self._object_or_stale(tab, backend), ref.name) as identity:
+        identity: _Identity | None = None
+        try:
+            async with self._identity_guard(tab, await self._object_or_stale(tab, backend), ref.name) as guarded:
+                identity = guarded
+                await self._press_and_release(run, tab, ref, backend, x, y, identity)
+        finally:
+            # La garde a annulé le clic avant que la page en reçoive quoi que ce soit : le geste n'a rien exécuté.
+            if identity is not None and identity.state == GUARD_EARLY:
+                run.unreached(self._context.requests)
+        if run.dialog_opened:
+            return
+        if identity is not None and identity.state == GUARD_DELIVERED:
+            run.notices.append(_PAGE_CHANGED_AFTER_CLICK)
+        elif identity is not None and identity.state != GUARD_NOTHING:
+            raise _target_changed(_TARGET_CHANGED)
+
+    async def _press_and_release(self, run: _Run, tab: Tab, ref: ElementRef, backend: int, x: int, y: int, identity: _Identity) -> None:
+        """La pression puis le relâchement d'un clic, sous la garde d'identité du contrôle visé."""
+        await self._gesture(
+            run,
+            tab,
+            [("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x, "y": y, "button": "left", "clickCount": 1})],
+            started=True,
+        )
+        if run.dialog_opened:
+            return
+        # Entre la dernière vérification et la pression la page garde la main : elle peut échanger l'élément sous le
+        # pointeur, ou changer le nom de celui qui est pressé. Ce que le navigateur a retenu à la pression dit le premier
+        # (``:active``), la garde d'identité dit le second ; relâché ailleurs, le bouton ne clique rien.
+        changed = await identity.changed()
+        reached = False
+        try:
+            reached = not changed and await self._press_reached(tab, backend)
+        finally:
+            at_x, at_y = (x, y) if reached else (OFF_VIEW, OFF_VIEW)
             await self._gesture(
                 run,
                 tab,
-                [("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x, "y": y, "button": "left", "clickCount": 1})],
+                [("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": at_x, "y": at_y, "button": "left", "clickCount": 1})],
                 started=True,
             )
-            if run.dialog_opened:
-                return
-            # Entre la dernière vérification et la pression la page garde la main : elle peut échanger l'élément sous le
-            # pointeur, ou changer le nom de celui qui est pressé. Ce que le navigateur a retenu à la pression dit le premier
-            # (``:active``), la garde d'identité dit le second ; relâché ailleurs, le bouton ne clique rien.
-            changed = await identity.changed()
-            reached = False
-            try:
-                reached = not changed and await self._press_reached(tab, backend)
-            finally:
-                at_x, at_y = (x, y) if reached else (OFF_VIEW, OFF_VIEW)
-                await self._gesture(
-                    run,
-                    tab,
-                    [("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": at_x, "y": at_y, "button": "left", "clickCount": 1})],
-                    started=True,
-                )
-            if changed:
-                raise _target_changed(_TARGET_CHANGED)
-            if not reached:
-                raise ToolError("element_obscured", _PRESS_MISSED)
-        if run.dialog_opened:
-            return
-        if identity.state == GUARD_DELIVERED:
-            run.notices.append(_PAGE_CHANGED_AFTER_CLICK)
-        elif identity.state != GUARD_NOTHING:
+        if changed:
             raise _target_changed(_TARGET_CHANGED)
+        if not reached:
+            raise ToolError("element_obscured", _PRESS_MISSED)
 
     async def _pressed_node(self, tab: Tab, ref: ElementRef, x: int, y: int) -> int:
         """Le nœud que la pression doit atteindre : la cible, ou, pour un libellé intérieur, le contrôle qui l'entoure.
@@ -724,7 +780,7 @@ class Actions:
             await context.guards.link(tab, frame_now.loader_id, secret.origins)
 
             async def type_the_secret() -> None:
-                async with self._guard_input(tab, verified.object_id):
+                async with self._guard_input(tab, verified.object_id, track=run):
                     await self._with_gate(run, self._read(tab, "Input.insertText", {"text": secret.reveal()}))
                     run.gesture_sent(context.requests)
 
@@ -739,7 +795,7 @@ class Actions:
             if typing == "keys":
                 await self._type_keys(run, tab, text, verified.object_id)
             else:
-                async with self._guard_input(tab, verified.object_id):
+                async with self._guard_input(tab, verified.object_id, track=run):
                     await self._with_gate(run, self._read(tab, "Input.insertText", {"text": text}))
                     run.gesture_sent(context.requests)
             marker = "<typed>"
@@ -753,7 +809,7 @@ class Actions:
         """
         plain = re.sub(r"\r\n?", "\n", text)
         for start in range(0, len(plain), KEYS_PER_GUARD):
-            async with self._guard_input(tab, object_id):
+            async with self._guard_input(tab, object_id, track=run):
                 for character in plain[start : start + KEYS_PER_GUARD]:
                     for method, params in _character_events(character):
                         await self._with_gate(run, self._read(tab, method, params))
@@ -892,9 +948,11 @@ class Actions:
             run, tab, profile, verified.frame.origin, gesture="select_option", role=verified.role, name=verified.name, intent_category=None, perform=choose
         )
         if _script_value(result) == "changed":
+            run.unreached(context.requests)
             raise _target_changed(_LIST_TARGET_CHANGED)
         value = _script_value(result)
         if value is not True:
+            run.unreached(context.requests)
             # Une liste que le serveur masque (mois d'expiration d'une carte) ne montre aucune de ses options.
             options = [] if ref.sensitive else [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
             raise ToolError(
@@ -1118,9 +1176,10 @@ class Actions:
 
             async def press() -> None:
                 async with self._identity_guard(tab, verified.object_id, verified.name) as identity:
-                    async with self._guard_input(tab, verified.object_id, run):
+                    async with self._guard_input(tab, verified.object_id, run, track=run):
                         await self._with_gate(run, self._key(run, tab, key))
                 if identity.state == GUARD_EARLY:
+                    run.unreached(context.requests)
                     raise _target_changed(_KEY_TARGET_CHANGED)
                 if identity.state in (GUARD_LATE, GUARD_DELIVERED):
                     run.notices.append(_PAGE_CHANGED_AFTER_KEY)
@@ -1141,15 +1200,18 @@ class Actions:
             await context.downloads.forbid()
 
     @contextlib.asynccontextmanager
-    async def _guard_input(self, tab: Tab, object_id: str, run: _Run | None = None) -> AsyncIterator[None]:
+    async def _guard_input(self, tab: Tab, object_id: str, run: _Run | None = None, *, track: _Run | None = None) -> AsyncIterator[None]:
         """Ne laisser entrer dans la page que ce qui passe par l'élément vérifié, le temps d'une saisie.
 
         Le focus a été vérifié avant la porte, mais la page garde la main et peut le donner à un autre élément avant
         que la touche ou le texte arrive ; aucun état du navigateur ne retient la cible d'une saisie comme il retient
         celle d'une pression. Une garde posée dans la page pour la durée de la saisie annule donc ce qui n'est pas pour
         la cible, et la saisie est refusée. Quand la touche est déjà arrivée sur la cible et que seule la suite est
-        annulée (la page a réagi à la touche), ``run`` reçoit un avis au lieu d'un refus : la suite reste annulée.
+        annulée (la page a réagi à la touche), ``run`` reçoit un avis au lieu d'un refus : la suite reste annulée. ``track`` :
+        le geste dont ``executed`` dit ce que la page a reçu ; un refus de la garde avant que la cible ait rien reçu le met à faux,
+        sauf si une entrée du même geste est déjà arrivée.
         """
+        delivered_before = track is not None and track.dispatched
         installed = await self._script(tab, "guard_input", object_id=object_id)
         guard = (installed.get("result") or {}).get("objectId")
         if not isinstance(guard, str):
@@ -1162,6 +1224,8 @@ class Actions:
         if refused == GUARD_LATE and run is not None:
             run.notices.append(_PAGE_CHANGED_AFTER_KEY)
         elif refused != GUARD_NOTHING:
+            if refused == GUARD_EARLY and track is not None and not delivered_before:
+                track.unreached(self._context.requests)
             raise ToolError("element_obscured", _INPUT_MISSED)
 
     async def _release_input_guard(self, tab: Tab, guard: str) -> int:
@@ -1268,7 +1332,7 @@ class Actions:
         viewport = await self._viewport(tab)
         try:
             dom = (await self._context.perception.read_document(tab)).dom
-        except ToolError:
+        except (ToolError, SnapshotFormatError):
             return (viewport,)
         places = tuple(round(node.box.y) for node in dom.nodes if node.node_type == 3 and node.box is not None)[:200]
         return (viewport, places)
@@ -1334,6 +1398,11 @@ class Actions:
         except OriginError:
             origin = None
         if not accept:
+
+            async def dismiss_it() -> None:
+                await context.registry.handle_dialog(tab, False)
+                run.gesture_sent(context.requests)
+
             await self._guarded(
                 run,
                 tab,
@@ -1343,7 +1412,7 @@ class Actions:
                 role=f"dialog {dialog.get('type', '')}".strip(),
                 name=bounded_text(dialog.get("message", ""), NAME_LIMIT),
                 intent_category=intent_category,
-                perform=lambda: context.registry.handle_dialog(tab, False),
+                perform=dismiss_it,
             )
             return await self._finish(run, tab, mark=None)
         if not await context.origin_policy.admit(origin):
@@ -1456,6 +1525,8 @@ class Actions:
     # --- le pipeline --------------------------------------------------------------------------
 
     def _start(self, tool: str, intent: str) -> _Run:
+        if tool in GESTURE_TOOLS:
+            call_fields()["executed"] = False
         return _Run(tool=tool, operation_id=current_operation_id() or new_operation_id(), intent=intent if isinstance(intent, str) else "")
 
     def _target(self, tab_id: str, snapshot_id: str, mark: int) -> tuple[Tab, Snapshot, ElementRef]:
@@ -1632,7 +1703,6 @@ class Actions:
                 run, tab, origin.canonical if origin else "", red_list=red_list, result="decided", confirmation=confirmation
             )
             run.unprompted = True
-            call_fields()["executed"] = False
             if unprompted:
                 guard.record_unprompted()
             run.covered = run.covered or sending
@@ -1706,12 +1776,37 @@ class Actions:
                     raise
             await watch.release(True)
             if others and not typing:
-                # La décision des écritures est venue après le geste : leur départ est ce que ``executed`` dit.
+                # La décision des écritures est venue après le geste : leur départ est ce que ``status`` dit de la demande.
                 run.gesture_sent(context.requests)
+            await watch.stop()
+            self._record_fates(run, watch, typing=typing)
             self._report_refused_writes(run, watch, alone=typing or not others, typing=typing)
             return result
+        except ToolError as error:
+            # Ce que la garde a fait des écritures retenues (refusées avec le geste) se lit sur le refus lui-même.
+            await watch.stop()
+            self._record_fates(run, watch, typing=typing)
+            gate = error.extra_server.get("gate")
+            if isinstance(gate, dict) and run.signals:
+                error.extra_server["gate"] = {**gate, **{key: value for key, value in run.gate_report().items() if key in _WRITE_KEYS}}
+            raise
         finally:
             await watch.stop()
+
+    def _record_fates(self, run: _Run, watch: WriteWatch, *, typing: bool) -> None:
+        """Dire ce que la garde a fait des écritures vues : l'état de chacune dans le détail, et ce que le geste a fait partir.
+
+        Une saisie ne décide rien : elle n'a ni écritures à dire ni effet."""
+        if typing:
+            return
+        fates = watch.fates
+        run.fates = fates
+        if run.dispatched and run.tool in GESTURE_TOOLS:
+            call_fields()["effect"] = effect_of([state for _write, state in fates])
+        if fates and run.signals:
+            summary = summarize_writes([write for write, _state in fates], self._context.origin_policy.listed, [state for _write, state in fates])
+            run.writes = summary.count
+            run.write_detail = summary.detail
 
     async def _forget_stale_deposits(self, tab: Tab) -> None:
         """Avant un geste, les fichiers posés dans un document que l'onglet ne montre plus sont oubliés. Le document se lit ici et
@@ -1892,7 +1987,6 @@ class Actions:
         run.request_entry = entry
         run.asked = True
         fields = call_fields()
-        fields["executed"] = False
         started = time.monotonic()
         try:
             decision = await request_confirmation(context.channel, request, offer_session=offer_session)
@@ -1911,7 +2005,7 @@ class Actions:
                     red_list=red_list,
                     confirmation="abandoned",
                     origin_policy=context.profile().origin_policy,
-                    executed=False,
+                    executed=fields.get("executed") is True,
                     wait_ms=waited,
                     **_target_of_the_call(),
                 )
@@ -2109,17 +2203,18 @@ class Actions:
             raise ToolError("element_obscured", _FOCUS_MOVED)
 
     async def _gesture(
-        self, run: _Run, tab: Tab, calls: list[tuple[str, dict[str, Any]]], *, started: bool = False
+        self, run: _Run, tab: Tab, calls: list[tuple[str, dict[str, Any]]], *, started: bool = False, hover: bool = False
     ) -> None:
         """Envoyer les événements d'un geste ; une boîte de dialogue qu'il ouvre l'arrête, le geste étant fait.
 
         ``started`` dit que des événements du même geste ont déjà été envoyés : une boîte de dialogue n'est alors
-        jamais un refus, puisque le geste est en cours.
+        jamais un refus, puisque le geste est en cours. ``hover`` : le déplacement du pointeur qui précède la pression ne
+        compte pas comme un geste reçu par la page, qui peut encore être refusé après lui.
         """
         for number, (method, params) in enumerate(calls):
             try:
                 await self._context.registry.read(tab, method, params)
-                if not run.dispatched:
+                if not run.dispatched and not hover:
                     run.gesture_sent(self._context.requests)
             except DialogBlocking:
                 if number == 0 and not started and not run.dialog_opened:

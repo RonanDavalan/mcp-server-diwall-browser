@@ -17,9 +17,26 @@ from test_actions import Bench, backend_of, bench, mark_of, neutral_page, refuse
 from mcp_server_diwall_browser.output import ToolError
 
 
-async def test_a_click_in_a_background_tab_says_the_tab_is_in_the_background(bench: Bench) -> None:
+async def test_a_click_in_a_background_tab_goes_through_because_the_guard_holds_the_page_visible(bench: Bench) -> None:
     tab, snapshot = await bench.show(Page("Page", [button("Go", (100, 100, 120, 30))]))
     bench.browser.hidden.add(tab.target_id)
+    await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Go"))
+    assert len(bench.browser.clicks) == 1
+
+
+async def test_a_covered_button_in_a_background_tab_says_what_covers_it_not_the_tab(bench: Bench) -> None:
+    page = Page("Page", [button("Go", (100, 100, 120, 30)), button("Cover", (90, 90, 150, 50))])
+    tab, snapshot = await bench.show(page)
+    bench.browser.hidden.add(tab.target_id)
+    error = await refused("element_obscured", bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Go")))
+    assert error.extra_server["cause"] == "covered"
+    assert "tab_in_background" not in str(error.extra_server)
+
+
+async def test_a_click_in_a_background_tab_the_browser_does_not_hold_visible_says_the_tab_is_in_the_background(bench: Bench) -> None:
+    tab, snapshot = await bench.show(Page("Page", [button("Go", (100, 100, 120, 30))]))
+    bench.browser.hidden.add(tab.target_id)
+    bench.browser.emulation_effective = False
     error = await refused("element_obscured", bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Go")))
     assert error.extra_server["cause"] == "tab_in_background"
     assert "premier plan" in error.message and "open_tab" in error.message

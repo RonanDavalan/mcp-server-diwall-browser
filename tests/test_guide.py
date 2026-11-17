@@ -369,3 +369,16 @@ def test_the_notice_of_a_layer_outside_the_tree_names_the_keyboard_way() -> None
     from mcp_server_diwall_browser import perception
 
     assert "at_focus" in perception.LAYER_NOT_IN_TREE_NOTICE and "Tab" in perception.LAYER_NOT_IN_TREE_NOTICE
+
+
+def test_the_guide_says_what_the_model_may_do_with_executed_and_with_each_effect() -> None:
+    core, reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)
+    assert "server.executed" in core and "never repeat it blindly" in core
+    for gesture_tool in ("click", "fill", "select_option", "press_key", "upload_file", "handle_dialog"):
+        assert gesture_tool in core.split("server.executed", 1)[0].splitlines()[-1], gesture_tool
+    for effect in ("none_seen", "sent", "not_sent", "partial", "unknown"):
+        assert f"- {effect}:" in reference, effect
+    for state in ("sent", "failed", "interrupted"):
+        assert state in reference.split("write_detail", 1)[1], state
+    assert "executed: false" in reference and "executed: true" in reference
+    assert "Failed to fetch" in reference

@@ -36,6 +36,7 @@ async def run(ctx: ToolContext, *, tab_id: str, accept: bool) -> ToolOutput:
     open. Dismiss it, or tell the operator to answer the dialog themselves.
     Errors: capture_unavailable, origin_not_allowed, unsupported_element (no dialog open), confirmation_denied, confirmation_cancelled,
     confirmation_expired, confirmation_unavailable, limit_reached.
+    The answer says executed: false when nothing of the gesture reached the page (observe again, then retry) and executed: true when it did (never repeat it blindly: observe to read what changed).
     """
     actions = await ctx.actions()
     outcome = await actions.handle_dialog(tab_id, accept)

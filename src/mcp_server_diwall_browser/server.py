@@ -37,7 +37,7 @@ from .browser import BrowserAttachment, HttpGet, ProcNetReader, TabRegistry, def
 from .cdp import CdpConnection, CdpError
 from .confirm import PROGRESS, Channel, ElicitationChannel, NativeDialogChannel, RequestLog, choose_channel
 from .evidence import DownloadManager, EvidenceWriter
-from .gate import Pacer
+from .gate import GESTURE_TOOLS, Pacer
 from .journal import CALL_FIELDS, CONFIRMATION_STATES, INTENT_LIMIT, CallFields, ClientInfo, Journal, JournalEntry
 from .mount import MountChecker, Volume
 from .operator_profile import DEFAULT_ORIGIN_POLICY, Limits, Profile, load_profile
@@ -319,6 +319,7 @@ class ServerState:
             page_turns=server.get("turns") if saved and isinstance(server.get("turns"), int) else None,
             page_complete=server.get("complete") if saved and isinstance(server.get("complete"), bool) else None,
             executed=fields.get("executed") if isinstance(fields.get("executed"), bool) else None,
+            effect=fields.get("effect") if isinstance(fields.get("effect"), str) else None,
             wait_ms=fields.get("wait_ms") if isinstance(fields.get("wait_ms"), int) else None,
             key=fields.get("key") if isinstance(fields.get("key"), str) else None,
             target_role=fields.get("target_role") if isinstance(fields.get("target_role"), str) else None,
@@ -647,6 +648,10 @@ class _ServerTool(Tool):
                 BEFORE_CALL.reset(before_token)
             PROGRESS.reset(progress_token)
             CALL_FIELDS.reset(fields_token)
+        if self.name in GESTURE_TOOLS and isinstance(envelope.get("server"), dict):
+            envelope["server"]["executed"] = fields.get("executed") is True
+            if envelope["server"]["executed"] and isinstance(fields.get("effect"), str):
+                envelope["server"]["effect"] = fields["effect"]
         # Un appel refusé faute de ligne n'a rien à ajouter : sa tentative est déjà comptée.
         if not not_started:
             state.journal_call(self.name, self.mutating, envelope, values.get("intent", ""), fields)

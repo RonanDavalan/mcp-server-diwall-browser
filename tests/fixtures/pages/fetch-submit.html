@@ -6,12 +6,14 @@
 <script>
   // Un formulaire dont le bouton envoie par ``fetch`` et change de libellé pendant l'envoi, comme un formulaire d'annuaire.
   // ``?cas=<nom>`` nomme l'essai dans ce que le serveur de pages note ; ``mode=keep`` garde le libellé ; ``delay=<ms>`` retarde le
-  // départ ; ``b=<origine>`` envoie vers un autre site.
+  // départ ; ``b=<origine>`` envoie vers un autre site ; ``nav=<ms>`` quitte la page à ce délai, comme un formulaire qui redirige ; ``cover=1`` pose une
+  // couche transparente sur tout l'écran, que la page ne dit pas.
   var params = new URLSearchParams(location.search);
   var cas = params.get("cas") || "x";
   var keep = params.get("mode") === "keep";
   var delay = Number(params.get("delay") || 0);
   var other = params.get("b") || "";
+  var leaveAfter = Number(params.get("nav") || 0);
   var started = performance.now();
   // Une lecture, jamais une écriture : le serveur de pages la note avec l'état de l'onglet au moment où la page l'a vue.
   function note(what, more) {
@@ -42,6 +44,7 @@
         note("done", "ok=false&err=" + encodeURIComponent(error.message));
       });
     }, delay);
+    if (leaveAfter) { setTimeout(function () { location.href = "/neutral.html"; }, leaveAfter); }
   }
 </script>
 </head>
@@ -52,5 +55,6 @@
   <p><button id="send" type="submit">Envoyer</button></p>
 </form>
 <p id="statut" role="status"></p>
+<script>if (params.get("cover") === "1") { var layer = document.createElement("div"); layer.style.cssText = "position:fixed;inset:0;background:transparent"; document.body.appendChild(layer); }</script>
 </body>
 </html>

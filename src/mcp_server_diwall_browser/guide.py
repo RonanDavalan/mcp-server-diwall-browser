@@ -21,6 +21,7 @@ How to work:
 - open_tab or navigate to a page, then observe it: you get a snapshot_id, a tree and numbered marks.
 - click, fill, select_option and press_key name a mark with the snapshot_id it came from.
 - After an action, observe again or wait for the text or element you expect.
+- click, fill, select_option, press_key, upload_file and handle_dialog answer with server.executed: false means nothing of the gesture reached the page, so observe again and try again; true means it did, and you never repeat it blindly: observe to read what changed. After a click or a key, server.effect and server.gate.write_detail say what left the browser.
 - Every result has three keys: ok, server and page_content; an image may come with observe.
 - observe puts tab_id, snapshot_id and counters under server, and the tree and the elements with their marks under page_content.
 - status tells what is configured, whether the encrypted directory is open, and the ceilings.
@@ -77,6 +78,17 @@ Tools:
 | save_evidence | tab_id, label | no | no | yes |
 | save_page | tab_id, label, format (markdown or html) | no | no | yes |
 | upload_file | tab_id, snapshot_id, mark, file, intent | yes | yes, a window on every call | yes |
+
+What the answer of a gesture says:
+- executed: false: nothing of the gesture reached the page: refused before the press or the key (the operator's window before the gesture, element_stale, element_obscured before the press), or a choice or a field that did not take the gesture. No page script ran; observing again and trying again is safe.
+- executed: true: a press, a key, a text, a choice, a file or an answer to a dialog reached the page, even when the answer is an error. The page may have reacted (a button renamed, a message shown): observe before anything, never repeat the gesture, and do not read a message of the page as the state of the site.
+- effect, present only when executed is true, says what the gesture made leave the browser:
+- none_seen: no request that writes was seen; the page may still have changed on its own.
+- sent: every write seen was released to the network; the site's answer is on the page, the server does not read it.
+- not_sent: every write seen failed (the operator refused, a site outside the list, a credential bound to other sites); nothing left. The page may show Failed to fetch: that is the refusal, not a network fault.
+- partial: some writes left and some failed; write_detail says which.
+- unknown: a request was cut off (the page left its document, the tab closed) and the server cannot say whether it left; observe, and ask the operator before sending again.
+- server.gate.write_detail: one line per group of requests seen, with the count, the method, the type, the destination origin, the reason it stayed a write and, last, its state: sent, failed or interrupted (the browser no longer knew the request).
 
 Error codes:
 - not_configured: the operator's profile is missing; status says how to provide it. profile_invalid: the profile cannot be read; status gives profile_error (code and message) and next_command, the setup assistant check that says where the fault is.

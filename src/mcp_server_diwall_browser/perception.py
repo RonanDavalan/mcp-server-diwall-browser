@@ -94,8 +94,9 @@ PDF_IN_TAB_NOTICE = (
 )
 TAB_IN_BACKGROUND_NOTICE = (
     "tab_in_background : l'onglet est derrière un autre ou la fenêtre est réduite : le navigateur ne peint pas la page, "
-    "l'image et l'arbre peuvent être vides ou en retard, un clic n'y est pas retenu et la molette n'y répond pas ; "
-    "ramener l'onglet devant (close_tab de l'onglet ouvert après lui, ou open_tab de la même adresse)"
+    "l'image et l'arbre peuvent être vides ou en retard et la molette n'y répond pas ; un clic y passe, le serveur tenant la page "
+    "pour visible le temps du geste ; ramener l'onglet devant (close_tab de l'onglet ouvert après lui, ou open_tab de la même "
+    "adresse) pour lire l'image ou faire défiler"
 )
 MASKED_FIELD_NOTICE = "champ masqué au modèle : valeur non lisible ; vérifie par le récapitulatif de la page ou demande à l'opérateur"
 # Un texte long (zone de texte, zone éditable) se lit en entier jusqu'à la limite de chaîne d'une page (output.PAGE_STRING_LIMIT).

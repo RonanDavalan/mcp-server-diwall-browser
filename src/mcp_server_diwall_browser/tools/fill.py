@@ -82,6 +82,7 @@ async def run(
     mark: never inside a frame, a sensitive field is refused as usual, and server.focused says what it was.
     Errors: sensitive_value_refused, credential_not_bound, credential_ambiguous, credential_invalid,
     encrypted_dir_closed, unsupported_element, element_stale, snapshot_stale, origin_not_allowed.
+    The answer says executed: false when nothing of the gesture reached the page (observe again, then retry) and executed: true when it did (never repeat it blindly: observe to read what changed).
     """
     reference = None
     if credential_ref is not None:

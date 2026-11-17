@@ -437,6 +437,9 @@ class RequestLog:
     def executed(self, entry: dict[str, Any]) -> None:
         entry["executed"] = True
 
+    def not_executed(self, entry: dict[str, Any]) -> None:
+        entry["executed"] = False
+
 
 def _now() -> str:
     return datetime.datetime.now().astimezone().isoformat(timespec="seconds")

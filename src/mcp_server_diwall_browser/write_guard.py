@@ -25,7 +25,7 @@ from typing import Any
 from . import credentials
 from .browser import DialogBlocking, Tab, TabRegistry
 from .cdp import CdpError
-from .gate import MAX_BODY_BYTES, WriteRequest, is_write_request, read_verdict
+from .gate import MAX_BODY_BYTES, WRITE_FAILED, WRITE_INTERRUPTED, WRITE_SENT, WriteRequest, is_write_request, read_verdict
 from .origin import Origin, OriginError, origin_of_url
 from .output import ToolError
 
@@ -70,6 +70,9 @@ class WriteWatch:
         self._max_s = max_s
         self._clock = clock
         self._held: dict[str, WriteRequest] = {}
+        # Chaque écriture vue, dans l'ordre où elle est partie de la page, et ce que le serveur en a fait.
+        self._seen: dict[str, WriteRequest] = {}
+        self._fates: dict[str, str] = {}
         self._remove: Callable[[], None] | None = None
         self._started = 0.0
         self._last_request = 0.0
@@ -89,6 +92,12 @@ class WriteWatch:
     def refused(self) -> tuple[WriteRequest, ...]:
         """Les écritures que la liaison à l'identifiant a fait échouer, dans l'ordre où elles sont parties."""
         return tuple(self._refused)
+
+    @property
+    def fates(self) -> tuple[tuple[WriteRequest, str], ...]:
+        """Les écritures vues dont le serveur a fini de disposer, dans l'ordre où elles sont parties, avec leur état :
+        relâchée, refusée, ou interrompue quand le navigateur ne la connaissait plus."""
+        return tuple((write, self._fates[request_id]) for request_id, write in self._seen.items() if request_id in self._fates)
 
     async def start(self) -> None:
         """Poser la suspension ; si le navigateur la refuse, le geste ne part pas."""
@@ -188,6 +197,7 @@ class WriteWatch:
         if why == "read" and self._bound is None:
             return self._track(self._continue(request_id))
         write = WriteRequest(request_id, method, resource_type, destination, "bound_document" if why == "read" else why)
+        self._seen[request_id] = write
         if self._verdict is None:
             self._held[request_id] = write
             return None
@@ -208,9 +218,11 @@ class WriteWatch:
         if violation:
             self._refused.append(write)
         if allowed:
-            await self._continue(request_id)
+            reached = await self._continue(request_id)
+            self._fates[request_id] = WRITE_SENT if reached else WRITE_INTERRUPTED
         else:
-            await self._fail(request_id)
+            reached = await self._fail(request_id)
+            self._fates[request_id] = WRITE_FAILED if reached else WRITE_INTERRUPTED
 
     def _violates(self, write: WriteRequest) -> bool:
         return not credentials.allows(self._bound, write.destination)
@@ -219,13 +231,21 @@ class WriteWatch:
         """Une écriture que la décision n'a pas vue part seulement vers une origine que la liste admet."""
         return not self._decided or (self._listed is not None and self._listed(write.destination))
 
-    async def _continue(self, request_id: str) -> None:
-        with contextlib.suppress(CdpError, ToolError):
+    async def _continue(self, request_id: str) -> bool:
+        """Laisser partir une requête retenue ; faux quand le navigateur ne la connaît plus."""
+        try:
             await self._registry.continue_request(self._tab, request_id)
+        except (CdpError, ToolError):
+            return False
+        return True
 
-    async def _fail(self, request_id: str) -> None:
-        with contextlib.suppress(CdpError, ToolError):
+    async def _fail(self, request_id: str) -> bool:
+        """Faire échouer une requête retenue ; faux quand le navigateur ne la connaît plus."""
+        try:
             await self._registry.fail_request(self._tab, request_id)
+        except (CdpError, ToolError):
+            return False
+        return True
 
     def _unwatch(self) -> None:
         if self._remove is not None:

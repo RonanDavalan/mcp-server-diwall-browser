@@ -364,6 +364,39 @@ def test_the_detail_of_the_writes_is_kept_as_short_closed_lines_and_nothing_else
     assert entry["gates"]["write_detail"] == ["2 POST Fetch https://example.invalid no_declaration"]
 
 
+def test_a_group_of_writes_carries_its_state_and_only_a_known_state(tmp_path: Path) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    Journal(volume, client).write(
+        JournalEntry(
+            operation_id="op-s",
+            tool="click",
+            result="ok",
+            mutating=True,
+            origin="https://example.invalid",
+            signals=("write_detected",),
+            writes=3,
+            write_detail=(
+                "1 POST Fetch https://example.invalid body_write sent",
+                "1 POST Fetch https://example.invalid body_write failed",
+                "1 POST Fetch https://example.invalid body_write interrupted",
+                "1 POST Fetch https://example.invalid body_write delivered",
+            ),
+            executed=True,
+            effect="partial",
+        )
+    )
+    [entry] = read_lines(paths.project)
+    assert [line.rsplit(" ", 1)[1] for line in entry["gates"]["write_detail"]] == ["sent", "failed", "interrupted"]
+    assert entry["executed"] is True and entry["effect"] == "partial"
+
+
+def test_an_effect_that_is_not_a_known_one_is_not_written(tmp_path: Path) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    Journal(volume, client).write(JournalEntry(operation_id="op-e", tool="click", result="ok", mutating=True, executed=True, effect="whatever the page says"))
+    [entry] = read_lines(paths.project)
+    assert "effect" not in entry
+
+
 def test_an_entry_without_a_write_keeps_the_gates_it_always_had(tmp_path: Path) -> None:
     paths, _fake, volume = mounted_volume(tmp_path)
     Journal(volume, client).write(JournalEntry(operation_id="op-n", tool="click", result="ok", mutating=True, origin="https://example.invalid"))

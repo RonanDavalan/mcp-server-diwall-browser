@@ -1435,6 +1435,7 @@ sans requête nouvelle et trois secondes au plus (mesuré sur le banc d'essai :
 - Accordées, les requêtes repartent ; refusées, annulées, expirées ou abandonnées, elles échouent du côté du navigateur, la page ne reçoit rien et le modèle reçoit le code de la fenêtre (`confirmation_denied`…).
 - Un geste dont les écritures sont parties sans fenêtre (un mode, une règle ou un accord de séance) compte dans le plafond `limits.max_unprompted_per_hour` ; un clic qui n'a rien écrit n'y compte pas.
 - Le résultat et le journal portent les signaux `write_detected`, `write_to_unlisted_origin` et, quand le modèle avait déclaré `read` ou `edit`, `declared_category_contradicted`, avec le nombre d'écritures (`server.gate.signals`, `server.gate.writes` ; `gates.signals` et `gates.writes` au journal), et le journal ajoute `gates.write_detail` : une ligne par groupe d'écritures retenues, le nombre, la méthode, le type, l'origine de destination et la raison pour laquelle elle est restée une écriture (`no_declaration`, `writing_operation`, `other_origin`, `body_too_large`…), jamais une adresse entière ni un corps.
+- Le résultat d'un geste dit ce qu'il a fait. `server.executed` vaut `true` quand une pression, une touche, un texte, un choix, un fichier ou une réponse à une boîte de dialogue a atteint la page, même si la réponse est une erreur, et `false` quand rien ne l'a atteinte (refus avant la pression) : le modèle peut alors observer de nouveau et recommencer. `server.effect` (présent quand `executed` vaut `true`) dit ce qui a quitté le navigateur : `sent` (toutes les écritures vues sont parties vers le réseau), `not_sent` (toutes ont échoué : vous avez refusé, le site est hors de votre liste, un identifiant est lié à d'autres sites), `partial`, `unknown` (une requête a été coupée parce que la page a quitté son document ou que l'onglet a été fermé) ou `none_seen` (aucune écriture vue). Chaque ligne de `write_detail` se termine par l'état de son groupe de requêtes : `sent`, `failed` ou `interrupted`. `sent` ne dit pas que le site a répondu : la réponse se lit dans la page. Le journal porte `executed` et `effect` sur la ligne du résultat.
 
 Un site qui écrit à chaque clic (des statistiques) ouvre une fenêtre par clic en `manual` ; le remède est le mode `session`, ou une règle pour ce site (section 5).
 Si le serveur ne peut pas retenir les requêtes de l'onglet, le geste ne part pas (`write_guard_unavailable`).
@@ -1443,7 +1444,7 @@ Si le serveur ne peut pas retenir les requêtes de l'onglet, le geste ne part pa
 
 Quand votre réglage (section 5) laisse passer un geste sans fenêtre, le journal reçoit tout de même une ligne `decided` avant le geste et sa
 ligne finale après lui, chacune avec `gates.category`, `gates.decision`, `gates.mode` et `gates.rule` (`mode`, `rules[i]`,
-`confirm_each_change`, `unacknowledged`, `ceiling`, `unlisted_origin`) ; `executed` dit si le geste est parti. Une action verrouillée qui
+`confirm_each_change`, `unacknowledged`, `ceiling`, `unlisted_origin`) ; `executed` dit si le geste a atteint la page. Une action verrouillée qui
 passe garde ses deux captures, avant et après. Le modèle vous dit en une ligne, ensuite, ce qui est passé sans fenêtre.
 
 Tout outil sauf `status` écrit une ligne `started` dans le journal avant d'agir ou de lire, puis sa ligne de résultat après. Si la
