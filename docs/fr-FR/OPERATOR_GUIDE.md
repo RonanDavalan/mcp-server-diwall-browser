@@ -31,7 +31,7 @@ Premier lancement : état du poste
 - gestionnaire de paquets : apt
 - volumes gocryptfs fermés trouvés : aucun
 - profil du serveur : absent (~/.config/mcp-server-diwall-browser/profile.json)
-- navigateurs : aucun de la famille Chromium trouvé (guide, section 1) ; port 9222 ne répond pas
+- navigateurs : aucun de la famille Chromium trouvé : installez-en un avec `apt install chromium` ; sous Ubuntu, le guide donne la voie de Google Chrome (guide, section 1) ; port 9222 ne répond pas
 - terminal interactif : non (create, open et close le demandent)
 - écran : non (le navigateur en demande un)
 - fenêtre de confirmation : aucune (kdialog ou zenity à installer)
@@ -40,7 +40,7 @@ Prochaine étape : `mcp-server-diwall-browser-setup create --temporary`
   aucun profil ni volume : un essai immédiat se fait sur un volume temporaire en mémoire vive, détruit à sa fermeture ; `mcp-server-diwall-browser-setup create` fait un volume durable (~/Vaults/Main.enc, ouvert sur ~/Vaults/Main)
 ```
 
-Le rapport dit si `gocryptfs`, `fusermount3` et `/dev/fuse` sont là et, quand quelque chose manque, la commande d'installation du gestionnaire de paquets qu'il a trouvé (`sudo apt install gocryptfs fuse3` avec `apt` ; `dnf`, `zypper` et `pacman` pour les autres familles) ; les volumes `gocryptfs` fermés qu'il trouve aux endroits habituels (`~/Vaults*`, le dossier de Plasma Vault) ; les volumes montés d'un autre genre (LUKS, eCryptfs, EncFS, CryFS), que le serveur ne prend pas en charge, parce qu'il exige un montage `gocryptfs` : la voie est un volume `gocryptfs` à côté ; si le profil de l'opérateur existe et dans quel état est son volume ; les navigateurs de la famille Chromium qu'il a trouvés ; si un espace d'échange est présent ou absent (sa ligne est toujours dans le rapport) ; s'il s'exécute dans un terminal et s'il a un écran. `mcp-server-diwall-browser-setup check --json` affiche le même rapport sur une ligne de JSON : un modèle qui a un shell la lance et vous dit ce qu'elle dit.
+Le rapport dit si `gocryptfs`, `fusermount3` et `/dev/fuse` sont là et, quand quelque chose manque, la commande d'installation du gestionnaire de paquets qu'il a trouvé (`sudo apt install gocryptfs fuse3` avec `apt` ; `dnf`, `zypper` et `pacman` pour les autres familles) ; les volumes `gocryptfs` fermés qu'il trouve aux endroits habituels (`~/Vaults*`, le dossier de Plasma Vault) ; les volumes montés d'un autre genre (LUKS, eCryptfs, EncFS, CryFS), que le serveur ne prend pas en charge, parce qu'il exige un montage `gocryptfs` : la voie est un volume `gocryptfs` à côté ; si le profil de l'opérateur existe et dans quel état est son volume ; les navigateurs de la famille Chromium qu'il a trouvés et, quand il n'en a trouvé aucun, la commande qui en installe un (`sudo apt install chromium` avec `apt` ; sous Ubuntu 24.04, où `chromium` n'est qu'un lanceur Snap, le Chrome de la section 1) ; si un espace d'échange est présent ou absent (sa ligne est toujours dans le rapport) ; s'il s'exécute dans un terminal et s'il a un écran. `mcp-server-diwall-browser-setup check --json` affiche le même rapport sur une ligne de JSON : un modèle qui a un shell la lance et vous dit ce qu'elle dit.
 
 `isolation` est la commande à lancer depuis le compte sous lequel le modèle travaille, non depuis le compte du serveur. `ACCOUNT` est le compte sous lequel tourne le serveur (`diwall-mcp` s'il existe, sinon le compte qui lance la commande) ; `--port` nomme le port de débogage (9 222 par défaut) et `--json` imprime une ligne de JSON. Elle n'écrit rien, ne demande aucun mot de passe, ne lance aucun `sudo` et ne lit aucun contenu du serveur : un listage ou un `stat` suffit à dire qu'une porte est ouverte. Pour chaque voie, elle dit `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` ou `sans objet`, puis le niveau de la voie la plus ouverte : `intransigeant`, `normal` ou `inconscient (déconseillé)`. Une voie qu'elle ne peut pas mesurer ne compte pas comme fermée. Deux limites : une règle `sudoers` que seul root lit n'est pas visible depuis le compte du modèle, et le refus de la voie 4 est essayé sur le serveur installé par une table simulée, non sur un écouteur réel. Lancée depuis une copie du code gardée dans le domicile du compte qui la lance, la voie 5 dit `non mesurable d'ici` : elle mesure le serveur qu'elle exécute, non celui d'un autre compte. La voie 9 demande le compte de l'opérateur, que `sudo -u` garde dans la session ; quand la session et `SUDO_USER` nomment le compte qui lance la commande, elle dit `non mesurable d'ici` et n'essaie pas les fichiers de ce compte, sauf si un écran du serveur X accepte le compte : un client d'un écran lit l'état du clavier, et la voie 9 dit `ouverte`. La voie 6 essaie l'endroit où le journal se crée quand il n'existe pas encore.
 
@@ -63,7 +63,7 @@ L'essai vit sous `$XDG_RUNTIME_DIR`, qui est de la mémoire, et l'assistant refu
 
 `browser` ne lance le navigateur que quand le volume est ouvert, détaché du terminal pour lui survivre, avec `--user-data-dir` sur le profil du volume et `--remote-debugging-port` sur le port du profil de l'opérateur. Ouvrez vous-même vos sessions sur vos sites dans ce navigateur : une session, c'est à vous de l'ouvrir. `close` arrête d'abord le navigateur, parce qu'il écrit dans le volume, attend qu'il se termine, puis démonte avec `fusermount3 -u`, jamais avec `-z`. Avec Opera, il arrête aussi, avant de démonter, l'assistant de mise à jour qu'Opera lance en s'arrêtant : laissé seul, il écrit dans le point de montage une fois le volume fermé. Sur un profil neuf, Google Chrome ouvre au premier lancement une fenêtre dont le texte commence par « Conditions d'utilisation supplémentaires de Google Chrome et ChromeOS » et garde le port de débogage fermé tant que vous ne l'avez pas acceptée vous-même dans cette fenêtre : le serveur ne peut alors pas s'y rattacher ; Chromium 156 de Debian 13 n'a montré aucune fenêtre de ce genre.
 
-`status`, appelé par le modèle, dit ce qui bloque et donne, dans `next_command`, la sous-commande qui le lève : sous `encrypted_directory` quand le répertoire bloque, sous `browser` quand le navigateur ne répond pas, et en tête de `server` quand il n'y a pas de profil. Quand vous ajoutez le serveur à un client MCP, redémarrez le client : une session déjà ouverte ne voit pas le nouveau serveur.
+`status`, appelé par le modèle, dit ce qui bloque et donne, dans `next_command`, la sous-commande qui le lève : sous `encrypted_directory` quand le répertoire bloque, sous `browser` quand le navigateur ne répond pas, sous `permissions` quand un réglage qui retire des fenêtres n'est pas encore accusé (`mcp-server-diwall-browser-setup permissions`), et en tête de `server` quand il n'y a pas de profil ou qu'il ne se lit pas (la raison est dans `profile_error` ; `mcp-server-diwall-browser-setup check` dit où est la faute). Quand vous ajoutez le serveur à un client MCP, redémarrez le client : une session déjà ouverte ne voit pas le nouveau serveur.
 
 Le poste que cette section donne est le niveau inconscient (déconseillé) : le modèle et le répertoire chiffré partagent votre compte. La page [Choisir son niveau de sérieux](https://mcp-diwall.davalan.fr/fr/guides/choisir-son-niveau/) du site du projet expose les trois niveaux et les étapes de chacun.
 
@@ -424,6 +424,18 @@ Un outil de bureau qui ouvre des volumes gocryptfs peut remplacer ces commandes�
 `secrets_dir` sur l'endroit où il ouvre le volume et `secrets_crypt_dir` sur l'endroit où il garde les fichiers chiffrés.
 Le serveur n'accepte le montage que s'il s'agit d'un montage `fuse.gocryptfs` de l'utilisateur même du serveur, sans
 l'option `allow_other`.
+
+### Retirer le profil et le répertoire chiffré
+
+`apt remove` et `apt purge` (comme `dnf remove`, `zypper remove` et `pacman -R`) retirent le programme et laissent en place votre profil d'opérateur et votre répertoire chiffré, exprès : ils portent vos sessions, votre journal et vos identifiants, et une réinstallation les retrouve. Pour les supprimer aussi, fermez le volume, puis supprimez le profil et les deux répertoires qu'il nomme (`secrets_crypt_dir` et `secrets_dir`, ici les emplacements par défaut) :
+
+```
+mcp-server-diwall-browser-setup close
+rm -r ~/.config/mcp-server-diwall-browser ~/Vaults/Main.enc
+rmdir ~/Vaults/Main
+```
+
+Cela ne se défait pas : les sessions de vos sites, le journal et les captures du volume disparaissent avec lui. Si vous avez installé le volume avec `normal`, lancez d'abord `mcp-server-diwall-browser-setup normal --retirer` : il retire le compte et le répertoire chiffré qu'il a faits, que ces commandes ne connaissent pas.
 
 ## 5. Le profil de l'opérateur
 
@@ -1007,7 +1019,7 @@ s'y trouve doit rester hors de vue. Un cadre qui ne peint rien (caché, transpar
 Trois avis et un compteur disent ce qu'une page garde au modèle. `layer_not_in_tree` : une couche dessinée au-dessus de la
 page (un bandeau de cookies que la page retire de l'arbre) recouvre des éléments, qui portent `covered: true`.
 `page_not_painted` : l'arbre est vide, la page se construit encore, son onglet n'est pas peint ou elle ne porte aucun texte (image, canevas) ; attendre un texte,
-observer de nouveau, sinon ouvrir la page dans un onglet neuf. `text_area_unmarked`, avec `counters.text_areas_unmarked` :
+observer de nouveau, sinon ouvrir la page dans un onglet neuf. `pdf_in_tab` : le document est un PDF que le navigateur affiche dans sa propre visionneuse, qui ne publie aucun texte ; `observe` ne le lit pas là, et le télécharger (le bouton de la page, ou son adresse avec `open_tab`) le dépose dans le répertoire chiffré, où vous ou votre agent le lisez. `text_area_unmarked`, avec `counters.text_areas_unmarked` :
 une zone de texte qu'une personne voit n'a pas de repère. L'avis `layer_not_in_tree` (avec `counters.layers_not_in_tree`), l'avis `text_area_unmarked`, le refus `unsupported_element` de Entrée sans repère et le refus `element_obscured` sous une couche qui n'est pas dans l'arbre disent tous la même issue : un élément visible qui n'a pas de repère s'atteint au clavier, `Tab` jusqu'à lui, puis `press_key` Entrée avec `at_focus` (`fill` avec `at_focus` pour une zone de texte) ; le modèle ne conclut jamais que c'est impossible.
 
 Un choix dont le bouton radio ou la case à cocher est masqué par la page derrière un libellé stylé (opacité nulle, un pixel,
@@ -1324,6 +1336,10 @@ délai, réglez `permissions.wait_s` en dessous : c'est alors la fenêtre qui f
 `confirmation_expired`. Un client qui s'arrête ferme l'entrée du serveur : le serveur ferme la fenêtre, n'exécute rien,
 écrit `abandoned` et s'arrête.
 
+La ligne de conséquence dit `Cela peut payer.` pour un paiement. Quand rien dans la page ne nomme un paiement et que seul un champ de carte ou de compte bancaire a armé le geste (un formulaire de déclaration qui porte un champ `Code BIC`), elle dit `Cela peut payer : un champ de la page demande une carte ou un compte bancaire.` : la première ligne est celle de n'importe quel geste, la fenêtre n'appelle pas paiement une déclaration, et la liste rouge demande quand même.
+
+La fenêtre n'imprime pas les touches qui lui répondent : elles appartiennent à l'outil et à sa version, et ce qu'elles font est mesuré plus haut. Entrée donne toujours `Plus tard`, la réponse sûre, avec les deux outils. Pour répondre au clavier seul, préférez `kdialog`, dont la liste montre quelle réponse est choisie ; `zenity` ne montre aucun focus sur ses boutons, comptez donc ses appuis sur Tab.
+
 Son texte est construit par `confirm.build_window` à partir de ce que le serveur lit dans le navigateur à cet instant. Pour
 un clic sur un bouton de paiement :
 
@@ -1588,8 +1604,7 @@ le serveur ne réessaie pas de lui-même, le modèle observe de nouveau. `server
 
 `upload_file_refused` : rien n'a été envoyé ; `server.error.reason` dit pourquoi. `outside_dir` : `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé` (un nom avec un séparateur ou `..`) ; `link` : un lien, ou un fichier à plusieurs liens physiques ; `not_regular` : un répertoire, un périphérique, un tube, un socket ; `too_large` : plus de 10 485 760 octets ; `empty` ; `not_found` ; `changed` : le fichier a changé après la fenêtre. Posez le bon fichier dans le dépôt (`depot/` du répertoire chiffré, section 9), puis redemandez au modèle. Un élément qui n'est ni un champ de fichier ni un contrôle qui ouvre le sélecteur de fichiers est refusé par `unsupported_element` : `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`, et un contrôle qui n'en ouvre aucun, quand aucun champ caché de sa zone ne peut recevoir le fichier : `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`, suivi de ce que le serveur a lu (le contrôle est désactivé, la page est occupée, le nombre de champs de fichier, l'onglet est caché). Un bouton qui envoie un formulaire est refusé par `ce contrôle envoie le formulaire : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé ; pour envoyer le formulaire, le geste est un clic`, et un lien qui mène à une autre adresse par `ce lien mène à une autre adresse : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé` : aucun n'est pressé et aucune fenêtre ne s'ouvre.
 
-`option_not_found` : `aucune option de cette liste ne porte ce texte ou cette valeur`. Le modèle
-observe de nouveau la liste.
+`option_not_found` : `aucune option de cette liste ne porte ce texte ou cette valeur`, suivi de l'endroit des options : elles sont dans `page_content.options` du résultat (les trente premières, chacune coupée à 80 caractères), telles que la page les écrit, jamais dans `server`. Le modèle en choisit une.
 
 `page_changed_during_capture` : `la page a changé d'adresse pendant la lecture : rien n'en est publié ; observer à nouveau`.
 Le modèle observe de nouveau.
@@ -1683,13 +1698,13 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 
 - `no_terminal` : `create`, `open` et `close` ont besoin d'un terminal interactif (`browser` n'en demande pas : il ne lit aucun mot de passe, un modèle qui a un shell le lance lui-même), parce que le mot de passe n'a pas d'autre endroit où se taper, et `permissions` sans option aussi. Lancez la commande vous-même dans un terminal ; `check`, `permissions --show` et `permissions --mode` n'en demandent aucun, ni `permissions --site … --mode …`, qui n'écrit pas l'accusé.
 - `site_not_exact` : `permissions --site` prend une origine exacte (le schéma, le nom, rien d'autre) ; un joker, `"*"`, une adresse avec un chemin ou sans schéma est refusé et rien n'est écrit. `one_site_only` : `--site` se donne une fois. `red_list_open` : le profil laisserait passer sans fenêtre un paiement, une suppression ou un changement de secret sur ce site (une règle antérieure en mode `bypass`, une liste `allow`) ; réglez ce site avec `permissions` dans un terminal.
-- `mechanism_missing` : `gocryptfs`, `fusermount3` ou `/dev/fuse` manque. Le message donne la commande d'installation du gestionnaire de paquets, ou `modprobe fuse`, ou dit qu'un conteneur doit être lancé avec `--device /dev/fuse`.
+- `mechanism_missing` : `gocryptfs`, `fusermount3` ou `/dev/fuse` manque. Le message donne la commande d'installation du gestionnaire de paquets, ou `modprobe fuse`, ou dit qu'un conteneur doit être lancé avec `--device /dev/fuse` et, pour un compte ordinaire, `--cap-add SYS_ADMIN`.
 - `path_not_absolute` : `--crypt-dir` et `--mount-dir` prennent des chemins absolus (le shell écrit `~` en entier).
 - `profile_exists` : un profil existe déjà et son volume est ouvert, fermé mais présent, ou illisible ; il n'est pas remplacé. `mcp-server-diwall-browser-setup check` dit quoi faire.
 - `profile_absent`, `profile_invalid` : `open`, `browser` et `close` ont besoin d'un profil que le serveur lit ; `create` en écrit un, et le message de `profile_invalid` dit ce que le serveur n'a pas pu lire.
 - `mount_point_busy`, `mount_point_not_empty`, `crypt_dir_not_empty` : l'endroit choisi pour le volume est déjà un point de montage, contient des fichiers, ou n'est pas un dossier vide ; choisissez-en un autre avec `--crypt-dir` et `--mount-dir`.
 - `init_failed` : `gocryptfs` n'a pas créé le volume (les deux mots de passe différaient, ou il a refusé) ; rien d'autre n'a été fait.
-- `mount_failed` : le volume ne s'est pas ouvert (mauvais mot de passe, ou volume illisible). Après `create`, relancez la même commande : elle ouvre le volume qui existe et écrit le profil. Sinon lancez `open`.
+- `mount_failed` : le volume ne s'est pas ouvert (mauvais mot de passe, volume illisible, ou, dans un conteneur, capacité manquante : un compte ordinaire y demande `--device /dev/fuse` et `--cap-add SYS_ADMIN` ; `mount failed: Operation not permitted` en est la marque). Après `create`, relancez la même commande : elle ouvre le volume qui existe et écrit le profil. Sinon lancez `open`.
 - `no_runtime_dir`, `runtime_dir_not_memory`, `session_exists` : l'essai exige que `XDG_RUNTIME_DIR` soit défini et soit en mémoire (`tmpfs`), et qu'aucun essai n'existe déjà ; `close` détruit celui qui existe, et `create` fait un volume durable.
 - `volume_missing`, `crypt_dir_unknown`, `volume_not_openable` : `open` ne peut pas ouvrir ce que le profil nomme (un essai terminé n'existe plus ; le profil ne dit pas où est le volume ; son état l'interdit). `mcp-server-diwall-browser-setup check` dit lequel.
 - `volume_not_mounted` : `browser` ne se lance que quand le volume est ouvert, parce que le profil du navigateur y vit ; `permissions` n'écrit un réglage qui retire des fenêtres que s'il peut y écrire son accusé. Lancez `open`.
@@ -1704,6 +1719,7 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 ## 12. Limites connues
 
 - Sur le Raspberry Pi 4 mesuré, la première page qu'un Chromium qui vient de démarrer a chargée a pris 15 à 26 secondes, et les suivantes 0,2 seconde. Le serveur dit alors que la page n'a pas fini de charger en 15 secondes et que son contenu peut être incomplet. Avec le navigateur lancé dans un espace de noms réseau qui n'a que l'interface de boucle locale, le même chargement a pris 1,6 seconde : le retard vient des requêtes que le navigateur fait de lui-même au démarrage, sur ce réseau ; leur origine exacte n'a pas été trouvée.
+- Deux mesures demandent un modèle derrière le client, et n'ont été prises que pour Claude Code 2.1.322 : le délai après lequel un client abandonne un appel auquel le serveur répond tard (connecté jusqu'à 12 secondes ; échec à 27,3 secondes pour un serveur qui répond après 40 secondes) et les variables d'affichage qu'il transmet au serveur (cinq reçues). Pour OpenCode 2.2.7 elles ne sont pas mesurées : sans modèle, `opencode mcp list` ne donne rien à lire (`No MCP servers configured` avec `--standalone`). Mesurez-les avec votre propre client avant de vous y fier ; `permissions.wait_s` sous l'échéance de votre client est ce qui règle la fenêtre (section 9).
 - Le répertoire chiffré protège autant que son mot de passe : qui a le mot de passe en lit le contenu, et un mot de passe faible ou réutilisé protège peu.
 - Les garde-fous sont ceux mesurés à la date de cette version, par les essais et les mesures que ce document nomme. Un modèle plus récent que ceux essayés peut trouver un contournement qu'aucun essai n'a vu.
 - Tant que le serveur est attaché, le navigateur refuse tous les téléchargements, dans vos propres onglets aussi, sauf

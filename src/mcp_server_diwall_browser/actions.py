@@ -883,8 +883,16 @@ class Actions:
         )
         if _script_value(result) == "changed":
             raise _target_changed(_LIST_TARGET_CHANGED)
-        if _script_value(result) is not True:
-            raise ToolError("option_not_found", "aucune option de cette liste ne porte ce texte ou cette valeur")
+        value = _script_value(result)
+        if value is not True:
+            # Une liste que le serveur masque (mois d'expiration d'une carte) ne montre aucune de ses options.
+            options = [] if ref.sensitive else [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+            raise ToolError(
+                "option_not_found",
+                "aucune option de cette liste ne porte ce texte ou cette valeur"
+                + ("; les options de la liste sont sous page_content.options" if options else ""),
+                page_content={"options": options} if options else None,
+            )
         return await self._finish(run, tab, mark=mark)
 
     # --- téléverser ---------------------------------------------------------------------------

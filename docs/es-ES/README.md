@@ -33,6 +33,8 @@ sitios, en el navegador que él inicia. Tras añadir el servidor a su cliente MC
 abierta no lo ve. Los pasos, los rechazos y el camino manual están en la sección «Primer arranque» de
 [docs/es-ES/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
+Retirar el paquete (`apt remove`, `apt purge`) conserva su perfil y su directorio cifrado, a propósito: la sección 4 de la guía dice cómo borrarlos también.
+
 ## Los sitios que lee el modelo
 
 La lista de sitios del perfil del operador limita lo que el modelo lee, en lo que actúa y adónde va: una dirección de un sitio que la lista no

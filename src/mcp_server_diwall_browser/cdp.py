@@ -170,7 +170,7 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "function(wanted, name) { " + _NAME_HELPERS + "if (!named(this, name)) { return 'changed'; } "
             "const options = Array.from(this.options || []); "
             "const index = options.findIndex(o => o.text.trim() === wanted || o.value === wanted); "
-            "if (index < 0) { return false; } this.selectedIndex = index; "
+            "if (index < 0) { return options.slice(0, 30).map(o => o.text.trim().slice(0, 80)); } this.selectedIndex = index; "
             "this.dispatchEvent(new Event('input', { bubbles: true })); "
             "this.dispatchEvent(new Event('change', { bubbles: true })); return true; }",
         ),

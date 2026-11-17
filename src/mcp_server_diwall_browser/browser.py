@@ -498,6 +498,7 @@ class FrameInfo:
     origin: Origin | None
     loader_id: str
     frame_id: str
+    mime_type: str = ""
 
 
 @dataclass(frozen=True)
@@ -830,6 +831,7 @@ class TabRegistry:
             origin=origin,
             loader_id=loader_id if isinstance(loader_id, str) else "",
             frame_id=frame_id if isinstance(frame_id, str) else "",
+            mime_type=frame["mimeType"] if isinstance(frame.get("mimeType"), str) else "",
         )
 
     async def read(

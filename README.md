@@ -34,6 +34,8 @@ yourself, in the browser it starts. After adding the server to your MCP client, 
 that was already open does not see it. The steps, the refusals and the manual way are in the section "First launch" of
 [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).
 
+Removing the package (`apt remove`, `apt purge`) keeps your profile and your encrypted directory on purpose: section 4 of the guide says how to delete them as well.
+
 ## Which sites the model reads
 
 The list of sites in the operator profile bounds what the model reads, what it acts on and where it goes: an address of a

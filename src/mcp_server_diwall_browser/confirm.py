@@ -78,6 +78,10 @@ CONSEQUENCES = {
     "upload": "Cela envoie un fichier de votre ordinateur.",
     "edit": "Cela modifie ce site.",
 }
+# Un paiement que rien dans la page ne nomme et qu'un champ de carte ou de compte bancaire arme seul : la fenêtre le dit, pour qu'un
+# formulaire de déclaration ne se lise pas comme un règlement.
+PAYMENT_BY_FIELD = "Cela peut payer : un champ de la page demande une carte ou un compte bancaire."
+FIELD_SIGNALS = frozenset({"card_field_on_page", "card_field_in_form"})
 VERBS = {
     "click": "cliquer sur",
     "key": "appuyer sur la touche",
@@ -288,6 +292,12 @@ def _host(origin: str) -> str:
     return origin.split("://", 1)[-1].rstrip("/")
 
 
+def _consequence(category: str, request: ConfirmRequest) -> str:
+    if category == "payment" and request.signals and set(request.signals) <= FIELD_SIGNALS:
+        return PAYMENT_BY_FIELD
+    return CONSEQUENCES[category]
+
+
 def build_window(request: ConfirmRequest) -> WindowText:
     """La fenêtre construite d'après l'état lu dans le navigateur à cet instant : qui veut faire quoi, avec quelle conséquence."""
     category = primary_category(request)
@@ -295,7 +305,7 @@ def build_window(request: ConfirmRequest) -> WindowText:
     verb = VERBS[request.gesture]
     headline = f"L'assistant veut {verb} « {name} »"
     site = _host(request.origin)
-    lines = [CONSEQUENCES[category], f"Site : {site}"]
+    lines = [_consequence(category, request), f"Site : {site}"]
     sent_to: list[tuple[str, bool]] = []
     if request.writes is not None:
         sent_to += [(destination, destination in request.writes.unlisted) for destination in request.writes.destinations[:MAX_DESTINATIONS]]

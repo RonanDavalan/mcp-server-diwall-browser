@@ -34,6 +34,8 @@ vos sessions sur vos sites, dans le navigateur qu'il lance. Après avoir ajouté
 redémarrez le client : une session déjà ouverte ne le voit pas. Les étapes, les refus et la voie manuelle sont dans la
 section « Premier lancement » de [docs/fr-FR/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
+Retirer le paquet (`apt remove`, `apt purge`) garde votre profil et votre répertoire chiffré, exprès : la section 4 du guide dit comment les supprimer aussi.
+
 ## Les sites que le modèle lit
 
 La liste des sites du profil de l'opérateur borne ce que le modèle lit, ce sur quoi il agit et où il va : une adresse d'un site que la liste

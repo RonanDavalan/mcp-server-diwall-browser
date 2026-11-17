@@ -391,7 +391,7 @@ async def test_cancel_on_the_payment_page_is_armed_by_the_card_field(bench: Benc
     tab, snapshot = await bench.show(payment_page())
     outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Annuler"))
     [question] = bench.channel.texts
-    assert question.splitlines()[1] == "Cela peut payer."
+    assert question.splitlines()[1] == "Cela peut payer : un champ de la page demande une carte ou un compte bancaire."
     assert outcome.gate == {"red_list": True, "confirmation": "granted"}
 
 
@@ -892,7 +892,7 @@ async def test_enter_in_a_payment_form_is_armed(bench: Bench) -> None:
         bench.actions.press_key(tab.tab_id, "Enter", snapshot_id=snapshot.snapshot_id, mark=mark_of(snapshot, "Numéro de carte")),
     )
     [question] = bench.channel.texts
-    assert question.startswith("L'assistant veut valider avec Entrée dans « Numéro de carte »\nCela peut payer.")
+    assert question.startswith("L'assistant veut valider avec Entrée dans « Numéro de carte »\nCela peut payer : un champ de la page demande une carte ou un compte bancaire.")
     assert bench.browser.keys == []
 
 

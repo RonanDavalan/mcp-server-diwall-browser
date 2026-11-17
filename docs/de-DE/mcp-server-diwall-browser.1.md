@@ -70,7 +70,7 @@ Bedienerhandbuch beschrieben (siehe **DATEIEN**).
 Der Server bietet dem Modell fünfzehn Werkzeuge.
 
 **status**
-:   Was konfiguriert, geöffnet, verbunden und erlaubt ist und was blockiert. Es funktioniert auch ohne jede Konfiguration.
+:   Was konfiguriert, geöffnet, verbunden und erlaubt ist und was blockiert. Es funktioniert auch ohne jede Konfiguration. Wenn etwas blockiert, nennt `next_command` den Unterbefehl des Assistenten, der es löst (ein fehlendes oder unlesbares Profil, das verschlüsselte Verzeichnis, der Browser, eine noch nicht bestätigte Einstellung).
 
 **list_tabs**, **open_tab**, **close_tab**
 :   Die Tabs dieses Servers. Der Server arbeitet nur in Tabs, die er selbst geöffnet hat, nie in einem Tab des Bedieners.
@@ -98,7 +98,7 @@ Der Server bietet dem Modell fünfzehn Werkzeuge.
 **mcp-server-diwall-browser-setup** ist ein eigenes Programm, das der Bediener in einem Terminal ausführt. Der Server hängt nie etwas ein oder aus und legt nie etwas an; kein Modul des Servers importiert den Assistenten. Der Assistent reicht das Terminal an **gocryptfs**(1) weiter und liest, behält oder gibt das Passwort nie weiter. Seine Meldungen sind auf Französisch, seine Codes englisch. Ohne Unterbefehl führt er **check** aus.
 
 **check** [**\--json**]
-:   Liest den Rechner und ändert nichts; er braucht weder ein Terminal noch ein Passwort. Berichtet den Mechanismus (**gocryptfs** unter Linux), **fusermount3**, `/dev/fuse`, den Installationsbefehl der Paketverwaltung (`apt`, `dnf`, `zypper` oder `pacman`), wenn etwas fehlt, die geschlossenen **gocryptfs**-Volumes an den üblichen Orten, die eingehängten Volumes anderer Art (LUKS, eCryptfs, EncFS, CryFS), die der Server nicht unterstützt, das Bedienerprofil und den Zustand seines Volumes, die gefundenen Browser, den Auslagerungsspeicher, vorhanden oder nicht vorhanden (seine Verschlüsselung ist nicht bestimmt), das Terminal und den Bildschirm, und endet mit dem nächsten Befehl. **\--json** gibt denselben Bericht in einer Zeile aus.
+:   Liest den Rechner und ändert nichts; er braucht weder ein Terminal noch ein Passwort. Berichtet den Mechanismus (**gocryptfs** unter Linux), **fusermount3**, `/dev/fuse`, den Installationsbefehl der Paketverwaltung (`apt`, `dnf`, `zypper` oder `pacman`), wenn etwas fehlt, die geschlossenen **gocryptfs**-Volumes an den üblichen Orten, die eingehängten Volumes anderer Art (LUKS, eCryptfs, EncFS, CryFS), die der Server nicht unterstützt, das Bedienerprofil und den Zustand seines Volumes, die gefundenen Browser (mit dem Befehl, der einen installiert, wenn keiner gefunden wird), den Auslagerungsspeicher, vorhanden oder nicht vorhanden (seine Verschlüsselung ist nicht bestimmt), das Terminal und den Bildschirm, und endet mit dem nächsten Befehl. **\--json** gibt denselben Bericht in einer Zeile aus.
 
 **isolation** [*KONTO*] [**\--port** *PORT*] [**\--json**]
 :   Vom Konto des Modells aus gestartet, nur lesend: versucht die zehn Wege, auf denen ein Modell ein Geheimnis erreicht (verschlüsseltes Verzeichnis, Browserprofil, Debugging-Port, ein Lauscher anstelle des Browsers, Profil und Unit des Servers, Journal, Bestätigungsfenster, Speicher, Tastatur und Startdateien, Administration), und sagt für jeden `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` oder `sans objet`, dann die erreichte Stufe. *KONTO* ist das Konto, unter dem der Server läuft (`diwall-mcp`, wenn es existiert, sonst das aktuelle Konto). Er schreibt nichts, fragt kein Passwort ab, startet kein **sudo**.

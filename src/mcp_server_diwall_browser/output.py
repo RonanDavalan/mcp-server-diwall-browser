@@ -233,6 +233,7 @@ class ToolError(Exception):
         action_expected: str | None = None,
         extra_server: dict[str, Any] | None = None,
         error_fields: dict[str, Any] | None = None,
+        page_content: dict[str, Any] | None = None,
     ) -> None:
         if code not in ERROR_CODES:
             raise ValueError(f"unknown error code: {code!r}")
@@ -243,6 +244,8 @@ class ToolError(Exception):
         self.extra_server = dict(extra_server or {})
         # Champs ajoutés au bloc ``server.error`` lui-même, à côté du code et du message.
         self.error_fields = dict(error_fields or {})
+        # Ce que la page a écrit et que le refus montre (les options d'une liste) : jamais dans ``server``.
+        self.page_content = None if page_content is None else dict(page_content)
 
 
 @dataclass
@@ -421,7 +424,7 @@ async def _run(
                 "tool": name,
                 "error": error,
             },
-            "page_content": None,
+            "page_content": exc.page_content,
         }
     except Exception as exc:  # noqa: BLE001 - tout échec doit sortir sous forme d'enveloppe
         # Seuls le nom du type et, pour une erreur du protocole, son code sont journalisés : le texte de

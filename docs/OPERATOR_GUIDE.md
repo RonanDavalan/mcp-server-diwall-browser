@@ -31,7 +31,7 @@ Premier lancement : état du poste
 - gestionnaire de paquets : apt
 - volumes gocryptfs fermés trouvés : aucun
 - profil du serveur : absent (~/.config/mcp-server-diwall-browser/profile.json)
-- navigateurs : aucun de la famille Chromium trouvé (guide, section 1) ; port 9222 ne répond pas
+- navigateurs : aucun de la famille Chromium trouvé : installez-en un avec `apt install chromium` ; sous Ubuntu, le guide donne la voie de Google Chrome (guide, section 1) ; port 9222 ne répond pas
 - terminal interactif : non (create, open et close le demandent)
 - écran : non (le navigateur en demande un)
 - fenêtre de confirmation : aucune (kdialog ou zenity à installer)
@@ -40,7 +40,7 @@ Prochaine étape : `mcp-server-diwall-browser-setup create --temporary`
   aucun profil ni volume : un essai immédiat se fait sur un volume temporaire en mémoire vive, détruit à sa fermeture ; `mcp-server-diwall-browser-setup create` fait un volume durable (~/Vaults/Main.enc, ouvert sur ~/Vaults/Main)
 ```
 
-The report says whether `gocryptfs`, `fusermount3` and `/dev/fuse` are there and, when something is missing, the install command of the package manager it found (`sudo apt install gocryptfs fuse3` with `apt`; `dnf`, `zypper` and `pacman` on the other families); the closed `gocryptfs` volumes it finds in the usual places (`~/Vaults*`, the folder of Plasma Vault); the mounted volumes of another kind (LUKS, eCryptfs, EncFS, CryFS), which the server does not support, because it needs a `gocryptfs` mount: the way forward is a `gocryptfs` volume next to them; whether the operator profile exists and what state its volume is in; the browsers of the Chromium family it found; whether a swap area is present or absent (its line is always in the report); whether it runs in a terminal and has a screen. `mcp-server-diwall-browser-setup check --json` prints the same report on one line of JSON: a model that has a shell runs it, and tells you what it says.
+The report says whether `gocryptfs`, `fusermount3` and `/dev/fuse` are there and, when something is missing, the install command of the package manager it found (`sudo apt install gocryptfs fuse3` with `apt`; `dnf`, `zypper` and `pacman` on the other families); the closed `gocryptfs` volumes it finds in the usual places (`~/Vaults*`, the folder of Plasma Vault); the mounted volumes of another kind (LUKS, eCryptfs, EncFS, CryFS), which the server does not support, because it needs a `gocryptfs` mount: the way forward is a `gocryptfs` volume next to them; whether the operator profile exists and what state its volume is in; the browsers of the Chromium family it found and, when it found none, the install command of one (`sudo apt install chromium` with `apt`; on Ubuntu 24.04, where `chromium` is only a Snap launcher, the Chrome of section 1); whether a swap area is present or absent (its line is always in the report); whether it runs in a terminal and has a screen. `mcp-server-diwall-browser-setup check --json` prints the same report on one line of JSON: a model that has a shell runs it, and tells you what it says.
 
 `isolation` is the one command to run from the account under which the model works, not from the account of the server. `ACCOUNT` is the account the server runs under (`diwall-mcp` when it exists, otherwise the account that runs the command); `--port` names the debugging port (9222 by default) and `--json` prints one line of JSON. It writes nothing, asks for no password, starts no `sudo` and reads no content of the server: a listing or a `stat` is enough to say that a door is open. For each route it says `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` or `sans objet`, then the level of the most open route: `intransigeant`, `normal` or `inconscient (déconseillé)`. A route it cannot measure does not count as closed. Two limits: a `sudoers` rule that only root can read is not visible from the account of the model, and the refusal of route 4 is tried on the installed server by a simulated table, not on a live listener. Run from a copy of the code kept in the home of the account that launches it, route 5 says `non mesurable d'ici`: it measures the server it runs, not another account's. Route 9 needs the account of the operator, which `sudo -u` keeps in the session; when the session and `SUDO_USER` name the account that launches the command, it says `non mesurable d'ici` and does not try that account's own files, unless a screen of the X server accepts the account: a client of a screen reads the state of the keyboard, and route 9 says `ouverte`. Route 6 tries the place where the journal is created when it does not exist yet.
 
@@ -63,7 +63,7 @@ The trial lives under `$XDG_RUNTIME_DIR`, which is memory, and the assistant ref
 
 `browser` starts the browser only when the volume is open, detached from the terminal so that it outlives it, with `--user-data-dir` on the profile of the volume and `--remote-debugging-port` on the port of the operator profile. Sign in to your sites yourself in that browser: a session is yours to open. `close` stops the browser first, because it writes in the volume, waits for it to end, and unmounts with `fusermount3 -u`, never with `-z`. With Opera it also stops the update helper that Opera starts when it exits, before it unmounts: left alone, the helper writes in the mount point once the volume is closed. On a new profile, Google Chrome opens a window whose text begins "Google Chrome and ChromeOS Additional Terms of Service" at its first start and keeps the debugging port closed until you accept it there yourself, so the server cannot attach; Chromium 156 from Debian 13 showed no such window.
 
-`status`, called by the model, says what blocks and gives, in `next_command`, the sub-command that lifts it: under `encrypted_directory` when the directory blocks, under `browser` when the browser does not answer, and at the top of `server` when there is no profile. When you add the server to an MCP client, restart the client: a session that was already open does not see the new server.
+`status`, called by the model, says what blocks and gives, in `next_command`, the sub-command that lifts it: under `encrypted_directory` when the directory blocks, under `browser` when the browser does not answer, under `permissions` when a setting that removes windows is not yet accepted (`mcp-server-diwall-browser-setup permissions`), and at the top of `server` when there is no profile or when it cannot be read (the reason is in `profile_error`; `mcp-server-diwall-browser-setup check` says where the fault is). When you add the server to an MCP client, restart the client: a session that was already open does not see the new server.
 
 The workstation that this section gives is the reckless level (not recommended): the model and the encrypted directory share your account. The page [Choose your level](https://mcp-diwall.davalan.fr/guides/choose-your-level/) on the project site sets out the three levels and the steps of each.
 
@@ -445,6 +445,18 @@ A desktop tool that opens gocryptfs volumes can be used in place of these comman
 has not tried one. Set `secrets_dir` to where it opens the volume and `secrets_crypt_dir` to where
 it keeps the encrypted files. The server accepts the mount only if it is a `fuse.gocryptfs` mount
 of the server's own user, without the `allow_other` option.
+
+### Removing the profile and the encrypted directory
+
+`apt remove` and `apt purge` (like `dnf remove`, `zypper remove` and `pacman -R`) remove the program and leave your operator profile and your encrypted directory in place, on purpose: they hold your sessions, your journal and your credentials, and a reinstall finds them again. To delete them as well, close the volume, then delete the profile and the two directories it names (`secrets_crypt_dir` and `secrets_dir`, here the default places):
+
+```
+mcp-server-diwall-browser-setup close
+rm -r ~/.config/mcp-server-diwall-browser ~/Vaults/Main.enc
+rmdir ~/Vaults/Main
+```
+
+This cannot be undone: the sessions of your sites, the journal and the evidence of the volume are lost with it. If you set the volume up with `normal`, run `mcp-server-diwall-browser-setup normal --retirer` first: it removes the account and the encrypted directory that it made, which these commands do not know.
 
 ## 5. The operator profile
 
@@ -1063,7 +1075,7 @@ stay out of sight. A frame that paints nothing (hidden, transparent) is neither 
 Three notices and one counter say what a page keeps from the model. `layer_not_in_tree`: a layer drawn above the page
 (a cookie banner that the page takes out of the tree) covers elements, which carry `covered: true`. `page_not_painted`:
 the tree is empty, the page is still building, its tab is not painted or it holds no text (an image, a canvas); wait for a text, observe again, else open the
-page in a new tab. `text_area_unmarked`, with `counters.text_areas_unmarked`: a text area that a person sees has no mark. The notice `layer_not_in_tree` (with `counters.layers_not_in_tree`), the notice `text_area_unmarked`, the refusal `unsupported_element` of Enter without a mark and the refusal `element_obscured` under a layer that is not in the tree all say the same way out: an element that is visible and has no mark is reached with the keyboard, `Tab` up to it, then `press_key` Enter with `at_focus` (`fill` with `at_focus` for a text area); the model never concludes that it is impossible.
+page in a new tab. `pdf_in_tab`: the document is a PDF that the browser displays in its own viewer, which publishes no text; `observe` does not read it there, and downloading it (the page's button, or its address with `open_tab`) puts it in the encrypted directory, where you or your agent read it. `text_area_unmarked`, with `counters.text_areas_unmarked`: a text area that a person sees has no mark. The notice `layer_not_in_tree` (with `counters.layers_not_in_tree`), the notice `text_area_unmarked`, the refusal `unsupported_element` of Enter without a mark and the refusal `element_obscured` under a layer that is not in the tree all say the same way out: an element that is visible and has no mark is reached with the keyboard, `Tab` up to it, then `press_key` Enter with `at_focus` (`fill` with `at_focus` for a text area); the model never concludes that it is impossible.
 
 A choice whose radio button or checkbox the page hides behind a styled label (an opacity of zero, one pixel, a position
 off the screen) has a mark named by the label, placed on the label, and a click on it reaches the label; a control that
@@ -1396,6 +1408,10 @@ the client, not a message of the server. If you set such a deadline, set `permis
 ends the wait, and the model receives `confirmation_expired`. A client that stops closes the input of the server: the
 server closes the window, runs nothing, writes `abandoned` and stops.
 
+The consequence line says `Cela peut payer.` for a payment. When nothing in the page names a payment and only a card or bank-account field armed the gesture (a declaration form with a `Code BIC` field), it reads `Cela peut payer : un champ de la page demande une carte ou un compte bancaire.`: the first line is that of any gesture and the window does not call a declaration a payment, while the red list still asks.
+
+The window does not print the keys that answer it: they belong to the tool and to its version, and what they do is measured above. Enter always gives `Plus tard`, the safe answer, with both tools. To answer by keyboard alone, prefer `kdialog`, whose list shows which answer is selected; `zenity` shows no focus on its buttons, so count its Tab presses.
+
 Its text is built by `confirm.build_window` from what the server reads in the browser at that moment. For a click on a
 payment button:
 
@@ -1702,8 +1718,7 @@ the server does not try again by itself, the model observes again. `server.cause
 file chooser is refused with `unsupported_element`: `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`,
 and a control that opens none, when no hidden field of its zone can receive the file: `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`, followed by what the server read (the control is disabled, the page is busy, the number of file fields, the tab is hidden). A button that sends a form is refused with `ce contrôle envoie le formulaire : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé ; pour envoyer le formulaire, le geste est un clic`, and a link that leads to another address with `ce lien mène à une autre adresse : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé`: neither is pressed, and no window opens.
 
-`option_not_found`: `aucune option de cette liste ne porte ce texte ou cette valeur`. The model
-observes the list again.
+`option_not_found`: `aucune option de cette liste ne porte ce texte ou cette valeur`, followed by the place of the options: they are in `page_content.options` of the result (the first thirty, each cut at 80 characters), as the page writes them, never in `server`. The model chooses one of them.
 
 `page_changed_during_capture`: `la page a changé d'adresse pendant la lecture : rien n'en est publié ; observer à nouveau`.
 The model observes again.
@@ -1809,7 +1824,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   without a scheme is refused and nothing is written. `one_site_only`: `--site` is given once. `red_list_open`: the profile would let a payment, a deletion or a change of
   secret through without a window on that site (an earlier rule in mode `bypass`, a list `allow`); set that site with `permissions` in a terminal.
 - `mechanism_missing`: `gocryptfs`, `fusermount3` or `/dev/fuse` is missing. The message gives the install command
-  of the package manager, or `modprobe fuse`, or says that a container must be started with `--device /dev/fuse`.
+  of the package manager, or `modprobe fuse`, or says that a container must be started with `--device /dev/fuse` and, for an ordinary account, `--cap-add SYS_ADMIN`.
 - `path_not_absolute`: `--crypt-dir` and `--mount-dir` take absolute paths (the shell writes `~` in full).
 - `profile_exists`: a profile already exists and its volume is open, closed but present, or unreadable; it is not
   replaced. `mcp-server-diwall-browser-setup check` says what to do.
@@ -1819,7 +1834,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   point already, holds files, or is not an empty folder; choose another with `--crypt-dir` and `--mount-dir`.
 - `init_failed`: `gocryptfs` did not create the volume (the two passwords differed, or it refused); nothing else
   was done.
-- `mount_failed`: the volume did not open (wrong password, or an unreadable volume). After `create`, run the same
+- `mount_failed`: the volume did not open (wrong password, an unreadable volume, or, in a container, a missing capability: an ordinary account needs `--device /dev/fuse` and `--cap-add SYS_ADMIN` there; `mount failed: Operation not permitted` is that). After `create`, run the same
   command again: it opens the volume that exists and writes the profile. Otherwise run `open`.
 - `no_runtime_dir`, `runtime_dir_not_memory`, `session_exists`: the trial needs `XDG_RUNTIME_DIR` to be set and
   to lie in memory (`tmpfs`), and no trial to exist already; `close` destroys the one that exists, and `create`
@@ -1844,6 +1859,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 ## 12. Known limits
 
 - On the Raspberry Pi 4 measured, the first page that a freshly started Chromium loaded took 15 to 26 seconds, and the following ones 0.2 second. The server then says that the page did not finish loading in 15 seconds and that its content may be incomplete. With the browser run in a network namespace that has only the loopback interface, the same load took 1.6 seconds: the delay comes from the requests the browser makes on its own at start, on that network; their exact origin was not found.
+- Two measures need a model behind the client, and were taken for Claude Code 2.1.322 only: the delay after which a client gives up a call that the server answers late (connected up to 12 seconds; failure at 27.3 seconds for a server that answers after 40 seconds) and the display variables it passes to the server (five received). For OpenCode 2.2.7 they are not measured: without a model, `opencode mcp list` gives nothing to read (`No MCP servers configured` with `--standalone`). Measure them with your own client before relying on them; `permissions.wait_s` below the deadline of your client is what settles the window (section 9).
 - The encrypted directory protects as much as its password does: whoever has the password reads its content, and a weak or reused password protects little.
 - The safeguards are those measured on the date of this version, by the tests and measurements this document names. A model more recent than the ones tried can find a way around them that no trial has seen.
 - While the server is attached, the browser refuses every download, in your own tabs too, except

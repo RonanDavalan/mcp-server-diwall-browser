@@ -34,6 +34,8 @@ melden Sie sich selbst an, in dem Browser, den er startet. Haben Sie den Server 
 den Client neu: Eine bereits offene Sitzung sieht ihn nicht. Die Schritte, die Ablehnungen und der manuelle Weg stehen im
 Abschnitt „Erster Start“ von [docs/de-DE/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
+Das Entfernen des Pakets (`apt remove`, `apt purge`) lässt Ihr Profil und Ihr verschlüsseltes Verzeichnis absichtlich bestehen: Abschnitt 4 des Guides sagt, wie Sie sie ebenfalls löschen.
+
 ## Welche Websites das Modell liest
 
 Die Liste der Websites im Profil des Bedieners begrenzt, was das Modell liest, worauf es handelt und wohin es geht: Eine Adresse einer Website, die die

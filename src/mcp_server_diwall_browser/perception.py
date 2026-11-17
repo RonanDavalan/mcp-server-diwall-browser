@@ -86,6 +86,12 @@ PAGE_NOT_PAINTED_NOTICE = (
     "(fenêtre du navigateur derrière une autre) ou elle ne porte aucun texte (image, canevas) ; attendre un texte "
     "avec wait puis observer de nouveau, sinon ouvrir la page dans un onglet neuf"
 )
+PDF_MIME_TYPE = "application/pdf"
+PDF_IN_TAB_NOTICE = (
+    "pdf_in_tab : le document est un PDF affiché par le visionneur du navigateur, qui n'expose aucun texte : observe ne le lit pas ici ; "
+    "le télécharger (le bouton de la page, ou son adresse avec open_tab, répertoire chiffré ouvert) le dépose dans le répertoire chiffré, "
+    "où l'opérateur ou son agent le lit"
+)
 TAB_IN_BACKGROUND_NOTICE = (
     "tab_in_background : l'onglet est derrière un autre ou la fenêtre est réduite : le navigateur ne peint pas la page, "
     "l'image et l'arbre peuvent être vides ou en retard, un clic n'y est pas retenu et la molette n'y répond pas ; "
@@ -1749,6 +1755,8 @@ class Perception:
             contains=contains,
         )
         notices = list(built.notices)
+        if reading.frame.mime_type == PDF_MIME_TYPE:
+            notices = [notice for notice in notices if not notice.startswith("page_not_painted")] + [PDF_IN_TAB_NOTICE]
         text_read: reading_module.TextRead | None = None
         if text_limit is not None:
             text_read = reading_module.read_text(

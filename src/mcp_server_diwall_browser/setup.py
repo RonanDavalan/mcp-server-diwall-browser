@@ -64,6 +64,8 @@ PACKAGE_MANAGERS = (
     ("pacman", "pacman", "pacman -S"),
 )
 MECHANISM_PACKAGES = "gocryptfs fuse3"
+# Le paquet d'un navigateur de la famille Chromium porte ce nom chez les quatre gestionnaires reconnus.
+BROWSER_PACKAGE = "chromium"
 BROWSER_FAMILIES = (
     ("chrome", ("google-chrome", "google-chrome-stable")),
     ("chromium", ("chromium", "chromium-browser")),
@@ -99,7 +101,8 @@ USAGE = (
     "  normal [--retirer] [--pause]\n"
     "  create [--temporary | --crypt-dir CHEMIN --mount-dir CHEMIN] [--browser chrome|chromium|brave|opera]\n"
     "  permissions [--show | --mode manual|read_only|dont_ask | --site ORIGINE --mode accept_submits|session]\n"
-    "  open | browser | close"
+    "  open | browser | close\n"
+    "Les messages sont en français quelle que soit la langue du poste ; les codes de refus et les clés de --json sont en anglais."
 )
 
 
@@ -353,12 +356,12 @@ def _mount_entries(env: Environment) -> list[MountEntry]:
         raise Refused("mount_unreadable", "la table des montages ne peut pas être lue : rien n'est créé par précaution") from None
 
 
-def _package_manager(env: Environment) -> tuple[str | None, str | None]:
-    """Le gestionnaire de paquets reconnu et la commande qui installe le mécanisme."""
+def _package_manager(env: Environment, packages: str = MECHANISM_PACKAGES) -> tuple[str | None, str | None]:
+    """Le gestionnaire de paquets reconnu et la commande qui installe ces paquets (le mécanisme, par défaut)."""
     for program, name, verb in PACKAGE_MANAGERS:
         if env.which(program):
             prefix = "" if env.euid == 0 else "sudo "
-            return name, f"{prefix}{verb} {MECHANISM_PACKAGES}"
+            return name, f"{prefix}{verb} {packages}"
     return None, None
 
 
@@ -376,7 +379,7 @@ def _mechanism_missing(env: Environment) -> str | None:
     if not os.path.exists(env.fuse_path):
         return (
             f"{env.fuse_path} est absent : le noyau ou le conteneur n'offre pas FUSE ; sur un poste ordinaire "
-            f"`{_modprobe_command(env)}` le charge, dans un conteneur il faut le lancer avec `--device /dev/fuse`"
+            f"`{_modprobe_command(env)}` le charge, dans un conteneur il faut le lancer avec `--device /dev/fuse` et, pour un compte ordinaire, `--cap-add SYS_ADMIN`"
         )
     return None
 
@@ -530,8 +533,10 @@ def _browser_report(env: Environment, profile: operator_profile.Profile | None, 
     listening = env.port_listening(port)
     agent = env.port_user_agent(port) if listening and not holders else None
     declared = profile.browser.family if profile is not None else None
+    installed = _browser_names(env)
     return {
-        "installed": _browser_names(env),
+        "installed": installed,
+        "install_command": None if installed else _package_manager(env, BROWSER_PACKAGE)[1],
         "port": port,
         "listening": listening,
         "held_by_other_account": holders,
@@ -638,10 +643,11 @@ def render_report(report: dict[str, Any]) -> str:
         lines.append("- navigateur du profil : " + " ; ".join(marks))
         if browser["notice"]:
             lines.append(f"  notice : {browser['notice']}")
-    lines.append(
-        f"- navigateurs : {', '.join(browser['installed']) or 'aucun de la famille Chromium trouvé (guide, section 1)'} ; "
-        f"port {browser['port']} {port_state}"
-    )
+    command = browser["install_command"]
+    # Sous Ubuntu le paquet `chromium` n'est qu'un lanceur Snap : le guide donne la voie de Google Chrome.
+    ubuntu = " ; sous Ubuntu, le guide donne la voie de Google Chrome" if command and "apt" in command else ""
+    absent = "aucun de la famille Chromium trouvé" + (f" : installez-en un avec `{command}`{ubuntu}" if command else "") + " (guide, section 1)"
+    lines.append(f"- navigateurs : {', '.join(browser['installed']) or absent} ; port {browser['port']} {port_state}")
     swap = report["swap"]
     lines.append(f"- espace d'échange : présent ; {swap['note']}" if swap["present"] else "- espace d'échange : absent")
     lines.append(f"- terminal interactif : {'oui' if report['terminal']['interactive'] else 'non (create, open et close le demandent)'}")
@@ -850,7 +856,7 @@ def _mount_or_refuse(env: Environment, crypt: Path, mount: Path, out: TextIO, re
     code = _run_gocryptfs(env, ["gocryptfs", os.fspath(crypt), os.fspath(mount)], out)
     verdict = _verdict(env, mount, crypt)
     if code != 0 or verdict.state is not MountState.MOUNTED:
-        raise Refused("mount_failed", f"le volume ne s'est pas ouvert (mot de passe erroné ou volume illisible) ; {retry}")
+        raise Refused("mount_failed", f"le volume ne s'est pas ouvert (mot de passe erroné, volume illisible, ou, dans un conteneur, capacité manquante : un compte ordinaire y demande `--device /dev/fuse` et `--cap-add SYS_ADMIN`) ; {retry}")
     return verdict
 
 

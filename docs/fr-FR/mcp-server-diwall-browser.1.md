@@ -70,7 +70,7 @@ guide de l'opérateur (voir **FICHIERS**).
 Le serveur offre quinze outils au modèle.
 
 **status**
-: Ce qui est configuré, ouvert, rattaché et autorisé, et ce qui bloque. Il fonctionne sans rien de configuré.
+: Ce qui est configuré, ouvert, rattaché et autorisé, et ce qui bloque. Il fonctionne sans rien de configuré. Quand quelque chose bloque, `next_command` nomme la sous-commande de l'assistant qui le lève (un profil absent ou illisible, le répertoire chiffré, le navigateur, un réglage pas encore accusé).
 
 **list_tabs**, **open_tab**, **close_tab**
 : Les onglets de ce serveur. Le serveur ne travaille que dans les onglets qu'il a ouverts, jamais dans un onglet de l'opérateur.
@@ -98,7 +98,7 @@ Le serveur offre quinze outils au modèle.
 **mcp-server-diwall-browser-setup** est un programme à part, que l'opérateur lance dans un terminal. Le serveur ne monte, ne démonte ni ne crée jamais rien ; aucun module du serveur n'importe l'assistant. L'assistant passe le terminal à **gocryptfs**(1) et ne lit, ne garde ni ne transmet jamais le mot de passe. Ses messages sont en français, ses codes en anglais. Sans sous-commande, il lance **check**.
 
 **check** [**\--json**]
-: Lit la machine et ne change rien ; il n'a besoin ni de terminal ni de mot de passe. Rapporte le mécanisme (**gocryptfs** sous Linux), **fusermount3**, `/dev/fuse`, la commande d'installation du gestionnaire de paquets (`apt`, `dnf`, `zypper` ou `pacman`) quand quelque chose manque, les volumes **gocryptfs** fermés trouvés aux endroits habituels, les volumes montés d'un autre genre (LUKS, eCryptfs, EncFS, CryFS), que le serveur ne prend pas en charge, le profil de l'opérateur et l'état de son volume, les navigateurs trouvés, l'espace d'échange, présent ou absent (son chiffrement n'est pas déterminé), le terminal et l'écran, et se termine sur la commande suivante. **\--json** affiche le même rapport sur une ligne.
+: Lit la machine et ne change rien ; il n'a besoin ni de terminal ni de mot de passe. Rapporte le mécanisme (**gocryptfs** sous Linux), **fusermount3**, `/dev/fuse`, la commande d'installation du gestionnaire de paquets (`apt`, `dnf`, `zypper` ou `pacman`) quand quelque chose manque, les volumes **gocryptfs** fermés trouvés aux endroits habituels, les volumes montés d'un autre genre (LUKS, eCryptfs, EncFS, CryFS), que le serveur ne prend pas en charge, le profil de l'opérateur et l'état de son volume, les navigateurs trouvés (avec la commande qui en installe un quand il n'y en a aucun), l'espace d'échange, présent ou absent (son chiffrement n'est pas déterminé), le terminal et l'écran, et se termine sur la commande suivante. **\--json** affiche le même rapport sur une ligne.
 
 **isolation** [*COMPTE*] [**\--port** *PORT*] [**\--json**]
 : Lancée depuis le compte du modèle, en lecture seule : essaie les dix voies par lesquelles un modèle atteint un secret (répertoire chiffré, profil du navigateur, port de débogage, écouteur à la place du navigateur, profil et unité du serveur, journal, fenêtre de confirmation, mémoire, clavier et fichiers de démarrage, administration) et dit pour chacune `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` ou `sans objet`, puis le niveau atteint. *COMPTE* est le compte sous lequel tourne le serveur (`diwall-mcp` s'il existe, sinon le compte courant). Elle n'écrit rien, ne demande aucun mot de passe, ne lance aucun **sudo**.

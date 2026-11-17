@@ -32,7 +32,7 @@ Premier lancement : état du poste
 - gestionnaire de paquets : apt
 - volumes gocryptfs fermés trouvés : aucun
 - profil du serveur : absent (~/.config/mcp-server-diwall-browser/profile.json)
-- navigateurs : aucun de la famille Chromium trouvé (guide, section 1) ; port 9222 ne répond pas
+- navigateurs : aucun de la famille Chromium trouvé : installez-en un avec `apt install chromium` ; sous Ubuntu, le guide donne la voie de Google Chrome (guide, section 1) ; port 9222 ne répond pas
 - terminal interactif : non (create, open et close le demandent)
 - écran : non (le navigateur en demande un)
 - fenêtre de confirmation : aucune (kdialog ou zenity à installer)
@@ -41,7 +41,7 @@ Prochaine étape : `mcp-server-diwall-browser-setup create --temporary`
   aucun profil ni volume : un essai immédiat se fait sur un volume temporaire en mémoire vive, détruit à sa fermeture ; `mcp-server-diwall-browser-setup create` fait un volume durable (~/Vaults/Main.enc, ouvert sur ~/Vaults/Main)
 ```
 
-El informe dice si `gocryptfs`, `fusermount3` y `/dev/fuse` están y, cuando algo falta, el comando de instalación del gestor de paquetes que encontró (`sudo apt install gocryptfs fuse3` con `apt`; `dnf`, `zypper` y `pacman` en las otras familias); los volúmenes `gocryptfs` cerrados que encuentra en los lugares habituales (`~/Vaults*`, la carpeta de Plasma Vault); los volúmenes montados de otro tipo (LUKS, eCryptfs, EncFS, CryFS), que el servidor no admite porque exige un montaje `gocryptfs`: el camino es un volumen `gocryptfs` al lado; si el perfil del operador existe y en qué estado está su volumen; los navegadores de la familia Chromium que encontró; si hay o no un área de intercambio (swap) (su línea figura siempre en el informe); si se ejecuta en una terminal y si tiene pantalla. `mcp-server-diwall-browser-setup check --json` imprime el mismo informe en una línea de JSON: un modelo que tiene un shell lo ejecuta y le dice lo que dice.
+El informe dice si `gocryptfs`, `fusermount3` y `/dev/fuse` están y, cuando algo falta, el comando de instalación del gestor de paquetes que encontró (`sudo apt install gocryptfs fuse3` con `apt`; `dnf`, `zypper` y `pacman` en las otras familias); los volúmenes `gocryptfs` cerrados que encuentra en los lugares habituales (`~/Vaults*`, la carpeta de Plasma Vault); los volúmenes montados de otro tipo (LUKS, eCryptfs, EncFS, CryFS), que el servidor no admite porque exige un montaje `gocryptfs`: el camino es un volumen `gocryptfs` al lado; si el perfil del operador existe y en qué estado está su volumen; los navegadores de la familia Chromium que encontró y, cuando no encontró ninguno, el comando que instala uno (`sudo apt install chromium` con `apt`; en Ubuntu 24.04, donde `chromium` es solo un lanzador Snap, el Chrome de la sección 1); si hay o no un área de intercambio (swap) (su línea figura siempre en el informe); si se ejecuta en una terminal y si tiene pantalla. `mcp-server-diwall-browser-setup check --json` imprime el mismo informe en una línea de JSON: un modelo que tiene un shell lo ejecuta y le dice lo que dice.
 
 `isolation` es el comando que se lanza desde la cuenta bajo la que trabaja el modelo, no desde la cuenta del servidor. `ACCOUNT` es la cuenta bajo la que corre el servidor (`diwall-mcp` si existe, si no la cuenta que lanza el comando); `--port` nombra el puerto de depuración (9222 por defecto) y `--json` imprime una línea de JSON. No escribe nada, no pide ninguna contraseña, no lanza ningún `sudo` y no lee ningún contenido del servidor: un listado o un `stat` basta para decir que una puerta está abierta. Para cada vía dice `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` o `sans objet`, luego el nivel de la vía más abierta: `intransigeant`, `normal` o `inconscient (déconseillé)`. Una vía que no puede medir no cuenta como cerrada. Dos límites: una regla de `sudoers` que solo lee root no es visible desde la cuenta del modelo, y el rechazo de la vía 4 se prueba sobre el servidor instalado con una tabla simulada, no sobre un oyente real. Lanzada desde una copia del código guardada en el domicilio de la cuenta que la lanza, la vía 5 dice `non mesurable d'ici`: mide el servidor que ejecuta, no el de otra cuenta. La vía 9 necesita la cuenta del operador, que `sudo -u` conserva en la sesión; cuando la sesión y `SUDO_USER` nombran la cuenta que lanza el comando, dice `non mesurable d'ici` y no prueba los archivos de esa cuenta, salvo que una pantalla del servidor X acepte la cuenta: un cliente de una pantalla lee el estado del teclado, y la vía 9 dice `ouverte`. La vía 6 prueba el lugar donde se crea el diario cuando todavía no existe.
 
@@ -64,7 +64,7 @@ El ensayo vive bajo `$XDG_RUNTIME_DIR`, que es memoria, y el asistente se niega 
 
 `browser` solo inicia el navegador cuando el volumen está abierto, desligado de la terminal para que le sobreviva, con `--user-data-dir` sobre el perfil del volumen y `--remote-debugging-port` sobre el puerto del perfil del operador. Inicie usted mismo sesión en sus sitios en ese navegador: una sesión la abre usted. `close` detiene primero el navegador, porque escribe en el volumen, espera a que termine y después desmonta con `fusermount3 -u`, nunca con `-z`. Con Opera, detiene también, antes de desmontar, el asistente de actualización que Opera lanza al cerrarse: si se le dejara, escribiría en el punto de montaje una vez cerrado el volumen. Con un perfil nuevo, Google Chrome abre en su primer arranque una ventana cuyo texto empieza por «Términos del Servicio Adicionales de Google Chrome y ChromeOS» y mantiene cerrado el puerto de depuración hasta que usted las acepte allí mismo, de modo que el servidor no puede conectarse; Chromium 156 de Debian 13 no mostró ninguna ventana de ese tipo.
 
-`status`, llamado por el modelo, dice qué bloquea y da, en `next_command`, el subcomando que lo levanta: bajo `encrypted_directory` cuando bloquea el directorio, bajo `browser` cuando el navegador no responde, y al principio de `server` cuando no hay perfil. Cuando añada el servidor a un cliente MCP, reinicie el cliente: una sesión ya abierta no ve el servidor nuevo.
+`status`, llamado por el modelo, dice qué bloquea y da, en `next_command`, el subcomando que lo levanta: bajo `encrypted_directory` cuando bloquea el directorio, bajo `browser` cuando el navegador no responde, bajo `permissions` cuando un ajuste que quita ventanas aún no está aceptado (`mcp-server-diwall-browser-setup permissions`), y al principio de `server` cuando no hay perfil o no se puede leer (el motivo está en `profile_error`; `mcp-server-diwall-browser-setup check` dice dónde está el fallo). Cuando añada el servidor a un cliente MCP, reinicie el cliente: una sesión ya abierta no ve el servidor nuevo.
 
 El equipo que da esta sección es el nivel imprudente (desaconsejado): el modelo y el directorio cifrado comparten su cuenta. La página [Elegir su nivel de seriedad](https://mcp-diwall.davalan.fr/es/guias/elegir-su-nivel/) del sitio del proyecto expone los tres niveles y los pasos de cada uno.
 
@@ -435,6 +435,18 @@ Se puede usar en lugar de estos comandos una herramienta de escritorio que abra 
 no ha probado ninguna. Fije `secrets_dir` en el lugar donde abre el volumen y `secrets_crypt_dir` en el lugar donde
 guarda los archivos cifrados. El servidor acepta el montaje solo si es un montaje `fuse.gocryptfs`
 del propio usuario del servidor, sin la opción `allow_other`.
+
+### Retirar el perfil y el directorio cifrado
+
+`apt remove` y `apt purge` (como `dnf remove`, `zypper remove` y `pacman -R`) retiran el programa y dejan en su sitio su perfil de operador y su directorio cifrado, a propósito: contienen sus sesiones, su diario y sus credenciales, y una reinstalación los encuentra de nuevo. Para borrarlos también, cierre el volumen y luego borre el perfil y los dos directorios que nombra (`secrets_crypt_dir` y `secrets_dir`, aquí los lugares por defecto):
+
+```
+mcp-server-diwall-browser-setup close
+rm -r ~/.config/mcp-server-diwall-browser ~/Vaults/Main.enc
+rmdir ~/Vaults/Main
+```
+
+Esto no se deshace: las sesiones de sus sitios, el diario y las capturas del volumen desaparecen con él. Si montó el volumen con `normal`, ejecute antes `mcp-server-diwall-browser-setup normal --retirer`: retira la cuenta y el directorio cifrado que hizo, que estos comandos no conocen.
 
 ## 5. El perfil del operador
 
@@ -1033,7 +1045,7 @@ que contenga debe quedar fuera de la vista. Un marco que no pinta nada (oculto, 
 
 Tres avisos y un contador dicen lo que una página no deja al modelo. `layer_not_in_tree`: una capa dibujada sobre la página
 (un banner de cookies que la página quita del árbol) cubre elementos, que llevan `covered: true`. `page_not_painted`: el árbol está vacío, la página aún se construye, su pestaña no está pintada o no lleva texto (una imagen, un lienzo); esperar un texto, observar de nuevo, y si no abrir la
-página en una pestaña nueva. `text_area_unmarked`, con `counters.text_areas_unmarked`: una zona de texto que una persona ve
+página en una pestaña nueva. `pdf_in_tab`: el documento es un PDF que el navegador muestra en su propio visor, que no publica ningún texto; `observe` no lo lee ahí, y descargarlo (el botón de la página, o su dirección con `open_tab`) lo deja en el directorio cifrado, donde usted o su agente lo leen. `text_area_unmarked`, con `counters.text_areas_unmarked`: una zona de texto que una persona ve
 no tiene marca. El aviso `layer_not_in_tree` (con `counters.layers_not_in_tree`), el aviso `text_area_unmarked`, el rechazo `unsupported_element` de Intro sin marca y el rechazo `element_obscured` bajo una capa que no está en el árbol dicen todos la misma salida: un elemento visible que no tiene marca se alcanza con el teclado, `Tab` hasta él y luego `press_key` Intro con `at_focus` (`fill` con `at_focus` para una zona de texto); el modelo nunca concluye que es imposible.
 
 Una elección cuyo botón de opción o casilla la página oculta tras una etiqueta con estilo (opacidad cero, un píxel, posición
@@ -1358,6 +1370,10 @@ plazo así, ponga `permissions.wait_s` por debajo: entonces es la ventana la que
 `confirmation_expired`. Un cliente que se detiene cierra la entrada del servidor: el servidor cierra la ventana, no
 ejecuta nada, escribe `abandoned` y se detiene.
 
+La línea de consecuencia dice `Cela peut payer.` para un pago. Cuando nada en la página nombra un pago y solo un campo de tarjeta o de cuenta bancaria armó el gesto (un formulario de declaración con un campo `Code BIC`), dice `Cela peut payer : un champ de la page demande une carte ou un compte bancaire.`: la primera línea es la de cualquier gesto, la ventana no llama pago a una declaración, y la lista roja pregunta igualmente.
+
+La ventana no imprime las teclas que la responden: pertenecen a la herramienta y a su versión, y lo que hacen está medido más arriba. Intro da siempre `Plus tard`, la respuesta segura, con las dos herramientas. Para responder solo con el teclado, prefiera `kdialog`, cuya lista muestra qué respuesta está elegida; `zenity` no muestra ningún foco en sus botones, así que cuente sus pulsaciones de Tab.
+
 Su texto lo construye `confirm.build_window` a partir de lo que el servidor lee en el navegador en ese momento. Para un clic
 en un botón de pago:
 
@@ -1629,8 +1645,7 @@ el servidor no lo intenta de nuevo por sí mismo, el modelo observa de nuevo. `s
 
 `upload_file_refused`: no se envió nada; `server.error.reason` dice por qué. `outside_dir`: `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé` (un nombre con un separador o `..`); `link`: un enlace, o un archivo con varios enlaces duros; `not_regular`: un directorio, un dispositivo, una tubería, un socket; `too_large`: más de 10 485 760 bytes; `empty`; `not_found`; `changed`: el archivo cambió después de la ventana. Deje el archivo correcto en el depósito (`depot/` del directorio cifrado, sección 9) y pida de nuevo al modelo. Un elemento que no es ni un campo de archivo ni un control que abre el selector de archivos se rechaza con `unsupported_element`: `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`, y un control que no abre ninguno, cuando ningún campo oculto de su zona puede recibir el archivo: `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`, seguido de lo que el servidor ha leído (el control está desactivado, la página está ocupada, el número de campos de archivo, la pestaña está oculta). Un botón que envía un formulario se rechaza con `ce contrôle envoie le formulaire : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé ; pour envoyer le formulaire, le geste est un clic`, y un enlace que lleva a otra dirección con `ce lien mène à une autre adresse : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé`: ninguno se pulsa y no se abre ninguna ventana.
 
-`option_not_found`: `aucune option de cette liste ne porte ce texte ou cette valeur`. El modelo
-vuelve a observar la lista.
+`option_not_found`: `aucune option de cette liste ne porte ce texte ou cette valeur`, seguido del lugar de las opciones: están en `page_content.options` del resultado (las treinta primeras, cada una cortada a 80 caracteres), tal como la página las escribe, nunca en `server`. El modelo elige una.
 
 `page_changed_during_capture`: `la page a changé d'adresse pendant la lecture : rien n'en est publié ; observer à nouveau`.
 El modelo observa de nuevo.
@@ -1726,13 +1741,13 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 
 - `no_terminal`: `create`, `open` y `close` necesitan una terminal interactiva (`browser` no la necesita: no lee ninguna contraseña, un modelo con shell lo lanza él mismo), porque la contraseña no tiene otro lugar donde teclearse, y `permissions` sin opción también. Ejecute el comando usted mismo en una terminal; `check`, `permissions --show` y `permissions --mode` no necesitan ninguna, ni `permissions --site … --mode …`, que no escribe el acuse.
 - `site_not_exact`: `permissions --site` toma un origen exacto (el esquema, el nombre, nada más); un comodín, `"*"`, una dirección con ruta o sin esquema se rechaza y no se escribe nada. `one_site_only`: `--site` se da una vez. `red_list_open`: el perfil dejaría pasar sin ventana un pago, una eliminación o un cambio de secreto en ese sitio (una regla anterior en modo `bypass`, una lista `allow`); ajuste ese sitio con `permissions` en una terminal.
-- `mechanism_missing`: falta `gocryptfs`, `fusermount3` o `/dev/fuse`. El mensaje da el comando de instalación del gestor de paquetes, o `modprobe fuse`, o dice que un contenedor debe iniciarse con `--device /dev/fuse`.
+- `mechanism_missing`: falta `gocryptfs`, `fusermount3` o `/dev/fuse`. El mensaje da el comando de instalación del gestor de paquetes, o `modprobe fuse`, o dice que un contenedor debe iniciarse con `--device /dev/fuse` y, para una cuenta ordinaria, `--cap-add SYS_ADMIN`.
 - `path_not_absolute`: `--crypt-dir` y `--mount-dir` toman rutas absolutas (el shell escribe `~` completo).
 - `profile_exists`: ya existe un perfil y su volumen está abierto, cerrado pero presente, o ilegible; no se sustituye. `mcp-server-diwall-browser-setup check` dice qué hacer.
 - `profile_absent`, `profile_invalid`: `open`, `browser` y `close` necesitan un perfil que el servidor lea; `create` escribe uno, y el mensaje de `profile_invalid` dice lo que el servidor no pudo leer.
 - `mount_point_busy`, `mount_point_not_empty`, `crypt_dir_not_empty`: el lugar elegido para el volumen ya es un punto de montaje, contiene archivos o no es una carpeta vacía; elija otro con `--crypt-dir` y `--mount-dir`.
 - `init_failed`: `gocryptfs` no creó el volumen (las dos contraseñas diferían, o rechazó); no se hizo nada más.
-- `mount_failed`: el volumen no se abrió (contraseña errónea, o volumen ilegible). Después de `create`, ejecute de nuevo el mismo comando: abre el volumen que existe y escribe el perfil. En otro caso ejecute `open`.
+- `mount_failed`: el volumen no se abrió (contraseña errónea, volumen ilegible o, en un contenedor, capacidad ausente: una cuenta ordinaria necesita allí `--device /dev/fuse` y `--cap-add SYS_ADMIN`; `mount failed: Operation not permitted` es su señal). Después de `create`, ejecute de nuevo el mismo comando: abre el volumen que existe y escribe el perfil. En otro caso ejecute `open`.
 - `no_runtime_dir`, `runtime_dir_not_memory`, `session_exists`: el ensayo exige que `XDG_RUNTIME_DIR` esté definido y esté en memoria (`tmpfs`), y que no exista ya un ensayo; `close` destruye el que existe, y `create` crea un volumen duradero.
 - `volume_missing`, `crypt_dir_unknown`, `volume_not_openable`: `open` no puede abrir lo que nombra el perfil (un ensayo terminado ya no existe; el perfil no dice dónde está el volumen; su estado lo prohíbe). `mcp-server-diwall-browser-setup check` dice cuál es.
 - `volume_not_mounted`: `browser` solo se inicia cuando el volumen está abierto, porque el perfil del navegador vive en él; `permissions` solo escribe un ajuste que quita ventanas si puede escribir allí su acuse. Ejecute `open`.
@@ -1747,6 +1762,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 ## 12. Límites conocidos
 
 - En la Raspberry Pi 4 medida, la primera página que cargó un Chromium recién iniciado tardó de 15 a 26 segundos, y las siguientes 0,2 segundos. El servidor dice entonces que la página no terminó de cargar en 15 segundos y que su contenido puede estar incompleto. Con el navegador ejecutado en un espacio de nombres de red que solo tiene la interfaz de bucle local, la misma carga tardó 1,6 segundos: el retraso viene de las solicitudes que el navegador hace por sí mismo al arrancar, en esa red; su origen exacto no se encontró.
+- Dos medidas necesitan un modelo detrás del cliente y solo se tomaron para Claude Code 2.1.322: el plazo tras el cual un cliente abandona una llamada que el servidor responde tarde (conectado hasta 12 segundos; fallo a los 27,3 segundos para un servidor que responde tras 40 segundos) y las variables de pantalla que transmite al servidor (cinco recibidas). Para OpenCode 2.2.7 no están medidas: sin modelo, `opencode mcp list` no da nada que leer (`No MCP servers configured` con `--standalone`). Mídalas con su propio cliente antes de fiarse de ellas; `permissions.wait_s` por debajo del plazo de su cliente es lo que regula la ventana (sección 9).
 - El directorio cifrado protege tanto como su contraseña: quien tiene la contraseña lee su contenido, y una contraseña débil o reutilizada protege poco.
 - Las salvaguardas son las que se midieron en la fecha de esta versión, con las pruebas y mediciones que nombra este documento. Un modelo más reciente que los probados puede encontrar una forma de eludirlas que ninguna prueba ha visto.
 - Mientras el servidor está conectado, el navegador rechaza todas las descargas, también en sus propias pestañas, salvo

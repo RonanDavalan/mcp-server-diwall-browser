@@ -508,13 +508,14 @@ class FakeBrowser:
                 (i for i, option in enumerate(options) if _text_of(option).strip() == wanted or option.attrs.get("value") == wanted),
                 -1,
             )
-            value = index >= 0
-            if value:
+            value = index >= 0 or [_text_of(option).strip() for option in options][:30]
+            if index >= 0:
                 this.input_value = options[index].attrs.get("value", _text_of(options[index]))
                 self.dom_events += [(target_id, this.backend_id, "input"), (target_id, this.backend_id, "change")]
         else:
             raise FakeCdpError(-32000, "a script the fake does not know")
-        return {"result": {"type": "boolean", "value": value}}
+        kind = "object" if isinstance(value, list) else "boolean"
+        return {"result": {"type": kind, "value": value}}
 
     def _evaluate(self, target_id: str, page: Any, params: dict[str, Any]) -> Any:
         expression = params.get("expression")
@@ -677,7 +678,7 @@ class FakeBrowser:
                     "loaderId": self.targets[target_id].get("loader", "LOADER0"),
                     "url": url,
                     "securityOrigin": "://",
-                    "mimeType": "text/html",
+                    "mimeType": self.targets[target_id].get("mime", "text/html"),
                 }
             }
         }

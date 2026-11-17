@@ -57,7 +57,7 @@ def _permissions_state(ctx: ToolContext, profile: Profile) -> dict[str, Any]:
             if getattr(rule, name):
                 written[name] = list(getattr(rule, name))
         rules.append(written)
-    return {
+    block = {
         "mode": setting.mode,
         "effective_mode": "manual" if needs and not acknowledged else setting.mode,
         "acknowledgement_needed": needs and not acknowledged,
@@ -70,6 +70,9 @@ def _permissions_state(ctx: ToolContext, profile: Profile) -> dict[str, Any]:
         "unprompted_limit": profile.limits.max_unprompted_per_hour,
         "last_request": None if state.requests.last is None else dict(state.requests.last),
     }
+    if needs and not acknowledged:
+        block["next_command"] = f"{SETUP_COMMAND} permissions"
+    return block
 
 
 def _journal_state(ctx: ToolContext, profile: Profile) -> dict[str, str]:
@@ -105,7 +108,8 @@ async def run(ctx: ToolContext) -> ToolOutput:
                 "standard_location": str(standard_profile_path()),
                 "setup_command": f"{SETUP_COMMAND} create",
             }
-            server["next_command"] = f"{SETUP_COMMAND} check"
+        # Une raison de profil, quelle qu'elle soit, se lit et se lève par la même commande : elle dit où est la faute.
+        server["next_command"] = f"{SETUP_COMMAND} check"
         server["operations_not_journaled"] = state.operations_not_journaled
         server["counters"] = ctx.pacer.counters()
         return ToolOutput(server=server)
