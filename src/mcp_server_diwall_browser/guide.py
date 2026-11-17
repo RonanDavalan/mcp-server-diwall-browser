@@ -83,7 +83,7 @@ What the answer of a gesture says:
 - executed: false: nothing of the gesture reached the page: refused before the press or the key (the operator's window before the gesture, element_stale, element_obscured before the press), or a choice or a field that did not take the gesture. No page script ran; observing again and trying again is safe.
 - executed: true: a press, a key, a text, a choice, a file or an answer to a dialog reached the page, even when the answer is an error. The page may have reacted (a button renamed, a message shown): observe before anything, never repeat the gesture, and do not read a message of the page as the state of the site.
 - effect, present only when executed is true, says what the gesture made leave the browser:
-- none_seen: no request that writes was seen; the page may still have changed on its own.
+- none_seen: no request that writes was seen while the gesture lasted (the server watches until the page has been quiet for half a second, three seconds at most); the page may have changed on its own or write later, from a timer: observe.
 - sent: every write seen was released to the network; the site's answer is on the page, the server does not read it.
 - not_sent: every write seen failed (the operator refused, a site outside the list, a credential bound to other sites); nothing left. The page may show Failed to fetch: that is the refusal, not a network fault.
 - partial: some writes left and some failed; write_detail says which.
