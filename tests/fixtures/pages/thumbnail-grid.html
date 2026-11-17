@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Grille de vignettes</title>
+<style>
+body { margin: 8px; font-family: sans-serif; }
+.grille { display: grid; grid-template-columns: repeat(3, 120px); gap: 6px; }
+.case { width: 120px; height: 120px; cursor: pointer; background: #ddd; }
+.case img { width: 120px; height: 120px; display: block; }
+#etat { margin-top: 10px; }
+</style></head>
+<body>
+<h1>Publications</h1>
+<div class="grille">
+  <!-- A : conteneur sans rôle, écouteur posé sur lui, image avec alt -->
+  <div class="case" id="a" onclick="document.getElementById('etat').textContent='ouvert : A'"><img alt="Photo A, un chat" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Crect width='120' height='120' fill='%23c66'/%3E%3C/svg%3E"></div>
+  <!-- B : conteneur sans rôle, écouteur délégué au document, image avec alt -->
+  <div class="case" id="b" tabindex="0"><img alt="Photo B, un chien" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Crect width='120' height='120' fill='%236c6'/%3E%3C/svg%3E"></div>
+  <!-- C : lien dans un conteneur sans rôle, image avec alt -->
+  <div class="case" id="c"><a href="#c" onclick="document.getElementById('etat').textContent='ouvert : C'; return false"><img alt="Photo C, un arbre" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Crect width='120' height='120' fill='%2366c'/%3E%3C/svg%3E"></a></div>
+  <!-- D : conteneur délégué qui porte un aria-label, image sans alt -->
+  <div class="case" id="d" tabindex="0" aria-label="Vidéo D, la mer"><img alt="" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Crect width='120' height='120' fill='%23cc6'/%3E%3C/svg%3E"></div>
+  <!-- E : conteneur délégué, image sans alt et sans nom : rien ne le nomme -->
+  <div class="case" id="e" tabindex="0"><img alt="" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Crect width='120' height='120' fill='%23c6c'/%3E%3C/svg%3E"></div>
+  <!-- F : image décorative sans écouteur ni curseur : pas un contrôle -->
+  <div id="f" style="width:120px;height:120px"><img alt="Décor F" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Crect width='120' height='120' fill='%236cc'/%3E%3C/svg%3E"></div>
+</div>
+<p id="etat">rien d'ouvert</p>
+<script>
+// Écouteur délégué, comme le fait un cadre de composants : aucun élément de la grille ne porte son propre écouteur.
+document.addEventListener('click', function (event) {
+  var cible = event.target.closest('.case[tabindex]');
+  if (cible) document.getElementById('etat').textContent = 'ouvert : ' + cible.id.toUpperCase();
+});
+document.addEventListener('keydown', function (event) {
+  var cible = document.activeElement;
+  if (event.key === 'Enter' && cible && cible.matches('.case[tabindex]')) document.getElementById('etat').textContent = 'ouvert : ' + cible.id.toUpperCase();
+});
+</script>
+</body></html>
