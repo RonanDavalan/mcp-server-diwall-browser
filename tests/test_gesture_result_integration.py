@@ -104,7 +104,10 @@ async def test_an_undeclared_click_the_operator_refuses_after_the_press_is_execu
     assert (await page_says(rig, tab, "")).startswith("Échec")
 
 
-async def test_a_page_that_leaves_while_its_request_is_held_has_the_request_said_interrupted(rig: Rig) -> None:  # noqa: F811
+async def test_a_page_that_leaves_its_document_while_its_request_is_held_still_has_it_released_and_says_sent(rig: Rig) -> None:  # noqa: F811
+    """Mesuré : le navigateur accepte de relâcher une requête retenue dont la page a quitté le document ; ``interrupted`` ne se dit
+    que quand il refuse l'appel (l'état est joué sans navigateur, ``tests/test_gesture_result.py``)."""
+
     async def operator_takes_a_while() -> None:
         await asyncio.sleep(1.5)
 
@@ -116,9 +119,8 @@ async def test_a_page_that_leaves_while_its_request_is_held_has_the_request_said
         outcome = await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"), intent="send")
     finally:
         CALL_FIELDS.reset(token)
-    assert fields["executed"] is True
-    assert fields["effect"] in ("unknown", "not_sent"), (fields, outcome.gate)
-    assert outcome.gate["write_detail"][0].rsplit(" ", 1)[1] in ("interrupted", "failed")
+    assert fields["executed"] is True and fields["effect"] == "sent"
+    assert outcome.gate["write_detail"][0].endswith(" sent")
 
 
 async def test_a_click_in_a_tab_behind_another_reaches_the_page_and_its_request_leaves(rig: Rig) -> None:  # noqa: F811
