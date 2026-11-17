@@ -286,6 +286,8 @@ def classify(
         add("payment", "card_field_in_form")
     if intent_category in CATEGORIES:
         add(intent_category, "declared_category")
+        if intent_category == "payment":
+            add_signal("declared_payment")
     submits = intent_category == "submit" and action_kind != "dialog_accept"
     if submits:
         add_signal("declared_submit")

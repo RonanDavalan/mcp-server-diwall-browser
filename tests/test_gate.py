@@ -286,7 +286,8 @@ def test_a_card_field_in_the_form_arms_its_submission() -> None:
 @pytest.mark.parametrize("category", gate.CATEGORIES)
 def test_a_declared_category_arms(category: str) -> None:
     decision = classify(Ref("Continuer"), action_kind="click", intent_category=category, snapshot=PLAIN_PAGE)
-    assert decision == GateDecision(True, (category,), ("declared_category",))
+    expected = ("declared_category", "declared_payment") if category == "payment" else ("declared_category",)
+    assert decision == GateDecision(True, (category,), expected)
 
 
 def test_signals_add_up() -> None:

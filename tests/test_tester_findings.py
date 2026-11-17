@@ -102,6 +102,19 @@ def test_a_payment_the_page_names_keeps_the_plain_consequence() -> None:
     assert lines[1] == "Cela peut payer."
 
 
+def test_a_declared_submit_does_not_hide_that_a_card_field_alone_armed_the_payment() -> None:
+    """Le modèle déclare ``submit`` : les signaux de l'envoi déclaré s'ajoutent à celui du champ, la phrase du champ reste."""
+    signals = ("card_field_in_form", "declared_category", "declared_submit")
+    lines = build_text(request(element_name="Envoyer le formulaire", amounts=(), signals=signals, categories=("payment", "submit"))).splitlines()
+    assert lines[1] == "Cela peut payer : un champ de la page demande une carte ou un compte bancaire."
+
+
+def test_a_payment_the_model_declares_keeps_the_plain_consequence() -> None:
+    signals = ("card_field_in_form", "declared_category", "declared_payment")
+    lines = build_text(request(signals=signals, categories=("payment",))).splitlines()
+    assert lines[1] == "Cela peut payer."
+
+
 # --- l'assistant d'installation ---------------------------------------------------------------------
 
 

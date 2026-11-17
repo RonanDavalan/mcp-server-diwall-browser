@@ -82,6 +82,8 @@ CONSEQUENCES = {
 # formulaire de déclaration ne se lise pas comme un règlement.
 PAYMENT_BY_FIELD = "Cela peut payer : un champ de la page demande une carte ou un compte bancaire."
 FIELD_SIGNALS = frozenset({"card_field_on_page", "card_field_in_form"})
+# Ce qui arme un paiement par les mots de la page ou par la déclaration du modèle : un seul d'eux et la phrase du champ ne dit plus la cause.
+PAYMENT_BY_WORDS_SIGNALS = frozenset({"vocabulary_payment", "address_payment", "declared_payment"})
 VERBS = {
     "click": "cliquer sur",
     "key": "appuyer sur la touche",
@@ -293,7 +295,8 @@ def _host(origin: str) -> str:
 
 
 def _consequence(category: str, request: ConfirmRequest) -> str:
-    if category == "payment" and request.signals and set(request.signals) <= FIELD_SIGNALS:
+    signals = set(request.signals)
+    if category == "payment" and signals & FIELD_SIGNALS and not signals & PAYMENT_BY_WORDS_SIGNALS:
         return PAYMENT_BY_FIELD
     return CONSEQUENCES[category]
 
