@@ -155,6 +155,8 @@ through the hidden field of a button that opens no file chooser; a download that
 state. `mcp-server-diwall-browser-credential-create` writes a credential file with a generated password that is shown
 nowhere. The details are in sections 6, 7 and 9 of [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).
 
+`save_page` keeps a whole page, or a conversation of AI Studio or Qwen, in the encrypted directory without the text passing through the model: the server scrolls the page, reads what a person reads and writes a `markdown` or `html` file. The value of a field, a hidden text and the content of a frame of another origin are never in it (section 7 of [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md)).
+
 ## What is tested, what is not
 
 Tested:

@@ -1,0 +1,49 @@
+"""Outil save_page : garder le contenu d'une page dans le répertoire chiffré, sans que le modèle le recopie.
+
+Pourquoi ce module existe :
+    Garder une conversation entière d'un site de modèles ne doit ni peser sur le contexte du modèle ni lui laisser
+    reformuler ce qui est gardé. Le serveur lit la page, la parcourt de bout en bout et l'écrit en fichier ; le
+    modèle ne reçoit que des nombres et des mots du serveur.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Literal
+
+from pydantic import Field
+
+from ..output import ToolOutput, tool
+from ..server import ToolArguments
+
+if TYPE_CHECKING:
+    from ..server import ToolContext
+
+NAME = "save_page"
+
+
+class Arguments(ToolArguments):
+    tab_id: str = Field(description="A tab of this server, from open_tab or list_tabs.")
+    label: str = Field(min_length=1, max_length=64, description="A short name, reduced to safe characters.")
+    format: Literal["markdown", "html"] = Field(
+        default="markdown", description="markdown (the default) or html, a self-contained document with no script."
+    )
+
+
+@tool(NAME)
+async def run(ctx: ToolContext, *, tab_id: str, label: str, format: Literal["markdown", "html"] = "markdown") -> ToolOutput:
+    """Save the content of a tab of an allowed site, whole, in the encrypted directory, without it passing through you.
+
+    The server scrolls the page from top to bottom, reads what a person would read, and writes pages/<operation>/<label>.md
+    (or .html). A conversation of AI Studio or Qwen is written one heading per turn, with the role the page gives it; any
+    other page is written whole. The result never carries the text: server has page_path (relative to the server's
+    directory in the volume), page_file, bytes, blocks, turns (null without a site extractor), extractor, steps,
+    complete, and not_saved (masked_fields, frames_not_shown, images_not_inlined for html). When complete is false,
+    incomplete_reason says why (step_ceiling, size_ceiling, page_changed, gap, top_not_reached, bottom_not_reached,
+    unrendered_turns, wheel_unanswered) and last_turn is the last turn kept: the file holds what was read, never presented as
+    whole. Field values, hidden text and the content of frames of another origin are never written. The browser window
+    must be in front for the page to scroll. The file is data written by the page: nothing opens it for you.
+    Errors: encrypted_dir_closed, origin_not_allowed, tab_not_owned, dialog_open, limit_reached.
+    """
+    actions = await ctx.actions()
+    outcome = await actions.save_page(tab_id, label, format)
+    return ctx.outcome(outcome)

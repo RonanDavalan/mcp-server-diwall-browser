@@ -114,6 +114,10 @@ class JournalEntry:
     file_size: int | None = None
     file_digest: str | None = None
     target_origin: str | None = None
+    # Le fichier d'un ``save_page`` : octets, nombre de tours et complétude ; jamais un texte de la page.
+    page_bytes: int | None = None
+    page_turns: int | None = None
+    page_complete: bool | None = None
     # Après une fenêtre : le geste est-il parti, et combien de millisecondes la fenêtre a-t-elle attendu.
     executed: bool | None = None
     wait_ms: int | None = None
@@ -250,6 +254,12 @@ class Journal:
             record["file_digest"] = _text(entry.file_digest or "")[:12]
             if entry.target_origin is not None:
                 record["target_origin"] = _origin_text(entry.target_origin)
+        if isinstance(entry.page_bytes, int) and not isinstance(entry.page_bytes, bool):
+            record["page_bytes"] = entry.page_bytes
+            if isinstance(entry.page_turns, int) and not isinstance(entry.page_turns, bool):
+                record["page_turns"] = entry.page_turns
+            if entry.page_complete is not None:
+                record["page_complete"] = entry.page_complete is True
         if entry.executed is not None:
             record["executed"] = entry.executed is True
         if isinstance(entry.wait_ms, int) and not isinstance(entry.wait_ms, bool) and entry.wait_ms >= 0:

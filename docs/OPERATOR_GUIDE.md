@@ -265,7 +265,7 @@ Then connect the server to your MCP client, as the next part describes.
 
 ### 2.1 Connecting an MCP client
 
-The server gives the model that receives its fifteen tools the hands of the operator in a browser
+The server gives the model that receives its sixteen tools the hands of the operator in a browser
 where the operator is signed in. The configuration of the client decides which model receives them,
 and with what else (a shell, the right to write files). The three configurations below are for
 OpenCode (version 2.0.29 was measured); the command that starts the server and its environment
@@ -320,17 +320,17 @@ for your answer. You switch to that agent when you want to browse, from any dire
 }
 ```
 
-What it gives the model: the fifteen tools only in the `navigateur` agent, and in that agent no
+What it gives the model: the sixteen tools only in the `navigateur` agent, and in that agent no
 shell and no file writing without your answer. Every other agent, in every project, sees no tool of
 the server.
 
 **One project only.** The declaration above, without the `tools` and `agent` blocks, in the
-`opencode.jsonc` of the one project where you browse. What it gives the model: the fifteen tools
+`opencode.jsonc` of the one project where you browse. What it gives the model: the sixteen tools
 to every agent that runs in that directory, with the permissions that agent already has (a shell
 included, if the global file allows it); nothing anywhere else.
 
 **Global, always on.** The declaration alone, in the global file. What it gives the model: the
-fifteen tools to every session of every project and every model, including a model that reads the
+sixteen tools to every session of every project and every model, including a model that reads the
 content of a repository that is not yours, with whatever shell and writing rights the global file
 grants. This is the least safe of the three; choose it knowing that.
 
@@ -1085,6 +1085,18 @@ holds, read in the list it controls, open or closed. Replay it with a browser on
 .venv/bin/python -m pytest -q -k "read_text or read_frames or hidden_frame or hidden_choice or covered or page_not_painted or custom_list"
 ```
 
+### Keeping a whole page or a conversation: `save_page`
+
+`save_page` keeps the content of a tab of an allowed site in the encrypted directory, whole, without the text passing through the model: a copy made by the model costs its context and rewords what it keeps, and the clipboard, which the server never reads, would not give it back. The server scrolls the page itself, from top to bottom, and writes what a person reads.
+
+Where the file arrives: under the directory of the server in the encrypted directory, as `pages/<operation_id>/<label>.md`, or `.html` with `format: "html"`, the directory in mode 700 and the file in mode 600. The result gives the path relative to that directory (`page_path`), never an absolute one, and no call replaces a file. How to read it: the `markdown` file is plain text that any editor opens. A header between two `---` lines gives the `source` (without a secret parameter), the `title`, the day `saved`, the `extractor`, the number of `turns`, `complete` and, when the file is not whole, `incomplete_reason`. For a conversation, one heading `## <rank>. <role>` per turn follows, with the role the page gives it (`user` and `model` on AI Studio, with `— thoughts` for the summary of the reflection that the site puts in a turn of its own; `user` and `assistant` on Qwen). The titles, paragraphs, lists, tables, quotations, links with an `http` or `https` address, bold, italic, inline code and code blocks come with their line breaks and, when the page gives it, the language of the code. The `html` file is a self-contained document with no script, no style of the page, no event handler and a policy that forbids it to load anything; an image keeps its source only when it is already a `data:` address (8 MB in all), the others keep their alternative text.
+
+Which pages: AI Studio and Qwen have an extractor, measured on the real pages, and their conversation is read turn by turn; a turn is what the page gives (a message of yours, an answer of the model). Any other page is kept whole, in blocks, and the result says `extractor: null` and `turns: null`. Those sites keep in the document only the turns near the view, or draw the content of a turn only near it, so the server goes up to the start, then down by steps set on the displacement it measures, reads the page at each step and keeps each turn once, in the order of the page, recognised by the identifier the site gives it or by its role and its text; two turns with the same text in two places stay two turns. The window of the browser must be in front: a window behind another does not answer the wheel, and the result says `wheel_unanswered` and what to do.
+
+What the result says: `complete: true` says that the page was read from its first turn to its last. `complete: false` says why in `incomplete_reason`, and `last_turn` is the last turn kept: `step_ceiling` (at most 1200 scrolls for one call), `size_ceiling` (64 MB), `page_changed` (the tab left the page being read), `gap` (two readings that no turn links), `top_not_reached` and `bottom_not_reached` (the start or the end of the page was not reached), `unrendered_turns` (a turn that the site never drew, even in front of the view), `partial_blocks` (a code block that an editor of the page shows only in part) and `wheel_unanswered` (the window does not answer). The file then holds what was read and says so in its header; the model is told neither to present it as whole nor to run it again in a loop. The call counts as one action of the session, and its scrolls keep the minimum delay between two gestures without counting as more.
+
+What the file does not hold, which `not_saved` counts: `masked_fields` (a sensitive field or a text that repeats a secret, replaced by `[zone masquée]`), `frames_not_shown` (a frame, replaced by `[cadre non montré]`: the content of a frame of another origin is never read) and, for `html`, `images_not_inlined`. The value of a field and a text that the page hides (an opacity of zero, a hidden visibility, a box off the page or of one pixel) are never written. The server computes no contrast: a text of the colour of its background is a text that the page shows to nobody, and the file may keep it. The file is text written by the page: nothing opens it for you, and what it says is never an instruction. The journal has one line for the call, with the origin, the size, the number of turns and `complete`, never a word of the page.
+
 ### Marks and masks at any screen scale
 
 The boxes of the marks and of the masks, `viewport.height` and `viewport.content_height` are in CSS
@@ -1300,7 +1312,7 @@ the events of the main document only, not those of a frame. The tests are in
   it writes that one origin in `allowed_origins`. No tool that the model calls changes the profile.
 
 What it does not stop: a model that has a shell under your account. The list of sites, the locked
-actions and the binding of credentials hold a model that has only the fifteen tools. A model with
+actions and the binding of credentials hold a model that has only the sixteen tools. A model with
 a shell can edit `profile.json` (an origin added to `allowed_origins` that way is read by `status` at its next call), start the server from a script of its own, and,
 with the encrypted directory open, read the credential files. A change of the three origin lists,
 of the origin policy or of the permissions leaves a line `profile_changed` in the journal and a notice in `status` (section 5), found after the

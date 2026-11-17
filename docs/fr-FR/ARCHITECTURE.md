@@ -7,7 +7,7 @@ Pourquoi le serveur est construit comme il l'est. Comment l'installer et le lanc
 
 ```
 modèle de langage, par son client MCP        lit, décide, explique à l'opérateur
-        │  MCP sur l'entrée et la sortie standard : 15 outils
+        │  MCP sur l'entrée et la sortie standard : 16 outils
 mcp-server-diwall-browser                    yeux et mains : observe, agit, refuse
         │  Chrome DevTools Protocol, 127.0.0.1 seulement
 le navigateur de l'opérateur                 profil dédié, sessions authentifiées
@@ -62,6 +62,9 @@ du jugement du modèle.
 | `focus` | où est le focus du clavier : rôle, repère et nom que le navigateur lit, pour `observe` |
 | `perception` | instantané, repères, arbre, image, masques, ce qui est gardé sous les plafonds, attente d'un texte ou d'un élément |
 | `observation_filter` | les paramètres facultatifs `region` et `contains` de `observe` : ils réduisent l'arbre et les éléments, en ne lisant que des lignes déjà expurgées |
+| `page_sites` | les sites dont `save_page` lit la conversation tour par tour et les repères de chacun, mesurés sur la page réelle : des constantes du code, jamais un sélecteur du modèle |
+| `page_markup` | le texte visible d'une page en blocs (paragraphes, titres, listes, tableaux, code), par tour ou pour la page entière, jamais une valeur de champ ni un texte caché, et ses deux rendus, `markdown` et `html` |
+| `page_saver` | le parcours d'une page de haut en bas pour `save_page` : les lectures fusionnées, chaque tour gardé une fois dans l'ordre de la page, les plafonds, `complete` et sa raison, le fichier écrit |
 | `reading` | tout le texte visible d'une page pour `observe` avec `include: ["text"]` : des blocs avec leurs sauts de ligne, jamais la valeur d'un champ, sous le plafond du profil ; le texte des cadres de la même origine |
 | `gate` | les catégories verrouillées, leur détection, les plafonds |
 | `confirm` | la confirmation : texte de la fenêtre, fenêtre native ou demande du client |

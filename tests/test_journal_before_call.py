@@ -14,7 +14,7 @@ from test_server import ORIGIN, URL, Rig, code_of, connected, mark_of, open_and_
 SETUP_CHECK = "mcp-server-diwall-browser-setup check"
 TOOLS_WITH_A_JOURNAL = [
     "list_tabs", "open_tab", "navigate", "close_tab", "observe", "scroll", "wait", "click", "fill", "select_option",
-    "press_key", "handle_dialog", "save_evidence", "upload_file",
+    "press_key", "handle_dialog", "save_evidence", "save_page", "upload_file",
 ]
 # Les refus possibles : le code du journal, ou celui du répertoire chiffré ou du chemin que l'écriture rencontre.
 REFUSALS = {"journal_unavailable", "encrypted_dir_closed", "encrypted_dir_undetermined", "volume_path_refused"}
@@ -59,6 +59,7 @@ def arguments_for(tab: str, observed: dict[str, Any]) -> dict[str, dict[str, Any
         "press_key": {"tab_id": tab, "key": "Enter", "at_focus": True, "intent": "enter"},
         "handle_dialog": {"tab_id": tab, "accept": True},
         "save_evidence": {"tab_id": tab, "label": "proof"},
+        "save_page": {"tab_id": tab, "label": "proof"},
         "upload_file": {"tab_id": tab, "snapshot_id": snapshot, "mark": mark_of(observed, "Envoyer"), "file": "piece.txt", "intent": "send a file"},
     }
 

@@ -479,7 +479,7 @@ def _destination(origin: Origin | None) -> str:
 # --- Rythme et plafonds -------------------------------------------------------------------
 
 ACTION_KINDS = frozenset(
-    {"open_tab", "navigate", "scroll", "click", "fill", "select_option", "press_key", "handle_dialog", "upload_file"}
+    {"open_tab", "navigate", "scroll", "click", "fill", "select_option", "press_key", "handle_dialog", "upload_file", "save_page"}
 )
 PAGE_KINDS = frozenset({"open_tab", "navigate"})
 
@@ -529,6 +529,13 @@ class Pacer:
             wait = self._last + limits.min_action_delay_ms / 1000 - self._clock()
             if wait > 0:
                 await self._sleep(wait)
+        self._last = self._clock()
+
+    async def pause(self) -> None:
+        """Tenir le délai minimal depuis le dernier geste sans compter une action : un défilement du parcours de `save_page`."""
+        wait = (self._last or 0.0) + self._limits_provider().min_action_delay_ms / 1000 - self._clock()
+        if self._last is not None and wait > 0:
+            await self._sleep(wait)
         self._last = self._clock()
 
     def counters(self) -> dict[str, int]:

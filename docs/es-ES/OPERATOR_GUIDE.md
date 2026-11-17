@@ -261,7 +261,7 @@ Después conecte el servidor a su cliente MCP, como describe la parte siguiente.
 
 ### 2.1 Conectar un cliente MCP
 
-El servidor da al modelo que recibe sus quince herramientas las manos del operador en un navegador
+El servidor da al modelo que recibe sus dieciséis herramientas las manos del operador en un navegador
 donde el operador tiene la sesión abierta. La configuración del cliente decide qué modelo las recibe,
 y con qué más (un shell, el derecho de escribir archivos). Las tres configuraciones de abajo son para
 OpenCode (se midió la versión 2.0.29); el comando que inicia el servidor y su variable de entorno
@@ -316,17 +316,17 @@ piden su respuesta. Cambia a ese agente cuando quiere navegar, desde cualquier d
 }
 ```
 
-Lo que da al modelo: las quince herramientas solo en el agente `navigateur`, y en ese agente ningún
+Lo que da al modelo: las dieciséis herramientas solo en el agente `navigateur`, y en ese agente ningún
 shell ni escritura de archivos sin su respuesta. Todos los demás agentes, en todos los proyectos, no ven ninguna herramienta
 del servidor.
 
 **Un solo proyecto.** La declaración de arriba, sin los bloques `tools` y `agent`, en el
-`opencode.jsonc` del único proyecto donde navega. Lo que da al modelo: las quince herramientas
+`opencode.jsonc` del único proyecto donde navega. Lo que da al modelo: las dieciséis herramientas
 a todos los agentes que se ejecutan en ese directorio, con los permisos que ese agente ya tiene (un shell
 incluido, si el archivo global lo permite); nada en ningún otro lugar.
 
 **Global, siempre activo.** La declaración sola, en el archivo global. Lo que da al modelo: las
-quince herramientas a todas las sesiones de todos los proyectos y de todos los modelos, incluido un modelo que lee el
+dieciséis herramientas a todas las sesiones de todos los proyectos y de todos los modelos, incluido un modelo que lee el
 contenido de un repositorio que no es suyo, con el shell y los derechos de escritura que el archivo global
 conceda. Es la menos segura de las tres; elíjala sabiéndolo.
 
@@ -1056,6 +1056,18 @@ opción que retiene su componente, leída en la lista que controla, abierta o ce
 .venv/bin/python -m pytest -q -k "read_text or read_frames or hidden_frame or hidden_choice or covered or page_not_painted or custom_list"
 ```
 
+### Guardar una página entera o una conversación: `save_page`
+
+`save_page` guarda el contenido de una pestaña de un sitio admitido en el directorio cifrado, entero, sin que el texto pase por el modelo: una copia hecha por el modelo cuesta su contexto y reformula lo que guarda, y el portapapeles, que el servidor nunca lee, no la devolvería. El servidor desplaza la página él mismo, de arriba abajo, y escribe lo que una persona lee.
+
+Dónde llega el archivo: bajo el directorio del servidor en el directorio cifrado, como `pages/<operation_id>/<label>.md`, o `.html` con `format: "html"`, el directorio en modo 700 y el archivo en modo 600. El resultado da la ruta relativa a ese directorio (`page_path`), nunca una absoluta, y ninguna llamada reemplaza un archivo. Cómo leerlo: el archivo `markdown` es texto simple que abre cualquier editor. Un encabezado entre dos líneas `---` da la `source` (sin parámetro secreto), el `title`, el día `saved`, el `extractor`, el número de `turns`, `complete` y, cuando el archivo no está entero, `incomplete_reason`. Para una conversación sigue un título `## <rank>. <role>` por turno, con el rol que la página le da (`user` y `model` en AI Studio, con `— thoughts` para el resumen de la reflexión que el sitio pone en un turno aparte; `user` y `assistant` en Qwen). Los títulos, párrafos, listas, tablas, citas, enlaces con una dirección `http` o `https`, negrita, cursiva, código en línea y bloques de código vienen con sus saltos de línea y, cuando la página lo da, el lenguaje del código. El archivo `html` es un documento autónomo sin script, sin estilo de la página, sin gestor de eventos y con una política que le prohíbe cargar nada; una imagen solo conserva su fuente si ya es una dirección `data:` (8 MB en total), las demás conservan su texto alternativo.
+
+Qué páginas: AI Studio y Qwen tienen un extractor, medido en las páginas reales, y su conversación se lee turno a turno; un turno es lo que la página da (un mensaje suyo, una respuesta del modelo). Cualquier otra página se guarda entera, en bloques, y el resultado dice `extractor: null` y `turns: null`. Esos sitios solo mantienen en el documento los turnos cercanos a la vista, o solo dibujan el contenido de un turno cerca de ella: el servidor sube, por tanto, hasta el principio, luego baja por pasos ajustados al desplazamiento que mide, lee la página en cada paso y guarda cada turno una vez, en el orden de la página, reconocido por el identificador que el sitio le da o por su rol y su texto; dos turnos con el mismo texto en dos lugares siguen siendo dos turnos. La ventana del navegador debe estar delante: una ventana detrás de otra no responde a la rueda, y el resultado dice `wheel_unanswered` y qué hacer.
+
+Lo que dice el resultado: `complete: true` dice que la página se leyó de su primer turno a su último. `complete: false` da la razón en `incomplete_reason`, y `last_turn` es el último turno guardado: `step_ceiling` (como máximo 1200 desplazamientos por llamada), `size_ceiling` (64 MB), `page_changed` (la pestaña dejó la página que leía), `gap` (dos lecturas que ningún turno enlaza), `top_not_reached` y `bottom_not_reached` (no se alcanzó el principio o el final de la página), `unrendered_turns` (un turno que el sitio nunca dibujó, ni siquiera delante de la vista), `partial_blocks` (un bloque de código que un editor de la página solo muestra en parte) y `wheel_unanswered` (la ventana no responde). El archivo guarda entonces lo que se leyó y lo dice en su encabezado; el modelo tiene la consigna de no presentarlo como entero ni de repetirlo en bucle. La llamada cuenta como una acción de la sesión, y sus desplazamientos respetan el retardo mínimo entre dos gestos sin contar más.
+
+Lo que el archivo no guarda, que `not_saved` cuenta: `masked_fields` (un campo sensible o un texto que repite un secreto, sustituidos por `[zone masquée]`), `frames_not_shown` (un marco, sustituido por `[cadre non montré]`: el contenido de un marco de otro origen nunca se lee) y, para `html`, `images_not_inlined`. El valor de un campo y un texto que la página oculta (una opacidad de cero, una visibilidad oculta, una caja fuera de la página o de un píxel) nunca se escriben. El servidor no calcula ningún contraste: un texto del color de su fondo es un texto que la página no muestra a nadie, y el archivo puede conservarlo. El archivo es un texto escrito por la página: ninguna herramienta lo abre por usted, y lo que dice nunca es una instrucción. El diario tiene una línea para la llamada, con el origen, el tamaño, el número de turnos y `complete`, nunca una palabra de la página.
+
 ### Marcas y máscaras a cualquier escala de pantalla
 
 Los cuadros de las marcas y de las máscaras, `viewport.height` y `viewport.content_height` están en píxeles
@@ -1262,7 +1274,7 @@ evento, la rodea; y solo ve los eventos del documento principal, no los de un ma
   `allowed_origins`. Ninguna herramienta que el modelo llame cambia el perfil.
 
 Lo que no impide: un modelo que tenga un shell bajo su cuenta. La lista de sitios, las acciones bloqueadas
-y la vinculación de las credenciales contienen a un modelo que solo tiene las quince herramientas. Un modelo con
+y la vinculación de las credenciales contienen a un modelo que solo tiene las dieciséis herramientas. Un modelo con
 un shell puede editar `profile.json` (un origen añadido así a `allowed_origins` lo lee `status` en su llamada siguiente), iniciar el servidor desde un script propio y,
 con el directorio cifrado abierto, leer los archivos de credenciales. Un cambio de las tres listas de orígenes,
 de la política de orígenes o de los permisos deja una línea `profile_changed` en el diario y un aviso en `status` (sección 5), que se encuentran a posteriori, y el mismo actor

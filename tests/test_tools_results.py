@@ -246,10 +246,10 @@ async def check_observe_filter(rig: Rig, server: FastMCP) -> None:
     assert probe["page_content"]["tree"] == [] and probe["page_content"]["elements"] == []
     assert PASSWORD_VALUE not in json.dumps(probe)
     assert invalid["ok"] is False and code_of(invalid) == "invalid_arguments"
-    assert len(tools) == 15
+    assert len(tools) == 16
 
 
-async def test_observe_filters_by_region_and_text_and_the_tool_list_stays_at_fifteen(rig: Rig) -> None:
+async def test_observe_filters_by_region_and_text_and_the_tool_list_stays_at_sixteen(rig: Rig) -> None:
     assert await holds(check_observe_filter, rig, create_server(rig.deps()))
 
 

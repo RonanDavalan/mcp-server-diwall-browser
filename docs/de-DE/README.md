@@ -156,6 +156,8 @@ wird, die keinen Dateiauswahldialog öffnet; ein Download, der den Klick überda
 `mcp-server-diwall-browser-credential-create` schreibt eine Zugangsdatendatei mit einem erzeugten Passwort, das es nirgends
 zeigt. Die Einzelheiten stehen in den Abschnitten 6, 7 und 9 von [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
+`save_page` bewahrt eine ganze Seite oder eine Unterhaltung von AI Studio oder Qwen im verschlüsselten Verzeichnis auf, ohne dass der Text durch das Modell geht: Der Server scrollt die Seite, liest, was ein Mensch liest, und schreibt eine `markdown`- oder `html`-Datei. Der Wert eines Felds, ein verborgener Text und der Inhalt eines Rahmens einer anderen Herkunft stehen nie darin (Abschnitt 7 von [docs/de-DE/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md)).
+
 ## Was getestet ist, was nicht
 
 Getestet:

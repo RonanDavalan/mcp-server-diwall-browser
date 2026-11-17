@@ -44,7 +44,7 @@ OTHER = "https://other.example.test"
 SETUP = "mcp-server-diwall-browser-setup"
 SOCLE_TOOLS = [
     "status", "list_tabs", "open_tab", "navigate", "close_tab", "observe", "scroll",
-    "wait", "click", "fill", "select_option", "press_key", "handle_dialog", "save_evidence", "upload_file",
+    "wait", "click", "fill", "select_option", "press_key", "handle_dialog", "save_evidence", "save_page", "upload_file",
 ]
 # Le téléversement a un outil, borné au dépôt de l'opérateur (``upload_file``) : seuls les autres mots restent interdits.
 FORBIDDEN_WORDS = ("eval", "script", "cdp", "javascript", "clipboard")
@@ -189,7 +189,7 @@ def code_of(envelope: dict[str, Any]) -> str:
 # --- surface ----------------------------------------------------------------------------------------
 
 
-async def test_the_fifteen_tools_and_nothing_else(rig: Rig) -> None:
+async def test_the_sixteen_tools_and_nothing_else(rig: Rig) -> None:
     async with connected(rig) as client:
         tools = (await client.session.list_tools()).tools
     assert [tool.name for tool in tools] == SOCLE_TOOLS
@@ -217,6 +217,7 @@ async def test_the_parameters_are_those_of_the_operators_table(rig: Rig) -> None
         "press_key": {"tab_id", "key", "snapshot_id", "mark", "at_focus", "intent", "intent_category"},
         "handle_dialog": {"tab_id", "accept"},
         "save_evidence": {"tab_id", "label"},
+        "save_page": {"tab_id", "label", "format"},
         "upload_file": {"tab_id", "snapshot_id", "mark", "file", "intent"},
     }
     async with connected(rig) as client:
@@ -436,6 +437,7 @@ async def test_without_a_profile_status_says_what_is_missing_and_the_rest_waits(
         "press_key": {"tab_id": "t", "key": "Tab"},
         "handle_dialog": {"tab_id": "t", "accept": False},
         "save_evidence": {"tab_id": "t", "label": "x"},
+        "save_page": {"tab_id": "t", "label": "x"},
     }
     async with connected(rig) as client:
         status = await client.call("status")

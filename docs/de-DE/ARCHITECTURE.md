@@ -7,7 +7,7 @@ Warum der Server so gebaut ist, wie er gebaut ist. Wie man ihn installiert und b
 
 ```
 das Sprachmodell, über seinen MCP-Client     liest, entscheidet, erklärt es dem Bediener
-        │  MCP über Standardeingabe und Standardausgabe: 15 Werkzeuge
+        │  MCP über Standardeingabe und Standardausgabe: 16 Werkzeuge
 mcp-server-diwall-browser                    Augen und Hände: beobachtet, handelt, lehnt ab
         │  Chrome DevTools Protocol, nur auf 127.0.0.1
 der Browser des Bedieners                    eigenes Profil, angemeldete Sitzungen
@@ -67,6 +67,9 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `focus` | wo der Tastaturfokus ist: Rolle, Markierung und der Name, den der Browser liest, für `observe` |
 | `perception` | Snapshot, Markierungen, Baum, Bild, Masken, was unter den Obergrenzen behalten wird, Warten auf einen Text oder ein Element |
 | `observation_filter` | das optionale `region` und `contains` von `observe`: Sie verkleinern den Baum und die Elemente und lesen nur bereits geschwärzte Zeilen |
+| `page_sites` | die Seiten, deren Unterhaltung `save_page` Beitrag für Beitrag liest, und die Merkmale jeder Seite, an der echten Seite gemessen: Konstanten des Codes, nie ein Selektor des Modells |
+| `page_markup` | der sichtbare Text einer Seite als Blöcke (Absätze, Überschriften, Listen, Tabellen, Code), je Beitrag oder für die ganze Seite, nie ein Feldwert oder ein verborgener Text, und seine zwei Darstellungen, `markdown` und `html` |
+| `page_saver` | der Gang durch eine Seite von oben nach unten für `save_page`: die zusammengeführten Lesungen, jeder Beitrag einmal in der Reihenfolge der Seite, die Obergrenzen, `complete` und sein Grund, die geschriebene Datei |
 | `reading` | der gesamte sichtbare Text einer Seite für `observe` mit `include: ["text"]`: Blöcke mit ihren Zeilenumbrüchen, nie ein Feldwert, unter der Obergrenze des Profils; der Text der Frames desselben Ursprungs |
 | `gate` | die gesperrten Kategorien, ihre Erkennung, die Obergrenzen |
 | `confirm` | die Bestätigung: Text des Fensters, natives Fenster oder Anfrage des Clients |

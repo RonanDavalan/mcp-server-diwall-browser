@@ -78,7 +78,7 @@ the operator guide (see **FILES**).
 
 # TOOLS
 
-The server offers fifteen tools to the model.
+The server offers sixteen tools to the model.
 
 **status**
 :   What is configured, open, attached and allowed, and what blocks. It works with nothing configured. When something blocks, `next_command` names the setup sub-command that lifts it (a profile that is missing or unreadable, the encrypted directory, the browser, a setting not yet accepted).
@@ -100,6 +100,9 @@ The server offers fifteen tools to the model.
 
 **save_evidence**
 :   Keep a capture in the encrypted directory.
+
+**save_page**
+:   Keep the whole content of a page, or a conversation of AI Studio or Qwen, in the encrypted directory: the server scrolls the page from top to bottom and writes a file, `markdown` by default or `html`, without the text passing through the model. The result gives the path, the size, the number of turns and whether the file is whole, never the text. The value of a field, a hidden text and the content of a frame of another origin are never written.
 
 **upload_file**
 :   Put one file of the operator's deposit (`depot/` of the encrypted directory) into a file field of a page, after a confirmation window that names the file, its size, the start of its digest, the site and the destination of the form. The model never reads the file and never gets its path; one file per call, at most 10 MB.

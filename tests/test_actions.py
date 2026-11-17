@@ -1030,6 +1030,26 @@ async def test_scrolling_to_the_bottom_stops_when_the_page_no_longer_moves(bench
     assert 1 < len(bench.browser.mouse) <= 20
 
 
+async def test_scrolling_to_the_top_goes_on_while_a_container_inside_the_page_still_moves(bench: Bench) -> None:
+    """Une conversation défile dans son conteneur : la fenêtre ne bouge pas, et le haut n'est atteint que quand les textes ne bougent plus."""
+    texts = [text(f"Message {n}", (0, 100 * n, 300, 20)) for n in range(30)]
+    page = Page("Conversation", [El("BODY", box=(0, 0, 800, 600), children=[El("DIV", box=(0, 0, 800, 3000), children=texts)])], content_size=(800, 600))
+    tab, _snapshot = await bench.show(page)
+    base = [element.box for element in texts]
+    original = page.dom_snapshot
+
+    def scrolled_snapshot() -> Any:
+        wheels = len([event for event in bench.browser.mouse if event[1].get("type") == "mouseWheel"])
+        offset = max(0, 3000 - 1000 * wheels)
+        for element, box in zip(texts, base, strict=True):
+            element.box = (box[0], box[1] - offset, box[2], box[3])
+        return original()
+
+    page.dom_snapshot = scrolled_snapshot  # type: ignore[method-assign]
+    await bench.actions.scroll(tab.tab_id, to="top")
+    assert len([event for event in bench.browser.mouse if event[1].get("type") == "mouseWheel"]) == 4
+
+
 @pytest.mark.parametrize("arguments", [{"dy": 100}, {"to": "top"}, {"to": "bottom"}], ids=["dy", "top", "bottom"])
 async def test_scrolling_a_tab_of_a_site_that_is_not_allowed_is_refused_before_any_gesture(bench: Bench, arguments: dict[str, Any]) -> None:
     tab, _snapshot = await bench.show(neutral_page())

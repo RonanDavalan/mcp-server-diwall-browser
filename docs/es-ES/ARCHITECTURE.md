@@ -7,7 +7,7 @@ Por qué el servidor está construido como está. Cómo instalarlo y ejecutarlo 
 
 ```
 el modelo de lenguaje, a través de su cliente MCP    lee, decide, se lo explica al operador
-        │  MCP por la entrada y la salida estándar: 15 herramientas
+        │  MCP por la entrada y la salida estándar: 16 herramientas
 mcp-server-diwall-browser                            ojos y manos: observa, actúa, rechaza
         │  Chrome DevTools Protocol, solo 127.0.0.1
 el navegador del operador                            perfil dedicado, sesiones autenticadas
@@ -64,6 +64,9 @@ rechazos que no dependen del criterio del modelo.
 | `focus` | dónde está el foco del teclado: rol, marca y el nombre que lee el navegador, para `observe` |
 | `perception` | instantánea, marcas, árbol, imagen, máscaras, lo que se conserva bajo los topes, espera de un texto o de un elemento |
 | `observation_filter` | los parámetros opcionales `region` y `contains` de `observe`: reducen el árbol y los elementos, leyendo solo líneas ya censuradas |
+| `page_sites` | los sitios cuya conversación lee `save_page` turno a turno y las marcas de cada uno, medidas en la página real: constantes del código, nunca un selector del modelo |
+| `page_markup` | el texto visible de una página en bloques (párrafos, títulos, listas, tablas, código), por turno o para la página entera, nunca un valor de campo ni un texto oculto, y sus dos representaciones, `markdown` y `html` |
+| `page_saver` | el recorrido de una página de arriba abajo para `save_page`: las lecturas fusionadas, cada turno guardado una vez en el orden de la página, los límites, `complete` y su razón, el archivo escrito |
 | `reading` | todo el texto visible de una página para `observe` con `include: ["text"]`: bloques con sus saltos de línea, nunca el valor de un campo, bajo el tope del perfil; el texto de los marcos del mismo origen |
 | `gate` | las categorías bloqueadas, su detección, los topes |
 | `confirm` | la confirmación: texto de la ventana, ventana nativa o petición del cliente |

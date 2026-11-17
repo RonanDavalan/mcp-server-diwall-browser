@@ -7,7 +7,7 @@ Why the server is built the way it is. How to install and run it is in
 
 ```
 language model, through its MCP client       reads, decides, explains to the operator
-        │  MCP over standard input and output: 15 tools
+        │  MCP over standard input and output: 16 tools
 mcp-server-diwall-browser                    eyes and hands: observes, acts, refuses
         │  Chrome DevTools Protocol, 127.0.0.1 only
 the operator's browser                       dedicated profile, authenticated sessions
@@ -64,6 +64,9 @@ refusals that do not depend on the model's judgement.
 | `focus` | where the keyboard focus is: role, mark and the name the browser reads, for `observe` |
 | `perception` | snapshot, marks, tree, image, masks, what is kept under the caps, waiting for a text or an element |
 | `observation_filter` | the optional `region` and `contains` of `observe`: they shrink the tree and the elements, reading only lines already redacted |
+| `page_sites` | the sites whose conversation `save_page` reads turn by turn and the marks of each, measured on the real page: constants of the code, never a selector of the model |
+| `page_markup` | the visible text of a page as blocks (paragraphs, headings, lists, tables, code), by turn or for the whole page, never a field value or a hidden text, and its two renderings, `markdown` and `html` |
+| `page_saver` | the walk of a page from top to bottom for `save_page`: the readings merged, each turn kept once in the order of the page, the ceilings, `complete` and its reason, the file written |
 | `reading` | the whole visible text of a page for `observe` with `include: ["text"]`: blocks with their line breaks, never a field value, under the profile ceiling; the text of the frames of the same origin |
 | `gate` | the locked categories, their detection, the ceilings |
 | `confirm` | the confirmation: text of the window, native window or client's request |

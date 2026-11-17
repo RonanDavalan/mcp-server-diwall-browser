@@ -204,7 +204,7 @@ def test_the_reference_lists_every_tool_and_every_error_code() -> None:
         assert f"- {code}:" in reference, code
     for name in (
         "status", "list_tabs", "open_tab", "navigate", "close_tab", "observe", "scroll",
-        "wait", "click", "fill", "select_option", "press_key", "handle_dialog", "save_evidence", "upload_file",
+        "wait", "click", "fill", "select_option", "press_key", "handle_dialog", "save_evidence", "save_page", "upload_file",
     ):
         assert f"| {name} |" in reference, name
 

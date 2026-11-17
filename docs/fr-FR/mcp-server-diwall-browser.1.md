@@ -67,7 +67,7 @@ guide de l'opérateur (voir **FICHIERS**).
 
 # OUTILS
 
-Le serveur offre quinze outils au modèle.
+Le serveur offre seize outils au modèle.
 
 **status**
 : Ce qui est configuré, ouvert, rattaché et autorisé, et ce qui bloque. Il fonctionne sans rien de configuré. Quand quelque chose bloque, `next_command` nomme la sous-commande de l'assistant qui le lève (un profil absent ou illisible, le répertoire chiffré, le navigateur, un réglage pas encore accusé).
@@ -89,6 +89,9 @@ Le serveur offre quinze outils au modèle.
 
 **save_evidence**
 : Garder une capture dans le répertoire chiffré.
+
+**save_page**
+: Garder tout le contenu d'une page, ou une conversation d'AI Studio ou de Qwen, dans le répertoire chiffré : le serveur fait défiler la page de haut en bas et écrit un fichier, `markdown` par défaut ou `html`, sans que le texte passe par le modèle. Le résultat donne le chemin, la taille, le nombre de tours et dit si le fichier est entier, jamais le texte. La valeur d'un champ, un texte caché et le contenu d'un cadre d'une autre origine ne sont jamais écrits.
 
 **upload_file**
 : Déposer un fichier du dépôt de l'opérateur (`depot/` du répertoire chiffré) dans un champ de fichier d'une page, après une fenêtre de confirmation qui nomme le fichier, sa taille, le début de son empreinte, le site et la destination du formulaire. Le modèle ne lit jamais le fichier et ne reçoit jamais son chemin ; un fichier par appel, 10 Mo au plus.

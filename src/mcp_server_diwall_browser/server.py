@@ -53,7 +53,7 @@ from .write_guard import DocumentGuards
 SERVER_NAME = "mcp-server-diwall-browser"
 PACKAGE_NAME = "mcp-server-diwall-browser"
 
-# Les quinze outils, dans l'ordre du tableau de l'opérateur, et si chacun change la page.
+# Les seize outils, dans l'ordre du tableau de l'opérateur, et si chacun change la page.
 TOOLS: tuple[tuple[str, bool], ...] = (
     ("status", False),
     ("list_tabs", False),
@@ -69,6 +69,7 @@ TOOLS: tuple[tuple[str, bool], ...] = (
     ("press_key", True),
     ("handle_dialog", True),
     ("save_evidence", False),
+    ("save_page", False),
     ("upload_file", True),
 )
 
@@ -296,6 +297,7 @@ class ServerState:
         origin_after = server.get("origin_after")
         file_name, file_size = server.get("file_name"), server.get("file_size")
         file_digest, target_origin = server.get("file_digest"), server.get("target_origin")
+        saved = name == "save_page"
         fields = fields or {}
         entry = JournalEntry(
             operation_id=str(server.get("operation_id", "")),
@@ -313,6 +315,9 @@ class ServerState:
             file_size=file_size if isinstance(file_size, int) else None,
             file_digest=file_digest if isinstance(file_digest, str) else None,
             target_origin=target_origin if isinstance(target_origin, str) else None,
+            page_bytes=server.get("bytes") if saved and isinstance(server.get("bytes"), int) else None,
+            page_turns=server.get("turns") if saved and isinstance(server.get("turns"), int) else None,
+            page_complete=server.get("complete") if saved and isinstance(server.get("complete"), bool) else None,
             executed=fields.get("executed") if isinstance(fields.get("executed"), bool) else None,
             wait_ms=fields.get("wait_ms") if isinstance(fields.get("wait_ms"), int) else None,
             key=fields.get("key") if isinstance(fields.get("key"), str) else None,
@@ -717,6 +722,7 @@ def tool_modules() -> dict[str, Any]:
         open_tab,
         press_key,
         save_evidence,
+        save_page,
         scroll,
         select_option,
         status,
@@ -739,6 +745,7 @@ def tool_modules() -> dict[str, Any]:
         "press_key": press_key,
         "handle_dialog": handle_dialog,
         "save_evidence": save_evidence,
+        "save_page": save_page,
         "upload_file": upload_file,
     }
     return {name: modules[name] for name, _mutating in TOOLS}

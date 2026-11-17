@@ -56,6 +56,7 @@ from .operator_profile import Profile
 from .origin import Origin, OriginError, form_target_origin, origin_of_url
 from .origin_policy import OriginPolicy, origin_not_allowed
 from .output import ToolError, bounded_text, current_operation_id, new_operation_id
+from . import page_saver
 from .permissions import Choice, PermissionGuard
 from .focus import NO_FOCUS_TAGS
 from .perception import EDITABLE_VALUES, KEYBOARD_ROUTE, LIGHT_SNAPSHOT_PARAMS, NAME_LIMIT, Box, Dom, ElementRef, Perception, Snapshot, name_hash
@@ -121,6 +122,15 @@ _BACKGROUND = (
     "l'onglet n'est pas au premier plan du navigateur (derrière un autre onglet, ou fenêtre réduite) : la page ne s'y peint pas "
     "et le navigateur n'y retient aucun clic, rien n'a été cliqué ; ramener l'onglet devant : fermer l'onglet ouvert après "
     "lui (close_tab), ouvrir la même adresse dans un onglet neuf (open_tab), ou demander à l'opérateur de choisir cet onglet"
+)
+_SAVE_PAGE_BACKGROUND_NOTICE = (
+    "tab_in_background : l'onglet est derrière un autre ou la fenêtre est réduite : le navigateur ne répond pas à la molette, la page n'a "
+    "pas pu être parcourue et le fichier ne garde que ce qu'elle montrait ; ramener l'onglet devant (close_tab de l'onglet ouvert "
+    "après lui, ou open_tab de la même adresse), puis enregistrer de nouveau"
+)
+_SAVE_PAGE_WHEEL_NOTICE = (
+    "wheel_unanswered : le navigateur n'a pas répondu à la molette dans le délai (fenêtre derrière une autre, ou réduite) : le "
+    "fichier ne garde que ce qui avait été lu ; ramener la fenêtre devant, puis enregistrer de nouveau"
 )
 _BACKGROUND_SCROLL_NOTICE = (
     "tab_in_background : l'onglet est derrière un autre ou la fenêtre est réduite ; la vue a été déplacée sans la molette, la page "
@@ -1246,12 +1256,22 @@ class Actions:
         else:
             delta = -MAX_SCROLL if to == "top" else MAX_SCROLL
             for _attempt in range(SCROLL_TO_ATTEMPTS):
-                before = await self._viewport(tab)
+                before = await self._scroll_position(tab)
                 await self._wheel(run, tab, delta)
                 await asyncio.sleep(0.05)
-                if await self._viewport(tab) == before:
+                if await self._scroll_position(tab) == before:
                     break
         return await self._finish(run, tab, mark=mark, settle=False)
+
+    async def _scroll_position(self, tab: Tab) -> tuple[Any, ...]:
+        """Où la page est défilée : la vue de la fenêtre et la place des premiers textes, pour qu'un conteneur qui défile en interne se voie aussi."""
+        viewport = await self._viewport(tab)
+        try:
+            dom = (await self._context.perception.read_document(tab)).dom
+        except ToolError:
+            return (viewport,)
+        places = tuple(round(node.box.y) for node in dom.nodes if node.node_type == 3 and node.box is not None)[:200]
+        return (viewport, places)
 
     async def _wheel(self, run: _Run, tab: Tab, dy: int) -> None:
         if await self._in_background(tab):
@@ -1374,6 +1394,27 @@ class Actions:
         outcome.server["evidence_file"] = path.name
         # Relatif au répertoire du serveur dans le volume : evidence/<jour>/<opération>/<fichier>.
         outcome.server["evidence_path"] = "/".join(path.parts[-4:])
+        return outcome
+
+    # --- le contenu d'une page, gardé sans passer par le modèle ----------------------------------------
+
+    async def save_page(self, tab_id: str, label: str, fmt: page_saver.Format = "markdown") -> ActionOutcome:
+        context = self._context
+        run = self._start("save_page", "")
+        tab = context.registry.get(tab_id)
+        context.registry.ensure_no_dialog(tab)
+        run.origin = await self._require_allowed(await self._frame(tab))
+        # Le volume fermé refuse avant la moindre lecture et le moindre défilement.
+        context.evidence.open_pages(run.operation_id)
+        await context.pacer.before_action("save_page")
+        driver = _PageDriver(self, run, tab)
+        saved = await page_saver.save_page(driver, fmt=fmt, today=context.evidence.today)
+        path = context.evidence.page(run.operation_id, label, "html" if fmt == "html" else "md", saved.data)
+        outcome = await self._finish(run, tab, mark=None, settle=False)
+        outcome.server.update(page_saver.summary(saved))
+        outcome.server["page_file"] = path.name
+        # Relatif au répertoire du serveur dans le volume : pages/<opération>/<fichier>.
+        outcome.server["page_path"] = "/".join(path.parts[-3:])
         return outcome
 
     # --- identité d'un élément ----------------------------------------------------------------
@@ -2091,6 +2132,60 @@ class Actions:
         if frame.origin is None:
             raise ToolError("credential_not_bound", "la page n'a pas d'origine web : aucun identifiant n'y est saisi")
         return credentials.resolve(self._context.volume, frame.origin, key, name)
+
+
+class _PageDriver:
+    """Ce que le parcours de `save_page` demande à l'onglet : relire le document, tourner la molette, tenir le rythme."""
+
+    SETTLE_S = 0.6
+
+    def __init__(self, actions: Actions, run: _Run, tab: Tab) -> None:
+        self._actions = actions
+        self._run = run
+        self._tab = tab
+        self._started = False
+
+    async def read(self) -> page_saver.Reading:
+        context = self._actions._context
+        try:
+            document = await context.perception.read_document(self._tab)
+        except ToolError as exc:
+            if self._started and exc.code in ("origin_not_allowed", "page_changed_during_capture"):
+                raise page_saver.PageChanged from None
+            raise
+        self._started = True
+        return page_saver.Reading(
+            dom=document.dom,
+            origin=document.origin,
+            loader_id=document.frame.loader_id,
+            url=document.frame.url,
+            title=document.dom.title,
+            viewport=document.viewport,
+        )
+
+    async def wheel(self, dy: int) -> None:
+        actions = self._actions
+        # Une fenêtre derrière une autre ne répond pas à la molette, et défiler la fenêtre sans elle ne bouge pas un conteneur interne.
+        if await actions._in_background(self._tab):
+            self._notice(_SAVE_PAGE_BACKGROUND_NOTICE)
+            raise page_saver.WheelUnanswered
+        try:
+            await actions._wheel(self._run, self._tab, dy)
+        except ToolError as exc:
+            if exc.code == "browser_unreachable":
+                self._notice(_SAVE_PAGE_WHEEL_NOTICE)
+                raise page_saver.WheelUnanswered from None
+            raise
+
+    def _notice(self, message: str) -> None:
+        if message not in self._run.notices:
+            self._run.notices.append(message)
+
+    async def pace(self) -> None:
+        await self._actions._context.pacer.pause()
+
+    async def settle(self) -> None:
+        await asyncio.sleep(self.SETTLE_S)
 
 
 def _character_events(character: str) -> list[tuple[str, dict[str, Any]]]:

@@ -463,6 +463,31 @@ async def test_two_actions_are_at_least_250_ms_apart() -> None:
     assert len(time.slept) == 1
 
 
+async def test_save_page_counts_as_one_action_and_never_as_a_page() -> None:
+    pace, _time = pacer()
+    await pace.before_action("save_page")
+    assert pace.counters()["actions"] == 1 and pace.counters()["pages"] == 0
+
+
+async def test_a_pause_keeps_the_minimal_delay_between_two_gestures_and_counts_nothing() -> None:
+    pace, time = pacer()
+    await pace.before_action("save_page")
+    time.now += 0.1
+    await pace.pause()
+    assert time.slept == [pytest.approx(0.15)] and pace.counters()["actions"] == 1
+    time.now += 1.0
+    await pace.pause()
+    assert len(time.slept) == 1 and pace.counters()["actions"] == 1
+
+
+async def test_a_session_at_its_action_ceiling_refuses_save_page_before_it_starts() -> None:
+    pace, _time = pacer(Limits(max_actions_per_session=1, min_action_delay_ms=0))
+    await pace.before_action("click")
+    with pytest.raises(ToolError) as caught:
+        await pace.before_action("save_page")
+    assert caught.value.code == "limit_reached"
+
+
 async def test_the_profile_can_lower_the_ceilings_and_is_read_on_every_call() -> None:
     fake = FakeTime()
     limits = {"value": Limits(max_actions_per_session=2, min_action_delay_ms=0)}

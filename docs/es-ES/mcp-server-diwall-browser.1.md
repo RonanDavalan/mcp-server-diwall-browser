@@ -66,7 +66,7 @@ guía del operador (véase **ARCHIVOS**).
 
 # HERRAMIENTAS
 
-El servidor ofrece quince herramientas al modelo.
+El servidor ofrece dieciséis herramientas al modelo.
 
 **status**
 :   Lo que está configurado, abierto, conectado y permitido, y lo que bloquea. Funciona sin nada configurado. Cuando algo bloquea, `next_command` nombra el subcomando del asistente que lo levanta (un perfil ausente o ilegible, el directorio cifrado, el navegador, un ajuste aún no aceptado).
@@ -88,6 +88,9 @@ El servidor ofrece quince herramientas al modelo.
 
 **save_evidence**
 :   Guardar una captura en el directorio cifrado.
+
+**save_page**
+:   Guardar todo el contenido de una página, o una conversación de AI Studio o de Qwen, en el directorio cifrado: el servidor desplaza la página de arriba abajo y escribe un archivo, `markdown` por defecto o `html`, sin que el texto pase por el modelo. El resultado da la ruta, el tamaño, el número de turnos y dice si el archivo está entero, nunca el texto. El valor de un campo, un texto oculto y el contenido de un marco de otro origen nunca se escriben.
 
 **upload_file**
 :   Poner un archivo del depósito del operador (`depot/` del directorio cifrado) en un campo de archivo de una página, tras una ventana de confirmación que nombra el archivo, su tamaño, el comienzo de su huella, el sitio y el destino del formulario. El modelo nunca lee el archivo y nunca recibe su ruta; un archivo por llamada, 10 MB como máximo.

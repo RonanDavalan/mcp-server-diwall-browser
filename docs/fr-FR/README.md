@@ -155,6 +155,8 @@ téléchargement qui dépasse le clic est rapporté avec son état. `mcp-server-
 d'identifiants avec un mot de passe généré qu'il ne montre nulle part. Le détail est dans les sections 6, 7 et 9 de
 [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
+`save_page` garde une page entière, ou une conversation d'AI Studio ou de Qwen, dans le répertoire chiffré sans que le texte passe par le modèle : le serveur fait défiler la page, lit ce qu'une personne lit et écrit un fichier `markdown` ou `html`. La valeur d'un champ, un texte caché et le contenu d'un cadre d'une autre origine n'y sont jamais (section 7 de [docs/fr-FR/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md)).
+
 ## Ce qui est testé, ce qui ne l'est pas
 
 Testé :

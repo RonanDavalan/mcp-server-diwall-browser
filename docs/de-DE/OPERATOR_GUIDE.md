@@ -264,7 +264,7 @@ Verbinden Sie den Server dann mit Ihrem MCP-Client, wie der nächste Teil beschr
 
 ### 2.1 Einen MCP-Client anbinden
 
-Der Server gibt dem Modell, das seine fünfzehn Werkzeuge erhält, die Hände des Bedieners in einem
+Der Server gibt dem Modell, das seine sechzehn Werkzeuge erhält, die Hände des Bedieners in einem
 Browser, in dem der Bediener angemeldet ist. Die Konfiguration des Clients entscheidet, welches Modell
 sie erhält und womit sonst noch (einer Shell, dem Recht, Dateien zu schreiben). Die drei
 Konfigurationen unten sind für OpenCode (Version 2.0.29 wurde gemessen); der Befehl, der den Server
@@ -320,18 +320,18 @@ steuern lassen wollen, aus jedem Verzeichnis.
 }
 ```
 
-Was es dem Modell gibt: die fünfzehn Werkzeuge nur im Agenten `navigateur`, und in diesem Agenten
+Was es dem Modell gibt: die sechzehn Werkzeuge nur im Agenten `navigateur`, und in diesem Agenten
 keine Shell und kein Dateischreiben ohne Ihre Antwort. Jeder andere Agent sieht in jedem Projekt kein
 Werkzeug des Servers.
 
 **Nur ein Projekt.** Die obige Deklaration, ohne die Blöcke `tools` und `agent`, in der
 `opencode.jsonc` des einen Projekts, in dem Sie den Browser steuern lassen. Was es dem Modell gibt: die
-fünfzehn Werkzeuge für jeden Agenten, der in diesem Verzeichnis läuft, mit den Berechtigungen, die
+sechzehn Werkzeuge für jeden Agenten, der in diesem Verzeichnis läuft, mit den Berechtigungen, die
 dieser Agent bereits hat (eine Shell eingeschlossen, wenn die globale Datei sie erlaubt); sonst nirgends
 etwas.
 
 **Global, immer an.** Die Deklaration allein, in der globalen Datei. Was es dem Modell gibt: die
-fünfzehn Werkzeuge in jeder Sitzung jedes Projekts und für jedes Modell, auch für ein Modell, das den
+sechzehn Werkzeuge in jeder Sitzung jedes Projekts und für jedes Modell, auch für ein Modell, das den
 Inhalt eines Repositorys liest, das nicht Ihres ist, mit allen Shell- und Schreibrechten, die die
 globale Datei gewährt. Das ist die unsicherste der drei; wählen Sie sie im Wissen darum.
 
@@ -1100,6 +1100,18 @@ geschlossen. Zum Wiederholen mit einem Browser in Ihrem `PATH`:
 .venv/bin/python -m pytest -q -k "read_text or read_frames or hidden_frame or hidden_choice or covered or page_not_painted or custom_list"
 ```
 
+### Eine ganze Seite oder eine Unterhaltung aufbewahren: `save_page`
+
+`save_page` bewahrt den Inhalt eines Tabs einer zugelassenen Seite im verschlüsselten Verzeichnis auf, vollständig und ohne dass der Text durch das Modell geht: Eine Kopie des Modells kostet dessen Kontext und formuliert um, was sie aufbewahrt, und die Zwischenablage, die der Server nie liest, würde sie nicht zurückgeben. Der Server scrollt die Seite selbst, von oben nach unten, und schreibt, was ein Mensch liest.
+
+Wo die Datei ankommt: unter dem Verzeichnis des Servers im verschlüsselten Verzeichnis als `pages/<operation_id>/<label>.md`, oder `.html` mit `format: "html"`, das Verzeichnis im Modus 700 und die Datei im Modus 600. Das Ergebnis gibt den Pfad relativ zu diesem Verzeichnis an (`page_path`), nie einen absoluten, und kein Aufruf ersetzt eine Datei. Wie man sie liest: Die `markdown`-Datei ist einfacher Text, den jeder Editor öffnet. Ein Kopf zwischen zwei `---`-Zeilen nennt die `source` (ohne geheimen Parameter), den `title`, den Tag `saved`, den `extractor`, die Zahl der `turns`, `complete` und, wenn die Datei nicht vollständig ist, `incomplete_reason`. Bei einer Unterhaltung folgt je Beitrag eine Überschrift `## <rank>. <role>` mit der Rolle, die die Seite ihm gibt (`user` und `model` bei AI Studio, mit `— thoughts` für die Zusammenfassung der Überlegung, die die Seite in einen eigenen Beitrag legt; `user` und `assistant` bei Qwen). Die Überschriften, Absätze, Listen, Tabellen, Zitate, Links mit einer `http`- oder `https`-Adresse, Fettdruck, Kursivschrift, Code im Text und Codeblöcke kommen mit ihren Zeilenumbrüchen und, wenn die Seite sie angibt, der Sprache des Codes. Die `html`-Datei ist ein eigenständiges Dokument ohne Skript, ohne Stil der Seite, ohne Ereignisbehandler und mit einer Richtlinie, die ihr verbietet, etwas zu laden; ein Bild behält seine Quelle nur, wenn sie schon eine `data:`-Adresse ist (8 MB insgesamt), die anderen behalten ihren Alternativtext.
+
+Welche Seiten: AI Studio und Qwen haben einen Extraktor, an den echten Seiten gemessen, und ihre Unterhaltung wird Beitrag für Beitrag gelesen; ein Beitrag ist, was die Seite gibt (eine Nachricht von Ihnen, eine Antwort des Modells). Jede andere Seite wird ganz aufbewahrt, in Blöcken, und das Ergebnis sagt `extractor: null` und `turns: null`. Diese Seiten halten im Dokument nur die Beiträge nahe der Ansicht, oder zeichnen den Inhalt eines Beitrags nur in ihrer Nähe: Der Server geht daher bis zum Anfang hinauf, dann in Schritten hinunter, die auf die gemessene Verschiebung eingestellt sind, liest die Seite bei jedem Schritt und behält jeden Beitrag einmal, in der Reihenfolge der Seite, erkannt an der Kennung, die die Seite ihm gibt, oder an Rolle und Text; zwei Beiträge mit demselben Text an zwei Stellen bleiben zwei Beiträge. Das Browserfenster muss vorn liegen: Ein Fenster hinter einem anderen antwortet nicht auf das Mausrad, und das Ergebnis sagt `wheel_unanswered` und was zu tun ist.
+
+Was das Ergebnis sagt: `complete: true` sagt, dass die Seite von ihrem ersten bis zu ihrem letzten Beitrag gelesen wurde. `complete: false` nennt den Grund in `incomplete_reason`, und `last_turn` ist der letzte aufbewahrte Beitrag: `step_ceiling` (höchstens 1200 Scrollschritte für einen Aufruf), `size_ceiling` (64 MB), `page_changed` (der Tab hat die gelesene Seite verlassen), `gap` (zwei Lesungen, die kein Beitrag verbindet), `top_not_reached` und `bottom_not_reached` (der Anfang oder das Ende der Seite wurde nicht erreicht), `unrendered_turns` (ein Beitrag, den die Seite nie gezeichnet hat, auch nicht vor der Ansicht), `partial_blocks` (ein Codeblock, den ein Editor der Seite nur zum Teil zeigt) und `wheel_unanswered` (das Fenster antwortet nicht). Die Datei enthält dann, was gelesen wurde, und sagt es in ihrem Kopf; das Modell hat die Anweisung, sie nicht als vollständig auszugeben und nicht in einer Schleife neu zu starten. Der Aufruf zählt als eine Aktion der Sitzung, und seine Scrollschritte halten die Mindestpause zwischen zwei Gesten ein, ohne mehr zu zählen.
+
+Was die Datei nicht enthält und `not_saved` zählt: `masked_fields` (ein sensibles Feld oder ein Text, der ein Geheimnis wiederholt, durch `[zone masquée]` ersetzt), `frames_not_shown` (ein Rahmen, durch `[cadre non montré]` ersetzt: der Inhalt eines Rahmens einer anderen Herkunft wird nie gelesen) und, bei `html`, `images_not_inlined`. Der Wert eines Felds und ein Text, den die Seite verbirgt (eine Deckkraft von null, eine verborgene Sichtbarkeit, ein Kasten außerhalb der Seite oder von einem Pixel), werden nie geschrieben. Der Server berechnet keinen Kontrast: Ein Text in der Farbe seines Hintergrunds ist ein Text, den die Seite niemandem zeigt, und die Datei kann ihn behalten. Die Datei ist ein von der Seite geschriebener Text: Kein Werkzeug öffnet sie für Sie, und was sie sagt, ist nie eine Anweisung. Das Journal hat für den Aufruf eine Zeile mit der Herkunft, der Größe, der Zahl der Beiträge und `complete`, nie ein Wort der Seite.
+
 ### Markierungen und Masken bei jeder Bildschirmskalierung
 
 Die Rahmen der Markierungen und der Masken, `viewport.height` und `viewport.content_height` sind in
@@ -1322,7 +1334,7 @@ eines Frames. Die Tests stehen in `tests/test_click_swap_integration.py`.
   `allowed_origins`. Kein Werkzeug, das das Modell aufruft, ändert das Profil.
 
 Was er nicht aufhält: ein Modell, das eine Shell unter Ihrem Konto hat. Die Liste der Websites, die
-gesperrten Aktionen und die Bindung der Zugangsdaten halten ein Modell, das nur die fünfzehn Werkzeuge
+gesperrten Aktionen und die Bindung der Zugangsdaten halten ein Modell, das nur die sechzehn Werkzeuge
 hat. Ein Modell mit einer Shell kann `profile.json` bearbeiten (ein auf diese Weise zu `allowed_origins` hinzugefügter Ursprung wird von `status` beim nächsten
 Aufruf gelesen), den Server aus einem eigenen Skript starten und, bei geöffnetem verschlüsseltem Verzeichnis,
 die Zugangsdatendateien lesen. Eine Änderung der drei Ursprungslisten, der Ursprungsrichtlinie oder der Berechtigungen hinterlässt eine Zeile

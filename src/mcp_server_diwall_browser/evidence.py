@@ -24,6 +24,7 @@ from .output import ToolError
 
 EVIDENCE_DIR = "evidence"
 DOWNLOADS_DIR = "downloads"
+PAGES_DIR = "pages"
 BEFORE = "before"
 AFTER = "after"
 MANUAL_PREFIX = "manual-"
@@ -55,10 +56,10 @@ class EvidenceWriter:
 
     def __init__(self, volume: Volume, *, today: Callable[[], str] = _today) -> None:
         self._volume = volume
-        self._today = today
+        self.today = today
 
     def write(self, operation_id: str, name: str, png: bytes) -> Path:
-        parts = (EVIDENCE_DIR, self._today(), safe_name(operation_id))
+        parts = (EVIDENCE_DIR, self.today(), safe_name(operation_id))
         self._volume.ensure_dir(*parts)
         return self._volume.write_new(*parts, f"{safe_name(name)}.png", data=png)
 
@@ -70,6 +71,16 @@ class EvidenceWriter:
 
     def manual(self, operation_id: str, label: str, png: bytes) -> Path:
         return self.write(operation_id, MANUAL_PREFIX + safe_name(label), png)
+
+    def open_pages(self, operation_id: str) -> None:
+        """Refuser, avant toute lecture, un enregistrement de page quand le volume est fermé ; le répertoire de l'opération existe ensuite."""
+        self._volume.ensure_dir(PAGES_DIR, safe_name(operation_id))
+
+    def page(self, operation_id: str, label: str, extension: str, data: bytes) -> Path:
+        """Écrire le fichier d'une page sous ``pages/<operation_id>/<label>.<extension>`` ; un nom existant n'est jamais écrasé."""
+        parts = (PAGES_DIR, safe_name(operation_id))
+        self._volume.ensure_dir(*parts)
+        return self._volume.publish_new(*parts, f"{safe_name(label)}.{extension}", data=data)
 
 
 class DownloadManager:

@@ -152,6 +152,8 @@ sobrevive al clic se informa con su estado. `mcp-server-diwall-browser-credentia
 una contraseña generada que no muestra en ningún sitio. El detalle está en las secciones 6, 7 y 9 de
 [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
+`save_page` guarda una página entera, o una conversación de AI Studio o de Qwen, en el directorio cifrado sin que el texto pase por el modelo: el servidor desplaza la página, lee lo que lee una persona y escribe un archivo `markdown` o `html`. El valor de un campo, un texto oculto y el contenido de un marco de otro origen nunca están en él (sección 7 de [docs/es-ES/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md)).
+
 ## Lo que está probado y lo que no
 
 Probado:

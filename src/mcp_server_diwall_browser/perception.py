@@ -314,6 +314,7 @@ class Dom:
         self.raw = raw
         self.device_scale = device_scale
         self.document_url = ""
+        self.title = ""
         self._frames: dict[int, int] = {}
         self._frame_documents: dict[int, Dom] = {}
         try:
@@ -323,6 +324,8 @@ class Dom:
             layout = document["layout"]
             url = document.get("documentURL")
             self.document_url = strings[url] if isinstance(url, int) and url >= 0 else ""
+            title = document.get("title")
+            self.title = strings[title] if isinstance(title, int) and title >= 0 else ""
             frames = nodes.get("contentDocumentIndex") or {}
             self._frames = dict(zip(frames.get("index", ()), frames.get("value", ()), strict=False))
             self.content_width = float(document.get("contentWidth", 0)) / device_scale
@@ -1471,6 +1474,16 @@ class _PageChanged(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class DocumentReading:
+    """Le document d'un onglet à un instant : son cadre principal, son origine, la vue et le DOM."""
+
+    frame: FrameInfo
+    origin: Origin
+    viewport: Box
+    dom: Dom
+
+
 @dataclass
 class _Reading:
     frame: FrameInfo
@@ -1684,11 +1697,27 @@ class Perception:
             raise origin_not_allowed(origin_label(frame))
         return frame, frame.origin
 
-    async def _read(self, tab: Tab, *, image: bool, full: bool) -> _Reading:
+    async def read_document(self, tab: Tab) -> DocumentReading:
+        """Le document seul, sans arbre d'accessibilité ni image : l'instantané du DOM et les mesures de la vue.
+
+        Ce que `save_page` relit à chaque pas. L'origine est vérifiée avant et après, comme pour une observation ; une
+        page qui a changé de document pendant la lecture est relue une fois, puis refusée.
+        """
+        for _attempt in range(2):
+            try:
+                reading = await self._read(tab, image=False, full=True, with_ax=False)
+            except _PageChanged:
+                continue
+            return DocumentReading(
+                frame=reading.frame, origin=reading.origin, viewport=reading.viewport, dom=reading.dom
+            )
+        raise ToolError("page_changed_during_capture", _CHANGED_MESSAGE)
+
+    async def _read(self, tab: Tab, *, image: bool, full: bool, with_ax: bool = True) -> _Reading:
         frame, origin = await self._gate(tab)
         metrics = await self._registry.read(tab, "Page.getLayoutMetrics")
         viewport = _viewport(metrics)
-        ax = await self._registry.read(tab, "Accessibility.getFullAXTree")
+        ax = await self._registry.read(tab, "Accessibility.getFullAXTree") if with_ax else {}
         raw = await self._registry.read(tab, "DOMSnapshot.captureSnapshot", SNAPSHOT_PARAMS if full else LIGHT_SNAPSHOT_PARAMS)
         png = None
         zoom = _page_zoom(metrics) if image else None

@@ -67,7 +67,7 @@ Bedienerhandbuch beschrieben (siehe **DATEIEN**).
 
 # WERKZEUGE
 
-Der Server bietet dem Modell fünfzehn Werkzeuge.
+Der Server bietet dem Modell sechzehn Werkzeuge.
 
 **status**
 :   Was konfiguriert, geöffnet, verbunden und erlaubt ist und was blockiert. Es funktioniert auch ohne jede Konfiguration. Wenn etwas blockiert, nennt `next_command` den Unterbefehl des Assistenten, der es löst (ein fehlendes oder unlesbares Profil, das verschlüsselte Verzeichnis, der Browser, eine noch nicht bestätigte Einstellung).
@@ -89,6 +89,9 @@ Der Server bietet dem Modell fünfzehn Werkzeuge.
 
 **save_evidence**
 :   Eine Aufnahme im verschlüsselten Verzeichnis aufbewahren.
+
+**save_page**
+:   Den ganzen Inhalt einer Seite oder eine Unterhaltung von AI Studio oder Qwen im verschlüsselten Verzeichnis aufbewahren: Der Server scrollt die Seite von oben nach unten und schreibt eine Datei, standardmäßig `markdown` oder `html`, ohne dass der Text durch das Modell geht. Das Ergebnis gibt den Pfad, die Größe, die Zahl der Beiträge an und sagt, ob die Datei vollständig ist, nie den Text. Der Wert eines Felds, ein verborgener Text und der Inhalt eines Rahmens einer anderen Herkunft werden nie geschrieben.
 
 **upload_file**
 :   Eine Datei aus dem Depot des Bedieners (`depot/` des verschlüsselten Verzeichnisses) in ein Dateifeld einer Seite legen, nach einem Bestätigungsfenster, das die Datei, ihre Größe, den Anfang ihres Fingerabdrucks, die Website und das Ziel des Formulars nennt. Das Modell liest die Datei nie und erhält nie ihren Pfad; eine Datei pro Aufruf, höchstens 10 MB.

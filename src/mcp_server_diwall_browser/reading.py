@@ -188,7 +188,7 @@ class _Collector:
         text = "".join(self._parts)
         self._parts = []
         preserved, self._preserved = self._preserved, False
-        text = _clean(text)
+        text = clean_text(text)
         if preserved:
             text = text.strip("\n")
         else:
@@ -197,7 +197,8 @@ class _Collector:
             self.blocks.append(text)
 
 
-def _clean(text: str) -> str:
+def clean_text(text: str) -> str:
+    """Le texte sans caractères de contrôle ni de format, sauf le saut de ligne et la tabulation."""
     return "".join(
         char for char in text if char in "\n\t" or unicodedata.category(char) not in ("Cc", "Cf")
     )
@@ -211,7 +212,7 @@ def _read_frames(dom: Dom, *, origin: Origin, depth: int, budget: _Budget, resul
         if node.tag not in ("iframe", "frame") or node.node_type != ELEMENT_NODE or not dom.visible(node):
             continue
         child = dom.content_document(node)
-        if child is None or not _same_origin(node, child, origin):
+        if child is None or not same_origin(node, child, origin):
             continue
         blocks: list[str] = []
         _read_document(child, within=None, needle="", budget=budget, result=blocks)
@@ -223,7 +224,8 @@ def _read_frames(dom: Dom, *, origin: Origin, depth: int, budget: _Budget, resul
             return
 
 
-def _same_origin(frame: DomNode, child: Dom, origin: Origin) -> bool:
+def same_origin(frame: DomNode, child: Dom, origin: Origin) -> bool:
+    """Le contenu d'un cadre est-il de l'origine de la page, et lisible (pas de bac à sable qui l'isole) ?"""
     sandbox = frame.attributes.get("sandbox")
     if sandbox is not None and "allow-same-origin" not in sandbox.split():
         return False

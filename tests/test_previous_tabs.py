@@ -109,6 +109,7 @@ async def test_the_target_identifier_leaves_in_no_output_not_even_the_state_file
         ("press_key", {"key": "Tab", "intent": "move"}),
         ("handle_dialog", {"accept": False}),
         ("save_evidence", {"label": "proof"}),
+        ("save_page", {"label": "proof"}),
     ],
 )
 async def test_every_other_tool_refuses_a_previous_tab_as_not_owned(

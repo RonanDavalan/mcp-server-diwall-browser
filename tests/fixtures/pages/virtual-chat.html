@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Conversation virtualisée de 300 tours</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 16px/1.4 sans-serif; }
+  #scroller { position: absolute; inset: 0; overflow-y: auto; }
+  #list { position: relative; }
+  .msg { position: absolute; left: 0; right: 0; height: 116px; margin: 0; padding: 8px 12px; box-sizing: border-box; border-bottom: 1px solid #ccc; }
+  .msg p { margin: 0; }
+</style>
+<div id="scroller"><div id="list"></div></div>
+<script>
+  // Seuls les tours proches de la vue sont dans le document : un tour qui en sort est retiré, comme le fait une liste virtualisée.
+  const N = 300, H = 120;
+  const words = (i) => (i === 40 || i === 250) ? "Oui." : "Message numéro " + i + " de la conversation d'essai.";
+  const list = document.getElementById("list"), scroller = document.getElementById("scroller");
+  list.style.height = (N * H) + "px";
+  function render() {
+    const top = scroller.scrollTop, height = scroller.clientHeight;
+    const first = Math.max(0, Math.floor(top / H) - 1), last = Math.min(N - 1, Math.floor((top + height) / H) + 1);
+    list.replaceChildren();
+    for (let i = first; i <= last; i++) {
+      const turn = document.createElement("div");
+      turn.className = "msg " + (i % 2 ? "msg-model" : "msg-user");
+      turn.style.top = (i * H) + "px";
+      const paragraph = document.createElement("p");
+      paragraph.textContent = words(i);
+      turn.appendChild(paragraph);
+      list.appendChild(turn);
+    }
+  }
+  scroller.addEventListener("scroll", render);
+  render();
+  scroller.scrollTop = scroller.scrollHeight;
+</script>

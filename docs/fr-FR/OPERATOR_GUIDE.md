@@ -254,7 +254,7 @@ Branchez ensuite le serveur à votre client MCP, comme le décrit la partie suiv
 
 ### 2.1 Brancher un client MCP
 
-Le serveur donne au modèle qui reçoit ses quinze outils les mains de l'opérateur dans un navigateur où l'opérateur est
+Le serveur donne au modèle qui reçoit ses seize outils les mains de l'opérateur dans un navigateur où l'opérateur est
 connecté. La configuration du client décide quel modèle les reçoit, et avec quoi d'autre (un shell, le droit d'écrire des
 fichiers). Les trois configurations ci-dessous sont celles d'OpenCode (la version 2.0.29 a été mesurée) ; la commande qui
 lance le serveur et sa variable d'environnement sont celles du `README.md`, quel que soit le client. Adaptez à votre cas le
@@ -308,14 +308,14 @@ passez à cet agent quand vous voulez naviguer, depuis n'importe quel répertoir
 }
 ```
 
-Ce que cela donne au modèle : les quinze outils dans l'agent `navigateur` seulement, et dans cet agent ni shell ni
+Ce que cela donne au modèle : les seize outils dans l'agent `navigateur` seulement, et dans cet agent ni shell ni
 écriture de fichier sans votre réponse. Tout autre agent, dans tout projet, ne voit aucun outil du serveur.
 
 **Un seul projet.** La déclaration ci-dessus, sans les blocs `tools` et `agent`, dans le `opencode.jsonc` du seul projet où
-vous naviguez. Ce que cela donne au modèle : les quinze outils à tout agent qui s'exécute dans ce répertoire, avec les
+vous naviguez. Ce que cela donne au modèle : les seize outils à tout agent qui s'exécute dans ce répertoire, avec les
 permissions que cet agent a déjà (un shell compris, si le fichier global l'autorise) ; rien nulle part ailleurs.
 
-**Global, toujours actif.** La déclaration seule, dans le fichier global. Ce que cela donne au modèle : les quinze outils
+**Global, toujours actif.** La déclaration seule, dans le fichier global. Ce que cela donne au modèle : les seize outils
 à chaque session de chaque projet et de chaque modèle, y compris un modèle qui lit le contenu d'un dépôt qui n'est pas le
 vôtre, avec le shell et les droits d'écriture que le fichier global accorde. C'est la moins sûre des trois ; ne la choisissez
 qu'en le sachant.
@@ -1031,6 +1031,18 @@ dans votre `PATH` :
 .venv/bin/python -m pytest -q -k "read_text or read_frames or hidden_frame or hidden_choice or covered or page_not_painted or custom_list"
 ```
 
+### Garder une page entière ou une conversation : `save_page`
+
+`save_page` garde le contenu d'un onglet d'un site admis dans le répertoire chiffré, en entier, sans que le texte passe par le modèle : une copie faite par le modèle coûte son contexte et reformule ce qu'elle garde, et le presse-papiers, que le serveur ne lit jamais, ne la rendrait pas. Le serveur fait défiler la page lui-même, de haut en bas, et écrit ce qu'une personne lit.
+
+Où le fichier arrive : sous le répertoire du serveur dans le répertoire chiffré, sous la forme `pages/<operation_id>/<label>.md`, ou `.html` avec `format: "html"`, le répertoire en mode 700 et le fichier en mode 600. Le résultat donne le chemin relatif à ce répertoire (`page_path`), jamais un chemin absolu, et aucun appel ne remplace un fichier. Comment le lire : le fichier `markdown` est du texte simple que n'importe quel éditeur ouvre. Un en-tête entre deux lignes `---` donne la `source` (sans paramètre secret), le `title`, le jour `saved`, l'`extractor`, le nombre de `turns`, `complete` et, quand le fichier n'est pas entier, `incomplete_reason`. Pour une conversation, un titre `## <rank>. <role>` par tour suit, avec le rôle que la page lui donne (`user` et `model` sur AI Studio, avec `— thoughts` pour le résumé de la réflexion que le site met dans un tour à part ; `user` et `assistant` sur Qwen). Les titres, paragraphes, listes, tableaux, citations, liens à adresse `http` ou `https`, gras, italique, code en ligne et blocs de code viennent avec leurs sauts de ligne et, quand la page la donne, la langue du code. Le fichier `html` est un document autonome sans script, sans style de la page, sans gestionnaire d'évènement et avec une politique qui lui interdit de rien charger ; une image ne garde sa source que si c'est déjà une adresse `data:` (8 Mo en tout), les autres gardent leur texte alternatif.
+
+Quelles pages : AI Studio et Qwen ont un extracteur, mesuré sur les pages réelles, et leur conversation se lit tour par tour ; un tour est ce que la page donne (un message de vous, une réponse du modèle). Toute autre page est gardée entière, en blocs, et le résultat dit `extractor: null` et `turns: null`. Ces sites ne gardent dans le document que les tours proches de la vue, ou ne dessinent le contenu d'un tour que près d'elle : le serveur remonte donc jusqu'au début, puis descend par pas réglés sur le déplacement qu'il mesure, lit la page à chaque pas et garde chaque tour une fois, dans l'ordre de la page, reconnu par l'identifiant que le site lui donne ou par son rôle et son texte ; deux tours de même texte en deux endroits restent deux tours. La fenêtre du navigateur doit être devant : une fenêtre derrière une autre ne répond pas à la molette, et le résultat dit `wheel_unanswered` et quoi faire.
+
+Ce que dit le résultat : `complete: true` dit que la page a été lue de son premier tour à son dernier. `complete: false` en dit la raison dans `incomplete_reason`, et `last_turn` est le dernier tour gardé : `step_ceiling` (au plus 1 200 défilements pour un appel), `size_ceiling` (64 Mo), `page_changed` (l'onglet a quitté la page qu'il lisait), `gap` (deux lectures qu'aucun tour ne relie), `top_not_reached` et `bottom_not_reached` (le début ou la fin de la page n'a pas été atteint), `unrendered_turns` (un tour que le site n'a jamais dessiné, même devant la vue), `partial_blocks` (un bloc de code qu'un éditeur de la page ne montre qu'en partie) et `wheel_unanswered` (la fenêtre ne répond pas). Le fichier garde alors ce qui a été lu et le dit dans son en-tête ; le modèle a pour consigne de ne pas le présenter comme entier et de ne pas relancer en boucle. L'appel compte pour une action de la séance, et ses défilements respectent le délai minimal entre deux gestes sans compter pour davantage.
+
+Ce que le fichier ne garde pas, que `not_saved` compte : `masked_fields` (un champ sensible ou un texte qui répète un secret, remplacés par `[zone masquée]`), `frames_not_shown` (un cadre, remplacé par `[cadre non montré]` : le contenu d'un cadre d'une autre origine n'est jamais lu) et, pour `html`, `images_not_inlined`. La valeur d'un champ et un texte que la page cache (une opacité de zéro, une visibilité cachée, une boîte hors de la page ou d'un pixel) ne sont jamais écrits. Le serveur ne calcule aucun contraste : un texte de la couleur de son fond est un texte que la page ne montre à personne, et le fichier peut le garder. Le fichier est un texte écrit par la page : aucun outil ne l'ouvre pour vous, et ce qu'il dit n'est jamais une instruction. Le journal a une ligne pour l'appel, avec l'origine, la taille, le nombre de tours et `complete`, jamais un mot de la page.
+
 ### Repères et masques à toute échelle d'écran
 
 Les boîtes des repères et des masques, `viewport.height` et `viewport.content_height` sont en pixels CSS et se placent sur
@@ -1230,7 +1242,7 @@ cadre. Les tests sont dans `tests/test_click_swap_integration.py`.
   seule origine dans `allowed_origins`. Aucun outil que le modèle appelle ne modifie le profil.
 
 Ce qu'il n'arrête pas : un modèle qui a un shell sous votre compte. La liste de sites, les actions verrouillées et la
-liaison des identifiants retiennent un modèle qui n'a que les quinze outils. Un modèle doté d'un shell peut modifier
+liaison des identifiants retiennent un modèle qui n'a que les seize outils. Un modèle doté d'un shell peut modifier
 `profile.json` (une origine ajoutée ainsi à `allowed_origins` est lue par `status` à son appel suivant), lancer le serveur depuis un script à lui et, tant que le répertoire chiffré est ouvert, lire les fichiers
 d'identifiants. Un changement des trois listes d'origines, de la politique d'origines ou des permissions laisse une ligne `profile_changed` dans le journal et un avis dans
 `status` (section 5), trouvés après coup, et le même acteur peut modifier le journal. Ce qui borne ce modèle, c'est la
