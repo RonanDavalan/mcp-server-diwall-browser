@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Envoi par fetch</title>
+<script>
+  // Un formulaire dont le bouton envoie par ``fetch`` et change de libellé pendant l'envoi, comme un formulaire d'annuaire.
+  // ``?cas=<nom>`` nomme l'essai dans ce que le serveur de pages note ; ``mode=keep`` garde le libellé ; ``delay=<ms>`` retarde le
+  // départ ; ``b=<origine>`` envoie vers un autre site.
+  var params = new URLSearchParams(location.search);
+  var cas = params.get("cas") || "x";
+  var keep = params.get("mode") === "keep";
+  var delay = Number(params.get("delay") || 0);
+  var other = params.get("b") || "";
+  var started = performance.now();
+  // Une lecture, jamais une écriture : le serveur de pages la note avec l'état de l'onglet au moment où la page l'a vue.
+  function note(what, more) {
+    var activation = navigator.userActivation;
+    var query = "cas=" + encodeURIComponent(cas) + "&what=" + what + "&t=" + Math.round(performance.now() - started)
+      + "&vis=" + document.visibilityState + "&focus=" + document.hasFocus()
+      + "&act=" + (activation ? activation.isActive : "na") + "&seen=" + (activation ? activation.hasBeenActive : "na") + (more ? "&" + more : "");
+    return fetch("/note?" + query).catch(function () {});
+  }
+  function show(text) { document.getElementById("statut").textContent = text; }
+  function send(event) {
+    event.preventDefault();
+    var button = document.getElementById("send");
+    note("click");
+    if (!keep) { button.textContent = "Envoi en cours…"; button.disabled = true; }
+    setTimeout(function () {
+      note("fetch");
+      fetch(other + "/envoi?cas=" + encodeURIComponent(cas), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: document.getElementById("email").value }),
+      }).then(function (response) {
+        show(response.ok ? "Envoyé" : "Refusé par le site");
+        note("done", "ok=" + response.ok);
+      }).catch(function (error) {
+        show("Échec : " + error.message);
+        note("done", "ok=false&err=" + encodeURIComponent(error.message));
+      });
+    }, delay);
+  }
+</script>
+</head>
+<body>
+<h1>Proposer un serveur</h1>
+<form id="annuaire" onsubmit="send(event)">
+  <p><label for="email">Courriel de contact</label> <input id="email" name="email" type="text" value="contact"></p>
+  <p><button id="send" type="submit">Envoyer</button></p>
+</form>
+<p id="statut" role="status"></p>
+</body>
+</html>
