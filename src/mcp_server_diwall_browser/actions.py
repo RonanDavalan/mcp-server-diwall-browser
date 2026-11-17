@@ -1401,7 +1401,8 @@ class Actions:
             raise ToolError("element_stale", _STALE_ELEMENT)
         if frame.origin != snapshot.origin:
             raise ToolError("snapshot_stale", _STALE_SNAPSHOT)
-        return Verified(frame=frame, role=role, name=name, object_id=object_id)
+        # Un conteneur d'image que le navigateur ne nomme pas garde le nom que l'observation a montré (``ref.name``).
+        return Verified(frame=frame, role=role, name=name or ref.name, object_id=object_id)
 
     # --- le pipeline --------------------------------------------------------------------------
 

@@ -553,6 +553,10 @@ class _Shown:
     covered: bool = False
     # Le libellé que l'opérateur voit à la place d'un contrôle masqué (bouton radio, case) : c'est lui qui prend le clic.
     press: DomNode | None = None
+    # Le nom que la page donne à un conteneur d'image que le navigateur ne nomme pas (aria-label, texte, alt de l'image).
+    label: str = ""
+    # None : pas un conteneur d'image (la règle du conteneur cliquable s'applique) ; sinon, vrai quand c'est un contrôle.
+    image_container: bool | None = None
 
     @property
     def target(self) -> DomNode:
@@ -918,12 +922,13 @@ def build(
     déjà rédigées, ``filter_text`` ne sert qu'aux tests. La porte lit toute la page, filtrée ou non.
     """
     full_walk = _walk(ax_raw, dom, viewport)
+    _name_image_containers(full_walk, dom)
     walk = full_walk
     selection: observation_filter.Selection | None = None
     if observation_filter.active(region, contains):
         walk, selection = _filtered(full_walk, region, contains, filter_text or _published_line)
     candidates = sorted(
-        (item for item in walk.shown if item.role in MARKABLE_ROLES or (item.role == "generic" and item.dom.clickable)),
+        (item for item in walk.shown if item.role in MARKABLE_ROLES or (item.role == "generic" and _is_candidate_generic(item))),
         key=lambda item: item.dom.index,
     )
     lines_shown = sum(1 for item in walk.shown if item.line is not None)
@@ -997,6 +1002,73 @@ def build(
         title=redact_text(bounded_text(_ax_value(walk.root, "name"), NAME_LIMIT)),
         notices=notices,
     )
+
+
+# Nœuds lus sous un conteneur pour y trouver une image : une vignette n'en a qu'une, une page entière n'est pas un conteneur.
+MAX_CONTAINER_NODES = 200
+MAX_CONTENT_DEPTH = 50
+
+
+def _tab_stop(node: DomNode) -> bool:
+    """Vrai quand la page met le nœud dans l'ordre de la touche Tab (``tabindex`` entier, zéro ou positif)."""
+    value = node.attributes.get("tabindex", "").strip()
+    try:
+        return int(value) >= 0
+    except ValueError:
+        return False
+
+
+def _holds_image(dom: Dom, node: DomNode) -> bool:
+    stack = list(dom.children(node))
+    seen = 0
+    while stack and seen < MAX_CONTAINER_NODES:
+        current = stack.pop()
+        seen += 1
+        if current.node_type == 1 and current.tag == "img":
+            return True
+        stack.extend(dom.children(current))
+    return False
+
+
+def _content_text(dom: Dom, node: DomNode, depth: int = 0) -> str:
+    """Le texte qu'un conteneur tire de ses enfants : texte, ``aria-label`` ou ``alt`` d'image, comme le contrôle d'identité le relit."""
+    if depth > MAX_CONTENT_DEPTH:
+        return ""
+    parts: list[str] = []
+    for child in dom.children(node):
+        if child.node_type == 3:
+            parts.append(child.text)
+        elif child.node_type == 1 and child.attributes.get("aria-hidden") != "true":
+            inner = child.attributes.get("aria-label") or (child.attributes.get("alt", "") if child.tag == "img" else "")
+            parts.append(f" {inner or _content_text(dom, child, depth + 1)} ")
+    return "".join(parts)
+
+
+def _container_label(dom: Dom, node: DomNode) -> str:
+    label = bounded_text(node.attributes.get("aria-label", ""), NAME_LIMIT)
+    return label or bounded_text(_content_text(dom, node), NAME_LIMIT)
+
+
+def _name_image_containers(walk: _Walk, dom: Dom) -> None:
+    """Pose ``label`` sur les conteneurs d'image que le navigateur ne nomme pas, et ``image_container`` sur ceux qui sont des contrôles.
+
+    Un conteneur sans rôle qui enveloppe une image est un contrôle quand la page l'écoute ou le met dans l'ordre de Tab, et
+    qu'aucun contrôle déjà repéré ne le contient ni ne s'y trouve : le lien ou le bouton qu'il porte est alors le repère.
+    """
+    controls = {item.dom.index for item in walk.shown if item.role in MARKABLE_ROLES}
+    holders = {ancestor.index for index in controls for ancestor in dom.ancestors(dom.nodes[index])}
+    for item in walk.shown:
+        if item.role != "generic" or item.name or not (item.dom.clickable or _tab_stop(item.dom)):
+            continue
+        if not _holds_image(dom, item.dom):
+            continue
+        item.image_container = item.dom.index not in holders and not any(a.index in controls for a in dom.ancestors(item.dom))
+        item.label = _container_label(dom, item.dom) if item.image_container else ""
+
+
+def _is_candidate_generic(item: _Shown) -> bool:
+    """Un conteneur sans rôle est un repère s'il est cliquable ; un conteneur d'image suit sa propre règle."""
+    return item.image_container if item.image_container is not None else item.dom.clickable
 
 
 def _line(role: str, name: str, node: dict[str, Any], parent_name: str | None) -> str | None:
@@ -1074,7 +1146,7 @@ def _element(
     public: dict[str, Any] = {
         "mark": mark,
         "role": redact_text(bounded_text(item.role, 64)),
-        "name": redact_text(item.name),
+        "name": redact_text(item.name or item.label),
         "value": value,
     }
     if sensitive:
@@ -1083,7 +1155,7 @@ def _element(
     if states:
         public["state"] = states
     public["in_viewport"] = in_viewport
-    clickable_generic = item.role == "generic" and node.clickable
+    clickable_generic = item.role == "generic" and (node.clickable or bool(item.image_container))
     if clickable_generic:
         public["clickable_generic"] = True
     target = item.target
@@ -1092,7 +1164,7 @@ def _element(
         mark=mark,
         backend_node_id=node.backend_id,
         role=item.role,
-        name=item.name,
+        name=item.name or item.label,
         name_hash=name_hash(item.name),
         tag=node.tag,
         input_type=input_type,
