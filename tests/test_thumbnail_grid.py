@@ -117,3 +117,9 @@ def test_the_identity_of_the_container_stays_the_name_the_browser_gives_it() -> 
     (element,) = result.elements
     assert element.name == "Photo A, un chat"
     assert element.name_hash == perception.name_hash("")
+
+
+def test_a_container_the_browser_already_names_keeps_its_name_and_is_marked() -> None:
+    page = Page("Grille", [cell(picture("", (10, 10, 100, 100)), box=(10, 10, 100, 100), attrs={"tabindex": "0"}, ax_name="Vidéo D, la mer")])
+    (only,) = marks(page)
+    assert only["name"] == "Vidéo D, la mer" and only["clickable_generic"] is True

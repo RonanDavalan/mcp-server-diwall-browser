@@ -1058,12 +1058,12 @@ def _name_image_containers(walk: _Walk, dom: Dom) -> None:
     controls = {item.dom.index for item in walk.shown if item.role in MARKABLE_ROLES}
     holders = {ancestor.index for index in controls for ancestor in dom.ancestors(dom.nodes[index])}
     for item in walk.shown:
-        if item.role != "generic" or item.name or not (item.dom.clickable or _tab_stop(item.dom)):
+        if item.role != "generic" or not (item.dom.clickable or _tab_stop(item.dom)):
             continue
         if not _holds_image(dom, item.dom):
             continue
         item.image_container = item.dom.index not in holders and not any(a.index in controls for a in dom.ancestors(item.dom))
-        item.label = _container_label(dom, item.dom) if item.image_container else ""
+        item.label = _container_label(dom, item.dom) if item.image_container and not item.name else ""
 
 
 def _is_candidate_generic(item: _Shown) -> bool:
