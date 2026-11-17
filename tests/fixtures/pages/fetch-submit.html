@@ -22,7 +22,7 @@
     return fetch("/note?" + query).catch(function () {});
   }
   function show(text) { document.getElementById("statut").textContent = text; }
-  function send(event) {
+  function submitForm(event) {
     event.preventDefault();
     var button = document.getElementById("send");
     note("click");
@@ -46,7 +46,7 @@
 </head>
 <body>
 <h1>Proposer un serveur</h1>
-<form id="annuaire" onsubmit="send(event)">
+<form id="annuaire" onsubmit="submitForm(event)">
   <p><label for="email">Courriel de contact</label> <input id="email" name="email" type="text" value="contact"></p>
   <p><button id="send" type="submit">Envoyer</button></p>
 </form>
