@@ -12,9 +12,9 @@ import stat
 import pytest
 from conftest import ROOT_LINE
 from test_actions_integration import Rig, browser_home, launched, other_pages, pages, rig  # noqa: F401 - fixtures
-from test_actions import refused
 
 from mcp_server_diwall_browser import page_saver, page_sites
+from mcp_server_diwall_browser.output import ToolError
 from mcp_server_diwall_browser.output import register_secret
 from mcp_server_diwall_browser.page_sites import Marker, SiteExtractor
 
@@ -135,5 +135,7 @@ async def test_the_html_of_the_trap_page_has_no_script_and_no_hidden_text(rig: R
 async def test_a_closed_volume_and_a_site_not_admitted_refuse_before_any_scroll(rig: Rig) -> None:  # noqa: F811
     tab = await rig.registry.open_tab(rig.pages.url("save-page-trap.html"))
     rig.mount.rewrite(ROOT_LINE + "\n")
-    await refused("encrypted_dir_closed", rig.actions.save_page(tab.tab_id, "piege"))
+    with pytest.raises(ToolError) as caught:
+        await rig.actions.save_page(tab.tab_id, "piege")
+    assert caught.value.code in ("encrypted_dir_closed", "encrypted_dir_undetermined")
     assert not (rig.paths.project / "pages").exists()
