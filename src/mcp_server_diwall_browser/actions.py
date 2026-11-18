@@ -1178,20 +1178,21 @@ class Actions:
                 return await self.verify_element(tab, snapshot, ref)
 
         call_fields().update(_target_fields(verified.role, verified.name))
-        await self._focus_into(tab, ref, verified.object_id, select=False)
         decision = classify(ref, action_kind="enter_key", intent_category=intent_category, snapshot=snapshot)
         if account_switch(ref.gate_texts):
             run.notices.append(ACCOUNT_SWITCH_NOTICE)
         await self._guard(run, tab, profile, "enter_key", ref, verified, decision)
         if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await again()
-            await self._focus_into(tab, ref, verified.object_id, select=False)
         await self._with_gate(run, context.downloads.prepare(run.operation_id))
         try:
 
             async def press() -> None:
                 async with self._identity_guard(tab, verified.object_id, verified.name) as identity:
                     async with self._guard_input(tab, verified.object_id, run, track=run):
+                        # Le focus se donne le dernier, gardes posées, juste avant la touche : une page qui réagit au focus
+                        # (elle redessine sa liste, elle écrit) n'a ni la décision de l'opérateur ni la touche derrière elle.
+                        await self._with_gate(run, self._focus_into(tab, ref, verified.object_id, select=False))
                         await self._with_gate(run, self._key(run, tab, key))
                 if identity.state == GUARD_EARLY:
                     run.unreached(context.requests)

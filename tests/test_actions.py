@@ -977,6 +977,40 @@ async def test_counter_proof_a_focus_before_the_check_reaches_the_changed_elemen
         await check_enter_focuses_only_a_verified_element(bench)
 
 
+class FocusBeforeTheDecision(Actions):
+    """Défectueux : donne le focus avant la décision de l'opérateur, comme le faisait la touche Entrée."""
+
+    async def _guard(self, run: Any, tab: Tab, profile: Any, kind: str, ref: Any, verified: Any, decision: Any) -> None:
+        if kind == "enter_key":
+            await self._read(tab, "DOM.focus", {"backendNodeId": ref.backend_node_id})
+        await super()._guard(run, tab, profile, kind, ref, verified, decision)
+
+
+async def check_enter_gives_the_focus_after_the_decision(bench: Bench) -> None:
+    # Le focus exécute les gestionnaires de la page, et une page qui redessine sa liste ou qui écrit à ce moment ne doit avoir ni
+    # la décision de l'opérateur ni la garde des envois derrière elle : il se donne le dernier, juste avant la touche.
+    tab, snapshot = await bench.show(neutral_page())
+    focused_when_asked: list[bool] = []
+    bench.channel.on_ask = lambda: focused_when_asked.append("DOM.focus" in bench.cdp.methods())
+    await bench.actions.press_key(
+        tab.tab_id, "Enter", snapshot_id=snapshot.snapshot_id, mark=mark_of(snapshot, "Pseudonyme"), intent_category="submit"
+    )
+    assert focused_when_asked == [False], "the page had the focus before the operator answered"
+    methods = bench.cdp.methods()
+    assert methods.index("DOM.focus") < methods.index("Input.dispatchKeyEvent")
+    assert methods.count("DOM.focus") == 1
+
+
+async def test_enter_gives_the_focus_after_the_decision_and_once(bench: Bench) -> None:
+    await check_enter_gives_the_focus_after_the_decision(bench)
+
+
+async def test_counter_proof_a_focus_before_the_decision_is_seen_by_the_checks(bench: Bench) -> None:
+    bench.use(FocusBeforeTheDecision)
+    with pytest.raises(AssertionError, match="before the operator answered"):
+        await check_enter_gives_the_focus_after_the_decision(bench)
+
+
 # --- choisir une option -----------------------------------------------------------------------------
 
 
