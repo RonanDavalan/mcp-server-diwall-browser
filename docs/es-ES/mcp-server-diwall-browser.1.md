@@ -119,7 +119,7 @@ El servidor ofrece dieciséis herramientas al modelo.
     inglés, alemán, español). La entrada del menú «Diwall MCP: proteger mi equipo» lo lanza.
 
 **create** [**\--temporary**]
-:   Crea un volumen, los directorios del servidor en modo 700 y el perfil del operador, escrito solo una vez visto el volumen montado, sin ningún sitio permitido. **\--temporary** crea el volumen bajo `$XDG_RUNTIME_DIR`, que debe ser memoria, y rechaza en otro caso. Sin ella el volumen es `~/Vaults/Main.enc`, abierto en `~/Vaults/Main`.
+:   Crea un volumen, los directorios del servidor en modo 700 y el perfil del operador, escrito solo una vez visto el volumen montado, sin ningún sitio permitido. **\--temporary** crea el volumen bajo `$XDG_RUNTIME_DIR`, que debe ser memoria, y rechaza en otro caso. Sin ella el volumen es `~/Vaults/Main.enc`, abierto en `~/Vaults/Main`. En un procesador sin instrucciones AES, el volumen se crea con la opción `-xchacha` de **gocryptfs**.
 
 **create** **\--crypt-dir** *DIRECTORIO* **\--mount-dir** *DIRECTORIO* [**\--browser** *FAMILIA*]
 :   Lo mismo, para otras rutas absolutas. Un *DIRECTORIO* que ya contiene un volumen **gocryptfs** se abre, no se inicializa. *FAMILIA* es `chrome`, `chromium`, `brave` u `opera`; por defecto, la primera encontrada. Un perfil cuyo volumen está abierto, cerrado pero presente o ilegible nunca se sustituye; las rutas del volumen de un perfil cuyo volumen ha desaparecido o no es **gocryptfs** se sustituyen, y se conservan sus sitios.

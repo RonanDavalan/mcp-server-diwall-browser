@@ -122,7 +122,7 @@ Der Server bietet dem Modell sechzehn Werkzeuge.
     „Diwall MCP: meinen Rechner absichern“ startet ihn.
 
 **create** [**\--temporary**]
-:   Legt ein Volume an, die Verzeichnisse des Servers im Modus 700 und das Bedienerprofil, geschrieben erst, nachdem das Volume eingehängt gesehen wurde, ohne erlaubte Website. **\--temporary** legt das Volume unter `$XDG_RUNTIME_DIR` an, das Arbeitsspeicher sein muss, und lehnt sonst ab. Ohne sie ist das Volume `~/Vaults/Main.enc`, geöffnet unter `~/Vaults/Main`.
+:   Legt ein Volume an, die Verzeichnisse des Servers im Modus 700 und das Bedienerprofil, geschrieben erst, nachdem das Volume eingehängt gesehen wurde, ohne erlaubte Website. **\--temporary** legt das Volume unter `$XDG_RUNTIME_DIR` an, das Arbeitsspeicher sein muss, und lehnt sonst ab. Ohne sie ist das Volume `~/Vaults/Main.enc`, geöffnet unter `~/Vaults/Main`. Auf einem Prozessor ohne AES-Befehle wird das Volume mit der Option `-xchacha` von **gocryptfs** angelegt.
 
 **create** **\--crypt-dir** *VERZEICHNIS* **\--mount-dir** *VERZEICHNIS* [**\--browser** *FAMILIE*]
 :   Dasselbe, für andere absolute Pfade. Ein *VERZEICHNIS*, das schon ein **gocryptfs**-Volume enthält, wird geöffnet, nicht initialisiert. *FAMILIE* ist `chrome`, `chromium`, `brave` oder `opera`; standardmäßig die erste gefundene. Ein Profil, dessen Volume geöffnet, geschlossen aber vorhanden oder unlesbar ist, wird nie ersetzt; die Volume-Pfade eines Profils, dessen Volume verschwunden oder nicht **gocryptfs** ist, werden ersetzt, und seine Websites bleiben.

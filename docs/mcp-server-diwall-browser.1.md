@@ -146,7 +146,7 @@ in English. With no sub-command it runs **check**. The package installation ends
 **create** [**\--temporary**]
 :   Makes a volume, the directories of the server in mode 700 and the operator profile, written only once the volume
     is seen mounted, with no site allowed. **\--temporary** makes the volume under `$XDG_RUNTIME_DIR`, which must be
-    memory, and refuses otherwise. Without it the volume is `~/Vaults/Main.enc`, opened on `~/Vaults/Main`.
+    memory, and refuses otherwise. Without it the volume is `~/Vaults/Main.enc`, opened on `~/Vaults/Main`. On a processor without AES instructions the volume is created with the `-xchacha` option of **gocryptfs**.
 
 **create** **\--crypt-dir** *DIR* **\--mount-dir** *DIR* [**\--browser** *FAMILY*]
 :   The same, for other absolute paths. A *DIR* that already holds a **gocryptfs** volume is opened, not initialised.
