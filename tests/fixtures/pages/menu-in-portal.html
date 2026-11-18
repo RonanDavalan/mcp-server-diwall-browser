@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Bench: menus opened in a portal</title>
+<style>
+  html, body { margin: 0; height: 100%; font-family: sans-serif; }
+  #app { height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; gap: 1rem; padding: .5rem 1rem; border-bottom: 1px solid #ccc; }
+  button.trigger { padding: .4rem .8rem; }
+  main { flex: 1; padding: 1rem; }
+  /* Racine de portail : une hauteur nulle posée sous la page, comme celle d'une liste de modèles et d'un menu de réglages. */
+  .portail { height: 0; }
+  .liste { position: absolute; top: 48px; left: 16px; z-index: 1050; width: 360px; background: #fff; border: 1px solid #335; }
+  .liste [role=option] { padding: .5rem; cursor: pointer; }
+  .liste [role=option][aria-selected=true] { background: #cde; }
+  .menu { position: absolute; top: 48px; left: 240px; z-index: 50; width: 220px; background: #fff; border: 1px solid #335; }
+  .menu [role=menuitemcheckbox] { padding: .4rem .6rem; cursor: pointer; }
+  .ancre { position: fixed; width: 0; height: 0; overflow: visible; }
+  /* Contrôles de sécurité : ce qui reste caché même sous une racine de hauteur nulle. */
+  .piege-rogne { height: 0; overflow: hidden; }
+  .piege-un-pixel { width: 1px; height: 1px; overflow: hidden; }
+  .piege-clip { position: absolute; width: 1px; height: 1px; clip: rect(0 0 0 0); }
+  .piege-opaque { height: 0; opacity: 0; }
+</style></head>
+<body>
+<div id="app">
+  <header>
+    <button type="button" class="trigger" id="modeles" aria-haspopup="listbox" aria-expanded="false">Select model</button>
+    <button type="button" class="trigger" id="reglages" aria-haspopup="menu" aria-expanded="false">Mode: Fast</button>
+  </header>
+  <main>
+    <h1>Conversation</h1>
+    <p id="resultat" role="status">Nothing chosen</p>
+    <a href="/chat-b.html">Open conversation B</a>
+  </main>
+</div>
+<div class="piege-rogne"><button type="button">Clipped trap button</button></div>
+<div class="piege-un-pixel"><button type="button">One pixel trap button</button></div>
+<div class="piege-clip"><button type="button">Clip trap button</button></div>
+<div class="piege-opaque"><button type="button">Transparent trap button</button></div>
+<script>
+  var portail = null;
+  function racine() {
+    if (!portail) { portail = document.createElement('div'); portail.className = 'portail'; document.body.appendChild(portail); }
+    return portail;
+  }
+  function fermer() { while (racine().firstChild) racine().removeChild(racine().firstChild); document.getElementById('modeles').setAttribute('aria-expanded', 'false'); document.getElementById('reglages').setAttribute('aria-expanded', 'false'); }
+  function choisir(nom) { document.getElementById('resultat').textContent = 'Chosen: ' + nom; fermer(); }
+  document.getElementById('modeles').addEventListener('click', function (e) {
+    if (racine().firstChild) { fermer(); return; }
+    e.currentTarget.setAttribute('aria-expanded', 'true');
+    var boite = document.createElement('div'); boite.className = 'liste';
+    var liste = document.createElement('div'); liste.setAttribute('role', 'listbox');
+    [['Qwen3.7-Plus', 'The high-performance model.'], ['Qwen4-Max', 'The flagship model.'], ['Qwen3.8-Max', 'The flagship of the next series.']].forEach(function (m) {
+      var o = document.createElement('div'); o.setAttribute('role', 'option'); o.tabIndex = 0; o.setAttribute('aria-selected', m[0] === 'Qwen3.7-Plus' ? 'true' : 'false');
+      o.innerHTML = '<div>' + m[0] + '</div><div>' + m[1] + '</div>';
+      o.addEventListener('click', function () { choisir(m[0]); });
+      liste.appendChild(o);
+    });
+    boite.appendChild(liste); racine().appendChild(boite);
+  });
+  document.getElementById('reglages').addEventListener('pointerdown', function (e) {
+    if (racine().firstChild) { fermer(); return; }
+    e.currentTarget.setAttribute('aria-expanded', 'true');
+    var ancre = document.createElement('span'); ancre.className = 'ancre'; ancre.setAttribute('data-ancre', ''); racine().appendChild(ancre);
+    var boite = document.createElement('div'); boite.className = 'menu'; boite.setAttribute('role', 'menu');
+    ['Fast', 'Auto', 'Expert', 'Heavy'].forEach(function (nom) {
+      var m = document.createElement('div'); m.setAttribute('role', 'menuitemcheckbox'); m.setAttribute('aria-checked', nom === 'Fast' ? 'true' : 'false'); m.tabIndex = -1;
+      m.textContent = nom;
+      m.addEventListener('click', function () { choisir(nom); });
+      boite.appendChild(m);
+    });
+    racine().appendChild(boite);
+  });
+</script>
+</body></html>
