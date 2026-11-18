@@ -17,6 +17,11 @@ async def observed(rig: Rig, tab, *, region: str | None = None):  # noqa: ANN001
     return observation, {e["name"]: e for e in observation.page_content["elements"]}
 
 
+async def chosen(rig: Rig, tab) -> str:  # noqa: ANN001
+    async with rig.raw(tab) as raw:
+        return await raw.evaluate("document.getElementById('resultat').textContent")
+
+
 async def open_menu(rig: Rig, trigger: str):  # noqa: ANN201
     tab, snapshot = await rig.open(PAGE)
     await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, trigger))
@@ -38,7 +43,7 @@ async def test_a_click_on_a_choice_of_the_list_selects_it(rig: Rig) -> None:
     tab = await open_menu(rig, "Select model")
     observation, _elements = await observed(rig, tab)
     await rig.actions.click(tab.tab_id, observation.snapshot.snapshot_id, mark_of(observation.snapshot, "Qwen4-Max The flagship model."))
-    assert '  StaticText "Chosen: Qwen4-Max"' in await rig.tree(tab)
+    assert await chosen(rig, tab) == "Chosen: Qwen4-Max"
 
 
 async def test_each_item_of_a_menu_opened_by_the_pointer_has_a_mark_with_its_role(rig: Rig) -> None:
@@ -52,7 +57,7 @@ async def test_a_click_on_an_item_of_the_menu_chooses_it(rig: Rig) -> None:
     tab = await open_menu(rig, "Mode: Fast")
     observation, _elements = await observed(rig, tab)
     await rig.actions.click(tab.tab_id, observation.snapshot.snapshot_id, mark_of(observation.snapshot, "Expert"))
-    assert '  StaticText "Chosen: Expert"' in await rig.tree(tab)
+    assert await chosen(rig, tab) == "Chosen: Expert"
 
 
 async def test_the_open_list_is_not_a_layer_missing_from_the_tree(rig: Rig) -> None:
