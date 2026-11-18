@@ -187,8 +187,8 @@ and puts three commands on the `PATH`: `mcp-server-diwall-browser`, the server,
 `README.md` and of section 2.1, the command is then `mcp-server-diwall-browser`, with no argument; in
 section 6, `mcp-server-diwall-browser-credential-import` takes the place of
 `.venv/bin/python -m mcp_server_diwall_browser.credential_import`, and the setup command takes the place of
-`.venv/bin/python -m mcp_server_diwall_browser.setup`. The package ends its installation by printing the first
-command to type. The tests and the smoke test belong to
+`.venv/bin/python -m mcp_server_diwall_browser.setup`. The package ends its installation by printing the two ways to the normal level (the menu entry and
+`mcp-server-diwall-browser-setup normal`) and the first command that tries the server. The tests and the smoke test belong to
 the clone: the package does not ship them. Everything from section 3 on is the same.
 
 The rest of this section is the installation from a clone.

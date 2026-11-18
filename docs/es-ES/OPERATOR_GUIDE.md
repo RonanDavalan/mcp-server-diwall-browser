@@ -184,7 +184,7 @@ Instala el servidor en `/usr/lib/mcp-server-diwall-browser` con un entorno virtu
 y pone tres comandos en el `PATH`: `mcp-server-diwall-browser`, el servidor, `mcp-server-diwall-browser-credential-import`, el comando de la sección 6, y `mcp-server-diwall-browser-setup`, el comando del primer arranque. En los bloques de conexión del
 `README.md` y de la sección 2.1, el comando es entonces `mcp-server-diwall-browser`, sin argumento; en
 la sección 6, `mcp-server-diwall-browser-credential-import` ocupa el lugar de
-`.venv/bin/python -m mcp_server_diwall_browser.credential_import`, y el comando del primer arranque ocupa el lugar de `.venv/bin/python -m mcp_server_diwall_browser.setup`. El paquete termina su instalación imprimiendo el primer comando que debe teclear. Las pruebas y la prueba de humo pertenecen
+`.venv/bin/python -m mcp_server_diwall_browser.credential_import`, y el comando del primer arranque ocupa el lugar de `.venv/bin/python -m mcp_server_diwall_browser.setup`. El paquete termina su instalación imprimiendo los dos caminos hacia el nivel normal (la entrada del menú y `mcp-server-diwall-browser-setup normal`) y el primer comando que prueba el servidor. Las pruebas y la prueba de humo pertenecen
 al clon: el paquete no las entrega. Todo lo que sigue desde la sección 3 es igual.
 
 El resto de esta sección es la instalación desde un clon.

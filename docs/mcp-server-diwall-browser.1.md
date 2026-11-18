@@ -36,9 +36,9 @@ mcp-server-diwall-browser - MCP server that gives a language model the eyes and 
 
 The server does not work without an encrypted directory: the profile of the browser it attaches to keeps the
 signed-in sessions of the operator, and they must not sit on the disk in clear. There is no mode without
-encryption. After installing the package, the first command, run by the operator in a terminal, is
-**mcp-server-diwall-browser-setup**: with no argument it reads the machine, changes nothing and ends on the next
-command to type (see **SETUP ASSISTANT**).
+encryption. The installation of the package ends on a message that names the two ways to the normal level, the menu entry “Diwall MCP: secure my workstation” and **mcp-server-diwall-browser-setup normal** (see **SETUP ASSISTANT**). To try the server first, the first command, run by the operator in a terminal, is
+**mcp-server-diwall-browser-setup**: with no argument it reads the machine, changes nothing, says whether the normal level is in place and ends on the next
+command to type.
 
 **mcp-server-diwall-browser-setup create \--temporary** makes a trial volume in memory, destroyed by **close**, by
 the stop of the machine or by the end of the session; the signed-in sessions of the sites, the audit journal and

@@ -185,7 +185,7 @@ eigenen virtuellen Umgebung und legt drei Befehle in den `PATH`: `mcp-server-diw
 Verbindungsblöcken der `README.md` und von Abschnitt 2.1 lautet der Befehl dann
 `mcp-server-diwall-browser`, ohne Argument; in Abschnitt 6 tritt
 `mcp-server-diwall-browser-credential-import` an die Stelle von
-`.venv/bin/python -m mcp_server_diwall_browser.credential_import`, und der Einrichtungsbefehl tritt an die Stelle von `.venv/bin/python -m mcp_server_diwall_browser.setup`. Das Paket beendet seine Installation mit der Ausgabe des ersten Befehls, den Sie eingeben. Die Tests und der Smoke-Test gehören zum Klon: Das Paket liefert sie nicht mit. Ab Abschnitt 3 ist alles gleich.
+`.venv/bin/python -m mcp_server_diwall_browser.credential_import`, und der Einrichtungsbefehl tritt an die Stelle von `.venv/bin/python -m mcp_server_diwall_browser.setup`. Das Paket beendet seine Installation mit der Ausgabe der beiden Wege zur Stufe normal (der Menüeintrag und `mcp-server-diwall-browser-setup normal`) und des ersten Befehls, der den Server ausprobiert. Die Tests und der Smoke-Test gehören zum Klon: Das Paket liefert sie nicht mit. Ab Abschnitt 3 ist alles gleich.
 
 Der Rest dieses Abschnitts ist die Installation aus einem Klon.
 
