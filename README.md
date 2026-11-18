@@ -23,9 +23,10 @@ reads your machine and ends on the next command to type.
   browser, the audit journal and the evidence.
 - `mcp-server-diwall-browser-setup create` makes a durable volume.
 - `mcp-server-diwall-browser-setup open`, `browser` and `close` open the volume, start the browser on its profile,
-  and stop both.
+  and stop both. `browser` waits for the port of the browser and tells you what a new Google Chrome profile asks of you first (a window of terms of use to accept yourself).
 - `mcp-server-diwall-browser-setup normal` puts the normal level in place from the starting workstation (an account for the server, its encrypted directory, the bridge, the rule of the debugging port) after your agreement, one announced step at a time, and `normal --retirer` takes it away; the applications menu offers it as “Diwall MCP: secure my workstation”;
 
+- `mcp-server-diwall-browser-setup allow https://example.invalid` adds one site to the list of sites the model may open, without editing JSON;
 - `mcp-server-diwall-browser-setup permissions` says the permission setting in force, sets it site by site and acknowledges it, and with `--site` sets one site on your words;
   `--show` only reads, `--mode manual` tightens without a question.
 

@@ -44,7 +44,7 @@ from .mount import (
     Volume,
     parse_mountinfo,
 )
-from .origin import OriginError, parse_origin, parse_origin_pattern
+from .origin import Origin, OriginError, parse_origin, parse_origin_pattern, split_url
 from .output import ToolError
 
 SESSION_DIR_NAME = "mcp-server-diwall-browser-session"
@@ -52,6 +52,12 @@ DEFAULT_CRYPT = ("Vaults", "Main.enc")
 DEFAULT_MOUNT = ("Vaults", "Main")
 CRYPT_SUFFIX = ".enc"
 STOP_TIMEOUT_S = 30.0
+# Le navigateur de premier lancement attend l'opérateur (une fenêtre à accepter) : le délai est celui d'une personne qui lit et clique.
+PORT_WAIT_S = 10.0
+PORT_WAIT_FIRST_START_S = 40.0
+PORT_POLL_S = 0.25
+# Sans service de secrets qui réponde, le navigateur attend le bus 25 s avant sa première page ; son profil est dans le volume chiffré, qui garde les clés au repos.
+PASSWORD_STORE_FLAG = "--password-store=basic"
 # Opera lance en s'arrêtant un assistant de mise à jour qui écrit dans le profil (mesuré sur Opera 140) : `close` l'attend ce temps au plus.
 UPDATER_NAMES = frozenset({"opera_autoupdate"})
 UPDATER_WAIT_S = 6.0
@@ -95,12 +101,13 @@ YES = "oui"
 INTERRUPTED = 130
 
 USAGE = (
-    f"usage : {SETUP_COMMAND} {{check,isolation,normal,create,open,browser,close,permissions}}\n"
+    f"usage : {SETUP_COMMAND} {{check,isolation,normal,create,open,browser,close,permissions,allow}}\n"
     "  check [--json]\n"
     "  isolation [COMPTE_DU_SERVEUR] [--port PORT] [--json]\n"
     "  normal [--retirer] [--pause]\n"
     "  create [--temporary | --crypt-dir CHEMIN --mount-dir CHEMIN] [--browser chrome|chromium|brave|opera]\n"
     "  permissions [--show | --mode manual|read_only|dont_ask | --site ORIGINE --mode accept_submits|session]\n"
+    "  allow ADRESSE\n"
     "  open | browser | close\n"
     "Les messages sont en français quelle que soit la langue du poste ; les codes de refus et les clés de --json sont en anglais."
 )
@@ -148,6 +155,8 @@ class Environment:
     port_user_agent: Callable[[int], str | None] = lambda _port: None
     # Les assistants de mise à jour qu'un navigateur laisse derrière lui sur un profil ; aucun par défaut.
     find_updater_pids: Callable[[str], list[int]] = lambda _profile_dir: []
+    # Attendre que le port réponde, au plus ce nombre de secondes ; vrai quand il répond.
+    wait_for_port: Callable[[int, float], bool] = lambda _port, _seconds: False
 
 
 def _run_interactive(argv: Sequence[str]) -> int:
@@ -174,6 +183,16 @@ def _port_listening(port: int) -> bool:
             return True
     except OSError:
         return False
+
+
+def _wait_for_port(port: int, seconds: float) -> bool:
+    deadline = time.monotonic() + seconds
+    while True:
+        if _port_listening(port):
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(PORT_POLL_S)
 
 
 def _port_user_agent(port: int) -> str | None:
@@ -324,6 +343,7 @@ def production_environment() -> Environment:
         run_interactive=_run_interactive,
         spawn_detached=_spawn_detached,
         port_listening=_port_listening,
+        wait_for_port=_wait_for_port,
         port_foreign_holders=lambda port: _port_foreign_holders(port, euid),
         port_user_agent=_port_user_agent,
         find_browser_pids=lambda profile_dir: _find_browser_pids(profile_dir, euid),
@@ -666,7 +686,7 @@ def render_report(report: dict[str, Any]) -> str:
     lines.append(f"- navigateurs : {', '.join(browser['installed']) or absent} ; port {browser['port']} {port_state}")
     swap = report["swap"]
     lines.append(f"- espace d'échange : présent ; {swap['note']}" if swap["present"] else "- espace d'échange : absent")
-    lines.append(f"- terminal interactif : {'oui' if report['terminal']['interactive'] else 'non (create, open et close le demandent)'}")
+    lines.append(f"- terminal interactif : {'oui' if report['terminal']['interactive'] else 'non (create, open, close et allow le demandent)'}")
     lines.append(f"- écran : {'oui' if report['display']['available'] else 'non (le navigateur en demande un)'}")
     lines.append(f"- fenêtre de confirmation : {report['confirmation_window']['tool'] or 'aucune (kdialog ou zenity à installer)'}")
     step = report["next_step"]
@@ -677,11 +697,11 @@ def render_report(report: dict[str, Any]) -> str:
 # --- les commandes qui agissent --------------------------------------------------------------------
 
 
-def _require_terminal(env: Environment) -> None:
+def _require_terminal(env: Environment, why: str = "le mot de passe n'a pas de guichet") -> None:
     if not env.is_terminal():
         raise Refused(
             "no_terminal",
-            "aucun terminal interactif : le mot de passe n'a pas de guichet ; lancez cette commande vous-même dans un terminal "
+            f"aucun terminal interactif : {why} ; lancez cette commande vous-même dans un terminal "
             f"(`{SETUP_COMMAND} check` se lit sans terminal)",
         )
 
@@ -986,6 +1006,30 @@ def _open(env: Environment, out: TextIO) -> None:
     out.write(f"Volume ouvert sur {_shown(env, profile.secrets_dir)}. Étape suivante : `{SETUP_COMMAND} browser`.\n")
 
 
+CHROME_STATE_FILE = "Local State"
+FIRST_START_NOTICE = (
+    "Premier lancement de Google Chrome sur ce profil : il ouvre d'abord la fenêtre « Conditions d'utilisation supplémentaires » et n'ouvre "
+    "le port de débogage qu'une fois qu'elle est acceptée ; acceptez-la vous-même, le serveur ne le fait jamais. Une fenêtre « Bienvenue » suit : "
+    "deux cases y sont cochées d'office (navigateur par défaut, envoi de statistiques à Google), décochez ce que vous ne voulez pas.\n"
+)
+
+
+def _say(out: TextIO, text: str) -> None:
+    """Écrire et laisser lire tout de suite : ce qui précède une attente se lit pendant l'attente."""
+    out.write(text)
+    with contextlib.suppress(AttributeError, ValueError):
+        out.flush()
+
+
+def _remaining_steps() -> str:
+    return (
+        "Il reste deux étapes :\n"
+        "1. ajouter le serveur à votre client MCP, puis le redémarrer (avec Claude Code : "
+        "`claude mcp add --scope user diwall-browser -- mcp-server-diwall-browser` ; un autre client : guide, section 2.1) ;\n"
+        f"2. donner un site au modèle : `{SETUP_COMMAND} allow https://example.invalid` (l'adresse de votre site à la place de celle-ci).\n"
+    )
+
+
 def _browser(env: Environment, out: TextIO) -> None:
     # Aucun mot de passe n'est lu ici : le volume doit déjà être ouvert, et un modèle qui a un shell sans terminal peut lancer le navigateur.
     profile = _load_profile(env)
@@ -1014,9 +1058,22 @@ def _browser(env: Environment, out: TextIO) -> None:
     executable = _executable(env, profile.browser.family)
     if executable is None:
         raise Refused("browser_missing", f"aucun navigateur « {profile.browser.family} » n'est installé : voir le guide, section 1")
-    Path(profile.browser.profile_dir).mkdir(mode=0o700, parents=True, exist_ok=True)
-    pid = env.spawn_detached([executable, f"--user-data-dir={profile.browser.profile_dir}", f"--remote-debugging-port={profile.browser.debug_port}"])
-    out.write(f"Navigateur lancé (processus {pid}) sur le profil du volume, détaché de ce terminal. Ouvrez-y vous-même vos sessions sur les sites.\n")
+    profile_dir = Path(profile.browser.profile_dir)
+    first_start = profile.browser.family == "chrome" and not (profile_dir / CHROME_STATE_FILE).exists()
+    profile_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    port = profile.browser.debug_port
+    pid = env.spawn_detached([executable, f"--user-data-dir={profile_dir}", f"--remote-debugging-port={port}", PASSWORD_STORE_FLAG])
+    _say(out, f"Navigateur lancé (processus {pid}) sur le profil du volume, détaché de ce terminal. Ouvrez-y vous-même vos sessions sur les sites.\n")
+    if first_start:
+        _say(out, FIRST_START_NOTICE)
+    if env.wait_for_port(port, PORT_WAIT_FIRST_START_S if first_start else PORT_WAIT_S):
+        out.write(f"Le navigateur répond sur le port {port} : le serveur peut s'y attacher.\n")
+        out.write(_remaining_steps())
+    else:
+        out.write(
+            f"Le port {port} ne répond pas encore : le navigateur est lancé, mais une fenêtre de premier lancement attend peut-être votre réponse. "
+            f"Répondez-y, puis `{SETUP_COMMAND} check` dit si le port répond.\n"
+        )
 
 
 def _stop_updaters(env: Environment, profile: operator_profile.Profile, out: TextIO, *, wait: bool) -> None:
@@ -1354,6 +1411,43 @@ def _permissions(options: argparse.Namespace, env: Environment, out: TextIO) -> 
         _permissions_interactive(env, profile, out)
 
 
+def _origin_of_address(address: str) -> tuple[Origin, bool]:
+    """L'origine d'une adresse (schéma, hôte, port) et si l'adresse en portait davantage ; jamais un joker ni un identifiant."""
+    try:
+        if "*" in address:
+            raise OriginError("wildcard")
+        parts = split_url(address.strip())
+        if not parts.has_authority or parts.userinfo is not None:
+            raise OriginError("malformed")
+        origin = parse_origin(f"{parts.scheme}://{parts.hostport}")
+    except OriginError:
+        raise Refused(
+            "invalid_origin",
+            "ce n'est pas l'adresse d'un site : écrivez le schéma et le nom du site (https://example.invalid), sans identifiant ni joker ; "
+            "un joker de sous-domaine s'écrit dans le profil (guide, section 5)",
+        ) from None
+    return origin, bool(parts.path.strip("/")) or parts.query is not None or parts.fragment is not None
+
+
+def _allow(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
+    _require_terminal(env, "le profil est une configuration de sécurité, qu'une commande tapée par vous écrit")
+    profile = _load_profile(env)
+    origin, reduced = _origin_of_address(options.address)
+    if reduced:
+        out.write(f"Adresse réduite à son origine : {origin.canonical}.\n")
+    try:
+        added = operator_profile.add_allowed_origin(profile, origin, euid=env.euid)
+    except ToolError as exc:
+        raise Refused("profile_invalid", f"le profil ne se laisse pas modifier : {exc.message or exc.code} ; rien n'a été écrit") from None
+    if not added:
+        out.write(f"Site déjà admis : {origin.canonical}. Rien n'a été écrit.\n")
+        return
+    out.write(
+        f"Site admis : {origin.canonical}. Le serveur le lit à l'appel suivant, sans redémarrer ni le serveur ni le client. "
+        f"Politique d'origines : {profile.origin_policy}.\n"
+    )
+
+
 def _isolation(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
     report = isolation.probe(env.isolation_host, options.account, options.port)
     if report is None:
@@ -1441,6 +1535,8 @@ def _parser() -> argparse.ArgumentParser:
     # Sans terminal, `--mode` seul ne fait que resserrer ; ouvrir un site demande `--site` : une origine exacte, jamais `bypass`.
     tuned.add_argument("--site", action="append")
     tuned.add_argument("--mode", choices=[*TIGHTENING_MODES, *SITE_OPENING_MODES])
+    allowed = commands.add_parser("allow", add_help=False, allow_abbrev=False)
+    allowed.add_argument("address")
     for name in ("open", "browser", "close"):
         commands.add_parser(name, add_help=False, allow_abbrev=False)
     return parser
@@ -1481,6 +1577,8 @@ def run(argv: Sequence[str], env: Environment, stdout: TextIO, stderr: TextIO) -
             _normal(options, env, stdout)
         elif options.command == "permissions":
             _permissions(options, env, stdout)
+        elif options.command == "allow":
+            _allow(options, env, stdout)
         elif options.command == "create":
             _create(options, env, stdout)
         elif options.command == "open":

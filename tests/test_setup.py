@@ -52,6 +52,8 @@ class Poste:
     updater_follows_browser: bool = False
     updater_stays: bool = False
     runtime_type: str = "tmpfs"
+    waited: list[tuple[int, float]] = field(default_factory=list)
+    port_opens: bool = True
 
     def __post_init__(self) -> None:
         self.home = self.tmp / "home"
@@ -96,6 +98,7 @@ class Poste:
             run_interactive=self.run_interactive,
             spawn_detached=self.spawn_detached,
             port_listening=lambda port: port in self.listening,
+            wait_for_port=self.wait_for_port,
             port_foreign_holders=lambda port: list(self.foreign_holders.get(port, [])),
             find_browser_pids=self.find_browser_pids,
             find_updater_pids=self.find_updater_pids,
@@ -139,6 +142,13 @@ class Poste:
         pid = 4000 + len(self.spawned)
         self.browsers[pid] = list(argv)
         return pid
+
+    def wait_for_port(self, port: int, seconds: float) -> bool:
+        """Le navigateur lancé ouvre son port, ou ne l'ouvre pas (la fenêtre d'un premier lancement l'attend) ; le délai demandé est gardé."""
+        self.waited.append((port, seconds))
+        if self.port_opens:
+            self.listening.add(port)
+        return port in self.listening
 
     def find_browser_pids(self, profile_dir: str) -> list[int]:
         return [pid for pid, argv in self.browsers.items() if f"--user-data-dir={profile_dir}" in argv]
@@ -551,7 +561,9 @@ def test_the_browser_starts_detached_on_the_profile_of_the_volume(poste: Poste) 
     code, out, err = play(poste, "browser")
     assert code == 0, err
     profile = load(poste)
-    assert poste.spawned == [["/usr/bin/google-chrome", f"--user-data-dir={profile.browser.profile_dir}", "--remote-debugging-port=9222"]]
+    assert poste.spawned == [
+        ["/usr/bin/google-chrome", f"--user-data-dir={profile.browser.profile_dir}", "--remote-debugging-port=9222", "--password-store=basic"]
+    ]
     assert "remote-debugging-address" not in " ".join(poste.spawned[0])
     assert "Navigateur lancé" in out
 
@@ -634,6 +646,188 @@ def test_the_browser_needs_a_browser_and_a_screen(poste: Poste) -> None:
     poste.programs["google-chrome"] = "/usr/bin/google-chrome"
     code, _out, err = play(poste, "browser", environ={"HOME": str(poste.home), "XDG_CONFIG_HOME": str(poste.tmp / "config")})
     assert code == 1 and "no_display" in err and poste.spawned == []
+
+
+# --- browser : le port attendu, la fenêtre d'un premier lancement, le trousseau ---------------------------
+
+
+FIRST_START_WORDS = ("Conditions d'utilisation supplémentaires", "Bienvenue")
+
+
+def test_the_browser_waits_for_its_port_and_says_when_it_answers(poste: Poste) -> None:
+    mounted_profile(poste)
+    code, out, err = play(poste, "browser")
+    assert code == 0, err
+    assert poste.waited and poste.waited[0][0] == 9222
+    assert "Le navigateur répond sur le port 9222 : le serveur peut s'y attacher." in out
+
+
+def test_a_new_google_chrome_profile_says_the_windows_before_it_waits_and_waits_longer(poste: Poste) -> None:
+    mounted_profile(poste)
+    code, out, _err = play(poste, "browser")
+    assert code == 0
+    assert all(words in out for words in FIRST_START_WORDS)
+    assert out.index("Conditions d'utilisation supplémentaires") < out.index("Le navigateur répond")
+    assert "le serveur ne le fait jamais" in out
+    assert poste.waited == [(9222, 40.0)]
+
+
+def test_a_google_chrome_profile_that_has_started_before_has_no_first_start_message_and_waits_less(poste: Poste) -> None:
+    mounted_profile(poste)
+    profile_dir = Path(load(poste).browser.profile_dir)
+    profile_dir.mkdir(parents=True, exist_ok=True)
+    (profile_dir / "Local State").write_text("{}")
+    code, out, _err = play(poste, "browser")
+    assert code == 0
+    assert not any(words in out for words in FIRST_START_WORDS)
+    assert poste.waited == [(9222, 10.0)]
+
+
+def test_chromium_has_no_first_start_window_to_announce(poste: Poste) -> None:
+    del poste.programs["google-chrome"]
+    poste.programs["chromium"] = "/usr/bin/chromium"
+    mounted_profile(poste)
+    assert load(poste).browser.family == "chromium"
+    code, out, _err = play(poste, "browser")
+    assert code == 0
+    assert not any(words in out for words in FIRST_START_WORDS)
+    assert poste.waited == [(9222, 10.0)]
+
+
+def test_a_port_that_stays_closed_is_said_with_its_likely_cause_and_the_command_still_succeeds(poste: Poste) -> None:
+    mounted_profile(poste)
+    poste.port_opens = False
+    code, out, err = play(poste, "browser")
+    assert code == 0, err
+    assert "Le port 9222 ne répond pas encore" in out
+    assert "fenêtre de premier lancement" in out and "check" in out
+    assert "Le navigateur répond" not in out
+    assert "Il reste deux étapes" not in out
+
+
+def test_the_browser_that_already_answers_is_not_waited_for(poste: Poste) -> None:
+    mounted_profile(poste)
+    poste.listening.add(9222)
+    code, out, _err = play(poste, "browser")
+    assert code == 0 and "déjà" in out
+    assert poste.waited == []
+
+
+def test_the_browser_says_the_two_steps_that_remain_once_it_answers(poste: Poste) -> None:
+    mounted_profile(poste)
+    code, out, _err = play(poste, "browser")
+    assert code == 0
+    assert "Il reste deux étapes" in out
+    assert "claude mcp add --scope user diwall-browser -- mcp-server-diwall-browser" in out
+    assert "mcp-server-diwall-browser-setup allow https://example.invalid" in out
+
+
+def test_the_browser_starts_without_the_password_store_of_the_desktop(poste: Poste) -> None:
+    mounted_profile(poste)
+    play(poste, "browser")
+    assert "--password-store=basic" in poste.spawned[0]
+
+
+# --- allow -----------------------------------------------------------------------------------------
+
+
+def allowed_origins_of(poste: Poste) -> list[str]:
+    return json.loads(profile_path(poste).read_text())["allowed_origins"]
+
+
+def test_allow_adds_one_site_to_the_list_and_changes_nothing_else(poste: Poste) -> None:
+    mounted_profile(poste)
+    before = json.loads(profile_path(poste).read_text())
+    code, out, err = play(poste, "allow", "https://example.invalid")
+    assert code == 0, err
+    after = json.loads(profile_path(poste).read_text())
+    assert after["allowed_origins"] == ["https://example.invalid"]
+    assert {k: v for k, v in after.items() if k != "allowed_origins"} == {k: v for k, v in before.items() if k != "allowed_origins"}
+    assert "https://example.invalid" in out and "sans redémarrer" in out
+    assert oct(profile_path(poste).stat().st_mode & 0o777) == "0o600"
+    assert sorted(p.name for p in profile_path(poste).parent.iterdir()) == ["profile.json"]
+    assert load(poste).allowed_origins
+
+
+def test_allow_reduces_an_address_to_its_origin_and_says_so(poste: Poste) -> None:
+    mounted_profile(poste)
+    code, out, err = play(poste, "allow", "https://example.invalid/compte/ouvrir?x=1#haut")
+    assert code == 0, err
+    assert allowed_origins_of(poste) == ["https://example.invalid"]
+    assert "réduite à son origine" in out
+
+
+def test_allow_keeps_a_port_and_a_local_address(poste: Poste) -> None:
+    mounted_profile(poste)
+    assert play(poste, "allow", "http://127.0.0.1:8765/index.html")[0] == 0
+    assert allowed_origins_of(poste) == ["http://127.0.0.1:8765"]
+
+
+def test_allow_does_not_write_a_site_twice(poste: Poste) -> None:
+    mounted_profile(poste)
+    play(poste, "allow", "https://example.invalid")
+    first = profile_path(poste).read_bytes()
+    code, out, _err = play(poste, "allow", "https://example.invalid/autre")
+    assert code == 0 and "déjà admis" in out
+    assert profile_path(poste).read_bytes() == first
+
+
+def test_allow_needs_a_terminal_because_the_profile_is_a_security_setting(poste: Poste) -> None:
+    mounted_profile(poste)
+    before = profile_path(poste).read_bytes()
+    poste.terminal = False
+    code, _out, err = play(poste, "allow", "https://example.invalid")
+    assert code == 1 and "no_terminal" in err
+    assert profile_path(poste).read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["https://*.example.invalid", "*", "ftp://example.invalid", "javascript:alert(1)", "not an address", "https://user:secret@example.invalid", "", "example.invalid"],
+)
+def test_allow_refuses_what_is_not_one_plain_origin_and_writes_nothing(poste: Poste, address: str) -> None:
+    mounted_profile(poste)
+    before = profile_path(poste).read_bytes()
+    code, out, err = play(poste, "allow", address)
+    assert code == 1 and "invalid_origin" in err, (out, err)
+    assert "secret" not in err
+    assert profile_path(poste).read_bytes() == before
+
+
+def test_allow_takes_exactly_one_address(poste: Poste) -> None:
+    mounted_profile(poste)
+    assert play(poste, "allow", "https://a.example.invalid")[0] == 0
+    written = profile_path(poste).read_bytes()
+    assert play(poste, "allow")[0] == 2
+    assert play(poste, "allow", "https://b.example.invalid", "https://c.example.invalid")[0] == 2
+    assert profile_path(poste).read_bytes() == written
+
+
+def test_allow_without_a_profile_points_to_create(poste: Poste) -> None:
+    code, _out, err = play(poste, "allow", "https://example.invalid")
+    assert code == 1 and "profile_absent" in err
+
+
+def test_allow_keeps_the_origin_policy(poste: Poste) -> None:
+    mounted_profile(poste)
+    assert play(poste, "allow", "https://example.invalid")[0] == 0
+    assert allowed_origins_of(poste) == ["https://example.invalid"]
+    assert load(poste).origin_policy == "strict"
+
+
+def test_the_usage_line_names_allow(poste: Poste) -> None:
+    code, _out, err = play(poste, "not-a-command")
+    assert code == 2 and "allow ADRESSE" in err
+
+
+def test_the_report_names_every_command_that_asks_for_a_terminal(poste: Poste) -> None:
+    poste.terminal = False
+    code, out, _err = play(poste, "check")
+    assert code == 0
+    line = next(line for line in out.splitlines() if line.startswith("- terminal interactif"))
+    for command in ("create", "open", "close", "allow"):
+        assert command in line, line
+    assert "browser" not in line
 
 
 # --- close ---------------------------------------------------------------------------------------
@@ -867,6 +1061,31 @@ def test_the_real_port_probe_sees_a_listening_socket_and_a_closed_one() -> None:
     assert setup._port_listening(port) is False
 
 
+def test_the_real_wait_sees_a_port_that_opens_late_and_gives_up_on_one_that_never_opens() -> None:
+    import socket
+    import sys
+    import time
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    program = (
+        "import socket, sys, time; time.sleep(0.8); s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); "
+        f"s.bind(('127.0.0.1', {port})); s.listen(1); time.sleep(20)"
+    )
+    pid = setup._spawn_detached([sys.executable, "-c", program])
+    try:
+        started = time.monotonic()
+        assert setup._wait_for_port(port, 10.0) is True
+        assert 0.5 < time.monotonic() - started < 6.0
+    finally:
+        os.kill(pid, 9)
+        os.waitpid(pid, 0)
+    started = time.monotonic()
+    assert setup._wait_for_port(port, 0.6) is False
+    assert 0.5 <= time.monotonic() - started < 3.0
+
+
 def test_a_device_mapper_named_luks_is_an_encrypted_device_when_sysfs_cannot_say() -> None:
     assert setup._is_crypt_device("/dev/mapper/luks-0000") is True
     assert setup._is_crypt_device("/dev/mapper/vg-root") is False
@@ -923,7 +1142,7 @@ def test_the_browser_of_the_family_opera_starts_the_opera_executable(poste: Post
     profile_dir = declare_family(poste, "opera")
     code, out, err = play(poste, "browser")
     assert code == 0, err
-    assert poste.spawned == [["/usr/bin/opera", f"--user-data-dir={profile_dir}", "--remote-debugging-port=9222"]]
+    assert poste.spawned == [["/usr/bin/opera", f"--user-data-dir={profile_dir}", "--remote-debugging-port=9222", "--password-store=basic"]]
     assert "Navigateur lancé" in out
 
 

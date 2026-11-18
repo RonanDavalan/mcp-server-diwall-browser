@@ -391,6 +391,22 @@ def test_the_refusal_names_the_origin_and_says_what_the_operator_can_do() -> Non
         assert forbidden not in error.message
 
 
+def test_every_refusal_of_a_site_names_the_command_that_admits_it() -> None:
+    from mcp_server_diwall_browser.origin_policy import navigation_refused
+
+    origin = "https://unknown.example.test"
+    errors = [
+        origin_not_allowed(origin),
+        navigation_refused(origin, session=False),
+        navigation_refused(origin, session=True),
+        navigation_refused(origin, session=False, local=True),
+    ]
+    for error in errors:
+        assert f"mcp-server-diwall-browser-setup allow {origin}" in error.message, error.message
+        for forbidden in (".json", "/home", "Vaults", "profile.json", "~/"):
+            assert forbidden not in error.message
+
+
 def test_the_refusal_of_a_page_without_an_origin_does_not_invent_one() -> None:
     error = origin_not_allowed(None)
     assert error.extra_server == {"origin": None}

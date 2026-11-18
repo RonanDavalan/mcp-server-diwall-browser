@@ -287,11 +287,11 @@ def load_profile(environ: Mapping[str, str] | None = None, *, euid: int | None =
     return _validate(data, path, standard, owner)
 
 
-def add_allowed_origin(profile: Profile, origin: Origin, *, euid: int | None = None) -> None:
-    """Ajouter une origine exacte à la fin de ``allowed_origins``, dans le fichier d'où ce profil a été lu.
+def add_allowed_origin(profile: Profile, origin: Origin, *, euid: int | None = None) -> bool:
+    """Ajouter une origine exacte à la fin de ``allowed_origins``, dans le fichier d'où ce profil a été lu ; faux quand elle y était déjà.
 
-    C'est la seule écriture du profil par le serveur, et elle n'est appelée que par la réponse de l'opérateur à la
-    fenêtre de ``discovery`` : aucun outil du modèle n'y mène. Le fichier est relu avec les contrôles de droits de
+    C'est la seule écriture de cette liste, et elle n'est appelée que par la réponse de l'opérateur à la fenêtre de ``discovery``
+    et par la commande ``allow`` de l'assistant, qu'il tape dans un terminal : aucun outil du modèle n'y mène. Le fichier est relu avec les contrôles de droits de
     ``load_profile``, le résultat est validé par le schéma avant d'être écrit, puis écrit dans un fichier voisin en
     mode 600 et mis en place par un remplacement atomique : un échec laisse l'ancien profil entier.
     """
@@ -301,7 +301,7 @@ def add_allowed_origin(profile: Profile, origin: Origin, *, euid: int | None = N
     if not isinstance(data, dict) or not isinstance(data.get("allowed_origins"), list):
         _invalid("le profil doit porter une liste allowed_origins", "schema")
     if origin.canonical in data["allowed_origins"]:
-        return
+        return False
     updated = {**data, "allowed_origins": [*data["allowed_origins"], origin.canonical]}
     _validate(updated, profile.source, standard)
     real = Path(os.path.realpath(profile.source))
@@ -319,6 +319,7 @@ def add_allowed_origin(profile: Profile, origin: Origin, *, euid: int | None = N
             pass
         raise
     _sync_directory(real.parent)
+    return True
 
 
 def _sync_directory(directory: Path) -> None:

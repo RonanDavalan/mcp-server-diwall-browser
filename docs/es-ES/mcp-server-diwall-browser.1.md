@@ -26,6 +26,8 @@ mcp-server-diwall-browser - servidor MCP que da a un modelo de lenguaje los ojos
 
 **mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODO* | **\--site** *ORIGIN* **\--mode** *MODO*]
 
+**mcp-server-diwall-browser-setup** **allow** *DIRECCIÓN*
+
 **mcp-server-diwall-browser-setup** {**open** | **browser** | **close**}
 
 # DESCRIPCIÓN
@@ -126,7 +128,7 @@ El servidor ofrece dieciséis herramientas al modelo.
 :   Abre el volumen del perfil del operador.
 
 **browser**
-:   Inicia el navegador sobre el perfil guardado en el volumen abierto, desligado de la terminal, con `--user-data-dir` y `--remote-debugging-port`. Rechaza si el volumen no está abierto, y rechaza (`profile_dir_of_another_browser`) un directorio de perfil que lleva la marca de otro producto distinto de la familia declarada, como el `Local State` de Opera en un directorio declarado `chromium`. No necesita terminal ni lee ninguna contraseña: un modelo que tiene shell lo inicia él mismo.
+:   Inicia el navegador sobre el perfil guardado en el volumen abierto, desligado de la terminal, con `--user-data-dir` y `--remote-debugging-port`. Rechaza si el volumen no está abierto, y rechaza (`profile_dir_of_another_browser`) un directorio de perfil que lleva la marca de otro producto distinto de la familia declarada, como el `Local State` de Opera en un directorio declarado `chromium`. No necesita terminal ni lee ninguna contraseña: un modelo que tiene shell lo inicia él mismo. Espera después el puerto de depuración (diez segundos, cuarenta con un perfil nuevo de Google Chrome) y dice cuándo responde o por qué puede no responder: con un perfil nuevo, Google Chrome muestra primero sus términos de uso y mantiene cerrado el puerto hasta que el operador los acepte, y el servidor nunca los acepta en lugar del operador. El navegador se inicia con `--password-store=basic`. La salida termina con los dos pasos que quedan.
 
 **close**
 :   Detiene el navegador, espera a que termine y después desmonta con `fusermount3 -u`, nunca de forma diferida; con Opera, detiene también el asistente de actualización que Opera lanza al cerrarse. Un volumen de ensayo se destruye.
@@ -134,7 +136,10 @@ El servidor ofrece dieciséis herramientas al modelo.
 **permissions** [**\--show** | **\--mode** *MODO* | **\--site** *ORIGIN* **\--mode** *MODO*]
 :   Dice el ajuste de permisos vigente en lenguaje corriente y lo configura. Sin opción, en una terminal, propone el modo general y luego, sitio por sitio, un modo o «como el resto», escribe el perfil por sustitución, vuelve a decir lo que pasará sin ventana, pide al operador que teclee `oui` y escribe el acuse del ajuste en el volumen. **\--show** no escribe nada y no pide terminal. **\--mode** *MODO* (`manual`, `read_only` o `dont_ask`) endurece sin preguntar. La única forma sin terminal que abre algo es **\--site** *ORIGEN* **\--mode** `accept_submits` o `session`, para un origen exacto: escribe la regla de ese sitio tras copiar el perfil a `profile.json.bak-<date>`, no escribe el acuse (el servidor sigue en `manual` hasta que el operador acepta la ventana que abre el primer gesto afectado) y rechaza `bypass`, `"*"`, un comodín, más de un sitio y un perfil que dejaría pasar sin ventana un pago, una eliminación o un cambio de secreto (`site_not_exact`, `one_site_only`, `red_list_open`).
 
-**create**, **open** y **close** rechazan con `no_terminal` cuando no tienen terminal, y **permissions** sin opción también. Un rechazo es una línea, `refus CODE : message`, en la salida de error; los códigos están en la guía del operador.
+**allow** *DIRECCIÓN*
+:   Añade un sitio a `allowed_origins` del perfil del operador, para que el primer sitio del modelo no exija editar JSON. Una dirección entera se reduce a su origen, un sitio que ya figura en la lista no se escribe dos veces, un comodín de subdominio, un nombre de usuario o un esquema distinto de `http` y `https` se rechazan (`invalid_origin`). Exige un terminal (`no_terminal` si no), no reescribe nada más del perfil y deja la política de orígenes como está; el servidor lee el sitio en su siguiente llamada.
+
+**create**, **open**, **close** y **allow** rechazan con `no_terminal` cuando no tienen terminal, y **permissions** sin opción también. Un rechazo es una línea, `refus CODE : message`, en la salida de error; los códigos están en la guía del operador.
 
 # PERFIL DEL OPERADOR
 

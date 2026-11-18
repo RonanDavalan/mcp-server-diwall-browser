@@ -35,6 +35,7 @@ async def test_a_browser_never_reached_is_said_never_launched(wiring: Wiring) ->
     assert caught.value.extra_server["browser_state"] == "never_launched"
     assert "mcp-server-diwall-browser-setup browser" in caught.value.message
     assert "avec un shell, lancez-le vous-même" in caught.value.message
+    assert "fenêtre de premier lancement" in caught.value.message and "conditions d'utilisation" in caught.value.message
 
 
 async def test_a_browser_that_stopped_is_said_stopped_with_the_tabs_it_took(wiring: Wiring) -> None:

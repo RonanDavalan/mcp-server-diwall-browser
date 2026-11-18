@@ -26,6 +26,8 @@ mcp-server-diwall-browser - MCP server that gives a language model the eyes and 
 
 **mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
 
+**mcp-server-diwall-browser-setup** **allow** *ADDRESS*
+
 **mcp-server-diwall-browser-setup** {**open** | **browser** | **close**}
 
 # DESCRIPTION
@@ -157,7 +159,7 @@ in English. With no sub-command it runs **check**.
 
 **browser**
 :   Starts the browser on the profile kept in the open volume, detached from the terminal, with
-    `--user-data-dir` and `--remote-debugging-port`. It refuses unless the volume is open, and it refuses (`profile_dir_of_another_browser`) a profile directory that carries the mark of another product than the declared family, such as the `Local State` of Opera in a directory declared `chromium`. It needs no terminal and reads no password, so a model that has a shell launches it itself.
+    `--user-data-dir` and `--remote-debugging-port`. It refuses unless the volume is open, and it refuses (`profile_dir_of_another_browser`) a profile directory that carries the mark of another product than the declared family, such as the `Local State` of Opera in a directory declared `chromium`. It needs no terminal and reads no password, so a model that has a shell launches it itself. It then waits for the debugging port (ten seconds, forty on a new Google Chrome profile) and says when it answers or why it may not: on a new profile Google Chrome shows its terms of use first and keeps the port closed until the operator accepts them, and the server never accepts for the operator. The browser starts with `--password-store=basic`. The output ends on the two steps that remain.
 
 **close**
 :   Stops the browser, waits for it to end, then unmounts with `fusermount3 -u`, never lazily; with Opera it also stops the update helper that Opera starts when it exits. A trial volume is
@@ -166,7 +168,10 @@ in English. With no sub-command it runs **check**.
 **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
 :   Says the permission setting in force in plain words and sets it. With no option, in a terminal, it offers the general mode and then, site by site, a mode or "like the rest", writes the profile by replacement, says again what will pass without a window, asks the operator to type `oui` and writes the acknowledgement of the setting in the volume. **\--show** writes nothing and needs no terminal. **\--mode** *MODE* (`manual`, `read_only` or `dont_ask`) tightens without a question. The one form without a terminal that opens anything is **\--site** *ORIGIN* **\--mode** `accept_submits` or `session`, for one exact origin: it writes that site's rule after copying the profile to `profile.json.bak-<date>`, writes no acknowledgement (the server stays in `manual` until the operator accepts the window that the first concerned gesture opens) and refuses `bypass`, `"*"`, a wildcard, more than one site and a profile that would let a payment, a deletion or a change of secret through without a window (`site_not_exact`, `one_site_only`, `red_list_open`).
 
-**create**, **open** and **close** refuse with `no_terminal` when they have no terminal, and so does **permissions** with no option. A refusal is one
+**allow** *ADDRESS*
+:   Adds one site to `allowed_origins` of the operator profile, so that the first site of the model needs no JSON edit. A whole address is cut down to its origin, a site already listed is not written twice, a subdomain wildcard, a user name or a scheme other than `http` and `https` are refused (`invalid_origin`). It needs a terminal (`no_terminal` otherwise), rewrites nothing else of the profile and leaves the origin policy as it is; the server reads the site at its next call.
+
+**create**, **open**, **close** and **allow** refuse with `no_terminal` when they have no terminal, and so does **permissions** with no option. A refusal is one
 line, `refus CODE : message`, on the error output; the codes are in the operator guide.
 
 # OPERATOR PROFILE

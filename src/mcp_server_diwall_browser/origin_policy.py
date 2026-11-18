@@ -19,6 +19,7 @@ from collections.abc import Callable, Mapping
 from typing import Protocol
 
 from .confirm import OriginAnswer, build_origin_text
+from .mount import SETUP_COMMAND
 from .operator_profile import Profile, add_allowed_origin
 from .origin import Origin, origin_allowed
 from .output import ToolError
@@ -55,6 +56,10 @@ def is_local_origin(origin: Origin) -> bool:
     return not address.is_global
 
 
+def _admit_command(origin: str) -> str:
+    return f"{SETUP_COMMAND} allow {origin}"
+
+
 def navigation_refused(origin: str, *, session: bool, local: bool = False) -> ToolError:
     """Le refus d'une adresse que le modèle a demandée : rien n'a été ouvert ni envoyé. Refusée pour la séance quand
     l'opérateur a répondu non dans la fenêtre ; ``local`` : une adresse de cette machine ou de son réseau, que la politique
@@ -62,18 +67,18 @@ def navigation_refused(origin: str, *, session: bool, local: bool = False) -> To
     if local:
         message = (
             f"{origin} est une adresse de cette machine ou de son réseau : même en politique open, le serveur n'y ouvre aucune "
-            f"page et ne lui envoie rien tant que l'opérateur ne l'a pas ajoutée à allowed_origins dans son profil"
+            f"page et ne lui envoie rien tant que l'opérateur ne l'a pas ajoutée à allowed_origins en tapant dans un terminal : {_admit_command(origin)}"
         )
     elif session:
         message = (
             f"{origin} : l'origine est refusée pour la séance, aucune page de ce site n'est ouverte et rien ne lui est envoyé. "
-            f"L'opérateur peut ajouter {origin} à allowed_origins dans son profil"
+            f"L'opérateur peut l'admettre pour de bon en tapant dans un terminal : {_admit_command(origin)}"
         )
     else:
         message = (
             f"{origin} n'est pas dans les sites autorisés par l'opérateur : le serveur n'y ouvre aucune page et ne lui envoie rien. "
-            f"L'opérateur peut ajouter {origin} à allowed_origins dans son profil, "
-            "ou choisir la politique d'origines (origin_policy : discovery ou open)"
+            f"L'opérateur peut l'admettre en tapant dans un terminal : {_admit_command(origin)} (l'origine est ajoutée à allowed_origins) ; "
+            "il peut aussi choisir la politique d'origines (origin_policy : discovery ou open)"
         )
     return ToolError("origin_not_allowed", message, extra_server={"origin": origin})
 
@@ -86,8 +91,8 @@ def origin_not_allowed(origin: str | None) -> ToolError:
     else:
         message = (
             f"{origin} n'est pas dans les sites autorisés par l'opérateur : le serveur n'en lit rien et n'y agit pas. "
-            f"L'opérateur peut ajouter {origin} à allowed_origins dans son profil, "
-            "ou choisir la politique d'origines (origin_policy : discovery ou open)"
+            f"L'opérateur peut l'admettre en tapant dans un terminal : {_admit_command(origin)} (l'origine est ajoutée à allowed_origins) ; "
+            "il peut aussi choisir la politique d'origines (origin_policy : discovery ou open)"
         )
     return ToolError("origin_not_allowed", message, extra_server={"origin": origin})
 

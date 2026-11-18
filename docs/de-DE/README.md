@@ -23,9 +23,10 @@ es nicht. Nach der Installation lautet der erste Befehl, den Sie selbst in einem
   Sie im Browser geöffnet haben, das Audit-Journal und die Aufnahmen.
 - `mcp-server-diwall-browser-setup create` legt ein dauerhaftes Volume an.
 - `mcp-server-diwall-browser-setup open`, `browser` und `close` öffnen das Volume, starten den Browser auf seinem Profil
-  und beenden beides.
+  und beenden beides. `browser` wartet auf den Port des Browsers und sagt Ihnen, was ein neues Google-Chrome-Profil zuerst von Ihnen verlangt (ein Fenster mit Nutzungsbedingungen, das Sie selbst annehmen).
 - `mcp-server-diwall-browser-setup normal` richtet nach Ihrem Einverständnis die Stufe normal vom Ausgangsrechner aus ein (ein Konto für den Server, dessen verschlüsseltes Verzeichnis, die Brücke, die Regel für den Debug-Port), ein angekündigter Schritt nach dem anderen, und `normal --retirer` entfernt sie; das Anwendungsmenü bietet sie als „Diwall MCP: meinen Rechner absichern“ an;
 
+- `mcp-server-diwall-browser-setup allow https://example.invalid` fügt der Liste der Websites, die das Modell öffnen darf, eine Website hinzu, ohne JSON zu bearbeiten;
 - `mcp-server-diwall-browser-setup permissions` sagt die geltende Einstellung der Berechtigungen, stellt sie Website für Website ein und quittiert sie, und mit `--site` stellt es eine Website auf Ihre Worte hin ein;
   `--show` liest nur, `--mode manual` verschärft ohne Frage.
 

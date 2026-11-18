@@ -499,12 +499,13 @@ def test_add_allowed_origin_follows_the_file_the_profile_was_read_from(tmp_path:
 
 
 def test_no_tool_of_the_mcp_surface_writes_the_profile() -> None:
-    # The list is never changed by a tool the model calls: the one writer is the operator's window, in the policy.
+    # The list is never changed by a tool the model calls: the writers are the operator's window, in the policy, and the
+    # command the operator types in a terminal (``allow``), which no module of the server imports.
     root = Path(__file__).resolve().parent.parent / "src" / "mcp_server_diwall_browser"
     writers = sorted(
         path.name
         for path in root.rglob("*.py")
-        if "add_allowed_origin" in path.read_text() and path.name not in {"operator_profile.py", "origin_policy.py"}
+        if "add_allowed_origin" in path.read_text() and path.name not in {"operator_profile.py", "origin_policy.py", "setup.py"}
     )
     assert writers == []
     primitives = ("add_allowed_origin", "write_text", "write_bytes", "os.replace", "os.rename", "os.open", "open(", ".write(")

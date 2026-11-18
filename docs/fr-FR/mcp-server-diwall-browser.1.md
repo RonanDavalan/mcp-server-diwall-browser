@@ -26,6 +26,8 @@ mcp-server-diwall-browser - serveur MCP qui donne à un modèle de langage les y
 
 **mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
 
+**mcp-server-diwall-browser-setup** **allow** *ADRESSE*
+
 **mcp-server-diwall-browser-setup** {**open** | **browser** | **close**}
 
 # DESCRIPTION
@@ -128,7 +130,7 @@ Le serveur offre seize outils au modèle.
 : Ouvre le volume du profil de l'opérateur.
 
 **browser**
-: Lance le navigateur sur le profil gardé dans le volume ouvert, détaché du terminal, avec `--user-data-dir` et `--remote-debugging-port`. Il refuse si le volume n'est pas ouvert, et il refuse (`profile_dir_of_another_browser`) un dossier de profil qui porte la marque d'un autre produit que la famille déclarée, comme le `Local State` d'Opera dans un dossier déclaré `chromium`. Il n'a pas besoin de terminal et ne lit aucun mot de passe : un modèle qui a un shell le lance lui-même.
+: Lance le navigateur sur le profil gardé dans le volume ouvert, détaché du terminal, avec `--user-data-dir` et `--remote-debugging-port`. Il refuse si le volume n'est pas ouvert, et il refuse (`profile_dir_of_another_browser`) un dossier de profil qui porte la marque d'un autre produit que la famille déclarée, comme le `Local State` d'Opera dans un dossier déclaré `chromium`. Il n'a pas besoin de terminal et ne lit aucun mot de passe : un modèle qui a un shell le lance lui-même. Il attend ensuite le port de débogage (dix secondes, quarante sur un profil neuf de Google Chrome) et dit quand il répond ou pourquoi il peut ne pas répondre : sur un profil neuf, Google Chrome montre d'abord ses conditions d'utilisation et garde le port fermé tant que l'opérateur ne les a pas acceptées, et le serveur ne les accepte jamais à la place de l'opérateur. Le navigateur est lancé avec `--password-store=basic`. La sortie se termine sur les deux étapes qui restent.
 
 **close**
 : Arrête le navigateur, attend qu'il se termine, puis démonte avec `fusermount3 -u`, jamais paresseusement ; avec Opera, il arrête aussi l'assistant de mise à jour qu'Opera lance en s'arrêtant. Un volume d'essai est détruit.
@@ -136,7 +138,10 @@ Le serveur offre seize outils au modèle.
 **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
 : Dit en français courant le réglage des permissions en vigueur et le pose. Sans option, dans un terminal, il propose le mode général puis, site par site, un mode ou « comme le reste », écrit le profil par remplacement, redit ce qui passera sans fenêtre, demande à l'opérateur de taper `oui` et écrit l'accusé du réglage dans le volume. **\--show** n'écrit rien et ne demande pas de terminal. **\--mode** *MODE* (`manual`, `read_only` ou `dont_ask`) resserre sans question. La seule forme sans terminal qui ouvre quelque chose est **\--site** *ORIGINE* **\--mode** `accept_submits` ou `session`, pour une origine exacte : elle écrit la règle de ce site après avoir copié le profil vers `profile.json.bak-<date>`, n'écrit pas l'accusé (le serveur reste en `manual` tant que l'opérateur n'a pas accepté la fenêtre que le premier geste concerné ouvre) et refuse `bypass`, `"*"`, un joker, plus d'un site et un profil qui laisserait passer sans fenêtre un paiement, une suppression ou un changement de secret (`site_not_exact`, `one_site_only`, `red_list_open`).
 
-**create**, **open** et **close** refusent avec `no_terminal` quand ils n'ont pas de terminal, et **permissions** sans option aussi. Un refus tient en une ligne, `refus CODE : message`, sur la sortie d'erreur ; les codes sont dans le guide de l'opérateur.
+**allow** *ADRESSE*
+: Ajoute un site à `allowed_origins` du profil de l'opérateur, pour que le premier site du modèle n'exige aucune édition de JSON. Une adresse entière est réduite à son origine, un site déjà dans la liste n'est pas écrit deux fois, un joker de sous-domaine, un nom d'utilisateur ou un schéma autre que `http` et `https` sont refusés (`invalid_origin`). Elle exige un terminal (`no_terminal` sinon), ne réécrit rien d'autre du profil et laisse la politique d'origines telle quelle ; le serveur lit le site à son appel suivant.
+
+**create**, **open**, **close** et **allow** refusent avec `no_terminal` quand ils n'ont pas de terminal, et **permissions** sans option aussi. Un refus tient en une ligne, `refus CODE : message`, sur la sortie d'erreur ; les codes sont dans le guide de l'opérateur.
 
 # PROFIL DE L'OPÉRATEUR
 

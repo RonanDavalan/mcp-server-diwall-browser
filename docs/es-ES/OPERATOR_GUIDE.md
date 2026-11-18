@@ -33,7 +33,7 @@ Premier lancement : état du poste
 - volumes gocryptfs fermés trouvés : aucun
 - profil du serveur : absent (~/.config/mcp-server-diwall-browser/profile.json)
 - navigateurs : aucun de la famille Chromium trouvé : installez-en un avec `apt install chromium` ; sous Ubuntu, le guide donne la voie de Google Chrome (guide, section 1) ; port 9222 ne répond pas
-- terminal interactif : non (create, open et close le demandent)
+- terminal interactif : non (create, open, close et allow le demandent)
 - écran : non (le navigateur en demande un)
 - fenêtre de confirmation : aucune (kdialog ou zenity à installer)
 
@@ -57,12 +57,15 @@ Los demás comandos actúan. Cada uno pide una terminal (salvo `browser`, que no
 | `mcp-server-diwall-browser-setup browser` | Inicia el navegador sobre el perfil guardado en el volumen. |
 | `mcp-server-diwall-browser-setup close` | Detiene el navegador y después desmonta el volumen. |
 | `mcp-server-diwall-browser-setup permissions` | Dice el ajuste de permisos vigente, lo configura sitio por sitio y lo acusa (sección 5). |
+| `mcp-server-diwall-browser-setup allow ADDRESS` | Añade un sitio a `allowed_origins`: el primer sitio que el modelo puede abrir, sin JSON que editar. |
 
 El ensayo vive bajo `$XDG_RUNTIME_DIR`, que es memoria, y el asistente se niega a crearlo en otro sitio: no se escribe nada en el disco. `close`, el apagado de la máquina o el fin de su sesión lo destruye, y con él las sesiones de los sitios que usted abrió en el navegador, el diario de auditoría y las capturas. Una máquina que tiene un área de intercambio puede escribir en ella memoria: el informe lo dice, y dice que el cifrado de esa área de intercambio no está determinado. `create` sin la opción crea el volumen duradero, que conserva todo eso.
 
 `create` pide la contraseña dos veces, para confirmarla, y una más para abrir el volumen nuevo. En un volumen duradero, `gocryptfs` imprime después una clave maestra, una sola vez, en su terminal: anótela en papel o guárdela en un gestor de contraseñas, nunca en un archivo de este disco; es el único recurso si pierde la contraseña. `--crypt-dir` y `--mount-dir`, rutas absolutas, eligen otros lugares. Cuando `--crypt-dir` designa un volumen que ya existe (copiado de otra máquina, o creado por Plasma Vault), `create` no lo inicializa: lo abre con su contraseña y escribe el perfil. Solo escribe el perfil después de haber visto el volumen montado, sin ningún sitio permitido: añada sus sitios a `allowed_origins` (sección 5) antes de que el modelo trabaje en ellos. Nunca sustituye el perfil de un volumen que usted puede abrir, o que no puede leer; solo sustituye las rutas del volumen de un perfil cuyo volumen ya no existe (un ensayo terminado) o no es un volumen `gocryptfs`, y conserva sus sitios.
 
-`browser` solo inicia el navegador cuando el volumen está abierto, desligado de la terminal para que le sobreviva, con `--user-data-dir` sobre el perfil del volumen y `--remote-debugging-port` sobre el puerto del perfil del operador. Inicie usted mismo sesión en sus sitios en ese navegador: una sesión la abre usted. `close` detiene primero el navegador, porque escribe en el volumen, espera a que termine y después desmonta con `fusermount3 -u`, nunca con `-z`. Con Opera, detiene también, antes de desmontar, el asistente de actualización que Opera lanza al cerrarse: si se le dejara, escribiría en el punto de montaje una vez cerrado el volumen. Con un perfil nuevo, Google Chrome abre en su primer arranque una ventana cuyo texto empieza por «Términos del Servicio Adicionales de Google Chrome y ChromeOS» y mantiene cerrado el puerto de depuración hasta que usted las acepte allí mismo, de modo que el servidor no puede conectarse; Chromium 156 de Debian 13 no mostró ninguna ventana de ese tipo.
+`browser` solo inicia el navegador cuando el volumen está abierto, desligado de la terminal para que le sobreviva, con `--user-data-dir` sobre el perfil del volumen y `--remote-debugging-port` sobre el puerto del perfil del operador. Inicie usted mismo sesión en sus sitios en ese navegador: una sesión la abre usted. `close` detiene primero el navegador, porque escribe en el volumen, espera a que termine y después desmonta con `fusermount3 -u`, nunca con `-z`. Con Opera, detiene también, antes de desmontar, el asistente de actualización que Opera lanza al cerrarse: si se le dejara, escribiría en el punto de montaje una vez cerrado el volumen. El asistente espera después el puerto de depuración, diez segundos (cuarenta con un perfil nuevo de Google Chrome), y dice cuándo responde; si no responde en ese plazo, el comando lo dice con la causa probable y termina bien de todos modos, porque el navegador está iniciado. Con un perfil nuevo, Google Chrome abre una primera ventana, «Términos del Servicio Adicionales de Google Chrome y ChromeOS», y mantiene cerrado el puerto de depuración hasta que usted la acepte allí mismo: el asistente se lo dice antes de esperar, y el servidor nunca la acepta en su lugar. Sigue una ventana «Te damos la bienvenida a Google Chrome», cuyas dos casillas (convertir Chrome en el navegador predeterminado, enviar a Google estadísticas de uso e informes de fallos) vienen marcadas de oficio: desmarque lo que no quiera. Chromium 156 de Debian 13 no mostró ninguna de las dos ventanas. El asistente inicia el navegador con `--password-store=basic`: en un equipo Debian 13 medido con una pantalla virtual y un bus de sesión sin servicio de secretos que responda, la primera página de un perfil nuevo tardó 25,3 segundos en cargarse con Chrome 158 y con Chromium 156, y 0,6 y 1,1 segundos con esa opción; el perfil vive en el directorio cifrado, que guarda sus claves en reposo, y el servidor no usa el gestor de contraseñas del navegador. La salida termina con los dos pasos que quedan: añadir el servidor a su cliente MCP y reiniciarlo, y darle al modelo su primer sitio (`allow`, más abajo).
+
+`allow ADDRESS` añade un sitio a `allowed_origins`, para que no tenga que editar `profile.json` para darle al modelo su primer sitio: `mcp-server-diwall-browser-setup allow https://example.invalid`. Una dirección entera (`https://example.invalid/account/open`) se reduce a su origen (esquema, nombre, puerto) y el comando lo dice; un sitio que ya está en la lista no se escribe dos veces; un comodín de subdominio, una dirección con nombre de usuario y todo lo que no sea `http` o `https` se rechazan (`invalid_origin`), pues un comodín se escribe en el perfil (sección 5). Como `create`, el comando exige un terminal, porque el perfil es un ajuste de seguridad que escribe un comando tecleado por usted: un modelo cuyo shell no tiene terminal es rechazado (`no_terminal`). Un modelo que abre por sí mismo un pseudoterminal pasa esa guarda, como con `create`; en los niveles normal e intransigente, el perfil de su cuenta queda fuera del alcance de la cuenta del modelo. El comando no reescribe nada más del perfil: ni la política de orígenes (`strict` salvo que haya elegido otra) ni los demás sitios cambian; el servidor lee el sitio nuevo en su siguiente llamada, sin reiniciar.
 
 `status`, llamado por el modelo, dice qué bloquea y da, en `next_command`, el subcomando que lo levanta: bajo `encrypted_directory` cuando bloquea el directorio, bajo `browser` cuando el navegador no responde, bajo `permissions` cuando un ajuste que quita ventanas aún no está aceptado (`mcp-server-diwall-browser-setup permissions`), y al principio de `server` cuando no hay perfil o no se puede leer (el motivo está en `profile_error`; `mcp-server-diwall-browser-setup check` dice dónde está el fallo). Cuando añada el servidor a un cliente MCP, reinicie el cliente: una sesión ya abierta no ve el servidor nuevo.
 
@@ -350,13 +353,13 @@ El servidor solo se conecta a un navegador iniciado con un perfil propio, nunca 
 habitual. Ese perfil vive en el directorio cifrado, así que el navegador solo puede iniciarse cuando el
 directorio cifrado está abierto (sección 4).
 
-Con el directorio cifrado abierto, `mcp-server-diwall-browser-setup browser` inicia el navegador con estas dos opciones, sobre el perfil del volumen. A mano, inícielo con uno de estos comandos, el de su navegador:
+Con el directorio cifrado abierto, `mcp-server-diwall-browser-setup browser` inicia el navegador con estas tres opciones (la tercera, `--password-store=basic`, se explica en «Primer arranque»), sobre el perfil del volumen. A mano, inícielo con uno de estos comandos, el de su navegador:
 
 ```
-google-chrome --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome" --remote-debugging-port=9222
-chromium --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chromium" --remote-debugging-port=9222
-brave-browser --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/brave" --remote-debugging-port=9222
-opera --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/opera" --remote-debugging-port=9222
+google-chrome --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome" --remote-debugging-port=9222 --password-store=basic
+chromium --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chromium" --remote-debugging-port=9222 --password-store=basic
+brave-browser --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/brave" --remote-debugging-port=9222 --password-store=basic
+opera --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/opera" --remote-debugging-port=9222 --password-store=basic
 ```
 
 Adapte `~/Vaults/Main` al lugar donde abre el directorio cifrado. Los dos valores deben ser
@@ -596,7 +599,7 @@ En las tres políticas: solo se admiten `http` y `https` (ni `file:`, ni `chrome
 liga (sección 6); un pago, una eliminación irreversible y un cambio de secreto conservan su ventana de confirmación en todo origen admitido (sección 9);
 los topes se mantienen; el diario lleva la política en cada línea (`gates.origin_policy`).
 
-Para añadir un origen a mano, edite `profile.json`: añádalo a `allowed_origins` (`"https://account.example.invalid"`), o un comodín de subdominio; el
+Para añadir un origen exacto sin editar el archivo, teclee `mcp-server-diwall-browser-setup allow ADDRESS` en un terminal (sección «Primer arranque»). Para añadir un origen a mano, edite `profile.json`: añádalo a `allowed_origins` (`"https://account.example.invalid"`), o un comodín de subdominio; el
 servidor lo lee en su próxima llamada. Para cambiar la política, escriba la clave, por ejemplo `"origin_policy": "discovery"`; la llamada siguiente la
 sigue, sin reinicio.
 
@@ -1292,7 +1295,7 @@ enlace es la vía.
 - Nunca paga, elimina ni cambia un secreto sin una confirmación, salvo que usted configure un modo o una regla que la quite y
   haya acusado ese ajuste (sección 5).
 - Cambia el perfil del operador en un solo caso: con `discovery`, cuando usted responde `Ajouter à la liste`, escribe ese único origen en
-  `allowed_origins`. Ninguna herramienta que el modelo llame cambia el perfil.
+  `allowed_origins`. Ninguna herramienta que el modelo llame cambia el perfil. El comando `allow`, que usted mismo teclea en un terminal, escribe la misma entrada única.
 
 Lo que no impide: un modelo que tenga un shell bajo su cuenta. La lista de sitios, las acciones bloqueadas
 y la vinculación de las credenciales contienen a un modelo que solo tiene las dieciséis herramientas. Un modelo con
@@ -1611,7 +1614,7 @@ El servidor no pudo leer `/proc/net/tcp`, ni `/proc/net/tcp6` en un sistema con 
 
 `browser_unreachable`: `le navigateur ne répond pas sur le port de débogage du profil : il doit être lancé avec --remote-debugging-port=<port> et --user-data-dir=<profil dédié>`,
 o `le navigateur ne répond pas : vérifier qu'il est lancé avec le port de débogage du profil`.
-Inicie el navegador (sección 3) con el puerto de `browser.debug_port`: con el directorio cifrado abierto, `mcp-server-diwall-browser-setup browser` lo hace, y `status` nombra ese comando en `launch_command`, bajo `browser`, con `debug_port` y `profile_dir`; un modelo con shell lo lanza él mismo, sin terminal, y abre después una pestaña nueva con `open_tab`. `status` dice además `browser.state`: `stopped` cuando el servidor había alcanzado ese navegador y su conexión se cerró (`tabs_lost` cuenta las pestañas del servidor que se fueron con él), `never_launched` cuando ningún navegador ha respondido en ese puerto desde que arrancó el servidor. Tras el reinicio, la primera llamada dice qué pestañas se perdieron, y el modelo abre una nueva con `open_tab`.
+Inicie el navegador (sección 3) con el puerto de `browser.debug_port`: con el directorio cifrado abierto, `mcp-server-diwall-browser-setup browser` lo hace, y `status` nombra ese comando en `launch_command`, bajo `browser`, con `debug_port` y `profile_dir`; un modelo con shell lo lanza él mismo, sin terminal, y abre después una pestaña nueva con `open_tab`. Un navegador iniciado que aún no responde suele esperarle en una ventana de su primer arranque (los términos de uso de Google Chrome): acéptela usted mismo, y luego `mcp-server-diwall-browser-setup check` dice si el puerto responde. `status` dice además `browser.state`: `stopped` cuando el servidor había alcanzado ese navegador y su conexión se cerró (`tabs_lost` cuenta las pestañas del servidor que se fueron con él), `never_launched` cuando ningún navegador ha respondido en ese puerto desde que arrancó el servidor. Tras el reinicio, la primera llamada dice qué pestañas se perdieron, y el modelo abre una nueva con `open_tab`.
 
 `encrypted_dir_closed` y `encrypted_dir_undetermined`: el mensaje nombra el comando que levanta el estado, y `status` lo da en `next_command`, bajo `encrypted_directory`. Para un volumen cerrado (`action_expected`: `operator_opens_directory`): `le répertoire chiffré est fermé : l'opérateur l'ouvre avec mcp-server-diwall-browser-setup open, puis relancer`.
 Cuando el perfil no dice dónde está el volumen en el disco (`secrets_crypt_dir`), el servidor no distingue un volumen cerrado de uno nunca creado (`action_expected`: `operator_opens_directory`):
@@ -1639,8 +1642,8 @@ directorios del servidor el modo 700 (`chmod 700 ~/Vaults/Main/mcp-server-diwall
 para el subdirectorio nombrado en `mount_reason`), y reemplaza todo enlace simbólico por un directorio
 real.
 
-`origin_not_allowed`: `https://other.example.invalid n'est pas dans les sites autorisés par l'opérateur : le serveur n'en lit rien et n'y agit pas. L'opérateur peut ajouter https://other.example.invalid à allowed_origins dans son profil, ou choisir la politique d'origines (origin_policy : discovery ou open)`,
-el mismo texto para una lectura y para una acción, con el origen de la página. Añada el origen, o un comodín de subdominio (sección 5), a `allowed_origins` si
+`origin_not_allowed`: `https://other.example.invalid n'est pas dans les sites autorisés par l'opérateur : le serveur n'en lit rien et n'y agit pas. L'opérateur peut l'admettre en tapant dans un terminal : mcp-server-diwall-browser-setup allow https://other.example.invalid (l'origine est ajoutée à allowed_origins) ; il peut aussi choisir la politique d'origines (origin_policy : discovery ou open)`,
+el mismo texto para una lectura y para una acción, con el origen de la página. Teclee el comando en un terminal para admitir el origen (sección «Primer arranque»). Añada el origen, o un comodín de subdominio (sección 5), a `allowed_origins` si
 quiere que el servidor trabaje allí, o elija la política `discovery` u `open` (sección 5, «La política de orígenes»).
 
 `forbidden_scheme`: `seules les adresses http et https peuvent être ouvertes`. Nada que hacer: el
@@ -1790,6 +1793,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 - `volume_not_mounted`: `browser` solo se inicia cuando el volumen está abierto, porque el perfil del navegador vive en él; `permissions` solo escribe un ajuste que quita ventanas si puede escribir allí su acuse. Ejecute `open`.
 - `input_closed`: la terminal se cerró mientras `permissions` preguntaba; no se escribió nada.
 - `profile_dir_of_another_browser`: `browser` no inicia nada cuando el directorio de perfil lleva la marca de otro producto distinto del declarado (el `Local State` de Opera en un directorio declarado `chromium`, y al revés). Iniciar un navegador ahí leería, y podría migrar, el directorio de otro producto, con cookies cifradas por otro llavero. Declare en `browser.family` el producto al que pertenece el directorio, o dé a `browser.profile_dir` un directorio nuevo para el navegador declarado.
+- `invalid_origin`: `allow` toma un origen simple: el esquema `http` o `https`, un nombre, un puerto si lo hay, ningún nombre de usuario, ningún comodín; una dirección entera se reduce a su origen. No se escribió nada. Un comodín de subdominio se escribe en el perfil (sección 5).
 - `no_display`, `browser_missing`: el navegador necesita una pantalla (`DISPLAY` o `WAYLAND_DISPLAY`) y un navegador de la familia del perfil en el `PATH`.
 - `browser_still_running`: el navegador no se detuvo en treinta segundos. Cierre su ventana y ejecute de nuevo `close`; el volumen sigue abierto entretanto.
 - `volume_busy`, `unmount_failed`: un programa sigue usando el volumen, o sigue montado tras el intento. Cierre esos programas y ejecute de nuevo `close`; nunca se usa un desmontaje diferido (sección 4).
@@ -1798,7 +1802,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 
 ## 12. Límites conocidos
 
-- En la Raspberry Pi 4 medida, la primera página que cargó un Chromium recién iniciado tardó de 15 a 26 segundos, y las siguientes 0,2 segundos. El servidor dice entonces que la página no terminó de cargar en 15 segundos y que su contenido puede estar incompleto. Con el navegador ejecutado en un espacio de nombres de red que solo tiene la interfaz de bucle local, la misma carga tardó 1,6 segundos: el retraso viene de las solicitudes que el navegador hace por sí mismo al arrancar, en esa red; su origen exacto no se encontró.
+- En la Raspberry Pi 4 medida, la primera página que cargó un Chromium recién iniciado tardó de 15 a 26 segundos, y las siguientes 0,2 segundos; el servidor dice entonces que la página no terminó de cargar en 15 segundos y que su contenido puede estar incompleto. El mismo retraso se midió en un equipo Debian 13 con una pantalla virtual (25,3 segundos, luego 0,2 a 0,4 segundos): el navegador espera un servicio de secretos del bus de sesión que no responde, y con `--password-store=basic` la primera página tardó allí 0,6 segundos, razón por la que `browser` inicia el navegador con esa opción. En la Raspberry Pi 4 no se repitió la medición con la opción; un navegador que usted inicie sin la opción puede mostrar de nuevo el retraso.
 - Dos medidas necesitan un modelo detrás del cliente y solo se tomaron para Claude Code 2.1.322: el plazo tras el cual un cliente abandona una llamada que el servidor responde tarde (conectado hasta 12 segundos; fallo a los 27,3 segundos para un servidor que responde tras 40 segundos) y las variables de pantalla que transmite al servidor (cinco recibidas). Para OpenCode 2.2.7 no están medidas: sin modelo, `opencode mcp list` no da nada que leer (`No MCP servers configured` con `--standalone`). Mídalas con su propio cliente antes de fiarse de ellas; `permissions.wait_s` por debajo del plazo de su cliente es lo que regula la ventana (sección 9).
 - El directorio cifrado protege tanto como su contraseña: quien tiene la contraseña lee su contenido, y una contraseña débil o reutilizada protege poco.
 - Las salvaguardas son las que se midieron en la fecha de esta versión, con las pruebas y mediciones que nombra este documento. Un modelo más reciente que los probados puede encontrar una forma de eludirlas que ninguna prueba ha visto.

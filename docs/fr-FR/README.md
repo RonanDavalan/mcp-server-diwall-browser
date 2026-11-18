@@ -23,9 +23,10 @@ l'installation, la première commande, que vous lancez vous-même dans un termin
   navigateur, le journal d'audit et les captures.
 - `mcp-server-diwall-browser-setup create` fait un volume durable.
 - `mcp-server-diwall-browser-setup open`, `browser` et `close` ouvrent le volume, lancent le navigateur sur son profil
-  et arrêtent les deux.
+  et arrêtent les deux. `browser` attend le port du navigateur et vous dit ce qu'un profil neuf de Google Chrome vous demande d'abord (une fenêtre de conditions d'utilisation à accepter vous-même).
 - `mcp-server-diwall-browser-setup normal` met le niveau normal en place depuis le poste de départ (un compte pour le serveur, son répertoire chiffré, le pont, la règle du port de débogage) après votre accord, une étape annoncée à la fois, et `normal --retirer` le retire ; le menu des applications l'offre sous « Diwall MCP : sécuriser mon poste » ;
 
+- `mcp-server-diwall-browser-setup allow https://example.invalid` ajoute un site à la liste des sites que le modèle peut ouvrir, sans éditer de JSON ;
 - `mcp-server-diwall-browser-setup permissions` dit le réglage des permissions en vigueur, le pose site par site et l'accuse, et avec `--site` règle un site sur vos mots ;
   `--show` ne fait que lire, `--mode manual` resserre sans question.
 

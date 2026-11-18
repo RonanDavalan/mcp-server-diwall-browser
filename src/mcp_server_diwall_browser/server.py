@@ -130,7 +130,9 @@ _STOPPED_MESSAGE = (
 )
 _NEVER_LAUNCHED_MESSAGE = (
     "aucun navigateur n'a répondu sur ce port depuis le démarrage du serveur : avec un shell, lancez-le vous-même "
-    "(mcp-server-diwall-browser-setup browser), sans shell l'opérateur le lance ; volume fermé, l'opérateur l'ouvre d'abord"
+    "(mcp-server-diwall-browser-setup browser), sans shell l'opérateur le lance ; volume fermé, l'opérateur l'ouvre d'abord ; "
+    "un navigateur lancé qui ne répond pas encore attend sans doute l'opérateur dans une fenêtre de premier lancement "
+    "(sur un profil neuf, Google Chrome n'ouvre le port qu'après que l'opérateur a accepté ses conditions d'utilisation)"
 )
 MAX_LOST_TABS = 20
 

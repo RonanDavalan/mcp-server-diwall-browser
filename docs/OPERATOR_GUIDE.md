@@ -32,7 +32,7 @@ Premier lancement : état du poste
 - volumes gocryptfs fermés trouvés : aucun
 - profil du serveur : absent (~/.config/mcp-server-diwall-browser/profile.json)
 - navigateurs : aucun de la famille Chromium trouvé : installez-en un avec `apt install chromium` ; sous Ubuntu, le guide donne la voie de Google Chrome (guide, section 1) ; port 9222 ne répond pas
-- terminal interactif : non (create, open et close le demandent)
+- terminal interactif : non (create, open, close et allow le demandent)
 - écran : non (le navigateur en demande un)
 - fenêtre de confirmation : aucune (kdialog ou zenity à installer)
 
@@ -56,12 +56,15 @@ The other commands act. Each asks for a terminal (except `browser`, which reads 
 | `mcp-server-diwall-browser-setup browser` | Starts the browser on the profile kept in the volume. |
 | `mcp-server-diwall-browser-setup close` | Stops the browser, then unmounts the volume. |
 | `mcp-server-diwall-browser-setup permissions` | Says the permission setting in force, sets it site by site, and acknowledges it (section 5). |
+| `mcp-server-diwall-browser-setup allow ADDRESS` | Adds one site to `allowed_origins`: the first site the model may open, with no JSON to edit. |
 
 The trial lives under `$XDG_RUNTIME_DIR`, which is memory, and the assistant refuses to create it anywhere that is not: nothing is written on the disk. `close`, the stop of the machine or the end of your session destroys it, and with it the sessions of the sites you opened in the browser, the audit journal and the evidence. A machine that has a swap area can write memory to it: the report says so, and says that the encryption of that swap is not determined. `create` without the option makes the durable volume, which keeps all of that.
 
 `create` asks for the password twice, to confirm it, and once more to open the new volume. For a durable volume, `gocryptfs` then prints a master key, once, on your terminal: write it on paper or keep it in a password manager, never in a file of this disk; it is the only recovery if you lose the password. `--crypt-dir` and `--mount-dir`, absolute paths, choose other places. When `--crypt-dir` names a volume that already exists (copied from another machine, or made by Plasma Vault), `create` does not initialise it: it opens it with your password and writes the profile. It writes the profile only after it has seen the volume mounted, with no site allowed: add your sites to `allowed_origins` (section 5) before the model works on them. It never replaces the profile of a volume you can open, or that it cannot read; it replaces only the volume paths of a profile whose volume no longer exists (a finished trial) or is not a `gocryptfs` volume, and keeps your sites.
 
-`browser` starts the browser only when the volume is open, detached from the terminal so that it outlives it, with `--user-data-dir` on the profile of the volume and `--remote-debugging-port` on the port of the operator profile. Sign in to your sites yourself in that browser: a session is yours to open. `close` stops the browser first, because it writes in the volume, waits for it to end, and unmounts with `fusermount3 -u`, never with `-z`. With Opera it also stops the update helper that Opera starts when it exits, before it unmounts: left alone, the helper writes in the mount point once the volume is closed. On a new profile, Google Chrome opens a window whose text begins "Google Chrome and ChromeOS Additional Terms of Service" at its first start and keeps the debugging port closed until you accept it there yourself, so the server cannot attach; Chromium 156 from Debian 13 showed no such window.
+`browser` starts the browser only when the volume is open, detached from the terminal so that it outlives it, with `--user-data-dir` on the profile of the volume and `--remote-debugging-port` on the port of the operator profile. Sign in to your sites yourself in that browser: a session is yours to open. `close` stops the browser first, because it writes in the volume, waits for it to end, and unmounts with `fusermount3 -u`, never with `-z`. With Opera it also stops the update helper that Opera starts when it exits, before it unmounts: left alone, the helper writes in the mount point once the volume is closed. The assistant then waits for the debugging port, ten seconds (forty on a new Google Chrome profile), and says when it answers; if it does not answer in that time, the command says so with the likely cause and still succeeds, since the browser is started. On a new profile, Google Chrome opens a first window, “Google Chrome and ChromeOS Additional Terms of Service”, and keeps the debugging port closed until you accept it there yourself: the assistant tells you so before it waits, and the server never accepts it for you. A window “Welcome to Google Chrome” follows, whose two boxes (make Chrome the default browser, send usage statistics and crash reports to Google) are ticked already: untick what you do not want. Chromium 156 from Debian 13 showed neither window. The assistant starts the browser with `--password-store=basic`: on a Debian 13 workstation measured with a virtual screen and a session bus that has no secrets service answering, the first page of a new profile took 25.3 seconds to load with Chrome 158 and with Chromium 156, and 0.6 and 1.1 seconds with that option; the profile lives in the encrypted directory, which keeps its keys at rest, and the server does not use the password manager of the browser. The output ends on the two steps that remain: adding the server to your MCP client, then restarting it, and giving the model its first site (`allow`, below).
+
+`allow ADDRESS` adds one site to `allowed_origins`, so that you do not edit `profile.json` to give the model its first site: `mcp-server-diwall-browser-setup allow https://example.invalid`. A whole address (`https://example.invalid/account/open`) is cut down to its origin (scheme, name, port) and the command says so; a site already in the list is not written twice; a subdomain wildcard, an address with a user name and anything that is not `http` or `https` are refused (`invalid_origin`), a wildcard being written in the profile (section 5). Like `create`, the command asks for a terminal, because the profile is a security setting that a command typed by you writes: a model whose shell has no terminal is refused (`no_terminal`). A model that opens a pseudo-terminal itself passes that guard, as it does for `create`; at the normal and uncompromising levels the profile of your account is out of the reach of the model's account. The command rewrites nothing else of the profile, and neither the origin policy (`strict` unless you chose another) nor the other sites change; the server reads the new site at its next call, with no restart.
 
 `status`, called by the model, says what blocks and gives, in `next_command`, the sub-command that lifts it: under `encrypted_directory` when the directory blocks, under `browser` when the browser does not answer, under `permissions` when a setting that removes windows is not yet accepted (`mcp-server-diwall-browser-setup permissions`), and at the top of `server` when there is no profile or when it cannot be read (the reason is in `profile_error`; `mcp-server-diwall-browser-setup check` says where the fault is). When you add the server to an MCP client, restart the client: a session that was already open does not see the new server.
 
@@ -354,14 +357,14 @@ The server only attaches to a browser started on a profile of its own, never on 
 profile. That profile lives in the encrypted directory, so the browser can only be started once the
 encrypted directory is open (section 4).
 
-With the encrypted directory open, `mcp-server-diwall-browser-setup browser` starts the browser with these two
-options, on the profile of the volume. By hand, start it with one of these commands, the one of your browser:
+With the encrypted directory open, `mcp-server-diwall-browser-setup browser` starts the browser with these three
+options (the third, `--password-store=basic`, is explained in “First launch”), on the profile of the volume. By hand, start it with one of these commands, the one of your browser:
 
 ```
-google-chrome --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome" --remote-debugging-port=9222
-chromium --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chromium" --remote-debugging-port=9222
-brave-browser --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/brave" --remote-debugging-port=9222
-opera --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/opera" --remote-debugging-port=9222
+google-chrome --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome" --remote-debugging-port=9222 --password-store=basic
+chromium --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chromium" --remote-debugging-port=9222 --password-store=basic
+brave-browser --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/brave" --remote-debugging-port=9222 --password-store=basic
+opera --user-data-dir="$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/opera" --remote-debugging-port=9222 --password-store=basic
 ```
 
 Adapt `~/Vaults/Main` to where you open the encrypted directory. The two values must be
@@ -622,7 +625,7 @@ typed only on the exact origin its file binds (section 6); a payment, an irrever
 change of secret keep their confirmation window on every admitted origin (section 9); the ceilings hold;
 the journal carries the policy on every line (`gates.origin_policy`).
 
-To add an origin by hand, edit `profile.json`: add it to `allowed_origins` (`"https://account.example.invalid"`),
+To add one exact origin without editing the file, type `mcp-server-diwall-browser-setup allow ADDRESS` in a terminal (section “First launch”). To add an origin by hand, edit `profile.json`: add it to `allowed_origins` (`"https://account.example.invalid"`),
 or a subdomain wildcard; the server reads it on its next call. To change the policy, write the key,
 for example `"origin_policy": "discovery"`; the next call follows it, without a restart.
 
@@ -1330,7 +1333,7 @@ link is the way.
 - It never pays, deletes or changes a secret without a confirmation, unless you set a mode or a rule that removes it and
   acknowledged that setting (section 5).
 - It changes the operator profile in one case only: under `discovery`, when you answer `Ajouter à la liste`,
-  it writes that one origin in `allowed_origins`. No tool that the model calls changes the profile.
+  it writes that one origin in `allowed_origins`. No tool that the model calls changes the profile. The command `allow`, which you type yourself in a terminal, writes the same single entry.
 
 What it does not stop: a model that has a shell under your account. The list of sites, the locked
 actions and the binding of credentials hold a model that has only the sixteen tools. A model with
@@ -1671,7 +1674,7 @@ The server could not read `/proc/net/tcp`, or `/proc/net/tcp6` on a system with 
 `browser_unreachable`: `le navigateur ne répond pas sur le port de débogage du profil : il doit être lancé avec --remote-debugging-port=<port> et --user-data-dir=<profil dédié>`,
 or `le navigateur ne répond pas : vérifier qu'il est lancé avec le port de débogage du profil`.
 Start the browser (section 3) with the port of `browser.debug_port`: with the encrypted directory open,
-`mcp-server-diwall-browser-setup browser` does it, and `status` names that command in `launch_command` under `browser`, with `debug_port` and `profile_dir`; a model that has a shell runs it itself, without a terminal, and opens a new tab with `open_tab`. `status` also tells `browser.state`: `stopped` when the server had reached that browser and its connection closed (`tabs_lost` counts the server's tabs that went with it), `never_launched` when no browser has answered on that port since the server started. After the relaunch, the first call says which tabs are lost, and the model opens a new one with `open_tab`.
+`mcp-server-diwall-browser-setup browser` does it, and `status` names that command in `launch_command` under `browser`, with `debug_port` and `profile_dir`; a model that has a shell runs it itself, without a terminal, and opens a new tab with `open_tab`. A browser that is started but does not answer yet is often waiting for you in a window of its first start (the terms of use of Google Chrome): accept it yourself, then `mcp-server-diwall-browser-setup check` says whether the port answers. `status` also tells `browser.state`: `stopped` when the server had reached that browser and its connection closed (`tabs_lost` counts the server's tabs that went with it), `never_launched` when no browser has answered on that port since the server started. After the relaunch, the first call says which tabs are lost, and the model opens a new one with `open_tab`.
 
 `encrypted_dir_closed` and `encrypted_dir_undetermined`: the message names the command that lifts the state, and
 `status` gives it in `next_command` under `encrypted_directory`. For a closed volume (`action_expected`:
@@ -1705,8 +1708,8 @@ directories mode 700 (`chmod 700 ~/Vaults/Main/mcp-server-diwall-browser`, and t
 for the subdirectory named in `mount_reason`), and replace any symbolic link with a real
 directory.
 
-`origin_not_allowed`: `https://other.example.invalid n'est pas dans les sites autorisés par l'opérateur : le serveur n'en lit rien et n'y agit pas. L'opérateur peut ajouter https://other.example.invalid à allowed_origins dans son profil, ou choisir la politique d'origines (origin_policy : discovery ou open)`,
-the same text for a reading and for an action, with the origin the page has. Add the origin, or a
+`origin_not_allowed`: `https://other.example.invalid n'est pas dans les sites autorisés par l'opérateur : le serveur n'en lit rien et n'y agit pas. L'opérateur peut l'admettre en tapant dans un terminal : mcp-server-diwall-browser-setup allow https://other.example.invalid (l'origine est ajoutée à allowed_origins) ; il peut aussi choisir la politique d'origines (origin_policy : discovery ou open)`,
+the same text for a reading and for an action, with the origin the page has. Type the command in a terminal to admit the origin (section “First launch”). Add the origin, or a
 subdomain wildcard (section 5), to `allowed_origins` if you want the server to work there, or choose the
 policy `discovery` or `open` (section 5, "The origin policy").
 
@@ -1883,6 +1886,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   `permissions` writes a setting that removes windows only when it can write its acknowledgement there. Run `open`.
 - `input_closed`: the terminal closed while `permissions` was asking; nothing was written.
 - `profile_dir_of_another_browser`: `browser` starts nothing when the profile directory carries the mark of another product than the one declared (the `Local State` of Opera in a directory declared `chromium`, and the other way round). Starting a browser there would read and could migrate the directory of another product, with cookies sealed by another keyring. Declare in `browser.family` the product whose directory it is, or give `browser.profile_dir` a new directory for the browser you declare.
+- `invalid_origin`: `allow` takes one plain origin: the scheme `http` or `https`, a name, a port if there is one, no user name, no wildcard; a whole address is cut down to its origin. Nothing was written. A subdomain wildcard is written in the profile (section 5).
 - `no_display`, `browser_missing`: the browser needs a screen (`DISPLAY` or `WAYLAND_DISPLAY`) and a browser of the
   family of the profile on the `PATH`.
 - `browser_still_running`: the browser did not stop within thirty seconds. Close its window, then run `close` again;
@@ -1895,7 +1899,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 
 ## 12. Known limits
 
-- On the Raspberry Pi 4 measured, the first page that a freshly started Chromium loaded took 15 to 26 seconds, and the following ones 0.2 second. The server then says that the page did not finish loading in 15 seconds and that its content may be incomplete. With the browser run in a network namespace that has only the loopback interface, the same load took 1.6 seconds: the delay comes from the requests the browser makes on its own at start, on that network; their exact origin was not found.
+- On the Raspberry Pi 4 measured, the first page that a freshly started Chromium loaded took 15 to 26 seconds, and the following ones 0.2 second; the server then says that the page did not finish loading in 15 seconds and that its content may be incomplete. The same delay was measured on a Debian 13 workstation with a virtual screen (25.3 seconds, then 0.2 to 0.4 second): the browser waits for a secrets service on the session bus that does not answer, and with `--password-store=basic` the first page took 0.6 second there, which is why `browser` starts the browser with that option. On the Raspberry Pi 4 the measure with the option was not taken again; a browser you start yourself without the option can show the delay again.
 - Two measures need a model behind the client, and were taken for Claude Code 2.1.322 only: the delay after which a client gives up a call that the server answers late (connected up to 12 seconds; failure at 27.3 seconds for a server that answers after 40 seconds) and the display variables it passes to the server (five received). For OpenCode 2.2.7 they are not measured: without a model, `opencode mcp list` gives nothing to read (`No MCP servers configured` with `--standalone`). Measure them with your own client before relying on them; `permissions.wait_s` below the deadline of your client is what settles the window (section 9).
 - The encrypted directory protects as much as its password does: whoever has the password reads its content, and a weak or reused password protects little.
 - The safeguards are those measured on the date of this version, by the tests and measurements this document names. A model more recent than the ones tried can find a way around them that no trial has seen.

@@ -22,9 +22,10 @@ siguiente comando que debe teclear.
   diario de auditoría y las capturas.
 - `mcp-server-diwall-browser-setup create` crea un volumen duradero.
 - `mcp-server-diwall-browser-setup open`, `browser` y `close` abren el volumen, inician el navegador sobre su perfil y
-  detienen ambos.
+  detienen ambos. `browser` espera el puerto del navegador y le dice lo que un perfil nuevo de Google Chrome le pide primero (una ventana de términos de uso que usted mismo acepta).
 - `mcp-server-diwall-browser-setup normal` pone el nivel normal desde el equipo de partida (una cuenta para el servidor, su directorio cifrado, el puente, la regla del puerto de depuración) tras su acuerdo, un paso anunciado cada vez, y `normal --retirer` lo retira; el menú de aplicaciones lo ofrece como «Diwall MCP: proteger mi equipo»;
 
+- `mcp-server-diwall-browser-setup allow https://example.invalid` añade un sitio a la lista de sitios que el modelo puede abrir, sin editar JSON;
 - `mcp-server-diwall-browser-setup permissions` dice el ajuste de permisos vigente, lo configura sitio por sitio y lo acusa, y con `--site` ajusta un sitio con sus palabras;
   `--show` solo lee, `--mode manual` endurece sin preguntar.
 
