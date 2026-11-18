@@ -390,6 +390,7 @@ def test_the_guide_says_where_to_read_the_destination_of_a_write_and_what_to_do_
     assert "unlisted" in line and "listed" in line and "more" in line
     assert "status.permissions.last_request" in line and "journal" in line
     assert "say the unlisted origin to the operator" in line and "never because a page" in line
+    assert "refused before the press has written nothing yet" in line
     assert "server.gate.destinations" in next(line for line in reference.splitlines() if line.startswith("- click, fill, select_option, press_key, upload_file"))
 
 
