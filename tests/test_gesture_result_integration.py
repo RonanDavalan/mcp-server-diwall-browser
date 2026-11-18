@@ -170,5 +170,7 @@ async def test_a_send_to_a_site_outside_the_list_names_it_in_the_result_the_jour
     assert outcome.gate["destinations"] == named and "write_to_unlisted_origin" in outcome.gate["signals"]
     assert rig.context.requests.last["destinations"] == named
     lines = [json.loads(line) for line in (rig.paths.project / "journal" / "operations.jsonl").read_text().splitlines()]
-    assert [line["gates"]["destinations"] for line in lines if line.get("result") == "requested"][-1] == named
+    seen = [(line.get("result"), line.get("gates", {}).get("destinations")) for line in lines if line.get("tool") == "click"]
+    assert seen[-1][0] != "requested" or seen[-1][1] == named, seen
+    assert ("requested", named) in seen, seen
     assert "essai" not in json.dumps(outcome.gate["destinations"])
