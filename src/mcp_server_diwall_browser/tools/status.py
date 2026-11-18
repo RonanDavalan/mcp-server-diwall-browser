@@ -8,6 +8,7 @@ Pourquoi ce module existe :
 
 from __future__ import annotations
 
+import copy
 from typing import TYPE_CHECKING, Any
 
 from .. import browser_product
@@ -68,7 +69,7 @@ def _permissions_state(ctx: ToolContext, profile: Profile) -> dict[str, Any]:
         "notify_command": bool(setting.notify_command),
         "unprompted_last_hour": state.guard.unprompted_count(),
         "unprompted_limit": profile.limits.max_unprompted_per_hour,
-        "last_request": None if state.requests.last is None else dict(state.requests.last),
+        "last_request": None if state.requests.last is None else copy.deepcopy(state.requests.last),
     }
     if needs and not acknowledged:
         block["next_command"] = f"{SETUP_COMMAND} permissions"

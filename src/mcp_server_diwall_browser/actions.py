@@ -47,7 +47,9 @@ from .gate import (
     Pacer,
     account_switch,
     classify,
+    destinations_of,
     effect_of,
+    places_of,
     summarize_writes,
     write_signals,
 )
@@ -323,6 +325,9 @@ class _Run:
     signals: tuple[str, ...] = ()
     writes: int | None = None
     write_detail: tuple[str, ...] = ()
+    # Les origines où le geste envoie (« la liste ne l'admet pas » pour chacune) : la destination déclarée du formulaire et
+    # celles des écritures vues ; ``destinations`` en fait ce que le résultat, le journal et ``status`` disent.
+    places: dict[str, bool] = field(default_factory=dict)
     # L'onglet du clic refusé était-il encore caché pendant le geste, la garde des envois posée ? Lu avant qu'elle soit levée :
     # elle tient la page pour visible, et un clic y passe ; ce que l'onglet est après le geste ne dit pas pourquoi le clic a manqué.
     hidden_during_gesture: bool | None = None
@@ -331,15 +336,25 @@ class _Run:
     # L'instant où le geste a fini d'agir : l'attente d'un chargement qu'il a lancé court depuis là, non depuis la fin de la garde.
     gesture_ended: float | None = None
 
-    def gate_report(self) -> dict[str, Any]:
-        """Ce que le résultat et le journal disent de la porte : l'état de la confirmation, la décision, les écritures vues."""
-        report = {**self.gate, **self.permission}
+    def destinations(self) -> dict[str, Any] | None:
+        return destinations_of(self.places)
+
+    def write_report(self) -> dict[str, Any]:
+        """Ce que les écritures du geste ajoutent au rapport de la porte : signaux, nombre, détail et destinations."""
+        report: dict[str, Any] = {}
         if self.signals:
             report["signals"] = list(self.signals)
             report["writes"] = self.writes if self.writes is not None else 0
             if self.write_detail:
                 report["write_detail"] = list(self.write_detail)
+        destinations = self.destinations()
+        if destinations is not None:
+            report["destinations"] = destinations
         return report
+
+    def gate_report(self) -> dict[str, Any]:
+        """Ce que le résultat et le journal disent de la porte : l'état de la confirmation, la décision, les écritures vues."""
+        return {**self.gate, **self.permission, **self.write_report()}
 
     def gesture_sent(self, requests: RequestLog) -> None:
         """Un évènement du geste a atteint la page : le résultat et le journal le disent (``executed``) ; après une fenêtre ou un
@@ -1807,6 +1822,9 @@ class Actions:
             summary = summarize_writes([write for write, _state in fates], self._context.origin_policy.listed, [state for _write, state in fates])
             run.writes = summary.count
             run.write_detail = summary.detail
+            run.places.update(places_of(summary))
+            if run.request_entry is not None:
+                self._context.requests.destinations(run.request_entry, run.destinations())
 
     async def _forget_stale_deposits(self, tab: Tab) -> None:
         """Avant un geste, les fichiers posés dans un document que l'onglet ne montre plus sont oubliés. Le document se lit ici et
@@ -1832,14 +1850,15 @@ class Actions:
         for _loader, found in context.deposited.get(tab.tab_id, ()):
             recheck(context.volume, profile.deposit_dir, found)
 
-    @staticmethod
-    def _report_refused_writes(run: _Run, watch: WriteWatch, *, alone: bool, typing: bool) -> None:
+    def _report_refused_writes(self, run: _Run, watch: WriteWatch, *, alone: bool, typing: bool) -> None:
         """Ce que les écritures refusées par la liaison à l'identifiant laissent : une erreur quand elles sont tout ce que le geste
         a fait partir, sinon un avis, le reste du geste suivant sa décision."""
         refused = watch.refused
         if not refused:
             return
-        destinations = ", ".join(sorted({write.destination.canonical if write.destination else "adresse illisible" for write in refused}))
+        summary = summarize_writes(refused, self._context.origin_policy.listed)
+        run.places.update(places_of(summary))
+        destinations = ", ".join(summary.destinations)
         if alone:
             raise credentials.mismatch(destinations, typing=False)
         run.notices.append(
@@ -1868,6 +1887,7 @@ class Actions:
         run.signals = write_signals(summary, intent_category)
         run.writes = summary.count
         run.write_detail = summary.detail
+        run.places.update(places_of(summary))
         watch.freeze(context.origin_policy.listed)
         unlisted = any(destination not in run.announced_unlisted for destination in summary.unlisted)
         if run.covered and not unlisted:
@@ -1955,6 +1975,10 @@ class Actions:
                 file_size=(run.upload or {}).get("file_size"),
                 file_digest=(run.upload or {}).get("file_digest"),
                 target_origin=(run.upload or {}).get("target_origin"),
+                signals=run.signals,
+                writes=run.writes,
+                write_detail=run.write_detail,
+                destinations=run.destinations(),
                 # La ligne « requested » garde sa forme : la décision est dite par la ligne finale, qui suit la réponse.
                 category=run.permission.get("category") if result == "decided" else None,
                 decision=run.permission.get("decision") if result == "decided" else None,
@@ -1983,7 +2007,7 @@ class Actions:
         run.gate = {"red_list": red_list, "confirmation": "requested"}
         # Écrit avant d'agir ; une action armée qui ne peut pas être journalisée ne part pas.
         await self._record_before(run, tab, request.origin, red_list=red_list, result="requested", confirmation="requested")
-        entry = context.requests.requested(category=primary_category(request), origin=request.origin)
+        entry = context.requests.requested(category=primary_category(request), origin=request.origin, destinations=run.destinations())
         run.request_entry = entry
         run.asked = True
         fields = call_fields()
@@ -2040,6 +2064,8 @@ class Actions:
             listed = False
         if not listed:
             run.announced_unlisted.add(target)
+        if not listed or target != run.origin:
+            run.places.update(places_of(None, target, not listed))
         return not listed
 
     async def _form_context(self, tab: Tab, frame: FrameInfo, ref: ElementRef) -> tuple[str | None, tuple[str, ...]]:
@@ -2103,12 +2129,7 @@ class Actions:
         if origin_after is not None:
             server["origin_before"] = run.origin
             server["origin_after"] = origin_after
-        gate = dict(run.gate)
-        if run.signals:
-            gate["signals"] = list(run.signals)
-            gate["writes"] = run.writes if run.writes is not None else 0
-            if run.write_detail:
-                gate["write_detail"] = list(run.write_detail)
+        gate = {**run.gate, **run.write_report()}
         return ActionOutcome(server=server, typed_marker=typed_marker, gate=gate, permission=dict(run.permission))
 
     async def _origin_after(self, run: _Run, tab: Tab) -> str | None:

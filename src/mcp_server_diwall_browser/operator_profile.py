@@ -21,8 +21,10 @@ from typing import Annotated, Any, Literal, NoReturn, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, StringConstraints, ValidationError, field_validator, model_validator
 
+from .mount import SETUP_COMMAND
 from .origin import Origin, OriginEntry, OriginError, parse_origin, parse_origin_pattern
-from .output import ToolError
+from .output import ToolError, bounded_text
+from .version import server_version
 
 ENV_VAR = "MCP_DIWALL_BROWSER_PROFILE"
 PROFILE_DIR_NAME = "mcp-server-diwall-browser"
@@ -506,12 +508,66 @@ def _raise_from_validation(exc: ValidationError, standard: Path) -> NoReturn:
         )
     first = errors[0]
     if first["type"] == "extra_forbidden":
-        detail = "clé inconnue"
-    elif first["type"] == "value_error" and "error" in first.get("ctx", {}):
+        _invalid(_unknown_key_message(first["loc"]), "unknown_key")
+    if first["type"] == "value_error" and "error" in first.get("ctx", {}):
         detail = str(first["ctx"]["error"])
     else:
         detail = first["type"]
     _invalid(f"profil refusé : {_location(first['loc'])} ({detail})", "schema")
+
+
+def _unknown_key_message(loc: tuple[int | str, ...]) -> str:
+    """Une clé que cette version ne lit pas : la clé et sa place, la version qui la refuse, la raison la plus probable (une version
+    plus récente du serveur l'a écrite), les clés lues à cet endroit et la commande qui dit le schéma entier. Jamais une valeur."""
+    place = bounded_text(_location(loc), 120)
+    known = _keys_at(tuple(part for part in loc[:-1] if isinstance(part, str)))
+    reads = f" ; clés lues ici : {', '.join(known)}" if known else ""
+    return (
+        f"profil refusé : {place} (clé inconnue de la version {server_version()} du serveur : elle peut venir d'une version plus récente, "
+        f"mettre le serveur à jour ou retirer la clé{reads} ; {SETUP_COMMAND} check donne le schéma complet du profil)"
+    )
+
+
+def _model_class(annotation: Any) -> type[BaseModel] | None:
+    """La classe de modèle qu'une annotation désigne, à travers ``Annotated``, ``Optional`` et les listes."""
+    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
+        return annotation
+    for argument in get_args(annotation):
+        found = _model_class(argument)
+        if found is not None:
+            return found
+    return None
+
+
+def _keys_at(path: tuple[str, ...]) -> list[str]:
+    """Les clés que le schéma lit à l'endroit ``path`` (``()`` : le premier niveau), ou rien quand l'endroit n'est pas un objet."""
+    model: type[BaseModel] | None = _ProfileModel
+    for name in path:
+        field = model.model_fields.get(name) if model is not None else None
+        model = _model_class(field.annotation) if field is not None else None
+    return list(model.model_fields) if model is not None else []
+
+
+_ORIGIN_FORMS = {
+    "allowed_origins": "origines exactes https://hôte[:port], ou joker de sous-domaine https://*.hôte[:port] ; 200 au plus",
+    "confirm_each_change": "mêmes formes que allowed_origins",
+    "local_model_origins": "origines exactes http(s)://hôte[:port], sans joker",
+    "permissions.rules[].origins": "mêmes formes que allowed_origins, ou * pour tous les sites",
+}
+
+
+def profile_schema() -> dict[str, Any]:
+    """Le schéma du profil que cette version lit, tiré des modèles qui le valident : les clés de premier niveau, celles de chaque
+    bloc et de chaque règle par site, et la forme des origines. ``setup check`` le rend quand le profil ne passe pas la lecture."""
+    return {
+        "profile": _keys_at(()),
+        "declarations": _keys_at(("declarations",)),
+        "browser": _keys_at(("browser",)),
+        "limits": _keys_at(("limits",)),
+        "permissions": _keys_at(("permissions",)),
+        "permissions.rules[]": _keys_at(("permissions", "rules")),
+        "origins": dict(_ORIGIN_FORMS),
+    }
 
 
 def _location(loc: tuple[int | str, ...]) -> str:

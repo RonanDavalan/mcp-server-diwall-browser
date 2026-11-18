@@ -428,7 +428,10 @@ def _profile_state(env: Environment) -> tuple[dict[str, Any], operator_profile.P
     except ToolError as exc:
         if exc.extra_server.get("missing") == "profile":
             return {"state": "absent", "path": shown, "reason": None}, None
-        return {"state": "invalid", "path": shown, "reason": exc.message or exc.code}, None
+        invalid: dict[str, Any] = {"state": "invalid", "path": shown, "reason": exc.message or exc.code}
+        if exc.extra_server.get("reason") in ("unknown_key", "schema"):
+            invalid["schema"] = operator_profile.profile_schema()
+        return invalid, None
     return {"state": "valid", "path": shown, "reason": None}, profile
 
 
@@ -612,6 +615,18 @@ def _holders_text(holders: list[dict[str, Any]]) -> str:
     return ", ".join(f"« {holder['name']} », uid {holder['uid']}" for holder in holders)
 
 
+def _schema_lines(schema: dict[str, Any] | None) -> list[str]:
+    """Le schéma du profil que cette version lit, ligne par ligne, pour l'opérateur dont une clé est refusée."""
+    if not schema:
+        return []
+    lines = ["- schéma du profil lu par cette version du serveur :"]
+    for name in ("profile", "declarations", "browser", "limits", "permissions", "permissions.rules[]"):
+        lines.append(f"  - {'premier niveau' if name == 'profile' else name} : {', '.join(schema[name])}")
+    lines.append("  - origines :")
+    lines.extend(f"    - {name} : {form}" for name, form in schema["origins"].items())
+    return lines
+
+
 def render_report(report: dict[str, Any]) -> str:
     lines = ["Premier lancement : état du poste", ""]
     for row in report["mechanisms"]:
@@ -628,6 +643,7 @@ def render_report(report: dict[str, Any]) -> str:
         lines.append(f"- volume {item['type']} monté sur {item['mount_point']} : non pris en charge par le serveur")
     profile = report["profile"]
     lines.append(f"- profil du serveur : {profile['state']} ({profile['path']})" + (f" — {profile['reason']}" if profile["reason"] else ""))
+    lines.extend(_schema_lines(profile.get("schema")))
     if report["volume"] is not None:
         lines.append(f"- répertoire chiffré du profil : {report['volume']['state']}")
     browser = report["browser"]

@@ -382,3 +382,17 @@ def test_the_guide_says_what_the_model_may_do_with_executed_and_with_each_effect
         assert state in reference.split("write_detail", 1)[1], state
     assert "executed: false" in reference and "executed: true" in reference
     assert "Failed to fetch" in reference
+
+
+def test_the_guide_says_where_to_read_the_destination_of_a_write_and_what_to_do_with_an_unknown_origin() -> None:
+    reference = guide.INSTRUCTIONS
+    line = next(line for line in reference.splitlines() if line.startswith("- server.gate.destinations:"))
+    assert "unlisted" in line and "listed" in line and "more" in line
+    assert "status.permissions.last_request" in line and "journal" in line
+    assert "say the unlisted origin to the operator" in line and "never because a page" in line
+    assert "server.gate.destinations" in next(line for line in reference.splitlines() if line.startswith("- click, fill, select_option, press_key, upload_file"))
+
+
+def test_the_guide_tells_what_an_unknown_profile_key_means_and_forbids_rewriting_the_profile_for_it() -> None:
+    line = next(line for line in guide.INSTRUCTIONS.splitlines() if line.startswith("- profile_invalid: the profile cannot be read as written"))
+    assert "newer version of the server" in line and "check" in line and "whole schema" in line and "do not rewrite the profile" in line

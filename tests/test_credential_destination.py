@@ -150,6 +150,15 @@ async def test_a_write_that_the_page_sends_with_the_login_to_a_third_party_fails
     assert len(bench.channel.texts) == 1 and THIRD not in bench.channel.texts[0]
 
 
+async def test_the_write_the_binding_refuses_is_named_among_the_destinations_of_the_gesture(bench: Bench) -> None:  # noqa: F811
+    bind(bench)
+    tab, snapshot = await bench.show(login_to("/login"))
+    await fill_password(bench, tab, snapshot)
+    writes_on_click(bench, ("w1", "POST", ORIGIN + "/login"), ("m1", "POST", THIRD + "/mesure"))
+    outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Se connecter"), intent="test")
+    assert outcome.gate["destinations"] == {"unlisted": [THIRD], "listed": [ORIGIN], "more": 0}
+
+
 async def test_an_ordinary_login_is_unchanged(bench: Bench) -> None:  # noqa: F811
     bind(bench)
     tab, snapshot = await bench.show(login_to("/login"))

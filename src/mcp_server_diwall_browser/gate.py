@@ -414,6 +414,8 @@ WRITE_REASONS = frozenset(
     {"not_post", "not_fetch", "other_origin", "no_body", "body_too_large", "no_declaration", "writing_operation", "bound_document"}
 )
 MAX_WRITE_DETAIL = 8
+# Le nombre d'origines que le résultat, le journal, ``status`` et la fenêtre nomment ; les autres sont comptées.
+MAX_DESTINATIONS = 4
 _TYPE_RE = re.compile(r"[A-Za-z]{1,20}")
 
 
@@ -483,6 +485,31 @@ def summarize_writes(
         groups[key] = groups.get(key, 0) + 1
     detail = tuple(f"{count} {' '.join(key)}" for key, count in sorted(groups.items(), key=lambda item: (-item[1], item[0]))[:MAX_WRITE_DETAIL])
     return WriteSummary(count=len(writes), methods=tuple(methods), destinations=tuple(destinations), unlisted=tuple(unlisted), detail=detail)
+
+
+def places_of(summary: WriteSummary | None, form_target: str | None = None, form_unlisted: bool = False) -> dict[str, bool]:
+    """Les origines où un geste envoie, chacune avec « la liste ne l'admet pas » : celles des écritures vues et la destination
+    déclarée du formulaire. Jamais une adresse entière : une origine n'a ni chemin, ni requête, ni identifiant d'utilisateur."""
+    places: dict[str, bool] = {}
+    if summary is not None:
+        places.update({destination: destination in summary.unlisted for destination in summary.destinations})
+    if form_target:
+        places[form_target] = places.get(form_target, False) or form_unlisted
+    return places
+
+
+def destinations_of(places: Mapping[str, bool] | WriteSummary | None) -> dict[str, Any] | None:
+    """Ce que le résultat, le journal et ``status`` disent des destinations d'un geste : les origines que la liste n'admet pas,
+    puis celles qu'elle admet, au plus ``MAX_DESTINATIONS`` en tout, les autres comptées. ``None`` quand rien ne part."""
+    if isinstance(places, WriteSummary):
+        places = places_of(places)
+    if not places:
+        return None
+    unlisted = sorted(origin for origin, outside in places.items() if outside)
+    listed = sorted(origin for origin, outside in places.items() if not outside)
+    named_unlisted = unlisted[:MAX_DESTINATIONS]
+    named_listed = listed[: MAX_DESTINATIONS - len(named_unlisted)]
+    return {"unlisted": named_unlisted, "listed": named_listed, "more": len(places) - len(named_unlisted) - len(named_listed)}
 
 
 def write_signals(summary: WriteSummary, intent_category: str | None) -> tuple[str, ...]:

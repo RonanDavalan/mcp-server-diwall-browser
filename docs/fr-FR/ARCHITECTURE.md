@@ -73,6 +73,7 @@ du jugement du modèle.
 | `tab_state` | le fichier des onglets que le serveur tient, pour que l'exécution suivante puisse fermer ceux qu'une exécution arrêtée a laissés ouverts |
 | `evidence` | captures et téléchargements écrits dans le répertoire chiffré |
 | `upload` | le dépôt de fichiers que `upload_file` peut envoyer : son répertoire, ses contrôles, sa liste |
+| `version` | la version du paquet installé, lue à un seul endroit : `status` la dit, et le message d'un profil qui porte une clé que cette version ne connaît pas aussi |
 | `write_guard` | retient les requêtes d'un onglet le temps d'un geste, pour que ce que le geste fait partir de la page soit décidé une fois : les écritures attendent, les lectures repartent ; et, tant qu'un identifiant est saisi dans un document, fait échouer toute écriture de ce document vers une origine que le fichier ne nomme pas |
 | `guide` | le texte que lit le modèle à l'ouverture de la session |
 | `server` | la fabrique du serveur, ses dépendances, la session de navigateur, le journal de chaque appel |

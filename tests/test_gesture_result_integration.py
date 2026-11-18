@@ -7,9 +7,11 @@ de la famille Chromium, un faux canal de confirmation, un serveur de pages qui n
 from __future__ import annotations
 
 import asyncio
+import json
 from dataclasses import replace
 
 import pytest
+from fixtures.page_server import PageServer
 from test_actions_integration import Rig, browser_home, launched, mark_of, other_pages, pages, rig  # noqa: F401
 
 from mcp_server_diwall_browser import permissions
@@ -153,3 +155,20 @@ async def test_a_covered_button_in_a_tab_behind_another_is_refused_for_what_cove
     assert caught.value.code == "element_obscured" and caught.value.extra_server["cause"] == "covered"
     assert fields["executed"] is False
     assert sent_posts(rig) == []
+
+
+async def test_a_send_to_a_site_outside_the_list_names_it_in_the_result_the_journal_and_the_last_request(rig: Rig) -> None:  # noqa: F811
+    third = PageServer().start()
+    try:
+        tab, snapshot = await open_form(rig, f"&b={third.origin}")
+        outcome = await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"), intent="send", intent_category="submit")
+        delivered = [path for path, _body in third.posts]
+    finally:
+        third.stop()
+    named = {"unlisted": [third.origin], "listed": [], "more": 0}
+    assert delivered == ["/envoi?cas=essai"]
+    assert outcome.gate["destinations"] == named and "write_to_unlisted_origin" in outcome.gate["signals"]
+    assert rig.context.requests.last["destinations"] == named
+    lines = [json.loads(line) for line in (rig.paths.project / "journal" / "operations.jsonl").read_text().splitlines()]
+    assert [line["gates"]["destinations"] for line in lines if line.get("result") == "requested"][-1] == named
+    assert "essai" not in json.dumps(outcome.gate["destinations"])

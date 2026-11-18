@@ -78,6 +78,7 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `tab_state` | die Datei der Tabs, die der Server hält, damit der nächste Lauf die schließen kann, die ein angehaltener Lauf offen ließ |
 | `evidence` | Aufnahmen und Downloads, ins verschlüsselte Verzeichnis geschrieben |
 | `upload` | das Depot der Dateien, die `upload_file` senden darf: sein Verzeichnis, seine Prüfungen, seine Liste |
+| `version` | die Version des installierten Pakets, an einer einzigen Stelle gelesen: `status` nennt sie, und ebenso die Meldung eines Profils, das einen Schlüssel enthält, den diese Version nicht kennt |
 | `write_guard` | hält die Anfragen eines Tabs für die Dauer einer Geste fest, damit entschieden wird, was die Geste die Seite abschicken lässt: Die Schreibvorgänge warten, die Lesevorgänge gehen weiter; und solange in einem Dokument Zugangsdaten getippt sind, lässt er jeden Schreibvorgang dieses Dokuments an einen Ursprung scheitern, den die Datei nicht nennt |
 | `guide` | der Text, den das Modell beim Öffnen der Sitzung liest |
 | `server` | die Fabrik des Servers, seine Abhängigkeiten, die Browser-Sitzung, das Journal jedes Aufrufs |

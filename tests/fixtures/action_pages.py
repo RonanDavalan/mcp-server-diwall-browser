@@ -36,7 +36,7 @@ def option(label: str, value: str) -> El:
     return El("OPTION", attrs={"value": value}, role="option", name=label, box=None, in_ax=False, children=[text(label, None)])
 
 
-def neutral_page() -> Page:
+def neutral_page(action: str = "/comments") -> Page:
     nickname = field_input("Pseudonyme", (20, 40, 200, 24), attrs={"type": "text", "name": "nickname"})
     comment = El(
         "TEXTAREA",
@@ -59,7 +59,7 @@ def neutral_page() -> Page:
         children=[option("France", "fr"), option("Belgique", "be")],
     )
     send = button("Envoyer", (20, 180, 100, 30), attrs={"type": "submit"})
-    form = El("FORM", attrs={"action": "/comments"}, children=[nickname, comment, country, send], box=(10, 30, 400, 190))
+    form = El("FORM", attrs={"action": action}, children=[nickname, comment, country, send], box=(10, 30, 400, 190))
     return Page("Commentaires", [form], content_size=(800, 2000))
 
 

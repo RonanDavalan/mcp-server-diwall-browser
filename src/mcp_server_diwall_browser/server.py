@@ -19,7 +19,6 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from importlib import metadata
 from typing import Any
 
 import anyio
@@ -41,6 +40,7 @@ from .gate import GESTURE_TOOLS, Pacer
 from .journal import CALL_FIELDS, CONFIRMATION_STATES, INTENT_LIMIT, CallFields, ClientInfo, Journal, JournalEntry
 from .mount import MountChecker, Volume
 from .operator_profile import DEFAULT_ORIGIN_POLICY, Limits, Profile, load_profile
+from .version import server_version  # noqa: F401 - ré-exporté : status le lit d'ici
 from .origin_policy import OriginPolicy
 from .permissions import PermissionGuard
 from .output import BEFORE_CALL, EXIT_POINT_ATTRIBUTE, ToolError, ToolOutput, ToolResult, bounded_text, tool
@@ -51,7 +51,6 @@ from .upload import DepositFile
 from .write_guard import DocumentGuards
 
 SERVER_NAME = "mcp-server-diwall-browser"
-PACKAGE_NAME = "mcp-server-diwall-browser"
 
 # Les seize outils, dans l'ordre du tableau de l'opérateur, et si chacun change la page.
 TOOLS: tuple[tuple[str, bool], ...] = (
@@ -333,6 +332,7 @@ class ServerState:
             signals=tuple(item for item in gate.get("signals", ()) if isinstance(item, str)) if isinstance(gate.get("signals"), list) else (),
             writes=gate.get("writes") if isinstance(gate.get("writes"), int) else None,
             write_detail=tuple(item for item in gate.get("write_detail", ()) if isinstance(item, str)) if isinstance(gate.get("write_detail"), list) else (),
+            destinations=gate.get("destinations") if isinstance(gate.get("destinations"), dict) else None,
         )
         try:
             journal = self.journal(self.profile())
@@ -705,13 +705,6 @@ def call_result(envelope: dict[str, Any], image: bytes | None) -> types.CallTool
     if image is not None:
         content.append(types.ImageContent(type="image", data=base64.b64encode(image).decode("ascii"), mimeType="image/png"))
     return types.CallToolResult(content=content, isError=envelope.get("ok") is not True)
-
-
-def server_version() -> str:
-    try:
-        return metadata.version(PACKAGE_NAME)
-    except metadata.PackageNotFoundError:
-        return "unknown"
 
 
 def tool_modules() -> dict[str, Any]:

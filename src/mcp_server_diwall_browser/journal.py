@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from .credentials import Secret
-from .gate import EFFECTS, MAX_WRITE_DETAIL, WRITE_SIGNALS
+from .gate import EFFECTS, MAX_DESTINATIONS, MAX_WRITE_DETAIL, WRITE_SIGNALS
 from .mount import SETUP_COMMAND, Volume
 from .operator_profile import DEFAULT_ORIGIN_POLICY, ORIGIN_POLICIES, PERMISSION_CATEGORIES, PERMISSION_MODES
 from .origin import OriginError, origin_of_url
@@ -56,7 +56,10 @@ TARGET_ROLES = frozenset(
     }
 )
 _DIGEST_RE = re.compile(r"[0-9a-f]{12}")
-_WRITE_DETAIL_RE = re.compile(r"[0-9]{1,4} [A-Za-z]{1,20} [A-Za-z]{1,20} (?:https?://[A-Za-z0-9.\-]{1,253}(?::[0-9]{1,5})?|adresse illisible) [a-z_]{1,20}(?: (?:sent|failed|interrupted))?")
+# Une origine telle que le serveur la nomme : schéma, hôte, port ; ou le mot qui dit que l'adresse ne se lit pas. Jamais de chemin.
+_ORIGIN_PATTERN = r"(?:https?://[A-Za-z0-9.\-]{1,253}(?::[0-9]{1,5})?|adresse illisible)"
+_ORIGIN_RE = re.compile(_ORIGIN_PATTERN)
+_WRITE_DETAIL_RE = re.compile(rf"[0-9]{{1,4}} [A-Za-z]{{1,20}} [A-Za-z]{{1,20}} {_ORIGIN_PATTERN} [a-z_]{{1,20}}(?: (?:sent|failed|interrupted))?")
 FIELDS = (
     "ts",
     "operation_id",
@@ -141,6 +144,8 @@ class JournalEntry:
     writes: int | None = None
     # Une ligne par groupe d'écritures retenues : nombre, méthode, type, origine de destination et raison ; jamais l'adresse entière ni le corps.
     write_detail: tuple[str, ...] = ()
+    # Les origines où le geste envoie : celles que la liste n'admet pas, celles qu'elle admet, et le nombre des autres.
+    destinations: dict[str, Any] | None = None
 
 
 class Journal:
@@ -292,6 +297,9 @@ class Journal:
             detail = [line for line in entry.write_detail if _WRITE_DETAIL_RE.fullmatch(line)][:MAX_WRITE_DETAIL]
             if detail:
                 record["gates"]["write_detail"] = detail
+        destinations = _destinations(entry.destinations)
+        if destinations is not None:
+            record["gates"]["destinations"] = destinations
         if entry.touched:
             record["touched"] = _plain_text({key: value for key, value in entry.touched.items() if value is not None})
         return (json.dumps(record, ensure_ascii=True, separators=(",", ":")) + "\n").encode("ascii")
@@ -303,6 +311,24 @@ class Journal:
             info = None
         name, version = info if info else (None, None)
         return _client_field(name), _client_field(version)
+
+
+def _destinations(value: object) -> dict[str, Any] | None:
+    """Les destinations d'un geste telles que le journal les garde : des origines de la forme que le serveur nomme, au plus
+    ``MAX_DESTINATIONS``, et le nombre des autres ; une valeur hors de cette forme n'est pas écrite."""
+    if not isinstance(value, dict):
+        return None
+    kept: dict[str, Any] = {}
+    for name in ("unlisted", "listed"):
+        found = value.get(name)
+        if not isinstance(found, list | tuple):
+            return None
+        kept[name] = [item for item in found if isinstance(item, str) and _ORIGIN_RE.fullmatch(item)][:MAX_DESTINATIONS]
+    if len(kept["unlisted"]) + len(kept["listed"]) > MAX_DESTINATIONS:
+        kept["listed"] = kept["listed"][: MAX_DESTINATIONS - len(kept["unlisted"])]
+    more = value.get("more")
+    kept["more"] = more if isinstance(more, int) and not isinstance(more, bool) and 0 <= more <= 1_000_000 else 0
+    return kept
 
 
 def _text(value: object) -> str:

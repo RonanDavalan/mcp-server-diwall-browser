@@ -59,7 +59,7 @@ async def run(
     cancelled (element_obscured). Refused at once while a dialog is open (element_obscured, action_expected
     handle_dialog). Errors: unsupported_element (with the allowed keys), element_stale, snapshot_stale,
     origin_not_allowed, confirmation_denied, confirmation_cancelled, confirmation_expired, confirmation_unavailable, limit_reached.
-    The answer says executed: false when nothing of the gesture reached the page (observe again, then retry) and executed: true when it did (never repeat it blindly: observe to read what changed). effect says what a gesture that reached the page made leave the browser: sent, not_sent, partial, unknown (a request was cut off) or none_seen; server.gate.write_detail gives each group of requests its state (sent, failed, interrupted).
+    The answer says executed: false when nothing of the gesture reached the page (observe again, then retry) and executed: true when it did (never repeat it blindly: observe to read what changed). effect says what a gesture that reached the page made leave the browser: sent, not_sent, partial, unknown (a request was cut off) or none_seen; server.gate.write_detail gives each group of requests its state (sent, failed, interrupted) and server.gate.destinations the origins they went to.
     """
     actions = await ctx.actions()
     outcome = await actions.press_key(

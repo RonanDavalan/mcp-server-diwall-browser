@@ -411,3 +411,35 @@ def test_the_rule_of_a_floor_for_an_unlisted_site_is_a_name_the_journal_accepts(
     )
     [entry] = read_lines(paths.project)
     assert entry["gates"]["rule"] == "unlisted_origin"
+
+
+def test_the_destinations_are_kept_as_origins_only_and_what_is_not_an_origin_is_dropped(tmp_path: Path) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    Journal(volume, client).write(
+        JournalEntry(
+            operation_id="op-dest",
+            tool="click",
+            result="ok",
+            mutating=True,
+            origin="https://example.invalid",
+            destinations={
+                "unlisted": ["https://aplus.example.invalid", "https://x.example.invalid/chemin?jeton=1", "<script>alert(1)</script>", "adresse illisible"],
+                "listed": ["https://example.invalid:8443", "https://a.example.invalid", "https://b.example.invalid", "https://c.example.invalid"],
+                "more": 7,
+            },
+        )
+    )
+    [entry] = read_lines(paths.project)
+    assert entry["gates"]["destinations"] == {
+        "unlisted": ["https://aplus.example.invalid", "adresse illisible"],
+        "listed": ["https://example.invalid:8443", "https://a.example.invalid"],
+        "more": 7,
+    }
+
+
+@pytest.mark.parametrize("value", ["https://example.invalid", ["https://example.invalid"], {"unlisted": "https://example.invalid", "listed": []}, {"unlisted": [], "listed": 3}])
+def test_a_destinations_value_that_is_not_the_closed_form_is_not_written(tmp_path: Path, value: object) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    Journal(volume, client).write(JournalEntry(operation_id="op-d2", tool="click", result="ok", mutating=True, origin="https://example.invalid", destinations=value))  # type: ignore[arg-type]
+    [entry] = read_lines(paths.project)
+    assert "destinations" not in entry["gates"]

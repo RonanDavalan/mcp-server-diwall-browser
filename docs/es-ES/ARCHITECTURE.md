@@ -75,6 +75,7 @@ rechazos que no dependen del criterio del modelo.
 | `tab_state` | el archivo de las pestañas que tiene el servidor, para que la siguiente ejecución pueda cerrar las que una ejecución detenida dejó abiertas |
 | `evidence` | capturas y descargas escritas en el directorio cifrado |
 | `upload` | el depósito de archivos que `upload_file` puede enviar: su directorio, sus comprobaciones, su lista |
+| `version` | la versión del paquete instalado, leída en un solo lugar: `status` la dice, y también el mensaje de un perfil que lleva una clave que esta versión no conoce |
 | `write_guard` | retiene las peticiones de una pestaña durante un gesto, para que lo que el gesto hace salir de la página se decida una vez: las escrituras esperan, las lecturas siguen; y, mientras se escribe una credencial en un documento, hace fallar toda escritura de ese documento hacia un origen que el archivo no nombra |
 | `guide` | el texto que lee el modelo cuando se abre la sesión |
 | `server` | la fábrica del servidor, sus dependencias, la sesión del navegador, el diario de cada llamada |

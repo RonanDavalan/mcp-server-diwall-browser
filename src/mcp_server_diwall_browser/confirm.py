@@ -22,7 +22,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from .gate import WriteSummary
+from .gate import WriteSummary, destinations_of, places_of
 from .output import ToolError, bounded_text
 from .permissions import LIMIT_SENTENCE, RED_LIST
 
@@ -47,7 +47,6 @@ HEADLINE_NAME_LIMIT = 60
 REASON_LIMIT = 200
 DIGEST_SHOWN = 12
 MAX_AMOUNTS = 3
-MAX_DESTINATIONS = 4
 
 GESTURES = {
     "click": "clic",
@@ -309,15 +308,14 @@ def build_window(request: ConfirmRequest) -> WindowText:
     headline = f"L'assistant veut {verb} « {name} »"
     site = _host(request.origin)
     lines = [_consequence(category, request), f"Site : {site}"]
-    sent_to: list[tuple[str, bool]] = []
-    if request.writes is not None:
-        sent_to += [(destination, destination in request.writes.unlisted) for destination in request.writes.destinations[:MAX_DESTINATIONS]]
-    if request.form_target_origin and request.form_target_origin not in (destination for destination, _ in sent_to):
-        sent_to.append((request.form_target_origin, request.form_target_unlisted))
-    for destination, unlisted in sent_to:
-        if destination == request.origin and not unlisted:
-            continue
-        lines.append(f"Données envoyées à : {_host(destination)}" + (" — site que vous n'avez pas autorisé" if unlisted else ""))
+    named = destinations_of(places_of(request.writes, request.form_target_origin, request.form_target_unlisted))
+    if named is not None:
+        for destination, unlisted in [*((origin, True) for origin in named["unlisted"]), *((origin, False) for origin in named["listed"])]:
+            if destination == request.origin and not unlisted:
+                continue
+            lines.append(f"Données envoyées à : {_host(destination)}" + (" — site que vous n'avez pas autorisé" if unlisted else ""))
+        if named["more"]:
+            lines.append(f"Données envoyées aussi à {named['more']} autre(s) site(s)")
     if request.gesture == "upload_file":
         lines.append(f"Fichier : {bounded_text(request.file_name, NAME_LIMIT)} ({request.file_size} octets)")
     if request.amounts:
@@ -425,10 +423,17 @@ class RequestLog:
     def __init__(self) -> None:
         self.last: dict[str, Any] | None = None
 
-    def requested(self, *, category: str, origin: str) -> dict[str, Any]:
-        entry = {"category": category, "origin": origin, "decision": "requested", "at": _now(), "executed": False}
+    def requested(self, *, category: str, origin: str, destinations: dict[str, Any] | None = None) -> dict[str, Any]:
+        entry: dict[str, Any] = {"category": category, "origin": origin, "decision": "requested", "at": _now(), "executed": False}
+        if destinations is not None:
+            entry["destinations"] = destinations
         self.last = entry
         return entry
+
+    def destinations(self, entry: dict[str, Any], destinations: dict[str, Any] | None) -> None:
+        """Les origines que le geste a fini par envoyer, vues après la décision : ce que ``status`` rend est le dernier état connu."""
+        if destinations is not None:
+            entry["destinations"] = destinations
 
     def decided(self, entry: dict[str, Any], decision: ConfirmationDecision | str) -> None:
         entry["decision"] = decision.value if isinstance(decision, ConfirmationDecision) else decision

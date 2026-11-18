@@ -75,6 +75,7 @@ refusals that do not depend on the model's judgement.
 | `tab_state` | the file of the tabs the server holds, so that the next run can close those a stopped run left open |
 | `evidence` | captures and downloads written in the encrypted directory |
 | `upload` | the deposit of files that `upload_file` may send: its directory, its checks, its listing |
+| `version` | the version of the installed package, read in one place: `status` says it, and so does the message of a profile that holds a key this version does not know |
 | `write_guard` | holds the requests of a tab for the time of a gesture, so that what the gesture makes the page send is decided once: the writes wait, the reads go on; and, while a credential is typed in a document, fails every write of that document toward an origin the file does not name |
 | `guide` | the text the model reads when the session opens |
 | `server` | the factory of the server, its dependencies, the browser session, the journal of every call |
