@@ -34,6 +34,7 @@ Premier lancement : état du poste
 - volumes gocryptfs fermés trouvés : aucun
 - profil du serveur : absent (~/.config/mcp-server-diwall-browser/profile.json)
 - navigateurs : aucun de la famille Chromium trouvé : installez-en un avec `apt install chromium` ; sous Ubuntu, le guide donne la voie de Google Chrome (guide, section 1) ; port 9222 ne répond pas
+- espace d'échange : absent
 - terminal interactif : non (create, open, close et allow le demandent)
 - écran : non (le navigateur en demande un)
 - fenêtre de confirmation : aucune (kdialog ou zenity à installer)
