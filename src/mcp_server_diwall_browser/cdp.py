@@ -258,7 +258,7 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "const release = () => { clearTimeout(timer); watcher.disconnect(); for (const type of types) { window.removeEventListener(type, guard, true); } "
             "if (!same()) { differ(); } return state; }; "
             "release.state = () => { if (!same()) { differ(); } return state; }; release.received = () => received; "
-            "release.vouch = () => { if (watcher.takeRecords().length === 0) { vouched = true; } return vouched; }; "
+            "release.vouch = () => { if (watcher.takeRecords().length === 0) { vouched = true; if (state === 1 && !received && same()) { state = 0; } } return vouched; }; "
             "const timer = setTimeout(release, 3000); "
             "for (const type of types) { window.addEventListener(type, guard, true); } return release; }",
             by_value=False,
