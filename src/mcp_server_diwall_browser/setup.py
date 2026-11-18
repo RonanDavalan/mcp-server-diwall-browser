@@ -56,6 +56,8 @@ STOP_TIMEOUT_S = 30.0
 PORT_WAIT_S = 10.0
 PORT_WAIT_FIRST_START_S = 40.0
 PORT_POLL_S = 0.25
+# Les lignes de /proc/cpuinfo qui listent les instructions du processeur (x86 : flags ; ARM : Features).
+CPU_FLAG_LINES = frozenset({"flags", "features"})
 # Sans service de secrets qui réponde, le navigateur attend le bus 25 s avant sa première page ; son profil est dans le volume chiffré, qui garde les clés au repos.
 PASSWORD_STORE_FLAG = "--password-store=basic"
 # Opera lance en s'arrêtant un assistant de mise à jour qui écrit dans le profil (mesuré sur Opera 140) : `close` l'attend ce temps au plus.
@@ -159,6 +161,8 @@ class Environment:
     find_updater_pids: Callable[[str], list[int]] = lambda _profile_dir: []
     # Attendre que le port réponde, au plus ce nombre de secondes ; vrai quand il répond.
     wait_for_port: Callable[[int, float], bool] = lambda _port, _seconds: False
+    # Où le noyau liste les instructions du processeur (la ligne `flags` ou `Features`).
+    cpuinfo_path: str = "/proc/cpuinfo"
 
 
 def _run_interactive(argv: Sequence[str]) -> int:
@@ -761,6 +765,34 @@ def _run_gocryptfs(env: Environment, argv: list[str], out: TextIO) -> int:
     return env.run_interactive(argv)
 
 
+def _cpu_lacks_aes(env: Environment) -> bool:
+    """Vrai quand le noyau liste les instructions du processeur et qu'une ligne n'a pas `aes` ; sans liste ni fichier lisible, faux : les réglages par défaut de gocryptfs restent."""
+    try:
+        text = Path(env.cpuinfo_path).read_text(errors="replace")
+    except OSError:
+        return False
+    listings = [line.partition(":")[2].split() for line in text.splitlines() if line.partition(":")[0].strip().lower() in CPU_FLAG_LINES]
+    return any("aes" not in tokens for tokens in listings)
+
+
+def _gocryptfs_init(env: Environment, crypt: Path, *, quiet: bool) -> list[str]:
+    """La ligne de commande qui crée un volume : sans instructions AES, XChaCha20-Poly1305 (mesuré deux fois plus rapide sur un Raspberry Pi 4)."""
+    argv = ["gocryptfs", "-init"]
+    if quiet:
+        argv.append("-q")
+    if _cpu_lacks_aes(env):
+        argv.append("-xchacha")
+    return [*argv, os.fspath(crypt)]
+
+
+def _announce_cipher(out: TextIO, env: Environment) -> None:
+    if _cpu_lacks_aes(env):
+        out.write(
+            "Ce processeur n'a pas d'instructions AES : le volume est créé avec `-xchacha` (chiffrement XChaCha20-Poly1305), plus rapide "
+            "sans elles (environ deux fois sur un Raspberry Pi 4) ; un volume ainsi créé ne s'ouvre qu'avec gocryptfs 2.x.\n"
+        )
+
+
 def _prepare_directory(path: Path) -> None:
     path.mkdir(mode=0o700, parents=False, exist_ok=True)
     if path.is_symlink() or not path.is_dir():
@@ -845,6 +877,8 @@ def _existing_profile_to_replace(env: Environment) -> dict[str, Any] | None:
 
 def _announce_durable(out: TextIO, env: Environment, crypt: Path, mount: Path, new_volume: bool) -> None:
     out.write(f"Volume chiffré gocryptfs{'' if new_volume else ' existant'} : {_shown(env, crypt)}, ouvert sur {_shown(env, mount)}.\n")
+    if new_volume:
+        _announce_cipher(out, env)
     out.write(
         "gocryptfs va vous demander le mot de passe : tapez-le vous-même, l'assistant ne le lit, ne le garde ni ne le transmet"
         + (" (deux fois à la création, pour le confirmer, puis une fois à l'ouverture)" if new_volume else "")
@@ -869,6 +903,7 @@ def _announce_temporary(out: TextIO, env: Environment, session: Path) -> None:
             "Cette machine a un espace d'échange : la mémoire vive peut y être écrite, et son chiffrement est non déterminé "
             "(non confirmé dans la documentation).\n"
         )
+    _announce_cipher(out, env)
     out.write(
         "gocryptfs va vous demander un mot de passe de séance : tapez-le vous-même, l'assistant ne le lit, ne le garde ni ne le transmet "
         "(deux fois à la création, pour le confirmer, puis une fois à l'ouverture).\n"
@@ -964,7 +999,7 @@ def _create(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
         _ensure_parents(mount)
         if new_volume:
             _prepare_directory(crypt)
-            if _run_gocryptfs(env, ["gocryptfs", "-init", os.fspath(crypt)], out) != 0 or not (crypt / "gocryptfs.conf").is_file():
+            if _run_gocryptfs(env, _gocryptfs_init(env, crypt, quiet=False), out) != 0 or not (crypt / "gocryptfs.conf").is_file():
                 raise Refused("init_failed", "gocryptfs n'a pas créé le volume (mots de passe différents ou refus) : rien d'autre n'est fait")
         _prepare_directory(mount)
         _mount_or_refuse(env, crypt, mount, out, "le volume existe : relancez la même commande pour l'ouvrir et écrire le profil")
@@ -989,7 +1024,7 @@ def _create_temporary(env: Environment, family: str, out: TextIO) -> None:
     try:
         crypt.mkdir(mode=0o700)
         mount.mkdir(mode=0o700)
-        if _run_gocryptfs(env, ["gocryptfs", "-init", "-q", os.fspath(crypt)], out) != 0 or not (crypt / "gocryptfs.conf").is_file():
+        if _run_gocryptfs(env, _gocryptfs_init(env, crypt, quiet=True), out) != 0 or not (crypt / "gocryptfs.conf").is_file():
             raise Refused("init_failed", "gocryptfs n'a pas créé le volume de séance : rien n'est gardé")
         _mount_or_refuse(env, crypt, mount, out, "la séance est détruite : relancez la commande")
         _finish_create(env, crypt, mount, family, carried, out)

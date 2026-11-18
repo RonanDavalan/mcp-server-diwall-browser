@@ -22,6 +22,9 @@ from mcp_server_diwall_browser.mount import PROJECT_DIR_NAME, MountChecker, Moun
 SESSION_DIR = "mcp-server-diwall-browser-session"
 MOUNT_DEV, OTHER_DEV = 200, 300
 PASSWORD_OPTIONS = ("-passfile", "-extpass", "-p", "-password")
+CPU_X86_WITH_AES = "processor\t: 0\nmodel name\t: Test\nflags\t\t: fpu vme sse2 aes avx2\n"
+CPU_ARM_WITH_AES = "processor\t: 0\nFeatures\t: fp asimd evtstrm aes pmull sha1 sha2 crc32\n"
+CPU_RASPBERRY_PI_4 = "processor\t: 0\nBogoMIPS\t: 108.00\nFeatures\t: fp asimd evtstrm crc32 cpuid\nCPU part\t: 0xd08\n"
 
 
 @dataclass
@@ -34,6 +37,7 @@ class Poste:
     mountinfo: Path = field(init=False)
     swaps: Path = field(init=False)
     fuse: Path = field(init=False)
+    cpuinfo: Path = field(init=False)
     terminal: bool = True
     programs: dict[str, str] = field(default_factory=dict)
     euid: int = field(default_factory=os.geteuid)
@@ -62,6 +66,8 @@ class Poste:
         self.mountinfo = self.tmp / "mountinfo"
         self.swaps = self.tmp / "swaps"
         self.fuse = self.tmp / "fuse"
+        self.cpuinfo = self.tmp / "cpuinfo"
+        self.cpuinfo.write_text(CPU_X86_WITH_AES)
         self.home.mkdir()
         self.runtime.mkdir(mode=0o700)
         self.fuse.write_text("")
@@ -93,6 +99,7 @@ class Poste:
             mountinfo_path=str(self.mountinfo),
             swaps_path=str(self.swaps),
             fuse_path=str(self.fuse),
+            cpuinfo_path=str(self.cpuinfo),
             which=lambda name: self.programs.get(name),
             is_terminal=lambda: self.terminal,
             is_crypt_device=lambda source: os.path.basename(source).startswith("luks-"),
@@ -484,6 +491,51 @@ def test_create_picks_the_browser_it_finds_and_the_default_paths_are_under_the_h
     assert profile.secrets_dir == poste.home / "Vaults" / "Main" and profile.secrets_crypt_dir == poste.home / "Vaults" / "Main.enc"
     assert profile.browser.family == "brave"
     assert (poste.home / "Vaults").stat().st_mode & 0o777 == 0o700
+
+
+def _create_calls(poste: Poste, *options: str) -> tuple[str, list[str]]:
+    code, out, err = play(poste, "create", *options)
+    assert code == 0, err
+    return out, [call for call in poste.calls if call[:2] == ["gocryptfs", "-init"]][0]
+
+
+def test_create_asks_gocryptfs_for_xchacha_on_a_processor_without_aes_and_says_so(poste: Poste) -> None:
+    poste.cpuinfo.write_text(CPU_RASPBERRY_PI_4)
+    crypt, mount_dir = poste.tmp / "Main.enc", poste.tmp / "Main"
+    out, init = _create_calls(poste, "--crypt-dir", str(crypt), "--mount-dir", str(mount_dir))
+    assert init == ["gocryptfs", "-init", "-xchacha", str(crypt)]
+    assert "AES" in out and "-xchacha" in out and out.index("-xchacha") < out.index("mot de passe")
+
+
+def test_the_temporary_session_asks_for_xchacha_on_a_processor_without_aes_and_says_so(poste: Poste) -> None:
+    poste.cpuinfo.write_text(CPU_RASPBERRY_PI_4)
+    out, init = _create_calls(poste, "--temporary")
+    assert init == ["gocryptfs", "-init", "-q", "-xchacha", str(poste.runtime / SESSION_DIR / "crypt")]
+    assert "AES" in out and "-xchacha" in out
+
+
+def test_one_core_without_aes_among_cores_with_it_asks_for_xchacha(poste: Poste) -> None:
+    poste.cpuinfo.write_text(CPU_ARM_WITH_AES + CPU_RASPBERRY_PI_4)
+    _, init = _create_calls(poste, "--temporary")
+    assert "-xchacha" in init
+
+
+@pytest.mark.parametrize("cpuinfo", [CPU_X86_WITH_AES, CPU_ARM_WITH_AES, "processor\t: 0\nisa\t\t: rv64imafdc\n", None], ids=["x86 with aes", "arm with aes", "no flags line", "file missing"])
+def test_the_defaults_of_gocryptfs_stay_when_the_processor_has_aes_or_says_nothing(poste: Poste, cpuinfo: str | None) -> None:
+    if cpuinfo is None:
+        poste.cpuinfo.unlink()
+    else:
+        poste.cpuinfo.write_text(cpuinfo)
+    crypt, mount_dir = poste.tmp / "Main.enc", poste.tmp / "Main"
+    out, init = _create_calls(poste, "--crypt-dir", str(crypt), "--mount-dir", str(mount_dir))
+    assert init == ["gocryptfs", "-init", str(crypt)]
+    assert "xchacha" not in out
+
+
+def test_a_flag_that_only_contains_aes_in_its_name_is_not_aes(poste: Poste) -> None:
+    poste.cpuinfo.write_text("processor\t: 0\nflags\t\t: fpu vaesx sse2\n")
+    _, init = _create_calls(poste, "--temporary")
+    assert "-xchacha" in init
 
 
 # --- la séance temporaire ------------------------------------------------------------------------
