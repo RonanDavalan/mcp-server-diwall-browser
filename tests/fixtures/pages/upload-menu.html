@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : menu dont l'entrée ouvre le sélecteur de fichiers</title>
+<style>#menu { border: 1px solid #888; padding: .3rem; width: 16rem; } #decoy { display: none; } button, [role=menuitem] { padding: .4rem 1rem; }</style></head>
+<body><h1>Conversation</h1>
+<p id="zone"><button type="button" id="plus" aria-haspopup="menu" aria-expanded="false">Plus</button>
+<input id="decoy" type="file" name="decoy"></p>
+<div id="menu" role="menu" hidden>
+  <div role="menuitem" tabindex="0" id="entree">Téléverser une pièce jointe</div>
+  <div role="menuitem" tabindex="0">Recherche web</div>
+</div>
+<p id="choisi">Aucune pièce jointe</p>
+<script>
+  var plus = document.getElementById('plus'), menu = document.getElementById('menu');
+  plus.addEventListener('click', function () { menu.hidden = !menu.hidden; plus.setAttribute('aria-expanded', String(!menu.hidden)); });
+  document.getElementById('entree').addEventListener('click', function () {
+    var vrai = document.createElement('input'); vrai.type = 'file'; vrai.id = 'vrai';
+    vrai.addEventListener('change', function () { document.getElementById('choisi').textContent = 'Pièce jointe : ' + vrai.files[0].name; });
+    vrai.click(); menu.hidden = true;
+  });
+</script></body></html>

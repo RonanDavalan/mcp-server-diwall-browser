@@ -128,7 +128,7 @@ FILE_CHOOSER_WAIT_S = 2.0
 # Les rôles qui font d'un élément un contrôle, pour le libellé intérieur d'un contrôle (``_interactive_alias``).
 INTERACTIVE_ROLES = frozenset({"button", "link", "tab", "menuitem", "option", "checkbox", "radio", "switch"})
 # Les rôles d'un contrôle que le geste peut presser pour ouvrir le sélecteur de fichiers d'une page.
-UPLOAD_CONTROL_ROLES = frozenset({"button", "link"})
+UPLOAD_CONTROL_ROLES = frozenset({"button", "link", "menuitem", "option"})
 # Les gestes après lesquels l'onglet peut se trouver chez un autre site : le serveur dit alors où il est arrivé.
 ARRIVAL_TOOLS = frozenset({"click", "press_key"})
 
@@ -205,7 +205,8 @@ _NO_FILE_CHOOSER = (
 )
 _HIDDEN_FIELD = (
     "le contrôle n'a ouvert aucun sélecteur de fichiers : le fichier est passé par le champ de fichier caché que ce contrôle sert, "
-    "le seul de sa zone"
+    "le seul de sa zone ; le serveur ne voit pas si la page l'a joint : observer la zone de saisie ; si aucune pièce jointe n'y paraît, "
+    "le contrôle ouvre sans doute un menu : click dessus, observer, puis upload_file sur l'entrée du menu (rôle menuitem)"
 )
 _NOT_A_NATIVE_LIST = "seule une liste de choix native (select) se règle ainsi"
 _CUSTOM_LIST_PATH = (
@@ -454,6 +455,14 @@ class _Identity:
         value = _script_value(result)
         return isinstance(value, int) and not isinstance(value, bool) and value != GUARD_NOTHING
 
+    async def received(self) -> bool:
+        """Le contrôle a-t-il reçu la pression, avec le nom, le rôle et la balise observés ? Vrai même si la page l'a remplacé depuis."""
+        try:
+            result = await self._actions._script(self._tab, "identity_guard_received", object_id=self._guard)
+        except (CdpError, ToolError):
+            return False
+        return _script_value(result) is True
+
 
 def _target_changed(message: str) -> ToolError:
     return ToolError("element_stale", message, extra_server={"cause": "target_changed"})
@@ -593,7 +602,9 @@ class Actions:
         changed = await identity.changed()
         reached = False
         try:
-            reached = not changed and await self._press_reached(tab, backend)
+            # Une page qui remplace l'entrée dès la pression la détache : ``:active`` ne dit plus rien, la garde, elle, a vu la pression
+            # arriver au contrôle observé.
+            reached = not changed and (await self._press_reached(tab, backend) or await identity.received())
         finally:
             at_x, at_y = (x, y) if reached else (OFF_VIEW, OFF_VIEW)
             await self._gesture(
@@ -1894,6 +1905,11 @@ class Actions:
         if run.covered and not unlisted:
             return
 
+        uploaded = run.upload or {}
+        found_name, found_size, found_digest = (
+            (uploaded.get("file_name"), uploaded.get("file_size"), uploaded.get("file_digest")) if gesture == "upload_file" else (None, None, None)
+        )
+
         async def make(ceiling: int | None, with_context: bool) -> ConfirmRequest:
             return ConfirmRequest(
                 origin=origin.canonical if origin else "",
@@ -1906,6 +1922,9 @@ class Actions:
                 categories=("submit",),
                 signals=run.signals,
                 reason="write_detected",
+                file_name=found_name,
+                file_size=found_size,
+                file_digest=found_digest,
                 model_reason=run.intent,
                 label=profile.label,
                 ceiling=ceiling,

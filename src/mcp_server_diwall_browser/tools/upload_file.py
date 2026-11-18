@@ -37,8 +37,8 @@ async def run(ctx: ToolContext, *, tab_id: str, snapshot_id: str, mark: int, fil
     """Put one file of the operator's deposit into a file field of an allowed site, after the operator allows it.
 
     The operator puts the files in the deposit; status lists their names and sizes under upload. The mark is a
-    file field, or the visible button or label that opens the page's file chooser (the server presses it with the
-    chooser redirected). Every call opens a window of the server with the file name, its size, the start of its
+    file field, or the visible button, label or menu entry (role menuitem or option) that opens the page's file chooser
+    (the server presses it with the chooser redirected; a menu is opened first with click). Every call opens a window of the server with the file name, its size, the start of its
     digest, the site and where the form sends: one answer covers one file, once. You never read the file and never
     get its path. One file per call; a field for several files takes several calls.
     Refused at once, with no window and nothing sent: upload_file_refused with server.error.reason outside_dir

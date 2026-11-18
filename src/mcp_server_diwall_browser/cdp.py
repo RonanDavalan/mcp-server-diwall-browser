@@ -242,7 +242,9 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "call_function_on",
             "function(wanted) { " + _NAME_HELPERS + "const target = this; const tag = target.tagName; "
             "const role = target.getAttribute('role'); "
-            "const same = () => target.tagName === tag && target.getAttribute('role') === role && named(target, wanted); "
+            "const base = sources(target).map(clean).filter(Boolean); "
+            "const same = () => target.tagName === tag && target.getAttribute('role') === role && "
+            "(named(target, wanted) || sources(target).some((source) => { const text = clean(source); return text !== '' && base.includes(text); })); "
             "let state = same() ? 0 : 1; let received = false; let cancelled = false; "
             "const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'keydown', 'keypress', 'keyup']; "
             "const differ = () => { if (state === 0) { state = received ? (cancelled ? 2 : 3) : 1; } }; "
@@ -251,12 +253,14 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "else if (['pointerdown', 'mousedown', 'keydown'].includes(event.type)) { received = true; } }; "
             "const release = () => { clearTimeout(timer); for (const type of types) { window.removeEventListener(type, guard, true); } "
             "if (!same()) { differ(); } return state; }; "
-            "release.state = () => { if (!same()) { differ(); } return state; }; "
+            "release.state = () => { if (!same()) { differ(); } return state; }; release.received = () => received; "
             "const timer = setTimeout(release, 3000); "
             "for (const type of types) { window.addEventListener(type, guard, true); } return release; }",
             by_value=False,
         ),
         "identity_guard_state": InternalScript("call_function_on", "function() { return this.state(); }"),
+        # La pression ou la touche est-elle arrivée au contrôle gardé, son nom, son rôle et sa balise étant encore ceux observés ?
+        "identity_guard_received": InternalScript("call_function_on", "function() { return this.received(); }"),
     }
 )
 

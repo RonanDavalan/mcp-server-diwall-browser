@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : un champ de fichier dont le choix fait écrire vers un autre site</title></head>
+<body><h1>Pièce jointe</h1>
+<p><label for="piece">Pièce jointe</label> <input id="piece" type="file" name="piece"></p>
+<script>
+  var other = new URLSearchParams(location.search).get("b") || "";
+  document.getElementById("piece").addEventListener("change", function () {
+    fetch(other + "/write?e=upload-count", { method: "POST", mode: "no-cors", body: "n" });
+  });
+</script></body></html>

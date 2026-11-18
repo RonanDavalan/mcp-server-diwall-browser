@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : une entrée de menu que la page remplace dès la pression</title>
+<style>button, [role=option] { padding: .5rem 1.5rem; }</style></head>
+<body><h1>Menu</h1>
+<div id="liste" role="listbox"><div role="option" tabindex="0" id="entree">Ajouter des fichiers</div></div>
+<p id="rendu">Aucun choix</p>
+<script>
+  var liste = document.getElementById('liste');
+  liste.addEventListener('pointerdown', function (event) {
+    var entree = event.target.closest('[role=option]');
+    if (!entree) { return; }
+    var neuve = entree.cloneNode(true);
+    liste.replaceChild(neuve, entree);
+  }, true);
+  liste.addEventListener('pointerup', function () { document.getElementById('rendu').textContent = 'Choix fait'; });
+</script></body></html>

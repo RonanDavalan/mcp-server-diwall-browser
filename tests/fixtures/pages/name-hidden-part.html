@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : un lien dont le nom accessible ignore une partie masquée de son texte</title></head>
+<body><h1>Navigation</h1>
+<a href="#" id="nouveau" role="link"><img alt="Nouvelle publication" width="24" height="24" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><span style="display:none">Créer</span></a>
+<p id="rendu">Rien</p>
+<script>document.getElementById('nouveau').addEventListener('click', function (e) { e.preventDefault(); document.getElementById('rendu').textContent = 'Ouvert'; });</script>
+</body></html>

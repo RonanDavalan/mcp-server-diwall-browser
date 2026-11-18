@@ -264,3 +264,29 @@ async def test_an_address_that_downloads_with_the_volume_closed_is_refused_and_l
         await navigate_or_download(rig.registry, rig.context.downloads, tab, rig.pages.url("late.bin"), "essai-ferme")
     assert caught.value.code == "navigation_failed"
     assert not (rig.paths.project / "downloads").exists() or not list((rig.paths.project / "downloads").rglob("late.bin"))
+
+
+# --- entrée de menu qui ouvre le sélecteur ----------------------------------------------------------
+
+
+async def test_a_menu_entry_that_opens_the_file_chooser_receives_the_file(rig: Rig, depot: Path) -> None:
+    (depot / "image.png").write_bytes(CONTENT)
+    tab, snapshot = await rig.open("upload-menu.html")
+    await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Plus"))
+    snapshot = await rig.observe(tab)
+    outcome = await rig.actions.upload_file(
+        tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Téléverser une pièce jointe"), "image.png", intent="pièce jointe"
+    )
+    assert outcome.gate["confirmation"] == "granted"
+    assert len(rig.channel.texts) == 1
+    assert await evaluate(rig, tab, "document.getElementById('choisi').textContent") == "Pièce jointe : image.png"
+
+
+async def test_a_button_that_serves_a_field_without_effect_does_not_say_the_file_is_attached(rig: Rig, depot: Path) -> None:
+    (depot / "image.png").write_bytes(CONTENT)
+    tab, snapshot = await rig.open("upload-menu.html")
+    outcome = await rig.actions.upload_file(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Plus"), "image.png", intent="pièce jointe")
+    notice = " ".join(outcome.server["notices"])
+    assert "champ de fichier caché" in notice
+    assert "aucune pièce jointe" in notice and "menu" in notice
+    assert await evaluate(rig, tab, "document.getElementById('choisi').textContent") == "Aucune pièce jointe"
