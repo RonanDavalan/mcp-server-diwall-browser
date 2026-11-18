@@ -455,6 +455,21 @@ class _Identity:
         value = _script_value(result)
         return isinstance(value, int) and not isinstance(value, bool) and value != GUARD_NOTHING
 
+    async def vouch(self, backend: int, name: str) -> None:
+        """Faire dire de nouveau son nom au contrôle gardé : la garde accepte alors les textes que le DOM avait à sa pose.
+
+        Un contrôle dont le nom d'accessibilité n'est écrit dans aucun texte du DOM (une feuille de style, un nom que le navigateur
+        compose) ne se compare pas à ce nom. La garde relève donc les textes du DOM à sa pose, et ne les prend pour référence que si le
+        navigateur redit le nom observé après cette pose et que rien n'a changé sous le contrôle depuis : une page qui change le nom
+        au moment de la pose n'a alors pas son mauvais nom pour référence.
+        """
+        if not await self._actions._name_is(self._tab, backend, name):
+            return
+        try:
+            await self._actions._script(self._tab, "identity_guard_vouch", object_id=self._guard)
+        except (CdpError, ToolError):
+            return
+
     async def received(self) -> bool:
         """Le contrôle a-t-il reçu la pression, avec le nom, le rôle et la balise observés ? Vrai même si la page l'a remplacé depuis."""
         try:
@@ -572,7 +587,7 @@ class Actions:
         await self._recheck_before_press(tab, backend, x, y)
         identity: _Identity | None = None
         try:
-            async with self._identity_guard(tab, await self._object_or_stale(tab, backend), ref.name) as guarded:
+            async with self._identity_guard(tab, await self._object_or_stale(tab, backend), ref.name, backend=backend) as guarded:
                 identity = guarded
                 await self._press_and_release(run, tab, ref, backend, x, y, identity)
         finally:
@@ -1199,7 +1214,7 @@ class Actions:
         try:
 
             async def press() -> None:
-                async with self._identity_guard(tab, verified.object_id, verified.name) as identity:
+                async with self._identity_guard(tab, verified.object_id, verified.name, backend=ref.backend_node_id) as identity:
                     async with self._guard_input(tab, verified.object_id, run, track=run):
                         # Le focus se donne le dernier, gardes posées, juste avant la touche : une page qui réagit au focus
                         # (elle redessine sa liste, elle écrit) n'a ni la décision de l'opérateur ni la touche derrière elle.
@@ -1265,7 +1280,7 @@ class Actions:
         return value if isinstance(value, int) and not isinstance(value, bool) else GUARD_NOTHING
 
     @contextlib.asynccontextmanager
-    async def _identity_guard(self, tab: Tab, object_id: str, wanted: str) -> AsyncIterator[_Identity]:
+    async def _identity_guard(self, tab: Tab, object_id: str, wanted: str, *, backend: int | None = None) -> AsyncIterator[_Identity]:
         """Garder, le temps d'un geste, le nom et le rôle du contrôle visé tels que l'observation les a rendus.
 
         La garde est posée dans la page, qui annule tout évènement destiné au contrôle quand il a changé de sens ; l'état
@@ -1280,9 +1295,22 @@ class Actions:
             raise ToolError("element_stale", _STALE_ELEMENT)
         identity = _Identity(self, tab, guard)
         try:
+            if backend is not None:
+                await identity.vouch(backend, wanted)
             yield identity
         finally:
             identity.state = await self._release_input_guard(tab, guard)
+
+    async def _name_is(self, tab: Tab, backend: int, name: str) -> bool:
+        """Le navigateur donne-t-il encore ce nom d'accessibilité au nœud ? Illisible : non."""
+        try:
+            tree = await self._read(tab, "Accessibility.getPartialAXTree", {"backendNodeId": backend, "fetchRelatives": False})
+        except CdpError:
+            return False
+        node = next((item for item in tree.get("nodes", ()) if item.get("backendDOMNodeId") == backend and not item.get("ignored")), None)
+        if node is None:
+            return False
+        return name_hash(bounded_text((node.get("name") or {}).get("value"), NAME_LIMIT)) == name_hash(name)
 
     async def _object_or_stale(self, tab: Tab, backend: int) -> str:
         try:

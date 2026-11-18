@@ -244,21 +244,29 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "call_function_on",
             "function(wanted) { " + _NAME_HELPERS + "const target = this; const tag = target.tagName; "
             "const role = target.getAttribute('role'); "
-            "const same = () => target.tagName === tag && target.getAttribute('role') === role && named(target, wanted); "
+            "const base = sources(target).map(clean).filter(Boolean); let vouched = false; "
+            "const watcher = new MutationObserver(function () {}); "
+            "watcher.observe(target, { subtree: true, childList: true, characterData: true, attributes: true }); "
+            "const same = () => target.tagName === tag && target.getAttribute('role') === role && (named(target, wanted) || "
+            "(vouched && sources(target).some((source) => { const text = clean(source); return text !== '' && base.includes(text); }))); "
             "let state = same() ? 0 : 1; let received = false; let cancelled = false; "
             "const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'keydown', 'keypress', 'keyup']; "
             "const differ = () => { if (state === 0) { state = received ? (cancelled ? 2 : 3) : 1; } }; "
             "const guard = (event) => { if (!event.composedPath().includes(target)) { return; } "
             "if (!same()) { cancelled = true; differ(); event.preventDefault(); event.stopImmediatePropagation(); } "
             "else if (['pointerdown', 'mousedown', 'keydown'].includes(event.type)) { received = true; } }; "
-            "const release = () => { clearTimeout(timer); for (const type of types) { window.removeEventListener(type, guard, true); } "
+            "const release = () => { clearTimeout(timer); watcher.disconnect(); for (const type of types) { window.removeEventListener(type, guard, true); } "
             "if (!same()) { differ(); } return state; }; "
             "release.state = () => { if (!same()) { differ(); } return state; }; release.received = () => received; "
+            "release.vouch = () => { if (watcher.takeRecords().length === 0) { vouched = true; } return vouched; }; "
             "const timer = setTimeout(release, 3000); "
             "for (const type of types) { window.addEventListener(type, guard, true); } return release; }",
             by_value=False,
         ),
         "identity_guard_state": InternalScript("call_function_on", "function() { return this.state(); }"),
+        # Le navigateur vient de redire le nom observé du contrôle gardé : la garde accepte alors, en plus du nom observé, les textes que le DOM
+        # avait à sa pose, si rien n'a changé sous le contrôle depuis (un observateur de mutations en répond, sans attendre la tâche suivante).
+        "identity_guard_vouch": InternalScript("call_function_on", "function() { return this.vouch(); }"),
         # La pression ou la touche est-elle arrivée au contrôle gardé, son nom, son rôle et sa balise étant encore ceux observés ?
         "identity_guard_received": InternalScript("call_function_on", "function() { return this.received(); }"),
     }
