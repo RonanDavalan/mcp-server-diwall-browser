@@ -58,6 +58,6 @@ async def test_measure(rig: Rig, other_pages, gesture: str, link: str, listed: b
         except Exception as exc:  # noqa: BLE001
             errors.append(f"{type(exc).__name__}:{getattr(exc, 'code', '')}")
         windows += len(rig.channel.texts) - before
-        done += await follows(rig, tab, "Conversation B" if link == "plain" else "Conversation opened")
+        done += await follows(rig, tab, "Conversation opened")
         await rig.registry.close_tab(tab.tab_id)
     print(f"\nMESURE {gesture:5} {link:5} listed={listed}: suit {done}/{REPEATS}, fenêtres {windows}, erreurs {errors}")
