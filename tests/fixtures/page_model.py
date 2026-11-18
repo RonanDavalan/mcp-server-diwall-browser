@@ -40,6 +40,11 @@ class El:
     # le flux, quelle que soit leur place dans le document ; aucun ne laisse passer le pointeur.
     position: str = "static"
     pointer_events: str = "auto"
+    # Ce que le nœud rogne de ce qui dépasse sa boîte : ``overflow`` (les deux axes), ``clip``, ``clip-path`` et ``contain``.
+    overflow: str = "visible"
+    clip: str = "auto"
+    clip_path: str = "none"
+    contain: str = "none"
     role: str | None = None
     name: str = ""
     in_ax: bool = True
@@ -300,7 +305,10 @@ class Page:
             if element.tag == "#text":
                 add(parent, 3, "#text", element.backend_id, value=element.text, box=element.box, style=parent_style if element.box else None, above=above)
                 return
-            style = (element.display, element.visibility, element.opacity, "16px", element.position, element.pointer_events)
+            style = (
+                element.display, element.visibility, element.opacity, "16px", element.position, element.pointer_events, "normal",
+                element.overflow, element.overflow, element.clip, element.clip_path, element.contain,
+            )
             i = add(parent, 1, element.tag, element.backend_id, attrs=element.attrs, box=element.box, style=style if element.box else None, above=above)
             if element.input_value is not None:
                 nodes["inputValue"]["index"].append(i)
@@ -318,7 +326,7 @@ class Page:
                 element_node(child, i, style, above)
 
         for element in self.body:
-            element_node(element, body, ("block", "visible", "1", "16px", "static", "auto"))
+            element_node(element, body, ("block", "visible", "1", "16px", "static", "auto", "normal", "visible", "visible", "auto", "none", "none"))
         order = sorted(range(len(paint_keys)), key=lambda k: paint_keys[k])
         for rank, k in enumerate(order, start=1):
             layout["paintOrders"][k] = rank

@@ -232,6 +232,78 @@ def test_a_box_without_its_own_layout_lets_its_children_speak() -> None:
     assert result.counters["omitted_not_visible"] == 0
 
 
+def portal(*children: El, **kw: Any) -> El:
+    """Une racine de portail : un conteneur sans nom, de hauteur nulle posé sous la page, dont les enfants sortent du flux."""
+    return div(*children, box=(0, 600, 800, 0), role="generic", **kw)
+
+
+def floating_menu() -> El:
+    items = [El("DIV", role="menuitemcheckbox", name=name, box=(20, 60 + 30 * i, 160, 28), clickable=True, children=[text(name, (24, 62 + 30 * i, 60, 16))]) for i, name in enumerate(("Fast", "Auto", "Expert"))]
+    return div(*items, box=(16, 50, 200, 100), role="menu", position="absolute", paint=(255, 255, 255))
+
+
+def test_the_choices_of_a_menu_under_an_empty_portal_root_are_shown_with_their_roles() -> None:
+    page = Page("Portal", [div(button("Mode: Fast", (10, 10, 100, 20)), box=(0, 0, 800, 600), role="generic"), portal(floating_menu())])
+    result = built(page)
+    assert [(e.role, e.name) for e in result.elements] == [
+        ("button", "Mode: Fast"),
+        ("menuitemcheckbox", "Fast"),
+        ("menuitemcheckbox", "Auto"),
+        ("menuitemcheckbox", "Expert"),
+    ]
+    assert [line.strip() for line in result.tree_lines if "menu" in line] == ['menu ""', 'menuitemcheckbox "Fast"', 'menuitemcheckbox "Auto"', 'menuitemcheckbox "Expert"']
+    assert result.counters["omitted_not_visible"] == 0
+
+
+@pytest.mark.parametrize(
+    ("case", "root_style"),
+    [
+        ("overflow hidden", {"overflow": "hidden"}),
+        ("overflow clip", {"overflow": "clip"}),
+        ("overflow auto", {"overflow": "auto"}),
+        ("clip rectangle", {"clip": "rect(0px, 0px, 0px, 0px)"}),
+        ("clip path", {"clip_path": "inset(50%)"}),
+        ("paint containment", {"contain": "paint"}),
+        ("strict containment", {"contain": "strict"}),
+        ("opacity 0", {"opacity": "0"}),
+        ("visibility hidden", {"visibility": "hidden"}),
+    ],
+    ids=lambda value: value if isinstance(value, str) else "",
+)
+def test_a_root_that_clips_or_does_not_paint_keeps_its_children_hidden(case: str, root_style: dict[str, str]) -> None:
+    trap = div(button("Trap", (10, 600, 100, 20)), box=(0, 600, 800, 0), role="generic", **root_style)
+    result = built(Page("Trap", [CONTROL, trap]))
+    assert names(result) == ["Control"], case
+    assert result.counters["omitted_not_visible"] == 1, case
+
+
+def test_a_root_whose_clipping_is_unknown_keeps_its_children_hidden() -> None:
+    # Un navigateur qui ne dit pas ce que le nœud rogne : le doute joue contre ce que la page montre.
+    root = portal(button("Unknown", (10, 600, 100, 20)))
+    page = Page("Unknown", [CONTROL, root])
+    data = page.dom_snapshot()
+    document = data["documents"][0]
+    strings = data["strings"]
+    for position, node_index in enumerate(document["layout"]["nodeIndex"]):
+        if strings[document["nodes"]["nodeName"][node_index]] == "DIV":
+            document["layout"]["styles"][position] = document["layout"]["styles"][position][:7]
+    result = build(page.ax_tree(), Dom(data), VIEWPORT, parse_origin(ORIGIN))
+    assert [e.name for e in result.elements] == ["Control"]
+
+
+def test_a_named_container_without_a_box_of_its_own_size_is_not_a_portal_root() -> None:
+    named = div(button("Under a named group", (10, 600, 100, 20)), box=(0, 600, 800, 0), role="group", name="Hidden group")
+    result = built(Page("Group", [CONTROL, named]))
+    assert names(result) == ["Control"]
+
+
+def test_a_root_whose_children_are_all_hidden_counts_once() -> None:
+    root = portal(button("Left", (-9999, 600, 100, 20)), button("Faint", (10, 600, 100, 20), opacity="0"))
+    result = built(Page("Counted", [CONTROL, root]))
+    assert names(result) == ["Control"]
+    assert result.counters["omitted_not_visible"] == 2
+
+
 def test_never_rendered_elements_are_not_counted_as_hidden() -> None:
     page = Page("Scripts", [El("SCRIPT", box=None, in_ax=False), El("TEMPLATE", box=None, in_ax=False), CONTROL])
     assert built(page).counters["omitted_not_visible"] == 0

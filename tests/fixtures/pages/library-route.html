@@ -10,6 +10,7 @@
   <a class="row" id="plain" href="/chat-b.html">Plain conversation</a>
   <a class="row" id="route" href="/conversation">Routed conversation</a>
   <a class="row" id="slow" href="/conversation-slow">Slow routed conversation</a>
+  <a class="row" id="redrawn" href="/conversation-redrawn" data-redraw>Redrawn conversation</a>
 </main>
 <script>
   // ``b=<origine>`` : le site où la page écrit pour charger une route, comme l'interface de programmation d'une application à une page.
@@ -31,6 +32,17 @@
       document.getElementById("vue").innerHTML = '<h1 id="conversation">Conversation opened</h1>';
     });
   }
+  // Une liste qui se redessine quand une ligne prend le focus (``rr=<ms>``) : le lien que le focus a atteint est remplacé par un neuf.
+  var redraw = Number(params.get("rr") || 20);
+  var vue = document.getElementById("vue");
+  vue.addEventListener("focusin", function (e) {
+    if (!e.target.hasAttribute || !e.target.hasAttribute("data-redraw")) { return; }
+    setTimeout(function () { vue.innerHTML = vue.innerHTML; }, redraw);
+  });
+  vue.addEventListener("click", function (e) {
+    var row = e.target.closest ? e.target.closest("a[data-redraw]") : null;
+    if (row) { e.preventDefault(); history.pushState({}, "", row.getAttribute("href")); load(0).then(function () { vue.innerHTML = '<h1 id="conversation">Conversation opened</h1>'; }); }
+  });
   document.getElementById("route").addEventListener("click", function (e) { open(e, 0); });
   document.getElementById("slow").addEventListener("click", function (e) { open(e, 1500); });
 </script>

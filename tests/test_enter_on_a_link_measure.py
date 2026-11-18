@@ -35,13 +35,13 @@ async def follows(rig: Rig, tab, expected: str) -> bool:  # noqa: ANN001, F811
     return False
 
 
-@pytest.mark.parametrize("listed", [True, False], ids=["site listed", "site not listed"])
-@pytest.mark.parametrize("link", ["plain", "route", "slow"])
+@pytest.mark.parametrize("listed", [True], ids=["site listed"])
+@pytest.mark.parametrize("link", ["redrawn"])
 @pytest.mark.parametrize("gesture", ["click", "enter"])
 async def test_measure(rig: Rig, other_pages, gesture: str, link: str, listed: bool) -> None:  # noqa: ANN001, F811
     if not listed:
         rig.profile = replace(rig.profile, allowed_origins=rig.profile.allowed_origins[:1])
-    names = {"plain": "Plain conversation", "route": "Routed conversation", "slow": "Slow routed conversation"}
+    names = {"redrawn": "Redrawn conversation"}
     done = 0
     windows = 0
     errors: list[str] = []

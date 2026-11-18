@@ -115,7 +115,20 @@ MAX_WAIT_S = 60.0
 # Pixels de l'appareil par pixel CSS : un facteur d'échelle d'écran, un zoom de page, ou les deux. Hors de
 # cette plage, les deux fenêtres d'affichage que le navigateur rapporte ne décrivent pas la même page.
 DEVICE_SCALE_RANGE = (0.1, 20.0)
-COMPUTED_STYLES = ("display", "visibility", "opacity", "font-size", "position", "pointer-events", "white-space")
+COMPUTED_STYLES = (
+    "display",
+    "visibility",
+    "opacity",
+    "font-size",
+    "position",
+    "pointer-events",
+    "white-space",
+    "overflow-x",
+    "overflow-y",
+    "clip",
+    "clip-path",
+    "contain",
+)
 SNAPSHOT_PARAMS = {"computedStyles": list(COMPUTED_STYLES), "includeDOMRects": True, "includePaintOrder": True}
 LIGHT_SNAPSHOT_PARAMS = {"computedStyles": list(COMPUTED_STYLES)}
 
@@ -134,6 +147,8 @@ NEVER_RENDERED_TAGS = frozenset({"head", "script", "style", "meta", "link", "tit
 # Raisons pour lesquelles le navigateur cache un nœud aux technologies d'assistance
 # parce qu'il est caché (et non simplement parce qu'il est sans intérêt).
 HIDING_REASONS = frozenset({"ariaHiddenElement", "inertElement", "notRendered", "notVisible"})
+# Les conteneurs que la page n'a ni nommés ni dotés d'un rôle : leur boîte n'est que celle de leur place dans la mise en page.
+PASS_THROUGH_ROLES = frozenset({"generic", "none"})
 # Rôles qui ne portent pas de texte propre : sans nom, ils ne produisent aucune ligne.
 STRUCTURAL_ROLES = frozenset({"generic", "none", "LabelText", "LineBreak", "paragraph"})
 TEXT_ROLE = "StaticText"
@@ -618,6 +633,18 @@ def _walk(ax_raw: dict[str, Any], dom: Dom, viewport: Box) -> _Walk:
     ax_backends: set[int] = set()
     omitted = 0
 
+    def speak_through(
+        node_id: str, dom_node: DomNode | None, children: list[str], depth: int, line_parent_name: str | None, name: str, role: str
+    ) -> None:
+        nonlocal omitted
+        before = (len(shown), omitted)
+        for child in children:
+            visit(child, depth, line_parent_name)
+        if (len(shown), omitted) == before and (name or role in MARKABLE_ROLES):
+            omitted += 1
+            if dom_node is not None:
+                omitted_roots.add(dom_node.index)
+
     def visit(node_id: str, depth: int, line_parent_name: str | None) -> None:
         nonlocal omitted
         node = ax.get(node_id)
@@ -645,17 +672,14 @@ def _walk(ax_raw: dict[str, Any], dom: Dom, viewport: Box) -> _Walk:
         if dom_node is None or dom_node.box is None:
             # Pas de boîte propre (display: contents, par exemple) : ses enfants parlent pour eux-mêmes. Si rien
             # d'elle n'apparaît du tout, c'était un nœud caché qui avait quelque chose à dire, et il compte une fois.
-            before = (len(shown), omitted)
-            for child in children:
-                visit(child, depth, line_parent_name)
-            if (len(shown), omitted) == before and (name or role in MARKABLE_ROLES):
-                omitted += 1
-                if dom_node is not None:
-                    omitted_roots.add(dom_node.index)
+            speak_through(node_id, dom_node, children, depth, line_parent_name, name, role)
             return
         if not dom.visible(dom_node):
             label = _masked_choice_label(dom, dom_node, role, name)
             if label is None:
+                if _lets_children_speak(dom, dom_node, role, name):
+                    speak_through(node_id, dom_node, children, depth, line_parent_name, name, role)
+                    return
                 omitted += 1
                 omitted_roots.add(dom_node.index)
                 return
@@ -685,6 +709,30 @@ def _walk(ax_raw: dict[str, Any], dom: Dom, viewport: Box) -> _Walk:
     visit(root_id, 0, None)
     omitted += _hidden_without_ax_node(dom, ax_backends, omitted_roots)
     return _Walk(shown=shown, depths=depths, omitted=omitted, root=ax[root_id], ax=ax)
+
+
+def _clips(node: DomNode) -> bool:
+    """Vrai quand le nœud rogne ce qui dépasse sa boîte, ou quand le navigateur ne dit pas s'il le rogne."""
+    styles = node.styles
+    contain = styles.get("contain")
+    return (
+        styles.get("overflow-x") != "visible"
+        or styles.get("overflow-y") != "visible"
+        or styles.get("clip") != "auto"
+        or styles.get("clip-path") != "none"
+        or contain is None
+        or any(word in ("paint", "strict", "content") for word in contain.split())
+    )
+
+
+def _lets_children_speak(dom: Dom, node: DomNode, role: str, name: str) -> bool:
+    """Un conteneur sans nom dont la boîte est vide ou hors du document, et qui ne rogne rien, laisse ses enfants parler.
+
+    Une racine de portail est ainsi : de hauteur nulle, posée sous la page, elle porte un menu ou une liste que la page
+    dessine ailleurs ; chaque enfant passe ses propres conditions de visibilité. Un conteneur qui rogne, qui ne peint pas ou
+    qui porte un nom garde tout son sous-arbre caché.
+    """
+    return node.node_type == 1 and role in PASS_THROUGH_ROLES and not name and node.tag not in FIELD_TAGS and dom.paints(node) and not _clips(node)
 
 
 CHOICE_ROLES = frozenset({"radio", "checkbox", "switch"})
