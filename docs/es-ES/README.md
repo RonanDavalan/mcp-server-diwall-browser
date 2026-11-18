@@ -146,7 +146,7 @@ se retiene del texto que recibe el modelo (`redacted_fields` vale 1).
 
 El modelo escribe donde una página lo espera: un campo en una raíz de sombra abierta, un editor que solo guarda tras pulsaciones
 reales de teclas (`typing` en `keys`), el elemento que tiene el foco cuando no existe marca para él, alcanzado con `Tab` y pulsado con `at_focus` (una barra superior dibujada fuera del árbol; `observe` dice dónde está el foco; `at_focus`, nunca en un
-marco), una lista personalizada elegida por el camino que nombra el rechazo, un botón que la página solo dibuja al pasar el
+marco), una lista personalizada elegida por el camino que nombra el rechazo, las opciones de un menú o de una lista que abre un clic (una lista de modelos, un menú de ajustes), cada una con su marca y su rol, un botón que la página solo dibuja al pasar el
 puntero (`hover`), un archivo enviado por el campo oculto de un botón que no abre ningún selector de archivos; una descarga que
 sobrevive al clic se informa con su estado. `mcp-server-diwall-browser-credential-create` escribe un archivo de credenciales con
 una contraseña generada que no muestra en ningún sitio. El detalle está en las secciones 6, 7 y 9 de

@@ -149,7 +149,7 @@ rectangle plein, et sa valeur est retenue dans le texte que reçoit le modèle (
 
 Le modèle écrit là où une page l'attend : un champ dans une racine d'ombre ouverte, un éditeur qui n'enregistre qu'après de
 vraies touches (`typing` réglé à `keys`), l'élément qui a le focus quand aucun repère n'existe pour lui, atteint par `Tab` et pressé avec `at_focus` (une barre haute dessinée hors de l'arbre ; `observe` dit où est le focus ; jamais
-dans un cadre), une liste personnalisée choisie par le chemin que le refus nomme, un bouton que la page ne dessine qu'au
+dans un cadre), une liste personnalisée choisie par le chemin que le refus nomme, les choix d'un menu ou d'une liste qu'un clic ouvre (une liste de modèles, un menu de réglages), chacun avec son repère et son rôle, un bouton que la page ne dessine qu'au
 survol (`hover`), un fichier envoyé par le champ caché d'un bouton qui n'ouvre aucun sélecteur de fichiers ; un
 téléchargement qui dépasse le clic est rapporté avec son état. `mcp-server-diwall-browser-credential-create` écrit un fichier
 d'identifiants avec un mot de passe généré qu'il ne montre nulle part. Le détail est dans les sections 6, 7 et 9 de

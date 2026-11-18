@@ -150,7 +150,7 @@ its value is withheld from the text the model receives (`redacted_fields` is 1).
 
 The model writes where a page expects it: a field in an open shadow root, an editor that saves only after real key
 presses (`typing` set to `keys`), the element that has the focus when no mark exists for it, reached by `Tab` and pressed with `at_focus` (a top bar drawn out of the tree, never inside a
-frame; `observe` says where the focus is), a custom list chosen by the path the refusal names, a button the page draws only on hover (`hover`), a file sent
+frame; `observe` says where the focus is), a custom list chosen by the path the refusal names, the choices of a menu or a list that a click opens (a list of models, a settings menu), each with its mark and its role, a button the page draws only on hover (`hover`), a file sent
 through the hidden field of a button that opens no file chooser; a download that outlives the click is reported with its
 state. `mcp-server-diwall-browser-credential-create` writes a credential file with a generated password that is shown
 nowhere. The details are in sections 6, 7 and 9 of [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).

@@ -1048,6 +1048,17 @@ Tres avisos y un contador dicen lo que una página no deja al modelo. `layer_not
 página en una pestaña nueva. `pdf_in_tab`: el documento es un PDF que el navegador muestra en su propio visor, que no publica ningún texto; `observe` no lo lee ahí, y descargarlo (el botón de la página, o su dirección con `open_tab`) lo deja en el directorio cifrado, donde usted o su agente lo leen. `text_area_unmarked`, con `counters.text_areas_unmarked`: una zona de texto que una persona ve
 no tiene marca. El aviso `layer_not_in_tree` (con `counters.layers_not_in_tree`), el aviso `text_area_unmarked`, el rechazo `unsupported_element` de Intro sin marca y el rechazo `element_obscured` bajo una capa que no está en el árbol dicen todos la misma salida: un elemento visible que no tiene marca se alcanza con el teclado, `Tab` hasta él y luego `press_key` Intro con `at_focus` (`fill` con `at_focus` para una zona de texto); el modelo nunca concluye que es imposible.
 
+Las opciones de un menú o de una lista que su clic ha abierto (la lista de modelos de un sitio de conversación, un menú de ajustes)
+están en el árbol, cada una con su marca, su rol (`option`, `menuitem`, `menuitemcheckbox`) y su nombre. La página dibuja un menú así
+en una raíz que añade al final del documento, de altura nula y bajo la página; esa caja vacía sacaba del árbol todo lo que llevaba.
+Una caja sin tamaño propio deja ahora hablar a sus hijos cuando no tiene nombre ni rol, se pinta (ni transparente ni oculta) y no
+recorta nada de lo que la desborda (se leen `overflow`, `clip`, `clip-path` y `contain`): cada hijo pasa entonces sus propias
+condiciones, de modo que el texto que una página esconde en una caja de un píxel con `overflow: hidden` sigue oculto. Un nodo que el
+árbol coloca bajo un ancla que a su vez está recortada (`aria-owns`, el ancla de un menú de Radix) se juzga por su propia caja. Leído
+solo en lectura en la lista de modelos de Qwen (tres opciones) y en el menú de Grok (cinco modelos), cada opción tiene su marca con su
+rol y su nombre (`tests/test_portal_menu_integration.py` para la página local). Observe de nuevo tras el clic que abre el menú y
+después haga clic en la opción; el aviso `layer_not_in_tree` no dice que falte un menú así.
+
 Una elección cuyo botón de opción o casilla la página oculta tras una etiqueta con estilo (opacidad cero, un píxel, posición
 fuera de la pantalla) recibe una marca con el nombre de la etiqueta, colocada sobre ella, y un clic sobre la marca alcanza la
 etiqueta; un control que la página retira del diseño (`display: none`) no la tiene. El valor de una lista personalizada es la
@@ -1254,6 +1265,16 @@ intentos cada una, ninguna tecla Enter activó el botón y ninguna contraseña l
 es un script de la página, de modo que una página que la espera, con un escuchador registrado antes que ella que detiene el
 evento, la rodea; y solo ve los eventos del documento principal, no los de un marco. Las pruebas están en
 `tests/test_click_swap_integration.py`.
+
+`press_key` con Intro y una marca da el foco el último: tras la decisión del operador y, con las dos guardas puestas, justo antes de
+la tecla. Una página que reacciona al foco (redibuja su lista cuando una línea lo recibe, escribe) no tiene detrás ni la decisión ni
+la guarda de los envíos. Medido en una página local que redibuja su lista 20 ms después de que una línea toma el foco: con el foco
+dado antes de la decisión, 0 Intro de 20 siguió el enlace (`element_obscured`, la línea había sido sustituida) y 10 de 10 a partir
+de 60 ms; con el foco dado el último, 20 de 20 lo siguieron, como el clic (`tests/test_enter_on_a_link_integration.py`). Intro y el
+clic en un enlace pasan por la misma guarda de los envíos: para un sitio que la lista admite o no, y un enlace que carga su ruta con
+seis escrituras, pidieron el mismo número de ventanas. Lo que queda: una página que sustituye el enlace pocos milisegundos después
+del foco sigue ganando la carrera; la tecla se rechaza entonces (`element_obscured`), nada se pulsa en otra parte, y el clic en el
+enlace es la vía.
 
 ## 8. Lo que el servidor nunca hace
 

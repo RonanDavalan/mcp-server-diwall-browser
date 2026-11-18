@@ -75,7 +75,8 @@ KEYBOARD_ROUTE = (
 )
 LAYER_NOT_IN_TREE_NOTICE = (
     "layer_not_in_tree : une couche dessinée au-dessus de la page n'a aucune ligne dans l'arbre et recouvre des éléments "
-    "(covered) : un clic sur eux est refusé ; l'image montre ce qu'elle porte ; " + KEYBOARD_ROUTE
+    "(covered) : un clic sur eux est refusé ; l'image montre ce qu'elle porte ; les choix d'un menu ou d'une liste que votre clic vient "
+    "d'ouvrir ne sont pas cette couche : ils sont dans l'arbre avec leur repère, observer à nouveau après l'ouverture ; " + KEYBOARD_ROUTE
 )
 TEXT_AREA_UNMARKED_NOTICE = (
     "text_area_unmarked : {count} zone(s) de texte visible(s) sans repère (retirée de l'arbre par la page, bloc inerte "

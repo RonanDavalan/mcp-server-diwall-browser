@@ -397,3 +397,21 @@ def test_the_guide_says_where_to_read_the_destination_of_a_write_and_what_to_do_
 def test_the_guide_tells_what_an_unknown_profile_key_means_and_forbids_rewriting_the_profile_for_it() -> None:
     line = next(line for line in guide.INSTRUCTIONS.splitlines() if line.startswith("- profile_invalid: the profile cannot be read as written"))
     assert "newer version of the server" in line and "check" in line and "whole schema" in line and "do not rewrite the profile" in line
+
+
+def test_the_guide_says_where_to_find_the_choices_of_a_menu_you_opened_and_what_enter_does_on_a_link() -> None:
+    line = next(line for line in guide.INSTRUCTIONS.splitlines() if line.startswith("- select_option sets a native list only"))
+    assert "choices of a menu or a list that your own click has just opened" in line
+    assert "option, menuitem, menuitemcheckbox" in line and "observe again after the click" in line
+    assert "press_key Enter on a link or a button follows it as a click does" in line
+    assert "only after the operator has decided" in line
+    layer = next(line for line in guide.INSTRUCTIONS.splitlines() if line.startswith("- covered true on a marked element"))
+    assert "the choices of a menu you have just opened are not such a layer" in layer
+
+
+def test_the_notice_of_a_layer_outside_the_tree_says_that_the_choices_of_a_menu_just_opened_are_in_the_tree() -> None:
+    from mcp_server_diwall_browser import perception
+
+    notice = perception.LAYER_NOT_IN_TREE_NOTICE
+    assert "les choix d'un menu ou d'une liste que votre clic vient d'ouvrir ne sont pas cette couche" in notice
+    assert "observer à nouveau après l'ouverture" in notice and "Tab" in notice

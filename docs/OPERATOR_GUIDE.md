@@ -1077,6 +1077,17 @@ Three notices and one counter say what a page keeps from the model. `layer_not_i
 the tree is empty, the page is still building, its tab is not painted or it holds no text (an image, a canvas); wait for a text, observe again, else open the
 page in a new tab. `pdf_in_tab`: the document is a PDF that the browser displays in its own viewer, which publishes no text; `observe` does not read it there, and downloading it (the page's button, or its address with `open_tab`) puts it in the encrypted directory, where you or your agent read it. `text_area_unmarked`, with `counters.text_areas_unmarked`: a text area that a person sees has no mark. The notice `layer_not_in_tree` (with `counters.layers_not_in_tree`), the notice `text_area_unmarked`, the refusal `unsupported_element` of Enter without a mark and the refusal `element_obscured` under a layer that is not in the tree all say the same way out: an element that is visible and has no mark is reached with the keyboard, `Tab` up to it, then `press_key` Enter with `at_focus` (`fill` with `at_focus` for a text area); the model never concludes that it is impossible.
 
+The choices of a menu or a list that your click has opened (the list of models of a chat site, a settings menu) are in the tree,
+each with its mark, its role (`option`, `menuitem`, `menuitemcheckbox`) and its name. The page draws such a menu in a root that it
+adds at the end of the document, of a height of zero and below the page; that empty box used to take everything under it out of the
+tree. A box of no size of its own now lets its children speak when it has no name and no role, paints (neither transparent nor
+hidden) and cuts nothing of what overflows it (`overflow`, `clip`, `clip-path` and `contain` are read): each child then passes its own
+conditions, so the text that a page hides in a box of one pixel with `overflow: hidden` stays hidden. A node that the tree puts
+under an anchor that is itself cut (`aria-owns`, the anchor of a menu of Radix) is judged on its own box. Read only on the list of
+models of Qwen (three choices) and on the menu of Grok (five models), each choice has its mark with its role and its name
+(`tests/test_portal_menu_integration.py` for the local page). Observe again after the click that opens the menu, then click the
+choice; the notice `layer_not_in_tree` does not say that such a menu is missing.
+
 A choice whose radio button or checkbox the page hides behind a styled label (an opacity of zero, one pixel, a position
 off the screen) has a mark named by the label, placed on the label, and a click on it reaches the label; a control that
 the page removes from the layout (`display: none`) has none. The value of a custom list is the option its component
@@ -1289,6 +1300,16 @@ button and no password reached the plain field. What remains: the guard is a scr
 that expects it, with a listener registered before it that stops the event, goes round it; and it sees
 the events of the main document only, not those of a frame. The tests are in
 `tests/test_click_swap_integration.py`.
+
+`press_key` with Enter and a mark gives the focus last: after the operator has decided and, the two guards in place, just before the
+key. A page that reacts to the focus (it redraws its list when a line receives it, it writes) has neither the decision nor the guard
+of the sends behind it. Measured on a local page that redraws its list 20 ms after a line takes the focus: with the focus given
+before the decision, 0 Enter out of 20 followed the link (`element_obscured`, the line having been replaced) and 10 out of 10 from
+60 ms; with the focus given last, 20 out of 20 followed it, as the click does (`tests/test_enter_on_a_link_integration.py`). Enter
+and the click on a link go through the same guard of the sends: for a site that the list admits or not, and a link that loads its
+route by six writes, they asked the same number of windows. What remains: a page that replaces the link within a few milliseconds of
+the focus still wins the race; the key is then refused (`element_obscured`), nothing is pressed elsewhere, and the click on the
+link is the way.
 
 ## 8. What the server never does
 

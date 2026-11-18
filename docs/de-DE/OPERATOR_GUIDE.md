@@ -1091,6 +1091,18 @@ Der Baum ist leer, die Seite baut sich noch auf, ihr Tab wird nicht gezeichnet o
 sonst die Seite in einem neuen Tab öffnen. `pdf_in_tab`: Das Dokument ist ein PDF, das der Browser in seinem eigenen Betrachter zeigt und der keinen Text veröffentlicht; `observe` liest es dort nicht, und es herunterzuladen (die Schaltfläche der Seite oder ihre Adresse mit `open_tab`) legt es im verschlüsselten Verzeichnis ab, wo Sie oder Ihr Agent es lesen. `text_area_unmarked`, mit `counters.text_areas_unmarked`: Ein Textfeld, das ein
 Mensch sieht, hat keine Markierung. Der Hinweis `layer_not_in_tree` (mit `counters.layers_not_in_tree`), der Hinweis `text_area_unmarked`, die Ablehnung `unsupported_element` der Eingabetaste ohne Markierung und die Ablehnung `element_obscured` unter einer Ebene, die nicht im Baum steht, nennen alle denselben Ausweg: Ein sichtbares Element ohne Markierung erreicht man mit der Tastatur, `Tab` bis zu ihm, dann `press_key` Eingabetaste mit `at_focus` (`fill` mit `at_focus` für ein Textfeld); das Modell schließt nie, dass es unmöglich sei.
 
+Die Auswahlmöglichkeiten eines Menüs oder einer Liste, die Ihr Klick geöffnet hat (die Modellliste einer Chat-Seite, ein
+Einstellungsmenü), stehen im Baum, jede mit ihrer Markierung, ihrer Rolle (`option`, `menuitem`, `menuitemcheckbox`) und ihrem Namen.
+Die Seite zeichnet ein solches Menü in einer Wurzel, die sie am Ende des Dokuments anfügt, mit der Höhe null und unterhalb der
+Seite; dieses leere Feld nahm alles, was darin lag, aus dem Baum. Ein Feld ohne eigene Größe lässt seine Kinder jetzt sprechen,
+wenn es weder Namen noch Rolle hat, gemalt wird (weder durchsichtig noch verborgen) und nichts von dem abschneidet, was über es
+hinausragt (`overflow`, `clip`, `clip-path` und `contain` werden gelesen): Jedes Kind besteht dann seine eigenen Bedingungen, sodass
+der Text, den eine Seite in einem Ein-Pixel-Feld mit `overflow: hidden` verbirgt, verborgen bleibt. Ein Knoten, den der Baum unter
+einen selbst abgeschnittenen Anker einordnet (`aria-owns`, der Anker eines Radix-Menüs), wird nach seinem eigenen Feld beurteilt.
+Nur lesend gemessen an der Modellliste von Qwen (drei Auswahlmöglichkeiten) und am Menü von Grok (fünf Modelle): Jede hat ihre
+Markierung mit Rolle und Namen (`tests/test_portal_menu_integration.py` für die lokale Seite). Beobachten Sie nach dem Klick, der das
+Menü öffnet, erneut und klicken Sie dann die Auswahl; der Hinweis `layer_not_in_tree` sagt nicht, dass ein solches Menü fehlt.
+
 Eine Auswahl, deren Radiobutton oder Kontrollkästchen die Seite hinter einem gestalteten Etikett verbirgt (Deckkraft null,
 ein Pixel, Position außerhalb des Bildschirms), erhält eine nach dem Etikett benannte Markierung, auf dem Etikett platziert,
 und ein Klick darauf trifft das Etikett; ein Steuerelement, das die Seite aus dem Layout nimmt (`display: none`), hat keine.
@@ -1312,6 +1324,17 @@ anderen Button. Auf denselben Seiten aktivierte in je 300 Versuchen keine Enter-
 das gewöhnliche Feld. Was bleibt: Die Wache ist ein Skript der Seite, sodass eine Seite, die sie erwartet, mit einem vor ihr
 registrierten Listener, der das Ereignis anhält, sie umgeht; und sie sieht nur die Ereignisse des Hauptdokuments, nicht die
 eines Frames. Die Tests stehen in `tests/test_click_swap_integration.py`.
+
+`press_key` mit der Eingabetaste und einer Markierung gibt den Fokus zuletzt: nach der Entscheidung des Betreibers und, wenn beide
+Wächter stehen, unmittelbar vor der Taste. Eine Seite, die auf den Fokus reagiert (sie zeichnet ihre Liste neu, wenn eine Zeile ihn
+erhält, sie schreibt), hat weder die Entscheidung noch den Wächter der Sendungen hinter sich. Gemessen an einer lokalen Seite, die
+ihre Liste 20 ms nach dem Fokus einer Zeile neu zeichnet: Mit dem Fokus vor der Entscheidung folgte keine von 20 Eingaben dem Link
+(`element_obscured`, die Zeile war ersetzt) und 10 von 10 ab 60 ms; mit dem Fokus zuletzt folgten 20 von 20 ihm, wie der Klick
+(`tests/test_enter_on_a_link_integration.py`). Die Eingabetaste und der Klick auf einen Link laufen durch denselben Wächter der
+Sendungen: Für eine Website, die die Liste zulässt oder nicht, und einen Link, der seine Route mit sechs Schreibvorgängen lädt,
+verlangten sie gleich viele Fenster. Was bleibt: Eine Seite, die den Link wenige Millisekunden nach dem Fokus ersetzt, gewinnt das
+Rennen weiterhin; die Taste wird dann abgelehnt (`element_obscured`), nichts wird anderswo gedrückt, und der Klick auf den Link ist
+der Weg.
 
 ## 8. Was der Server nie tut
 
