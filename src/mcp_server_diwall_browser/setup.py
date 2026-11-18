@@ -1066,7 +1066,12 @@ def _browser(env: Environment, out: TextIO) -> None:
     _say(out, f"Navigateur lancé (processus {pid}) sur le profil du volume, détaché de ce terminal. Ouvrez-y vous-même vos sessions sur les sites.\n")
     if first_start:
         _say(out, FIRST_START_NOTICE)
-    if env.wait_for_port(port, PORT_WAIT_FIRST_START_S if first_start else PORT_WAIT_S):
+    try:
+        answered = env.wait_for_port(port, PORT_WAIT_FIRST_START_S if first_start else PORT_WAIT_S)
+    except KeyboardInterrupt:
+        out.write("\nAttente interrompue : le navigateur reste lancé.\n")
+        return
+    if answered:
         out.write(f"Le navigateur répond sur le port {port} : le serveur peut s'y attacher.\n")
         out.write(_remaining_steps())
     else:

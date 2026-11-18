@@ -705,6 +705,19 @@ def test_a_port_that_stays_closed_is_said_with_its_likely_cause_and_the_command_
     assert "Il reste deux étapes" not in out
 
 
+def test_an_interrupted_wait_leaves_the_browser_started_and_says_so(poste: Poste) -> None:
+    mounted_profile(poste)
+
+    def interrupted(_port: int, _seconds: float) -> bool:
+        raise KeyboardInterrupt
+
+    code, out, err = play(poste, "browser", wait_for_port=interrupted)
+    assert code == 0, err
+    assert len(poste.spawned) == 1
+    assert "Attente interrompue : le navigateur reste lancé" in out
+    assert "Il reste deux étapes" not in out and "Traceback" not in err
+
+
 def test_the_browser_that_already_answers_is_not_waited_for(poste: Poste) -> None:
     mounted_profile(poste)
     poste.listening.add(9222)
