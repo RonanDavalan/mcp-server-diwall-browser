@@ -58,7 +58,7 @@ sopesado (sección 5 de la guía).
 
 El servidor no se fía de un botón por su palabra. Para un clic, una tecla, una elección y una respuesta a un diálogo, retiene las peticiones de escritura de la página
 hasta la decisión del gesto, una vez para todas, haya declarado o no el modelo un envío: una escritura hacia un sitio fuera de su lista pide una ventana en todos los modos,
-`bypass` incluido. El límite se dice antes de abrir un ajuste: un pago que ninguna palabra, ningún campo de tarjeta y ninguna declaración señalan sale con los envíos
+`bypass` incluido, y el resultado, el diario y `status` nombran ese sitio (`destinations`). El límite se dice antes de abrir un ajuste: un pago que ninguna palabra, ningún campo de tarjeta y ninguna declaración señalan sale con los envíos
 aceptados en los modos que quitan la ventana; rechace por tanto los envíos y los pagos de un sitio del que nada debe salir (secciones 5, 9 y 12 de la guía).
 
 ## El modelo actúa por usted

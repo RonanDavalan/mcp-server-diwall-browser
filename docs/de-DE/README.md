@@ -61,7 +61,7 @@ abgewogen haben (Abschnitt 5 des Handbuchs).
 
 Der Server nimmt einen Button nicht beim Wort. Bei einem Klick, einer Taste, einer Auswahl und einer Antwort auf einen Dialog hält er die schreibenden Anfragen der Seite fest,
 bis die Geste entschieden ist, einmal für alle, ob das Modell eine Sendung erklärt hat oder nicht: Ein Schreibvorgang zu einer Website außerhalb Ihrer Liste verlangt in jedem Modus ein Fenster,
-`bypass` eingeschlossen. Die Grenze wird gesagt, bevor Sie eine Einstellung öffnen: Eine Zahlung, die kein Wort, kein Kartenfeld und keine Erklärung anzeigt, geht in den Modi ohne Fenster mit den angenommenen
+`bypass` eingeschlossen, und das Ergebnis, das Journal und `status` nennen diese Website (`destinations`). Die Grenze wird gesagt, bevor Sie eine Einstellung öffnen: Eine Zahlung, die kein Wort, kein Kartenfeld und keine Erklärung anzeigt, geht in den Modi ohne Fenster mit den angenommenen
 Sendungen ab; lehnen Sie daher die Sendungen und die Zahlungen einer Website ab, von der nichts abgehen darf (Abschnitte 5, 9 und 12 des Leitfadens).
 
 ## Das Modell handelt für Sie

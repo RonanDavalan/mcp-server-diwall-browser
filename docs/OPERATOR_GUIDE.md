@@ -1508,7 +1508,7 @@ silent, half a second without a new request and three seconds at most (measured 
 was 74 ms), then decides once for all the writes of the gesture:
 
 - The decision is that of a declared send (category `submit`, section 5): a window in `manual`, none in `accept_submits`, one by site in `session`, a refusal in `read_only` and `dont_ask`.
-  The window says the number of requests, their methods and the origins where they go, never their content: `Cela envoie des données à un site.`, `Données envoyées à : <origine>`.
+  The window says the number of requests, their methods and the origins where they go, never their content: `Cela envoie des données à un site.`, `Données envoyées à : <origine>`. The sites your list does not admit come first, four origins at most are named, and the others are counted: `Données envoyées aussi à N autre(s) site(s)`.
 - A gesture that already had its decision (a declared send, a locked action, a question of the page, a file) opens no second window for its own writes, except for writes to an origin that your list does not admit and that the first window has not named (next point).
 - A write to an origin that your list does not admit (outside the policy `open`) opens a window in every mode, `bypass` included, and says `Données envoyées à : <origine> — site que vous n'avez pas autorisé` (the window of a form that sends there says it before the gesture and opens no second one): no mode opens a site.
 - Accepted, the requests go on; refused, cancelled, expired or abandoned, they fail on the browser's side, the page receives nothing, and the model receives the code of the window (`confirmation_denied`...).

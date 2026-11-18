@@ -61,7 +61,7 @@ pesé (section 5 du guide).
 
 Le serveur ne croit pas un bouton sur parole. Pour un clic, une touche, un choix et une réponse à une boîte de dialogue, il retient les requêtes d'écriture de la page
 jusqu'à la décision du geste, une fois pour toutes, que le modèle ait déclaré un envoi ou non : une écriture vers un site hors de votre liste demande une fenêtre dans tous les modes,
-`bypass` compris. La limite se dit avant d'ouvrir un réglage : un paiement qu'aucun mot, aucun champ de carte et aucune déclaration ne signalent part avec les envois
+`bypass` compris, et le résultat, le journal et `status` nomment ce site (`destinations`). La limite se dit avant d'ouvrir un réglage : un paiement qu'aucun mot, aucun champ de carte et aucune déclaration ne signalent part avec les envois
 acceptés dans les modes qui retirent la fenêtre ; refusez donc les envois et les paiements d'un site où rien ne doit partir (sections 5, 9 et 12 du guide).
 
 ## Le modèle agit pour vous
