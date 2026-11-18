@@ -245,7 +245,7 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "function(wanted) { " + _NAME_HELPERS + "const target = this; const tag = target.tagName; "
             "const role = target.getAttribute('role'); "
             "const base = sources(target).map(clean).filter(Boolean); let vouched = false; "
-            "const watcher = new MutationObserver(function () {}); "
+            "let touched = false; const watcher = new MutationObserver(function () { touched = true; }); "
             "watcher.observe(target, { subtree: true, childList: true, characterData: true, attributes: true }); "
             "const same = () => target.tagName === tag && target.getAttribute('role') === role && (named(target, wanted) || "
             "(vouched && sources(target).some((source) => { const text = clean(source); return text !== '' && base.includes(text); }))); "
@@ -258,7 +258,7 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "const release = () => { clearTimeout(timer); watcher.disconnect(); for (const type of types) { window.removeEventListener(type, guard, true); } "
             "if (!same()) { differ(); } return state; }; "
             "release.state = () => { if (!same()) { differ(); } return state; }; release.received = () => received; "
-            "release.vouch = () => { if (watcher.takeRecords().length === 0) { vouched = true; if (state === 1 && !received && same()) { state = 0; } } return vouched; }; "
+            "release.vouch = () => { if (!touched && watcher.takeRecords().length === 0) { vouched = true; if (state === 1 && !received && same()) { state = 0; } } return vouched; }; "
             "const timer = setTimeout(release, 3000); "
             "for (const type of types) { window.addEventListener(type, guard, true); } return release; }",
             by_value=False,
