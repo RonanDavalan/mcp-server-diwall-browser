@@ -291,6 +291,31 @@ def test_a_root_whose_clipping_is_unknown_keeps_its_children_hidden() -> None:
     assert [e.name for e in result.elements] == ["Control"]
 
 
+def anchor_span(**kw: Any) -> El:
+    """L'ancre d'un menu : un `span` fixe de taille nulle, rogné (`clip-path`), que l'arbre d'accessibilité donne pour parent au portail."""
+    return El("SPAN", role="generic", name="", box=(0, 0, 0, 0), position="fixed", clip_path="inset(50%)", **kw)
+
+
+def test_a_portal_that_a_clipped_anchor_owns_is_judged_on_its_own_not_on_the_anchor() -> None:
+    # Radix : le menu est dans le portail, sous le `body`, et l'arbre d'accessibilité le range sous l'ancre rognée du bouton.
+    owned = replace(portal(floating_menu()), owned=True)
+    page = Page("Owned", [div(button("Mode: Fast", (10, 10, 100, 20)), box=(0, 0, 800, 600), role="generic"), anchor_span(owns=[owned]), owned])
+    result = built(page)
+    assert [(e.role, e.name) for e in result.elements] == [
+        ("button", "Mode: Fast"),
+        ("menuitemcheckbox", "Fast"),
+        ("menuitemcheckbox", "Auto"),
+        ("menuitemcheckbox", "Expert"),
+    ]
+
+
+def test_what_is_inside_a_clipped_anchor_stays_hidden() -> None:
+    page = Page("Inside", [CONTROL, anchor_span(children=[button("Inside the anchor", (0, 0, 100, 20))])])
+    result = built(page)
+    assert names(result) == ["Control"]
+    assert result.counters["omitted_not_visible"] == 1
+
+
 def test_a_named_container_without_a_box_of_its_own_size_is_not_a_portal_root() -> None:
     named = div(button("Under a named group", (10, 600, 100, 20)), box=(0, 600, 800, 0), role="group", name="Hidden group")
     result = built(Page("Group", [CONTROL, named]))

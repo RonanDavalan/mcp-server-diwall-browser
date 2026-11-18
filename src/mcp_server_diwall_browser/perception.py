@@ -682,6 +682,11 @@ def _walk(ax_raw: dict[str, Any], dom: Dom, viewport: Box) -> _Walk:
                     return
                 omitted += 1
                 omitted_roots.add(dom_node.index)
+                # Ce que l'arbre range sous ce nœud sans que le document l'y mette (``aria-owns`` : l'ancre d'un menu adopte son
+                # portail) n'est pas ce qu'il cache.
+                for child in children:
+                    if _adopted_by(ax, dom, child, dom_node):
+                        visit(child, depth, line_parent_name)
                 return
             shown.append(
                 _Shown(
@@ -733,6 +738,14 @@ def _lets_children_speak(dom: Dom, node: DomNode, role: str, name: str) -> bool:
     qui porte un nom garde tout son sous-arbre caché.
     """
     return node.node_type == 1 and role in PASS_THROUGH_ROLES and not name and node.tag not in FIELD_TAGS and dom.paints(node) and not _clips(node)
+
+
+def _adopted_by(ax: dict[str, dict[str, Any]], dom: Dom, child_id: str, owner: DomNode) -> bool:
+    """Vrai quand l'enfant que l'arbre d'accessibilité donne à ``owner`` n'est pas sous lui dans le document."""
+    child = ax.get(child_id)
+    backend = child.get("backendDOMNodeId") if child else None
+    node = dom.by_backend.get(backend) if isinstance(backend, int) else None
+    return node is not None and all(ancestor.index != owner.index for ancestor in dom.ancestors(node))
 
 
 CHOICE_ROLES = frozenset({"radio", "checkbox", "switch"})

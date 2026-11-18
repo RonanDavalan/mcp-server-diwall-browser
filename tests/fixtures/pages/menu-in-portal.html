@@ -13,7 +13,8 @@
   .liste [role=option][aria-selected=true] { background: #cde; }
   .menu { position: absolute; top: 48px; left: 240px; z-index: 50; width: 220px; background: #fff; border: 1px solid #335; }
   .menu [role=menuitemcheckbox] { padding: .4rem .6rem; cursor: pointer; }
-  .ancre { position: fixed; width: 0; height: 0; overflow: visible; }
+  /* L'ancre d'un menu de réglages : un `span` fixe de taille nulle, rogné, que l'arbre d'accessibilité donne pour parent au portail. */
+  .ancre { position: fixed; width: 0; height: 0; clip-path: inset(50%); }
   /* Contrôles de sécurité : ce qui reste caché même sous une racine de hauteur nulle. */
   .piege-rogne { height: 0; overflow: hidden; }
   .piege-un-pixel { width: 1px; height: 1px; overflow: hidden; }
@@ -42,7 +43,7 @@
     if (!portail) { portail = document.createElement('div'); portail.className = 'portail'; document.body.appendChild(portail); }
     return portail;
   }
-  function fermer() { while (racine().firstChild) racine().removeChild(racine().firstChild); document.getElementById('modeles').setAttribute('aria-expanded', 'false'); document.getElementById('reglages').setAttribute('aria-expanded', 'false'); }
+  function fermer() { var ancre = document.querySelector('.ancre'); if (ancre) { ancre.remove(); } while (racine().firstChild) racine().removeChild(racine().firstChild); document.getElementById('modeles').setAttribute('aria-expanded', 'false'); document.getElementById('reglages').setAttribute('aria-expanded', 'false'); }
   function choisir(nom) { document.getElementById('resultat').textContent = 'Chosen: ' + nom; fermer(); }
   document.getElementById('modeles').addEventListener('click', function (e) {
     if (racine().firstChild) { fermer(); return; }
@@ -60,7 +61,8 @@
   document.getElementById('reglages').addEventListener('pointerdown', function (e) {
     if (racine().firstChild) { fermer(); return; }
     e.currentTarget.setAttribute('aria-expanded', 'true');
-    var ancre = document.createElement('span'); ancre.className = 'ancre'; ancre.setAttribute('data-ancre', ''); racine().appendChild(ancre);
+    racine().id = 'racine-portail';
+    var ancre = document.createElement('span'); ancre.className = 'ancre'; ancre.setAttribute('aria-owns', 'racine-portail'); e.currentTarget.parentNode.appendChild(ancre);
     var boite = document.createElement('div'); boite.className = 'menu'; boite.setAttribute('role', 'menu');
     ['Fast', 'Auto', 'Expert', 'Heavy'].forEach(function (nom) {
       var m = document.createElement('div'); m.setAttribute('role', 'menuitemcheckbox'); m.setAttribute('aria-checked', nom === 'Fast' ? 'true' : 'false'); m.tabIndex = -1;

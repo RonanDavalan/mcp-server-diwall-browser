@@ -59,6 +59,10 @@ class El:
     ink: str | None = None
     content: Page | None = None
     backend_id: int = 0
+    # ``aria-owns`` : les éléments que l'arbre d'accessibilité range sous celui-ci alors qu'ils sont ailleurs dans le document ;
+    # ``owned`` marque l'élément ainsi adopté, que l'arbre ne montre pas sous son parent du document.
+    owns: list[El] = field(default_factory=list)
+    owned: bool = False
 
 
 def text(value: str, box: BoxT | None = (0, 0, 80, 16), **kw: Any) -> El:
@@ -364,8 +368,8 @@ class Page:
         root["childIds"].append("2")
         html["childIds"].append("6")
 
-        def visit(element: El, parent: dict[str, Any]) -> None:
-            if not element.in_ax:
+        def visit(element: El, parent: dict[str, Any], *, adopted: bool = False) -> None:
+            if not element.in_ax or (element.owned and not adopted):
                 return
             if element.role is None and not element.ignored:
                 for child in element.children:
@@ -388,6 +392,8 @@ class Page:
                 node["childIds"].append(box_node["nodeId"])
             for child in element.children:
                 visit(child, node)
+            for child in element.owns:
+                visit(child, node, adopted=True)
 
         for element in self.body:
             visit(element, body)
