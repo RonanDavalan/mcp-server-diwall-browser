@@ -12,7 +12,7 @@ from mcp_server_diwall_browser import permissions
 from mcp_server_diwall_browser.operator_profile import Permissions
 
 pytestmark = pytest.mark.browser
-REPEATS = 20
+REPEATS = 10
 
 
 @pytest.fixture(autouse=True)
@@ -37,8 +37,9 @@ async def follows(rig: Rig, tab, expected: str) -> bool:  # noqa: ANN001, F811
 
 @pytest.mark.parametrize("listed", [True], ids=["site listed"])
 @pytest.mark.parametrize("link", ["redrawn"])
-@pytest.mark.parametrize("gesture", ["click", "enter"])
-async def test_measure(rig: Rig, other_pages, gesture: str, link: str, listed: bool) -> None:  # noqa: ANN001, F811
+@pytest.mark.parametrize("gesture", ["enter"])
+@pytest.mark.parametrize("redraw", [20, 60, 100, 200])
+async def test_measure(rig: Rig, other_pages, gesture: str, link: str, listed: bool, redraw: int) -> None:  # noqa: ANN001, F811
     if not listed:
         rig.profile = replace(rig.profile, allowed_origins=rig.profile.allowed_origins[:1])
     names = {"redrawn": "Redrawn conversation"}
@@ -46,7 +47,7 @@ async def test_measure(rig: Rig, other_pages, gesture: str, link: str, listed: b
     windows = 0
     errors: list[str] = []
     for _ in range(REPEATS):
-        tab = await rig.registry.open_tab(rig.pages.url(f"library-route.html?b={other_pages.origin}"))
+        tab = await rig.registry.open_tab(rig.pages.url(f"library-route.html?rr={redraw}&b={other_pages.origin}"))
         snapshot = await rig.observe(tab)
         before = len(rig.channel.texts)
         try:
@@ -60,4 +61,4 @@ async def test_measure(rig: Rig, other_pages, gesture: str, link: str, listed: b
         windows += len(rig.channel.texts) - before
         done += await follows(rig, tab, "Conversation opened")
         await rig.registry.close_tab(tab.tab_id)
-    print(f"\nMESURE {gesture:5} {link:5} listed={listed}: suit {done}/{REPEATS}, fenêtres {windows}, erreurs {errors}")
+    print(f"\nMESURE {gesture:5} {link:5} rr={redraw} listed={listed}: suit {done}/{REPEATS}, fenêtres {windows}, erreurs {errors}")
