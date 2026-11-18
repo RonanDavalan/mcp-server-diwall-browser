@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Bench: a library of conversations</title>
+<style>
+  body { margin: 0; font-family: sans-serif; }
+  a.row { display: block; padding: .6rem 1rem; border-bottom: 1px solid #ccc; color: #135; text-decoration: none; }
+</style></head>
+<body>
+<main id="vue">
+  <h1>Library</h1>
+  <a class="row" id="plain" href="/chat-b.html">Plain conversation</a>
+  <a class="row" id="route" href="/conversation">Routed conversation</a>
+  <a class="row" id="slow" href="/conversation-slow">Slow routed conversation</a>
+</main>
+<script>
+  // ``b=<origine>`` : le site où la page écrit pour charger une route, comme l'interface de programmation d'une application à une page.
+  var params = new URLSearchParams(location.search);
+  var other = params.get("b") || "";
+  var writes = Number(params.get("n") || 6);
+  function load(delay) {
+    var calls = [];
+    for (var i = 0; i < writes; i++) {
+      calls.push(fetch(other + "/rpc?i=" + i, { method: "POST", mode: "no-cors", body: "{}" }).catch(function () {}));
+    }
+    return Promise.all(calls).then(function () { return new Promise(function (done) { setTimeout(done, delay); }); });
+  }
+  function open(event, delay) {
+    event.preventDefault();
+    var path = event.currentTarget.getAttribute("href");
+    history.pushState({}, "", path);
+    load(delay).then(function () {
+      document.getElementById("vue").innerHTML = '<h1 id="conversation">Conversation opened</h1>';
+    });
+  }
+  document.getElementById("route").addEventListener("click", function (e) { open(e, 0); });
+  document.getElementById("slow").addEventListener("click", function (e) { open(e, 1500); });
+</script>
+</body></html>
