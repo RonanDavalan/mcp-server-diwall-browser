@@ -102,7 +102,7 @@ def test_setup_check_says_it_and_gives_the_whole_schema(poste: Poste) -> None:  
     says_it_all(report["profile"]["reason"], "clef_future")
     schema = report["profile"]["schema"]
     assert "allowed_origins" in schema["profile"] and "origins" in schema["permissions.rules[]"]
-    assert "https://*.hôte" in schema["origins"]["allowed_origins"] or "*" in schema["origins"]["allowed_origins"]
+    assert "*" in schema["origins"]["allowed_origins"]
 
 
 def test_setup_check_text_prints_the_schema_when_the_key_is_unknown(poste: Poste) -> None:  # noqa: F811
