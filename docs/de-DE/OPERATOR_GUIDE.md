@@ -1746,7 +1746,7 @@ beobachtet erneut; für Sie ist nichts zu tun.
 `la boîte de dialogue a changé pendant la confirmation : rien n'a été accepté` oder
 `le nom ou le rôle du contrôle a changé entre l'observation et le geste : rien n'a été cliqué ; observer la page de nouveau avant d'agir`
 (bei einer Taste oder einer Auswahl enden dieselben Worte mit der abgebrochenen Taste oder keiner getroffenen Auswahl; `server.cause` ist `target_changed`). Das Modell beobachtet
-erneut.
+erneut. Ein Steuerelement, dessen Name nur vom Zeiger oder von einem Stylesheet kommt (die Beschriftung der Navigationslinks von Instagram erscheint, wenn der Zeiger darauf liegt; ein Name aus `::before`-Inhalt), wird jedes Mal abgelehnt, weil kein Text der Seite ihn nennt und nichts anderes ihn genau vergleicht: Der Bediener klickt es selbst.
 
 `element_obscured`: `un autre élément recouvre la cible à cet endroit : rien n'a été cliqué`,
 `le curseur n'est pas dans l'élément visé : rien n'a été saisi` oder

@@ -1740,7 +1740,7 @@ observes again; nothing for you to do.
 `la boîte de dialogue a changé pendant la confirmation : rien n'a été accepté`, or
 `le nom ou le rôle du contrôle a changé entre l'observation et le geste : rien n'a été cliqué ; observer la page de nouveau avant d'agir`
 (for a key or a choice the same words end with the key cancelled or no choice made; `server.cause` is `target_changed`). The model observes
-again.
+again. A control whose name only the pointer or a style sheet gives (the label of the navigation links of Instagram appears when the pointer is on them; a name made by `::before` content) is refused each time, because no text of the page says it and nothing else compares it exactly: the operator clicks it himself.
 
 `element_obscured`: `un autre élément recouvre la cible à cet endroit : rien n'a été cliqué`,
 `le curseur n'est pas dans l'élément visé : rien n'a été saisi`, or

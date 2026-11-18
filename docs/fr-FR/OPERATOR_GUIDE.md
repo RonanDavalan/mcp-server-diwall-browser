@@ -1631,7 +1631,7 @@ observe de nouveau ; rien à faire pour vous.
 `la boîte de dialogue a changé pendant la confirmation : rien n'a été accepté`, ou
 `le nom ou le rôle du contrôle a changé entre l'observation et le geste : rien n'a été cliqué ; observer la page de nouveau avant d'agir`
 (pour une touche ou un choix, les mêmes mots finissent par la touche annulée ou aucun choix fait ; `server.cause` vaut `target_changed`). Le modèle observe
-de nouveau.
+de nouveau. Un contrôle dont le nom ne vient que du pointeur ou d'une feuille de style (l'étiquette des liens de navigation d'Instagram paraît quand le pointeur est dessus ; un nom fait d'un contenu `::before`) est refusé à chaque fois, parce qu'aucun texte de la page ne le dit et que rien d'autre ne le compare exactement : l'opérateur le clique lui-même.
 
 `element_obscured` : `un autre élément recouvre la cible à cet endroit : rien n'a été cliqué`,
 `le curseur n'est pas dans l'élément visé : rien n'a été saisi`, ou

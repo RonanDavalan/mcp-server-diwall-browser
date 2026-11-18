@@ -1672,7 +1672,7 @@ observa de nuevo; nada que hacer por su parte.
 `la boîte de dialogue a changé pendant la confirmation : rien n'a été accepté`, o
 `le nom ou le rôle du contrôle a changé entre l'observation et le geste : rien n'a été cliqué ; observer la page de nouveau avant d'agir`
 (con una tecla o una elección, las mismas palabras terminan con la tecla cancelada o ninguna elección hecha; `server.cause` es `target_changed`). El modelo observa
-de nuevo.
+de nuevo. Un control cuyo nombre solo lo da el puntero o una hoja de estilo (la etiqueta de los enlaces de navegación de Instagram aparece cuando el puntero está encima; un nombre hecho de contenido `::before`) se rechaza siempre, porque ningún texto de la página lo dice y nada más lo compara exactamente: el operador lo pulsa él mismo.
 
 `element_obscured`: `un autre élément recouvre la cible à cet endroit : rien n'a été cliqué`,
 `le curseur n'est pas dans l'élément visé : rien n'a été saisi`, o
