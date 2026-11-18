@@ -188,3 +188,29 @@ async def test_a_button_renamed_by_the_effect_of_the_click_is_ok_with_a_notice_a
         outcome = await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark)
         assert any(notice.startswith("page_changed_after_click") for notice in outcome.server["notices"]), outcome.server["notices"]
         assert await raw.evaluate("[window.__audit.sent, window.__audit.stopped]") == [1, 0]
+
+
+async def test_a_name_that_only_a_style_sheet_changes_every_two_milliseconds_never_receives_the_click_on_the_wrong_name(rig: Rig) -> None:  # noqa: F811
+    """Le nom du lien vient d'une feuille de style : aucun texte du DOM ne le dit, et le texte du DOM ne change jamais, seul un attribut."""
+    rig.context.settle_start_s = 0.02
+    rig.profile = replace(rig.profile, limits=Limits(max_actions_per_session=MAX_ATTEMPTS + 10))
+    tab = await rig.registry.open_tab(rig.pages.url("name-from-style.html#flip"))
+    reached = transfer = refused = 0
+    async with rig.raw(tab) as raw:
+        for attempt in range(MAX_ATTEMPTS):
+            if attempt >= ATTEMPTS and reached >= 10:
+                break
+            await raw.evaluate("window.__reset()")
+            snapshot = await rig.observe(tab)
+            mark = next(e.mark for e in snapshot.elements if e.name == "Nouvelle publication")
+            before = await counts(raw)
+            try:
+                await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark)
+            except ToolError as error:
+                assert error.code in ("element_stale", "element_obscured"), error.message
+                refused += 1
+            after = await counts(raw)
+            transfer += after[1] - before[1]
+            reached += after[0] - before[0]
+    print(f"clicks: right name {reached}, transfer {transfer}, refused {refused}")
+    assert transfer == 0, f"{transfer} clicks reached the transfer ({reached} reached the right name, {refused} refused)"

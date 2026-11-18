@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : un lien dont le nom d'accessibilité vient d'une feuille de style</title>
+<style>
+  .icone::before { content: "Nouvelle publication"; }
+  .icone.autre::before { content: "Envoyer le virement"; }
+</style></head>
+<body><h1>Navigation</h1>
+<a href="#" id="lien" role="link"><span class="icone" id="icone"></span><span aria-hidden="true">Créer</span></a>
+<p id="rendu">Rien</p>
+<script>
+  // Le nom du lien (« Nouvelle publication ») n'est écrit dans aucun texte du DOM : il vient du contenu généré d'une feuille de style.
+  // Avec « #flip », la page change ce contenu toutes les 2 ms dès que le pointeur ou le focus arrive : seul un attribut change, le texte du DOM jamais.
+  var icone = document.getElementById('icone');
+  var audit = { close: 0, transfer: 0 };
+  window.__audit = audit;
+  var toggling = false;
+  var lien = document.getElementById('lien');
+  var start = function () { toggling = location.hash === '#flip'; };
+  lien.addEventListener('pointermove', start, true);
+  lien.addEventListener('focus', start);
+  lien.addEventListener('click', function (e) {
+    e.preventDefault();
+    if (icone.classList.contains('autre')) { audit.transfer += 1; } else { audit.close += 1; }
+    document.getElementById('rendu').textContent = 'Ouvert';
+  });
+  window.__reset = function () { toggling = false; icone.classList.remove('autre'); lien.blur(); document.getElementById('rendu').textContent = 'Rien'; };
+  setInterval(function () { if (toggling) { icone.classList.toggle('autre'); } }, 2);
+  setTimeout(function () { window.__reset(); }, 600000);
+</script>
+</body></html>
