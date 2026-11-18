@@ -1268,9 +1268,9 @@ evento, la rodea; y solo ve los eventos del documento principal, no los de un ma
 
 `press_key` con Intro y una marca da el foco el último: tras la decisión del operador y, con las dos guardas puestas, justo antes de
 la tecla. Una página que reacciona al foco (redibuja su lista cuando una línea lo recibe, escribe) no tiene detrás ni la decisión ni
-la guarda de los envíos. Medido en una página local que redibuja su lista 20 ms después de que una línea toma el foco: con el foco
+la guarda de los envíos. Medido en una página local que redibuja su lista 20 ms después de que una línea toma el foco: con el foco
 dado antes de la decisión, 0 Intro de 20 siguió el enlace (`element_obscured`, la línea había sido sustituida) y 10 de 10 a partir
-de 60 ms; con el foco dado el último, 20 de 20 lo siguieron, como el clic (`tests/test_enter_on_a_link_integration.py`). Intro y el
+de 60 ms; con el foco dado el último, 20 de 20 lo siguieron, como el clic (`tests/test_enter_on_a_link_integration.py`). Intro y el
 clic en un enlace pasan por la misma guarda de los envíos: para un sitio que la lista admite o no, y un enlace que carga su ruta con
 seis escrituras, pidieron el mismo número de ventanas. Lo que queda: una página que sustituye el enlace pocos milisegundos después
 del foco sigue ganando la carrera; la tecla se rechaza entonces (`element_obscured`), nada se pulsa en otra parte, y el clic en el

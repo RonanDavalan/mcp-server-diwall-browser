@@ -1024,14 +1024,14 @@ une zone de texte qu'une personne voit n'a pas de repère. L'avis `layer_not_in_
 
 Les choix d'un menu ou d'une liste que votre clic a ouverts (la liste des modèles d'un site de conversation, un menu de réglages)
 sont dans l'arbre, chacun avec son repère, son rôle (`option`, `menuitem`, `menuitemcheckbox`) et son nom. La page dessine un tel
-menu dans une racine qu'elle ajoute à la fin du document, de hauteur nulle et sous la page ; cette boîte vide retirait de l'arbre
+menu dans une racine qu'elle ajoute à la fin du document, de hauteur nulle et sous la page ; cette boîte vide retirait de l'arbre
 tout ce qu'elle portait. Une boîte sans taille propre laisse désormais parler ses enfants quand elle n'a ni nom ni rôle, qu'elle
 peint (ni transparente ni cachée) et qu'elle ne rogne rien de ce qui la dépasse (`overflow`, `clip`, `clip-path` et `contain` sont
-lus) : chaque enfant passe alors ses propres conditions, si bien que le texte qu'une page cache dans une boîte d'un pixel avec
+lus) : chaque enfant passe alors ses propres conditions, si bien que le texte qu'une page cache dans une boîte d'un pixel avec
 `overflow: hidden` reste caché. Un nœud que l'arbre range sous une ancre elle-même rognée (`aria-owns`, l'ancre d'un menu de Radix)
 se juge sur sa propre boîte. Lu en lecture seule sur la liste des modèles de Qwen (trois choix) et sur le menu de Grok (cinq modèles),
 chaque choix a son repère avec son rôle et son nom (`tests/test_portal_menu_integration.py` pour la page locale). Observez de nouveau
-après le clic qui ouvre le menu, puis cliquez le choix ; l'avis `layer_not_in_tree` ne dit pas qu'un tel menu manque.
+après le clic qui ouvre le menu, puis cliquez le choix ; l'avis `layer_not_in_tree` ne dit pas qu'un tel menu manque.
 
 Un choix dont le bouton radio ou la case à cocher est masqué par la page derrière un libellé stylé (opacité nulle, un pixel,
 position hors de l'écran) reçoit un repère nommé par le libellé, posé sur le libellé, et un clic dessus atteint le libellé ;
@@ -1234,14 +1234,14 @@ ordinaire. Ce qui reste : la garde est un script de la page, si bien qu'une pag
 avant elle qui arrête l'événement, la contourne ; et elle ne voit que les événements du document principal, pas ceux d'un
 cadre. Les tests sont dans `tests/test_click_swap_integration.py`.
 
-`press_key` avec Entrée et un repère donne le focus le dernier : après la décision de l'opérateur et, les deux gardes posées,
+`press_key` avec Entrée et un repère donne le focus le dernier : après la décision de l'opérateur et, les deux gardes posées,
 juste avant la touche. Une page qui réagit au focus (elle redessine sa liste quand une ligne le reçoit, elle écrit) n'a ni la
 décision ni la garde des envois derrière elle. Mesuré sur une page locale qui redessine sa liste 20 ms après qu'une ligne a pris le
-focus : avec le focus donné avant la décision, 0 Entrée sur 20 a suivi le lien (`element_obscured`, la ligne ayant été remplacée) et
-10 sur 10 à partir de 60 ms ; avec le focus donné le dernier, 20 sur 20 l'ont suivi, comme le clic (`tests/test_enter_on_a_link_integration.py`).
-Entrée et le clic sur un lien passent par la même garde des envois : pour un site que la liste admet ou non, et un lien qui charge sa
-route par six écritures, ils ont demandé le même nombre de fenêtres. Ce qui reste : une page qui remplace le lien quelques
-millisecondes après le focus gagne encore la course ; la touche est alors refusée (`element_obscured`), rien n'est pressé ailleurs, et
+focus : avec le focus donné avant la décision, 0 Entrée sur 20 a suivi le lien (`element_obscured`, la ligne ayant été remplacée) et
+10 sur 10 à partir de 60 ms ; avec le focus donné le dernier, 20 sur 20 l'ont suivi, comme le clic (`tests/test_enter_on_a_link_integration.py`).
+Entrée et le clic sur un lien passent par la même garde des envois : pour un site que la liste admet ou non, et un lien qui charge sa
+route par six écritures, ils ont demandé le même nombre de fenêtres. Ce qui reste : une page qui remplace le lien quelques
+millisecondes après le focus gagne encore la course ; la touche est alors refusée (`element_obscured`), rien n'est pressé ailleurs, et
 le clic sur le lien est la voie.
 
 ## 8. Ce que le serveur ne fait jamais

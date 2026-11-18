@@ -1328,8 +1328,8 @@ eines Frames. Die Tests stehen in `tests/test_click_swap_integration.py`.
 `press_key` mit der Eingabetaste und einer Markierung gibt den Fokus zuletzt: nach der Entscheidung des Betreibers und, wenn beide
 Wächter stehen, unmittelbar vor der Taste. Eine Seite, die auf den Fokus reagiert (sie zeichnet ihre Liste neu, wenn eine Zeile ihn
 erhält, sie schreibt), hat weder die Entscheidung noch den Wächter der Sendungen hinter sich. Gemessen an einer lokalen Seite, die
-ihre Liste 20 ms nach dem Fokus einer Zeile neu zeichnet: Mit dem Fokus vor der Entscheidung folgte keine von 20 Eingaben dem Link
-(`element_obscured`, die Zeile war ersetzt) und 10 von 10 ab 60 ms; mit dem Fokus zuletzt folgten 20 von 20 ihm, wie der Klick
+ihre Liste 20 ms nach dem Fokus einer Zeile neu zeichnet: Mit dem Fokus vor der Entscheidung folgten 0 von 20 Eingaben dem Link
+(`element_obscured`, die Zeile war ersetzt) und 10 von 10 ab 60 ms; mit dem Fokus zuletzt folgten 20 von 20 ihm, wie der Klick
 (`tests/test_enter_on_a_link_integration.py`). Die Eingabetaste und der Klick auf einen Link laufen durch denselben Wächter der
 Sendungen: Für eine Website, die die Liste zulässt oder nicht, und einen Link, der seine Route mit sechs Schreibvorgängen lädt,
 verlangten sie gleich viele Fenster. Was bleibt: Eine Seite, die den Link wenige Millisekunden nach dem Fokus ersetzt, gewinnt das
