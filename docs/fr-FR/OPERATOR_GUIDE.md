@@ -15,6 +15,8 @@ Le serveur ne travaille pas sans répertoire chiffré. Le navigateur auquel il s
 
 Avec un paquet, la commande est `mcp-server-diwall-browser-setup`. Depuis un clone du dépôt, `.venv/bin/python -m mcp_server_diwall_browser.setup` la remplace partout ci-dessous. Les messages de l'assistant sont en français, comme les refus du serveur (section 11) ; ses codes sont en anglais.
 
+À sa fin, l'installation du paquet montre déjà le chemin vers un poste protégé, dans la langue de votre système (`apt` l'affiche ; un magasin d'applications n'affiche pas les lignes d'un paquet, et l'entrée du menu est là pour cela) : l'entrée « Diwall MCP : sécuriser mon poste » du menu des applications, ou `mcp-server-diwall-browser-setup normal` dans un terminal à vous. Les deux demandent votre accord avant de changer quoi que ce soit, et placent le serveur, son navigateur et son répertoire chiffré sous un compte réservé que le modèle n'atteint pas (le niveau normal, plus bas). Pour essayer d'abord le serveur, passez : les étapes qui suivent font un volume d'essai en mémoire vive.
+
 Lancez-la d'abord sans argument. Elle lit la machine et ne change rien : elle n'a besoin ni de terminal ni de mot de passe, et elle affiche un rapport qui se termine par la prochaine commande à taper.
 
 ```
@@ -36,10 +38,13 @@ Premier lancement : état du poste
 - terminal interactif : non (create, open, close et allow le demandent)
 - écran : non (le navigateur en demande un)
 - fenêtre de confirmation : aucune (kdialog ou zenity à installer)
+- niveau du poste : le niveau normal n'est pas en place (aucun compte réservé « diwall-mcp ») ; pour y passer : `mcp-server-diwall-browser-setup normal` ou l'entrée « Diwall MCP : sécuriser mon poste » du menu des applications
 
 Prochaine étape : `mcp-server-diwall-browser-setup create --temporary`
   aucun profil ni volume : un essai immédiat se fait sur un volume temporaire en mémoire vive, détruit à sa fermeture ; `mcp-server-diwall-browser-setup create` fait un volume durable (~/Vaults/Main.enc, ouvert sur ~/Vaults/Main)
 ```
+
+La dernière ligne de l'état dit le niveau du poste. Quand le compte `diwall-mcp` n'existe pas, le niveau normal n'est pas en place, et la ligne donne la commande et l'entrée du menu ci-dessus ; quand il existe, la ligne renvoie à `isolation`, qui dit le niveau atteint. `check --json` porte le même fait sous `level`.
 
 Le rapport dit si `gocryptfs`, `fusermount3` et `/dev/fuse` sont là et, quand quelque chose manque, la commande d'installation du gestionnaire de paquets qu'il a trouvé (`sudo apt install gocryptfs fuse3` avec `apt` ; `dnf`, `zypper` et `pacman` pour les autres familles) ; les volumes `gocryptfs` fermés qu'il trouve aux endroits habituels (`~/Vaults*`, le dossier de Plasma Vault) ; les volumes montés d'un autre genre (LUKS, eCryptfs, EncFS, CryFS), que le serveur ne prend pas en charge, parce qu'il exige un montage `gocryptfs` : la voie est un volume `gocryptfs` à côté ; si le profil de l'opérateur existe et dans quel état est son volume ; les navigateurs de la famille Chromium qu'il a trouvés et, quand il n'en a trouvé aucun, la commande qui en installe un (`sudo apt install chromium` avec `apt` ; sous Ubuntu 24.04, où `chromium` n'est qu'un lanceur Snap, le Chrome de la section 1) ; si un espace d'échange est présent ou absent (sa ligne est toujours dans le rapport) ; s'il s'exécute dans un terminal et s'il a un écran. `mcp-server-diwall-browser-setup check --json` affiche le même rapport sur une ligne de JSON : un modèle qui a un shell la lance et vous dit ce qu'elle dit.
 

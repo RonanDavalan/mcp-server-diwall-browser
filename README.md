@@ -14,9 +14,11 @@ downloads and the files the model may attach to a form.
 ## Before the first use
 
 The server does not work without an encrypted directory: the profile of the browser it attaches to keeps your
-signed-in sessions, and they must not sit on the disk in clear. There is no mode without encryption. After
-installing, the first command, which you run yourself in a terminal, is `mcp-server-diwall-browser-setup`: it
-reads your machine and ends on the next command to type.
+signed-in sessions, and they must not sit on the disk in clear. There is no mode without encryption. The end of the
+installation says, in the language of your system, how to set your workstation up: the entry “Diwall MCP: secure my workstation”
+of the applications menu, or `mcp-server-diwall-browser-setup normal` in a terminal of yours, both after your agreement (the normal level, below).
+To try the server first, the first command, which you run yourself in a terminal, is `mcp-server-diwall-browser-setup`: it
+reads your machine, says whether the normal level is in place and ends on the next command to type.
 
 - `mcp-server-diwall-browser-setup create --temporary` makes a volume in memory, for a trial. Closing it, stopping
   the machine or ending your session destroys it, and with it the sessions of the sites you opened in the

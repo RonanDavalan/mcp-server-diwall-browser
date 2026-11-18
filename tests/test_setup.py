@@ -7,7 +7,7 @@ import json
 import os
 import shutil
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +54,7 @@ class Poste:
     runtime_type: str = "tmpfs"
     waited: list[tuple[int, float]] = field(default_factory=list)
     port_opens: bool = True
+    reserved_account: bool = False
 
     def __post_init__(self) -> None:
         self.home = self.tmp / "home"
@@ -104,10 +105,15 @@ class Poste:
             find_updater_pids=self.find_updater_pids,
             stop_processes=self.stop_processes,
             mount_checker=MountChecker(mountinfo_path=str(self.mountinfo), euid=self.euid, stat_fn=self.stat),
-            isolation_host=isolation.production_host(os.environ),
+            isolation_host=replace(isolation.production_host(os.environ), account_by_name=self.account_by_name),
         )
         values.update(overrides)
         return setup.Environment(**values)
+
+    def account_by_name(self, name: str) -> isolation.Account | None:
+        if name == isolation.DEFAULT_SERVER_ACCOUNT and self.reserved_account:
+            return isolation.Account(name, 990, f"/var/lib/{name}")
+        return None
 
     # --- ce que les programmes font ---------------------------------------------------------------
 
@@ -1239,3 +1245,53 @@ def test_check_asks_nothing_of_a_port_that_does_not_answer_or_belongs_to_another
     poste.foreign_holders[9222] = [poste.euid + 1]
     report_of(poste, port_user_agent=agent)
     assert asked == []
+
+
+# --- le niveau du poste dans le rapport du premier lancement ----------------------------------------------------------
+
+
+LEVEL_COMMAND = "mcp-server-diwall-browser-setup normal"
+MENU_ENTRY = "Diwall MCP : sécuriser mon poste"
+
+
+def test_check_says_the_level_is_not_in_place_and_gives_the_command_and_the_menu_entry(poste: Poste) -> None:
+    code, out, _err = play(poste, "check")
+    assert code == 0
+    [line] = [line for line in out.splitlines() if line.startswith("- niveau du poste")]
+    assert "niveau normal n'est pas en place" in line and "diwall-mcp" in line
+    assert f"`{LEVEL_COMMAND}`" in line and f"« {MENU_ENTRY} »" in line
+
+
+def test_check_json_carries_the_same_level_fact(poste: Poste) -> None:
+    level = report_of(poste)["level"]
+    assert level == {"reserved_account": False, "account": "diwall-mcp", "command": LEVEL_COMMAND, "menu_entry": MENU_ENTRY}
+
+
+def test_check_with_the_reserved_account_sends_to_isolation_for_the_level_reached(poste: Poste) -> None:
+    poste.reserved_account = True
+    code, out, _err = play(poste, "check")
+    assert code == 0
+    [line] = [line for line in out.splitlines() if line.startswith("- niveau du poste")]
+    assert "diwall-mcp" in line and "`mcp-server-diwall-browser-setup isolation`" in line
+    assert LEVEL_COMMAND not in line
+    level = report_of(poste)["level"]
+    assert level["reserved_account"] is True and level["command"] == "mcp-server-diwall-browser-setup isolation"
+
+
+def test_check_level_line_changes_nothing_and_runs_no_program(poste: Poste) -> None:
+    before = tree(poste.tmp)
+    play(poste, "check")
+    assert tree(poste.tmp) == before and poste.calls == [] and poste.spawned == []
+
+
+def test_check_level_line_does_not_replace_the_next_step(poste: Poste) -> None:
+    report = report_of(poste)
+    assert "create --temporary" in report["next_step"]["command"]
+
+
+def test_the_menu_entry_named_by_the_report_is_the_one_the_package_installs() -> None:
+    desktop = Path(__file__).resolve().parents[1] / "data" / "fr.davalan.mcp-server-diwall-browser.desktop"
+    names = dict(line.split("=", 1) for line in desktop.read_text(encoding="utf-8").splitlines() if line.startswith("Name"))
+    assert names["Name[fr]"] == setup.LEVEL_MENU_ENTRY
+    exec_line = next(line for line in desktop.read_text(encoding="utf-8").splitlines() if line.startswith("Exec="))
+    assert exec_line == "Exec=" + LEVEL_COMMAND + " --pause"

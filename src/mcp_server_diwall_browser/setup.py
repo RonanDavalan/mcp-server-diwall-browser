@@ -99,6 +99,8 @@ SITE_OPENING_MODES = ("accept_submits", "session")
 OPENED_BY_THE_RED_LIST = ("payment", "deletion", "secret_change")
 YES = "oui"
 INTERRUPTED = 130
+# Le nom, en français, de l'entrée du menu des applications que livre le paquet (``data/*.desktop``, clé ``Name[fr]``).
+LEVEL_MENU_ENTRY = "Diwall MCP : sécuriser mon poste"
 
 USAGE = (
     f"usage : {SETUP_COMMAND} {{check,isolation,normal,create,open,browser,close,permissions,allow}}\n"
@@ -546,9 +548,18 @@ def build_report(env: Environment) -> dict[str, Any]:
         "terminal": {"interactive": env.is_terminal()},
         "display": {"available": bool(env.environ.get("DISPLAY") or env.environ.get("WAYLAND_DISPLAY"))},
         "confirmation_window": {"tool": next((tool for tool in CONFIRMATION_TOOLS if env.which(tool)), None)},
+        "level": _level(env),
     }
     report["next_step"] = _next_step(env, report, missing, profile, closed)
     return report
+
+
+def _level(env: Environment) -> dict[str, Any]:
+    """Le niveau normal est-il en place ? Seule la présence du compte réservé se lit ici : ``isolation`` mesure le niveau atteint."""
+    account = isolation.DEFAULT_SERVER_ACCOUNT
+    reserved = env.isolation_host.account_by_name(account) is not None
+    command = f"{SETUP_COMMAND} isolation" if reserved else f"{SETUP_COMMAND} normal"
+    return {"reserved_account": reserved, "account": account, "command": command, "menu_entry": LEVEL_MENU_ENTRY}
 
 
 def _browser_report(env: Environment, profile: operator_profile.Profile | None, port: int) -> dict[str, Any]:
@@ -689,6 +700,14 @@ def render_report(report: dict[str, Any]) -> str:
     lines.append(f"- terminal interactif : {'oui' if report['terminal']['interactive'] else 'non (create, open, close et allow le demandent)'}")
     lines.append(f"- écran : {'oui' if report['display']['available'] else 'non (le navigateur en demande un)'}")
     lines.append(f"- fenêtre de confirmation : {report['confirmation_window']['tool'] or 'aucune (kdialog ou zenity à installer)'}")
+    level = report["level"]
+    if level["reserved_account"]:
+        lines.append(f"- niveau du poste : un compte réservé « {level['account']} » existe ; `{level['command']}` dit le niveau atteint")
+    else:
+        lines.append(
+            f"- niveau du poste : le niveau normal n'est pas en place (aucun compte réservé « {level['account']} ») ; pour y passer : "
+            f"`{level['command']}` ou l'entrée « {level['menu_entry']} » du menu des applications"
+        )
     step = report["next_step"]
     lines += ["", "Prochaine étape : " + (f"`{step['command']}`" if step["command"] else "aucune commande"), f"  {step['why']}"]
     return "\n".join(lines)

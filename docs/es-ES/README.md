@@ -13,9 +13,11 @@ bucle local, y un directorio cifrado (gocryptfs) para las credenciales, las capt
 ## Antes del primer uso
 
 El servidor no funciona sin un directorio cifrado: el perfil del navegador al que se conecta guarda sus sesiones
-iniciadas, y no deben quedar en claro en el disco. No existe ningún modo sin cifrado. Tras la instalación, el primer
-comando, que usted ejecuta en una terminal, es `mcp-server-diwall-browser-setup`: lee su máquina y termina con el
-siguiente comando que debe teclear.
+iniciadas, y no deben quedar en claro en el disco. No existe ningún modo sin cifrado. Al final de la
+instalación se dice, en el idioma de su sistema, cómo configurar su equipo: la entrada «Diwall MCP: proteger mi equipo»
+del menú de aplicaciones, o `mcp-server-diwall-browser-setup normal` en una terminal, ambas con su acuerdo previo (el nivel normal, más abajo).
+Para probar primero el servidor, el primer comando, que usted ejecuta en una terminal, es `mcp-server-diwall-browser-setup`: lee su máquina,
+dice si el nivel normal está establecido y termina con el siguiente comando que debe teclear.
 
 - `mcp-server-diwall-browser-setup create --temporary` crea un volumen en memoria, para un ensayo. Cerrarlo, apagar la
   máquina o terminar su sesión lo destruye, y con él las sesiones de los sitios que usted abrió en el navegador, el

@@ -114,7 +114,7 @@ The server offers sixteen tools to the model.
 **mcp-server-diwall-browser-setup** is a program of its own, run by the operator in a terminal. The server never
 mounts, unmounts or creates anything; no module of the server imports the assistant. The assistant hands the
 terminal to **gocryptfs**(1) and never reads, keeps or passes on the password. Its messages are in French, its codes
-in English. With no sub-command it runs **check**.
+in English. With no sub-command it runs **check**. The package installation ends on a message, in the language of the system (English when it is not French, German or Spanish), that names the two ways to the normal level: the menu entry “Diwall MCP: secure my workstation” and **mcp-server-diwall-browser-setup normal**. That message only says: the script of the end of the installation runs without a user or a screen, opens nothing and changes nothing on the workstation.
 
 **check** [**\--json**]
 :   Reads the machine and changes nothing; it needs neither a terminal nor a password. Reports the mechanism
@@ -122,7 +122,7 @@ in English. With no sub-command it runs **check**.
     `zypper` or `pacman`) when something is missing, the closed **gocryptfs** volumes found in the usual places, the
     mounted volumes of another kind (LUKS, eCryptfs, EncFS, CryFS), which the server does not support, the operator
     profile and the state of its volume, the browsers found (with the install command of one when none is found), the swap area, present or absent (its encryption is not determined), the
-    terminal and the screen, and ends on the next command. **\--json** prints the same report on one line.
+    terminal and the screen, says in one line whether the normal level is in place (the account `diwall-mcp` exists or not) with the command and the menu entry that put it in place, and ends on the next command. **\--json** prints the same report on one line, the level under `level`.
 
 **isolation** [*ACCOUNT*] [**\--port** *PORT*] [**\--json**]
 :   Run from the account of the model, read-only: tries the ten routes by which a model reaches a secret (encrypted

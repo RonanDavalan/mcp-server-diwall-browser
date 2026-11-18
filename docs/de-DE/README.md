@@ -15,8 +15,10 @@ Downloads und die Dateien, die das Modell an ein Formular anhängen darf.
 
 Der Server arbeitet nicht ohne verschlüsseltes Verzeichnis: Das Profil des Browsers, an den er sich anbindet, hält Ihre
 angemeldeten Sitzungen, und sie dürfen nicht unverschlüsselt auf der Platte liegen. Einen Modus ohne Verschlüsselung gibt
-es nicht. Nach der Installation lautet der erste Befehl, den Sie selbst in einem Terminal ausführen,
-`mcp-server-diwall-browser-setup`: Er liest Ihren Rechner und endet mit dem nächsten Befehl, den Sie eingeben.
+es nicht. Am Ende der Installation steht, in der Sprache Ihres Systems, wie Sie Ihren Rechner einrichten: der Eintrag „Diwall MCP: meinen Rechner absichern“
+im Anwendungsmenü oder `mcp-server-diwall-browser-setup normal` in einem eigenen Terminal, beides nach Ihrem Einverständnis (die Stufe normal, weiter unten).
+Um den Server zuerst auszuprobieren, lautet der erste Befehl, den Sie selbst in einem Terminal ausführen,
+`mcp-server-diwall-browser-setup`: Er liest Ihren Rechner, sagt, ob die Stufe normal eingerichtet ist, und endet mit dem nächsten Befehl, den Sie eingeben.
 
 - `mcp-server-diwall-browser-setup create --temporary` legt für einen Versuch ein Volume im Arbeitsspeicher an. Es zu
   schließen, den Rechner auszuschalten oder Ihre Sitzung zu beenden zerstört es, und mit ihm die Sitzungen der Websites, die

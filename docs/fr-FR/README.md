@@ -14,9 +14,11 @@ les téléchargements et les fichiers que le modèle peut joindre à un formulai
 ## Avant le premier usage
 
 Le serveur ne travaille pas sans répertoire chiffré : le profil du navigateur auquel il s'attache garde vos sessions
-ouvertes, et elles ne doivent pas reposer en clair sur le disque. Il n'existe aucun mode sans chiffrement. Après
-l'installation, la première commande, que vous lancez vous-même dans un terminal, est
-`mcp-server-diwall-browser-setup` : elle lit votre machine et se termine sur la commande suivante à taper.
+ouvertes, et elles ne doivent pas reposer en clair sur le disque. Il n'existe aucun mode sans chiffrement. La fin de
+l'installation dit, dans la langue de votre système, comment régler votre poste : l'entrée « Diwall MCP : sécuriser mon poste »
+du menu des applications, ou `mcp-server-diwall-browser-setup normal` dans un terminal à vous, toutes deux après votre accord (le niveau normal, plus bas).
+Pour essayer d'abord le serveur, la première commande, que vous lancez vous-même dans un terminal, est
+`mcp-server-diwall-browser-setup` : elle lit votre machine, dit si le niveau normal est en place et se termine sur la commande suivante à taper.
 
 - `mcp-server-diwall-browser-setup create --temporary` fait un volume en mémoire, pour un essai. Le fermer, arrêter la
   machine ou terminer votre session le détruit, et avec lui les sessions des sites que vous avez ouvertes dans le
