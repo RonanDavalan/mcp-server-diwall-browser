@@ -1281,7 +1281,7 @@ la guarda de los envíos. Medido en una página local que redibuja su lista 20 
 dado antes de la decisión, 0 Intro de 20 siguió el enlace (`element_obscured`, la línea había sido sustituida) y 10 de 10 a partir
 de 60 ms; con el foco dado el último, 20 de 20 lo siguieron, como el clic (`tests/test_enter_on_a_link_integration.py`). Intro y el
 clic en un enlace pasan por la misma guarda de los envíos: para un sitio que la lista admite o no, y un enlace que carga su ruta con
-seis escrituras, pidieron el mismo número de ventanas. Lo que queda: una página que sustituye el enlace pocos milisegundos después del foco sigue ganando la carrera, y el tiempo del foco a la tecla es un viaje de ida y vuelta al navegador: pocos milisegundos en un PC, 10 milisegundos (de 7 a 38) en una Raspberry Pi 4, donde aproximadamente una tecla `Enter` de cada cien perdió la carrera contra un redibujado a 20 ms; la tecla se rechaza entonces (`element_obscured`), nada se pulsa en otra parte, y el clic en el
+seis escrituras, pidieron el mismo número de ventanas. Lo que queda: una página que sustituye el enlace pocos milisegundos después del foco sigue ganando la carrera, y el tiempo del foco a la tecla es un viaje de ida y vuelta al navegador: 8 milisegundos (de 6 a 12) en un PC, 10 milisegundos (de 7 a 38) en una Raspberry Pi 4, donde aproximadamente una tecla `Enter` de cada cien perdió la carrera contra un redibujado a 20 ms; la tecla se rechaza entonces (`element_obscured`), nada se pulsa en otra parte, y el clic en el
 enlace es la vía.
 
 ## 8. Lo que el servidor nunca hace

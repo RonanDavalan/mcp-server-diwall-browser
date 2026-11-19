@@ -1341,7 +1341,7 @@ ihre Liste 20 ms nach dem Fokus einer Zeile neu zeichnet: Mit dem Fokus vor der
 (`element_obscured`, die Zeile war ersetzt) und 10 von 10 ab 60 ms; mit dem Fokus zuletzt folgten 20 von 20 ihm, wie der Klick
 (`tests/test_enter_on_a_link_integration.py`). Die Eingabetaste und der Klick auf einen Link laufen durch denselben Wächter der
 Sendungen: Für eine Website, die die Liste zulässt oder nicht, und einen Link, der seine Route mit sechs Schreibvorgängen lädt,
-verlangten sie gleich viele Fenster. Was bleibt: Eine Seite, die den Link wenige Millisekunden nach dem Fokus ersetzt, gewinnt das Rennen weiterhin, und die Zeit vom Fokus bis zur Taste ist ein Hin und Zurück zum Browser: wenige Millisekunden auf einem PC, 10 Millisekunden (7 bis 38) auf einem Raspberry Pi 4, wo etwa eine `Enter`-Taste von hundert das Rennen gegen ein Neuzeichnen nach 20 ms verlor; die Taste wird dann abgelehnt (`element_obscured`), nichts wird anderswo gedrückt, und der Klick auf den Link ist
+verlangten sie gleich viele Fenster. Was bleibt: Eine Seite, die den Link wenige Millisekunden nach dem Fokus ersetzt, gewinnt das Rennen weiterhin, und die Zeit vom Fokus bis zur Taste ist ein Hin und Zurück zum Browser: 8 Millisekunden (6 bis 12) auf einem PC, 10 Millisekunden (7 bis 38) auf einem Raspberry Pi 4, wo etwa eine `Enter`-Taste von hundert das Rennen gegen ein Neuzeichnen nach 20 ms verlor; die Taste wird dann abgelehnt (`element_obscured`), nichts wird anderswo gedrückt, und der Klick auf den Link ist
 der Weg.
 
 ## 8. Was der Server nie tut
