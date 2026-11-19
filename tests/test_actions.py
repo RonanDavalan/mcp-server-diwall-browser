@@ -1458,9 +1458,11 @@ async def test_a_file_downloaded_by_the_click_is_said_by_its_safe_name(bench: Be
     bench.browser.on_click = download
     outcome = await bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"))
     [notice] = [n for n in outcome.server["notices"] if "téléchargé" in n]
-    name = notice.rsplit(" : ", 1)[1]
-    assert "/" not in name and ".." not in name.split(".")[0] and name.endswith(".pdf")
     [saved] = list((bench.paths.project / "downloads").rglob("*.pdf"))
+    assert saved.name not in str(outcome.server), "the name the page proposed is not something the server says"
+    [named] = outcome.page_content["downloads"]
+    name = named["name_proposed_by_the_page"]
+    assert "/" not in name and ".." not in name.split(".")[0] and name.endswith(".pdf")
     assert saved.name == name and stat.S_IMODE(saved.stat().st_mode) == 0o600
 
 

@@ -212,6 +212,9 @@ class FakeBrowser:
         cdp.on("Target.attachToTarget", handler=self._attach)
         cdp.on("Target.closeTarget", handler=self._close_target)
         cdp.on("Page.getFrameTree", handler=self._frame_tree)
+        # Le monde isolé des scripts du serveur : un numéro par création, et ce qu'on a demandé.
+        self.worlds: list[dict[str, Any]] = []
+        cdp.on("Page.createIsolatedWorld", handler=self._create_isolated_world)
         cdp.on("Page.navigate", handler=self._navigate)
         # Perception reads, answered from the simulated page shown in the target.
         self.after: dict[str, Callable[[str], None]] = {}
@@ -435,6 +438,10 @@ class FakeBrowser:
                 "attributes": attributes,
             }
         }
+
+    def _create_isolated_world(self, params: dict[str, Any], session_id: str | None) -> Any:
+        self.worlds.append(dict(params))
+        return {"executionContextId": len(self.worlds)}
 
     def _resolve_node(self, target_id: str, page: Any, params: dict[str, Any]) -> Any:
         element = self._node(page, params.get("backendNodeId"))

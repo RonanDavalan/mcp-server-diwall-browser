@@ -158,3 +158,98 @@ async def test_a_granted_write_is_journaled_as_executed_and_a_refused_one_is_not
     await refused("confirmation_denied", clicked(bench))
     assert bench.context.requests.last["executed"] is False
 
+
+
+async def test_a_gesture_that_held_no_write_still_fixes_its_decision_for_what_arrives_after_it(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    from mcp_server_diwall_browser.write_guard import WriteWatch
+
+    fixed: list[bool] = []
+    real = WriteWatch.freeze
+
+    def spy(self, listed):  # noqa: ANN001,ANN202
+        fixed.append(True)
+        return real(self, listed)
+
+    monkeypatch.setattr(WriteWatch, "freeze", spy)
+    make_the_click_write(bench, "", ("r1", "GET", ORIGIN + "/image.png"))
+    await clicked(bench)
+    assert fixed == [True]
+
+
+# --- une écriture qui arrive après la décision, quand le geste n'en retenait aucune ---------------------------------
+
+
+class _Registry:
+    """Le navigateur vu par la garde : ce qu'on lui demande, dans l'ordre."""
+
+    def __init__(self) -> None:
+        self.log: list[str] = []
+        self.callback = None
+
+    async def suspend_requests(self, tab) -> None:  # noqa: ANN001
+        self.log.append("suspend")
+
+    async def resume_requests(self, tab) -> None:  # noqa: ANN001
+        self.log.append("resume")
+
+    async def continue_request(self, tab, request_id: str) -> None:  # noqa: ANN001
+        self.log.append(f"continue:{request_id}")
+
+    async def fail_request(self, tab, request_id: str) -> None:  # noqa: ANN001
+        self.log.append(f"fail:{request_id}")
+
+    def watch_paused_requests(self, tab, callback):  # noqa: ANN001,ANN201
+        self.callback = callback
+        return lambda: None
+
+
+def _paused(request_id: str, url: str) -> dict:
+    return {"requestId": request_id, "resourceType": "Fetch", "request": {"method": "POST", "url": url, "headers": {}}}
+
+
+async def _fire(registry: _Registry, params: dict) -> None:
+    outcome = registry.callback(params)  # type: ignore[misc]
+    if asyncio.isfuture(outcome) or asyncio.iscoroutine(outcome):
+        await outcome
+
+
+async def _late_write(*, held_one: bool, decide: bool, listed: bool) -> list[str]:
+    from types import SimpleNamespace
+
+    from mcp_server_diwall_browser.origin import parse_origin
+    from mcp_server_diwall_browser.write_guard import WriteWatch
+
+    registry = _Registry()
+    here = parse_origin("https://ici.example.invalid")
+    watch = WriteWatch(registry, SimpleNamespace(dialog=None), silence_s=0.01, max_s=0.05, document=here)  # type: ignore[arg-type]
+    await watch.start()
+    if held_one:
+        await _fire(registry, _paused("w0", "https://ici.example.invalid/write"))
+    await watch.settle()
+    if decide:
+        watch.freeze(lambda origin: listed or origin == here)
+    await watch.release(True)
+    await _fire(registry, _paused("late", "https://hors-liste.example.invalid/write"))
+    await asyncio.sleep(0.05)
+    await watch.stop()
+    return registry.log
+
+
+async def test_a_late_write_to_an_unlisted_site_fails_after_a_decision_that_held_none() -> None:
+    log = await _late_write(held_one=False, decide=True, listed=False)
+    assert "fail:late" in log and "continue:late" not in log
+
+
+async def test_a_late_write_to_a_listed_site_leaves_after_a_decision_that_held_none() -> None:
+    log = await _late_write(held_one=False, decide=True, listed=True)
+    assert "continue:late" in log
+
+
+async def test_a_late_write_fails_when_no_decision_was_ever_fixed() -> None:
+    log = await _late_write(held_one=False, decide=False, listed=False)
+    assert "fail:late" in log and "continue:late" not in log
+
+
+async def test_a_late_write_to_an_unlisted_site_still_fails_after_a_decision_that_held_one() -> None:
+    log = await _late_write(held_one=True, decide=True, listed=False)
+    assert "fail:late" in log and "continue:late" not in log

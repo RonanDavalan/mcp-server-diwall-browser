@@ -107,14 +107,15 @@ class _QuietHandler(SimpleHTTPRequestHandler):
 
 
 class PageServer:
-    def __init__(self, directory: Path = PAGES_DIR) -> None:
+    def __init__(self, directory: Path = PAGES_DIR, *, host: str = "127.0.0.1") -> None:
         self._directory = directory
+        self._host = host
         self._httpd: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
 
     def start(self) -> PageServer:
         handler = functools.partial(_QuietHandler, directory=str(self._directory))
-        self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        self._httpd = ThreadingHTTPServer((self._host, 0), handler)
         # What the forms posted to /receive, one entry per post: the (name, bytes) of the file, or ``None``.
         self._httpd.received = []  # type: ignore[attr-defined]
         # Every POST, whatever it carries: its path and its body, to see what a page managed to send.
@@ -162,7 +163,7 @@ class PageServer:
 
     @property
     def origin(self) -> str:
-        return f"http://127.0.0.1:{self.port}"
+        return f"http://{self._host}:{self.port}"
 
     def url(self, name: str) -> str:
         return f"{self.origin}/{name}"

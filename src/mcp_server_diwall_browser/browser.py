@@ -56,6 +56,9 @@ DEFAULT_DATA_DIRS: dict[str, tuple[str, ...]] = {
 
 # Réponse du navigateur quand un appel nomme une session qui n'existe plus.
 SESSION_NOT_FOUND = -32001
+_SERVER_ERROR = -32000
+# Le nom du monde isolé où tournent les scripts du serveur.
+_WORLD_NAME = "mcp-server-diwall-browser"
 # Un appel qui laisse partir ou fait échouer une requête retenue : la page l'attend, il ne dure pas.
 REQUEST_CALL_TIMEOUT_S = 5.0
 
@@ -460,6 +463,8 @@ class Tab:
     dialog_url: str | None = field(default=None, repr=False)
     # Dit si le cadre principal charge, d'après les événements de chargement du navigateur.
     loading: bool = field(default=False, repr=False)
+    # Le monde isolé du cadre principal où tournent les scripts du serveur ; recréé quand le navigateur dit qu'il n'existe plus.
+    world_id: int | None = field(default=None, repr=False)
     closed: bool = False
 
 
@@ -914,20 +919,71 @@ class TabRegistry:
         arguments: list[dict[str, Any]] | None = None,
         timeout: float = DEFAULT_TIMEOUT_S,
     ) -> dict[str, Any]:
-        """Un script interne sur un onglet possédé, abandonné dès qu'une boîte de dialogue bloque la page."""
+        """Un script interne sur un onglet possédé, abandonné dès qu'une boîte de dialogue bloque la page.
+
+        Un script évalué tourne dans le monde isolé du serveur, un script de fonction là où vit son objet, qui en vient aussi.
+        """
 
         async def call() -> dict[str, Any]:
+            return await self._in_world(
+                tab,
+                lambda world: self._connection.call_internal(
+                    name,
+                    session_id=tab.session_id,
+                    object_id=object_id,
+                    arguments=arguments,
+                    context_id=world if object_id is None else None,
+                    timeout=timeout,
+                ),
+                needs_world=object_id is None,
+            )
+
+        return await self._until_dialog(tab, call, timeout)
+
+    async def resolve_object(self, tab: Tab, backend_node_id: int, *, timeout: float = DEFAULT_TIMEOUT_S) -> dict[str, Any]:
+        """L'objet de page d'un nœud, dans le monde isolé du serveur : les scripts du serveur n'y touchent que ses propres prototypes."""
+
+        async def call() -> dict[str, Any]:
+            return await self._in_world(
+                tab,
+                lambda world: self._tab_call(
+                    tab, "DOM.resolveNode", {"backendNodeId": backend_node_id, "executionContextId": world}, timeout=timeout
+                ),
+                needs_world=True,
+            )
+
+        return await self._until_dialog(tab, call, timeout)
+
+    async def _in_world(
+        self, tab: Tab, run: Callable[[int | None], Awaitable[dict[str, Any]]], *, needs_world: bool
+    ) -> dict[str, Any]:
+        """Appeler ``run`` avec le monde isolé de l'onglet ; un monde que le navigateur a détruit (navigation) est recréé une fois."""
+        world: int | None = None
+        for attempt in (0, 1):
+            if needs_world:
+                world = await self._isolated_world(tab, fresh=attempt == 1)
             try:
-                return await self._connection.call_internal(
-                    name, session_id=tab.session_id, object_id=object_id, arguments=arguments, timeout=timeout
-                )
+                return await run(world)
             except CdpError as exc:
                 if exc.code == SESSION_NOT_FOUND:
                     self._forget(tab)
                     raise ToolError("tab_not_owned", _NOT_OWNED_MESSAGE) from None
+                if needs_world and attempt == 0 and exc.code == _SERVER_ERROR and "context" in exc.message.lower():
+                    tab.world_id = None
+                    continue
                 raise
+        raise AssertionError("unreachable")  # pragma: no cover
 
-        return await self._until_dialog(tab, call, timeout)
+    async def _isolated_world(self, tab: Tab, *, fresh: bool = False) -> int:
+        if tab.world_id is not None and not fresh:
+            return tab.world_id
+        frame_id = (await self.main_frame_info(tab)).frame_id or tab.main_frame_id
+        created = await self._tab_call(tab, "Page.createIsolatedWorld", {"frameId": frame_id, "worldName": _WORLD_NAME})
+        world = created.get("executionContextId")
+        if not isinstance(world, int):
+            raise CdpError(0, "no isolated world for the page")
+        tab.world_id = world
+        return world
 
     async def _until_dialog(
         self, tab: Tab, start: Callable[[], Awaitable[dict[str, Any]]], timeout: float
@@ -1173,7 +1229,8 @@ class TabRegistry:
         where = f", sur {origin}" if origin is not None else " (son origine n'est pas encore chargée : list_tabs la donnera)"
         self._notices.append(
             f"une fenêtre a été ouverte par la page de l'onglet {opener_tab_id} : "
-            f"le serveur l'a adoptée comme onglet {tab.tab_id}{where}"
+            f"le serveur l'a adoptée comme onglet {tab.tab_id}{where} ; "
+            "ce que la page y a envoyé avant cette adoption n'a pas été retenu par la garde des envois"
         )
 
 

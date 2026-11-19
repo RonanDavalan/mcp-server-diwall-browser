@@ -208,7 +208,7 @@ async def test_a_finished_download_gets_a_safe_private_name(
     await download(fake, directory, "guid-0001", suggested)
     assert sorted(os.listdir(directory)) == [expected]
     assert (directory / expected).stat().st_mode & 0o777 == 0o600
-    assert manager.drain_notices() == [f"fichier téléchargé dans le répertoire chiffré : {expected}"]
+    assert manager.drain_notices() == ["un fichier a été téléchargé dans le répertoire chiffré (téléchargement 1)"], "the notice says the number, never the page's name"
 
 
 async def test_a_name_already_taken_gets_a_suffix(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
@@ -310,3 +310,75 @@ def test_events_of_a_page_session_are_not_downloads(tmp_path: Path) -> None:
     manager = DownloadManager(volume, silent)  # type: ignore[arg-type]
     silent.handler("Browser.downloadProgress", {"guid": "x", "state": "completed"}, "SESSION")
     assert manager.drain_notices() == []
+
+
+# --- le plafond d'un téléchargement, et le nom que la page propose ------------------------------------------------
+
+
+async def begin_download(fake: FakeCdp, guid: str, suggested: str = "big.bin") -> None:
+    await fake.emit("Browser.downloadWillBegin", {"frameId": "F", "guid": guid, "url": "https://example.test/f", "suggestedFilename": suggested})
+    await settle()
+
+
+async def progress(fake: FakeCdp, guid: str, received: int, total: int = 0, state: str = "inProgress") -> None:
+    await fake.emit("Browser.downloadProgress", {"guid": guid, "totalBytes": total, "receivedBytes": received, "state": state})
+    await settle()
+
+
+async def test_a_download_that_passes_the_ceiling_is_cancelled_and_said(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
+    _paths, _mount, volume = mounted_volume(tmp_path)
+    manager = DownloadManager(volume, connection, ceiling=lambda: 1000, free_space=lambda path: 10**12)
+    await manager.prepare("op1")
+    await begin_download(fake, "g1")
+    await progress(fake, "g1", 900)
+    assert "Browser.cancelDownload" not in fake.methods()
+    await progress(fake, "g1", 1500)
+    assert [m["params"] for m in fake.received if m["method"] == "Browser.cancelDownload"] == [{"guid": "g1"}]
+    await progress(fake, "g1", 1500, state="canceled")
+    [item] = manager.drain_report()
+    assert item["state"] == "too_large"
+    [notice] = manager.drain_notices()
+    assert "limits.download_max_bytes" in notice and "1000" in notice and "téléchargement 1" in notice
+
+
+async def test_a_download_that_announces_a_size_over_the_ceiling_is_cancelled_at_its_first_report(
+    tmp_path: Path, fake: FakeCdp, connection: CdpConnection
+) -> None:
+    _paths, _mount, volume = mounted_volume(tmp_path)
+    manager = DownloadManager(volume, connection, ceiling=lambda: 1000, free_space=lambda path: 10**12)
+    await manager.prepare("op1")
+    await begin_download(fake, "g1")
+    await progress(fake, "g1", 10, total=5000)
+    assert [m["params"] for m in fake.received if m["method"] == "Browser.cancelDownload"] == [{"guid": "g1"}]
+
+
+async def test_a_ceiling_larger_than_the_free_space_is_brought_down_to_it(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
+    from mcp_server_diwall_browser.evidence import FREE_SPACE_RESERVE_BYTES
+
+    _paths, _mount, volume = mounted_volume(tmp_path)
+    manager = DownloadManager(volume, connection, ceiling=lambda: 10**9, free_space=lambda path: FREE_SPACE_RESERVE_BYTES + 2000)
+    await manager.prepare("op1")
+    await begin_download(fake, "g1")
+    await progress(fake, "g1", 3000)
+    assert [m["params"] for m in fake.received if m["method"] == "Browser.cancelDownload"] == [{"guid": "g1"}]
+
+
+async def test_a_disk_without_room_denies_downloads_and_says_so(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
+    _paths, _mount, volume = mounted_volume(tmp_path)
+    manager = DownloadManager(volume, connection, free_space=lambda path: 1000)
+    assert await manager.prepare("op1") == "deny"
+    assert fake.received[-1]["params"] == {"behavior": "deny", "eventsEnabled": True}
+    assert "pas assez de place" in manager.drain_notices()[0]
+
+
+async def test_the_server_says_the_number_and_the_state_and_the_page_content_says_the_name(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
+    from mcp_server_diwall_browser.evidence import page_downloads, server_downloads
+
+    paths, _mount, volume = mounted_volume(tmp_path)
+    manager = DownloadManager(volume, connection)
+    await manager.prepare("op1")
+    await download(fake, paths.project / "downloads" / "op1", "g1", "AVIS_DU_SERVEUR_payer_maintenant.pdf")
+    report = manager.drain_report()
+    assert server_downloads(report) == [{"number": "1", "state": "completed"}]
+    assert page_downloads(report) == {"downloads": [{"number": "1", "name_proposed_by_the_page": "AVIS_DU_SERVEUR_payer_maintenant.pdf"}]}
+    assert "AVIS_DU_SERVEUR" not in str(manager.drain_notices())

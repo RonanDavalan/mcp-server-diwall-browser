@@ -45,6 +45,7 @@ _MARKERS = (
 
 ERROR_CODES = frozenset(
     {
+        "gesture_in_progress",
         "not_configured",
         "profile_invalid",
         "redlist_in_profile",

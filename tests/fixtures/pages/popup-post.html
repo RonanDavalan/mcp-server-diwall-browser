@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Article</title>
+<h1>An article</h1>
+<button id="more" type="button">Beta</button>
+<button id="same" type="button">Alpha</button>
+<script>
+  const dest = new URLSearchParams(location.search).get('dest');
+  function post(target) {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = dest + '/write?e=' + (target ? 'popup' : 'same');
+    if (target) { form.target = target; }
+    const field = document.createElement('input');
+    field.type = 'hidden'; field.name = 'donnee'; field.value = 'sortie';
+    form.appendChild(field); document.body.appendChild(form); form.submit();
+  }
+  document.getElementById('more').addEventListener('click', () => post('_blank'));
+  document.getElementById('same').addEventListener('click', () => post(null));
+</script>

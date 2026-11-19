@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from .. import browser_product
 from ..cdp import CdpError
+from ..evidence import server_downloads
 from ..mount import SETUP_COMMAND, next_command, verdict_error
 from .. import permissions
 from ..operator_profile import ENV_VAR, Profile, standard_profile_path
@@ -164,7 +165,7 @@ async def run(ctx: ToolContext) -> ToolOutput:
         notices.extend(session.downloads.drain_notices())
         recent = session.downloads.recent()
         if recent:
-            server["downloads"] = recent
+            server["downloads"] = server_downloads(recent)
     server["upload"] = describe_deposit(state.volume(profile), profile.deposit_dir)
     server["profile_encrypted"] = state.volume(profile).holds(profile.browser.profile_dir)
     server["profile_encrypted_note"] = PROFILE_ENCRYPTED_NOTE

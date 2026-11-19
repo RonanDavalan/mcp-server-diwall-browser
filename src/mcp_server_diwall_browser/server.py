@@ -412,7 +412,7 @@ class ServerState:
                     raise self._unreachable(exc) from None
                 raise
             volume = self.volume(profile)
-            downloads = DownloadManager(volume, attachment.connection)
+            downloads = DownloadManager(volume, attachment.connection, ceiling=lambda: self.profile().limits.download_max_bytes)
             # Tant qu'un geste ne l'ouvre pas, le réglage de téléchargement est fermé : un téléchargement de page
             # entre le rattachement et la première action irait là où les réglages propres du navigateur le disent,
             # hors du volume.
@@ -587,7 +587,7 @@ class ToolContext:
         server = {**outcome.server, "gate": {**outcome.gate, **outcome.permission}}
         if outcome.typed_marker:
             server["typed"] = outcome.typed_marker
-        return ToolOutput(server=server)
+        return ToolOutput(server=server, page_content=outcome.page_content)
 
 
 class ToolArguments(BaseModel):

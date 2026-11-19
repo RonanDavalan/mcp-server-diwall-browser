@@ -1,0 +1,5 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Clear frame without a filter</title>
+<iframe id="f" width="400" height="200" style="opacity:0;border:0"></iframe>
+<script>document.getElementById('f').src = new URLSearchParams(location.search).get('victim') + '/other-site-secret.html';</script>

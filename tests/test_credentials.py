@@ -335,12 +335,33 @@ def test_closed_volume_refuses_before_reading_anything(tmp_path: Path, monkeypat
     assert not [path for path in opened if str(paths.mount_point) in path]
 
 
-def test_values_are_registered_as_soon_as_they_are_read(tmp_path: Path) -> None:
+def test_a_resolution_registers_the_values_of_the_chosen_file_only(tmp_path: Path) -> None:
     paths, _fake, volume = mounted_volume(tmp_path)
-    write_credential(paths, "unrelated.json", allowed_origins=["https://other.invalid"], password="unrelated-pw-value")
-    write_credential(paths, "service.json")
+    write_credential(paths, "unrelated.json", allowed_origins=["https://other.invalid"], username="unrelated-user-name", password="unrelated-pw-value")
+    write_credential(paths, "service.json", username="service-user-name", password="service-pw-value")
+    page_text = "x unrelated-pw-value unrelated-user-name service-pw-value service-user-name x"
+    assert output.redact_text(page_text) == page_text
     resolve(volume, SITE, "password")
-    assert "unrelated-pw-value" not in output.redact_text("x unrelated-pw-value x")
+    redacted = output.redact_text(page_text)
+    assert "unrelated-pw-value" in redacted and "unrelated-user-name" in redacted, "the value of a file the page cannot use was redacted: an oracle"
+    assert "service-pw-value" not in redacted and "service-user-name" not in redacted, "the chosen file's two values must be redacted"
+
+
+def test_a_file_that_is_read_and_set_aside_registers_nothing(tmp_path: Path) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    write_credential(paths, "other.json", allowed_origins=["https://other.invalid"], password="set-aside-pw-value")
+    with pytest.raises(ToolError) as caught:
+        resolve(volume, SITE, "password")
+    assert caught.value.code == "credential_not_bound"
+    assert output.redact_text("x set-aside-pw-value x") == "x set-aside-pw-value x"
+
+
+def test_a_file_the_loader_refuses_registers_nothing(tmp_path: Path) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    write_credential(paths, "broken.json", allowed_origins=[], password="refused-pw-value")
+    with pytest.raises(ToolError):
+        resolve(volume, SITE, "password")
+    assert output.redact_text("x refused-pw-value x") == "x refused-pw-value x"
 
 
 def test_secret_never_shows_its_value() -> None:

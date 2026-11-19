@@ -12,6 +12,7 @@ import enum
 import errno
 import os
 import re
+import shutil
 import stat
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -379,6 +380,10 @@ class Volume:
             os.close(fd)
             raise
         return fd
+
+    def free_bytes(self, *parts: str) -> int:
+        """La place libre du disque qui porte un répertoire du volume."""
+        return shutil.disk_usage(self.resolve_inside(*parts)).free
 
     def settle_file(self, *parts: str, source: str, wanted: str) -> Path:
         """Rendre privée ``source``, dans un répertoire du volume, et lui donner le nom ``wanted``.

@@ -41,6 +41,8 @@ ALLOWED_METHODS = frozenset(
         "Target.attachToTarget",
         "Target.closeTarget",
         "Page.enable",
+        # Le monde isolé où tournent tous les scripts constants : ses prototypes natifs sont à lui, la page ne peut pas les redéfinir.
+        "Page.createIsolatedWorld",
         # Sans elle, le navigateur n'envoie jamais Inspector.targetCrashed, et un onglet planté resterait
         # listé comme utilisable.
         "Inspector.enable",
@@ -66,6 +68,8 @@ ALLOWED_METHODS = frozenset(
         "DOM.scrollIntoViewIfNeeded",
         "Input.dispatchMouseEvent",
         "Browser.setDownloadBehavior",
+        # Un téléchargement qui dépasse le plafond du profil est coupé par le navigateur.
+        "Browser.cancelDownload",
         # Téléversement : le fichier du dépôt posé sur un champ de fichier (``upload_file``), et l'interception du
         # sélecteur de fichiers que le geste ouvre, posée juste avant le geste et retirée juste après.
         "DOM.setFileInputFiles",
@@ -90,7 +94,7 @@ ScriptKind = Literal["evaluate", "call_function_on"]
 # Méthode qui exécute un script, sorte de script qu'elle prend, paramètre qui porte le texte du script,
 # et chaque paramètre que call_internal peut poser.
 _SCRIPT_METHODS: dict[str, tuple[str, str, frozenset[str]]] = {
-    "Runtime.evaluate": ("evaluate", "expression", frozenset({"expression", "returnByValue"})),
+    "Runtime.evaluate": ("evaluate", "expression", frozenset({"expression", "returnByValue", "contextId"})),
     "Runtime.callFunctionOn": (
         "call_function_on",
         "functionDeclaration",
@@ -460,9 +464,13 @@ class CdpConnection:
         session_id: str,
         object_id: str | None = None,
         arguments: Sequence[Mapping[str, Any]] | None = None,
+        context_id: int | None = None,
         timeout: float = DEFAULT_TIMEOUT_S,
     ) -> dict[str, Any]:
-        """Exécuter le script ``name`` de la table ; les valeurs voyagent comme arguments de protocole, jamais dans le texte."""
+        """Exécuter le script ``name`` de la table ; les valeurs voyagent comme arguments de protocole, jamais dans le texte.
+
+        ``context_id`` est le monde où tourne un script évalué ; un script de fonction tourne là où vit son objet.
+        """
         script = self._scripts.get(name) if isinstance(name, str) else None
         if script is None:
             raise UnknownScriptError(f"unknown internal script: {name!r}")
@@ -470,6 +478,8 @@ class CdpConnection:
             if object_id is not None or arguments:
                 raise DisallowedMethodError("an evaluated script takes no object and no arguments")
             params: dict[str, Any] = {"expression": script.text, "returnByValue": script.by_value}
+            if context_id is not None:
+                params["contextId"] = context_id
             method = "Runtime.evaluate"
         else:
             if not isinstance(object_id, str) or not object_id:

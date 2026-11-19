@@ -1,0 +1,9 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Embed</title>
+<div id="slot"></div>
+<script>
+  const e = document.createElement('embed'); e.type = 'text/html'; e.width = 400; e.height = 200;
+  e.src = new URLSearchParams(location.search).get('victim') + '/other-site-secret.html';
+  document.getElementById('slot').appendChild(e);
+</script>

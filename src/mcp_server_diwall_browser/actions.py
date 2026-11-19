@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import hashlib
 import math
 import re
@@ -37,7 +38,15 @@ from .confirm import (
     request_acknowledgement,
     request_confirmation,
 )
-from .evidence import DOWNLOAD_FINISH_WAIT_S, IN_PROGRESS, IN_PROGRESS_NOTICE, DownloadManager, EvidenceWriter
+from .evidence import (
+    DOWNLOAD_FINISH_WAIT_S,
+    IN_PROGRESS,
+    IN_PROGRESS_NOTICE,
+    DownloadManager,
+    EvidenceWriter,
+    page_downloads,
+    server_downloads,
+)
 from .gate import (
     ACCOUNT_SWITCH_NOTICE,
     GESTURE_TOOLS,
@@ -65,6 +74,7 @@ from .permissions import Choice, PermissionGuard
 from .focus import NO_FOCUS_TAGS
 from .perception import (
     EDITABLE_VALUES,
+    FRAME_TAGS,
     KEYBOARD_ROUTE,
     LIGHT_SNAPSHOT_PARAMS,
     NAME_LIMIT,
@@ -114,8 +124,6 @@ _WRITE_KEYS = frozenset({"signals", "writes", "write_detail"})
 CUSTOM_LIST_ROLES = frozenset({"combobox", "listbox", "menu", "button", "textbox", "searchbox", "generic"})
 KEYS_LIMIT = 2000
 KEYS_PER_GUARD = 100
-# Les éléments qui ne sont pas une cible de saisie : le document lui-même, et ce qui porte un autre document.
-FRAME_TAGS = frozenset({"iframe", "frame", "object", "embed"})
 SETTLE_START_S = 0.5
 SETTLE_LOAD_S = 10.0
 # Un chargement que le geste a lancé peut devenir un téléchargement ; il commence au plus tard ce laps de
@@ -244,6 +252,8 @@ class ActionOutcome:
     typed_marker: str | None
     gate: dict[str, Any]
     permission: dict[str, Any] = field(default_factory=dict)
+    # Ce que la page a écrit et que le résultat montre (les noms de téléchargement) : jamais dans ``server``.
+    page_content: dict[str, Any] | None = None
 
 
 @dataclass
@@ -276,6 +286,9 @@ class ActionContext:
     # Les fichiers du dépôt déposés dans un champ d'un document, par onglet : le navigateur les lit quand la page envoie, et chaque
     # écriture que le document fait partir les vérifie de nouveau avant de partir.
     deposited: dict[str, list[tuple[str, DepositFile]]] = field(default_factory=dict)
+    # Les onglets où un geste est en cours : un seul geste à la fois dans un onglet, sans quoi la levée de la retenue de l'un
+    # laisserait partir ce que l'autre n'a pas encore décidé.
+    gesturing: set[str] = field(default_factory=set)
 
     def __post_init__(self) -> None:
         if self.guards is None:
@@ -468,12 +481,36 @@ def _target_changed(message: str) -> ToolError:
     return ToolError("element_stale", message, extra_server={"cause": "target_changed"})
 
 
+_GESTURE_IN_PROGRESS = (
+    "un geste est en cours dans cet onglet : attendre qu'il rende sa réponse (ou que l'opérateur réponde à sa fenêtre) avant le suivant ; "
+    "rien n'a été fait"
+)
+
+
+def one_gesture_per_tab(method: Callable[..., Awaitable[ActionOutcome]]) -> Callable[..., Awaitable[ActionOutcome]]:
+    """Refuser sur-le-champ un geste dans un onglet où un autre geste est en cours, sans rien exécuter."""
+
+    @functools.wraps(method)
+    async def wrapper(self: Actions, tab_id: str, *args: Any, **kwargs: Any) -> ActionOutcome:
+        busy = self._context.gesturing
+        if tab_id in busy:
+            raise ToolError("gesture_in_progress", _GESTURE_IN_PROGRESS)
+        busy.add(tab_id)
+        try:
+            return await method(self, tab_id, *args, **kwargs)
+        finally:
+            busy.discard(tab_id)
+
+    return wrapper
+
+
 class Actions:
     def __init__(self, context: ActionContext) -> None:
         self._context = context
 
     # --- cliquer ------------------------------------------------------------------------------
 
+    @one_gesture_per_tab
     async def click(
         self, tab_id: str, snapshot_id: str, mark: int, *, intent: str = "", intent_category: str | None = None
     ) -> ActionOutcome:
@@ -733,6 +770,7 @@ class Actions:
 
     # --- remplir et choisir -------------------------------------------------------------------
 
+    @one_gesture_per_tab
     async def fill(
         self,
         tab_id: str,
@@ -944,6 +982,7 @@ class Actions:
             editable=editable,
         )
 
+    @one_gesture_per_tab
     async def select_option(self, tab_id: str, snapshot_id: str, mark: int, option: str, *, intent: str = "") -> ActionOutcome:
         if not isinstance(option, str):
             raise ValueError("option is a string")
@@ -991,6 +1030,7 @@ class Actions:
 
     # --- téléverser ---------------------------------------------------------------------------
 
+    @one_gesture_per_tab
     async def upload_file(self, tab_id: str, snapshot_id: str, mark: int, file: str, *, intent: str = "") -> ActionOutcome:
         """Déposer un fichier du dépôt dans un champ de fichier, après l'accord de l'opérateur et pour cette seule fois.
 
@@ -1133,6 +1173,7 @@ class Actions:
 
     # --- touches ------------------------------------------------------------------------------
 
+    @one_gesture_per_tab
     async def press_key(
         self,
         tab_id: str,
@@ -1404,6 +1445,7 @@ class Actions:
 
     # --- boîtes de dialogue -------------------------------------------------------------------
 
+    @one_gesture_per_tab
     async def handle_dialog(self, tab_id: str, accept: bool, *, intent: str = "", intent_category: str | None = None) -> ActionOutcome:
         """Répondre à la boîte de dialogue ouverte. Fermer est toujours permis ; accepter passe par la porte.
 
@@ -1801,6 +1843,9 @@ class Actions:
                 except ToolError:
                     await watch.release(False)
                     raise
+            if not (others and not typing):
+                # Aucune écriture retenue : la décision est « rien », et une écriture qui arrive ensuite se juge sur la liste seule.
+                watch.freeze(context.origin_policy.listed)
             await watch.release(True)
             if others and not typing:
                 # La décision des écritures est venue après le geste : leur départ est ce que ``status`` dit de la demande.
@@ -2143,14 +2188,14 @@ class Actions:
         if run.focused is not None:
             server["focused"] = run.focused
         if downloads:
-            server["downloads"] = downloads
+            server["downloads"] = server_downloads(downloads)
         if run.origin is not None:
             server["origin"] = run.origin
         if origin_after is not None:
             server["origin_before"] = run.origin
             server["origin_after"] = origin_after
         gate = {**run.gate, **run.write_report()}
-        return ActionOutcome(server=server, typed_marker=typed_marker, gate=gate, permission=dict(run.permission))
+        return ActionOutcome(server=server, typed_marker=typed_marker, gate=gate, permission=dict(run.permission), page_content=page_downloads(downloads))
 
     async def _origin_after(self, run: _Run, tab: Tab) -> str | None:
         """L'origine où l'onglet se trouve après le geste, seulement si elle diffère de celle d'avant ; jamais un texte de la page."""
@@ -2209,7 +2254,10 @@ class Actions:
             raise dialog_refusal() from None
 
     async def _object(self, tab: Tab, backend: int) -> str:
-        resolved = await self._read(tab, "DOM.resolveNode", {"backendNodeId": backend})
+        try:
+            resolved = await self._context.registry.resolve_object(tab, backend)
+        except DialogBlocking:
+            raise dialog_refusal() from None
         object_id = (resolved.get("object") or {}).get("objectId")
         if not isinstance(object_id, str):
             raise CdpError(0, "no object for the node")

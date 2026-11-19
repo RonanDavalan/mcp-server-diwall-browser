@@ -1,0 +1,5 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Frame</title>
+<iframe id="f" width="400" height="200"></iframe>
+<script>document.getElementById('f').src = new URLSearchParams(location.search).get('victim') + '/other-site-secret.html';</script>

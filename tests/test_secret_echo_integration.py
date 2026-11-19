@@ -28,3 +28,20 @@ async def test_a_text_that_repeats_a_registered_secret_is_masked_in_the_image(ri
     after = await rig.perception.observe(tab, image=True)
     assert after.image_png is not None and masked_share(after.image_png) > 0.01
     assert "echo-secret-7Q-browser" not in str(after.page_content)
+
+
+async def test_the_values_of_a_credential_file_the_page_cannot_use_stay_readable_after_a_resolution(rig: Rig) -> None:  # noqa: F811
+    from conftest import write_credential
+    from test_actions_integration import mark_of
+
+    write_credential(rig.paths, "here.json", allowed_origins=[rig.pages.origin], username="user-here", password="password-of-here-1")
+    write_credential(
+        rig.paths, "elsewhere.json", allowed_origins=["https://other-site.example.invalid"],
+        username="second-site-user-name", password="second-site-secret-value",
+    )
+    tab, snapshot = await rig.open("credential-oracle.html")
+    before = "\n".join(await rig.tree(tab))
+    await rig.actions.fill(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Password"), credential_ref={"key": "password"})
+    after = "\n".join(await rig.tree(tab))
+    assert "second-site-secret-value" in before
+    assert "second-site-secret-value" in after and "second-site-user-name" in after, "the page learned which candidate is another site's secret"

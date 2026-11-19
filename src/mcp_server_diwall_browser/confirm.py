@@ -317,7 +317,10 @@ def build_window(request: ConfirmRequest) -> WindowText:
         if named["more"]:
             lines.append(f"Données envoyées aussi à {named['more']} autre(s) site(s)")
     if request.gesture == "upload_file":
-        lines.append(f"Fichier : {bounded_text(request.file_name, NAME_LIMIT)} ({request.file_size} octets)")
+        lines.append(
+            f"Fichier : {bounded_text(request.file_name, NAME_LIMIT)} ({request.file_size} octets), "
+            f"confié à la page de {site}, qui peut le lire et le transmettre ailleurs"
+        )
     if request.amounts:
         lines.append("Montant : " + ", ".join(bounded_text(amount, 32) for amount in request.amounts[:MAX_AMOUNTS]))
     if request.ceiling is not None:

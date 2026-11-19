@@ -124,7 +124,7 @@ async def rig(launched: LaunchedBrowser, pages: PageServer, other_pages: PageSer
         journal=Journal(volume, lambda: ("test-client", "1.0")),
         volume=volume,
         evidence=EvidenceWriter(volume),
-        downloads=DownloadManager(volume, attachment.connection),
+        downloads=DownloadManager(volume, attachment.connection, ceiling=lambda: profile().limits.download_max_bytes),
         settle_start_s=0.3,
     )
     holder["rig"] = Rig(
@@ -361,7 +361,9 @@ async def test_a_downloaded_file_lands_in_the_volume_under_a_safe_name(rig: Rig)
     assert saved.suffix == ".txt" and "/" not in saved.name and not saved.name.startswith(".")
     assert stat.S_IMODE(saved.stat().st_mode) == 0o600 and stat.S_IMODE(saved.parent.stat().st_mode) == 0o700
     notices = outcome.server["notices"] + rig.context.downloads.drain_notices()
-    assert f"fichier téléchargé dans le répertoire chiffré : {saved.name}" in notices
+    assert "un fichier a été téléchargé dans le répertoire chiffré (téléchargement 1)" in notices
+    assert saved.name not in str(outcome.server), "the name the page proposed is not something the server says"
+    assert outcome.page_content == {"downloads": [{"number": "1", "name_proposed_by_the_page": saved.name}]}
 
 
 async def test_a_download_begun_by_the_click_ends_in_the_volume_after_the_setting_is_closed(rig: Rig) -> None:

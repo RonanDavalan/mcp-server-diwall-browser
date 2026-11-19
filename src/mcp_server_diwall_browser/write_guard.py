@@ -228,8 +228,8 @@ class WriteWatch:
         return not credentials.allows(self._bound, write.destination)
 
     def _decided_is_open(self, write: WriteRequest) -> bool:
-        """Une écriture que la décision n'a pas vue part seulement vers une origine que la liste admet."""
-        return not self._decided or (self._listed is not None and self._listed(write.destination))
+        """Une écriture que la décision n'a pas vue part seulement vers une origine que la liste admet ; sans décision fixée, aucune ne part."""
+        return self._listed is not None and self._listed(write.destination)
 
     async def _continue(self, request_id: str) -> bool:
         """Laisser partir une requête retenue ; faux quand le navigateur ne la connaît plus."""

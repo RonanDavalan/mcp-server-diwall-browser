@@ -1,0 +1,8 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Two buttons</title>
+<button id="send" type="button">Send the order</button>
+<button id="other" type="button">Other button</button>
+<script>
+  document.getElementById('send').addEventListener('click', () => { fetch('/write?e=held', { method: 'POST', body: 'commande=1' }).catch(() => {}); });
+</script>

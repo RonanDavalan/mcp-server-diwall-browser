@@ -39,18 +39,25 @@ class OriginWindow(Protocol):
 Record = Callable[[str, Mapping[str, str]], None]
 
 
+# Les fins de nom que personne ne peut enregistrer pour le réseau public : réservées (``.local``, ``.localhost``, ``.home.arpa``,
+# ``.internal``) ou d'usage privé établi des réseaux d'entreprise et de maison.
+LOCAL_SUFFIXES = (
+    ".localhost", ".local", ".lan", ".home.arpa", ".internal", ".corp", ".localdomain", ".intranet", ".home", ".private",
+)
+
+
 def is_local_origin(origin: Origin) -> bool:
-    """Vrai pour une origine qui désigne la machine ou son réseau : ``localhost``, les noms en ``.local`` et
-    ``.localhost``, et toute adresse IP littérale qui n'est pas routable publiquement (boucle locale, réseau privé,
-    lien local, partage d'adresses, documentation, réservée).
+    """Vrai pour une origine qui désigne la machine ou son réseau : ``localhost``, un nom sans point (il ne se résout que par le
+    réseau local), les noms qui finissent par un des ``LOCAL_SUFFIXES``, et toute adresse IP littérale qui n'est pas routable
+    publiquement (boucle locale, réseau privé, lien local, partage d'adresses, documentation, réservée).
 
     Un nom public qui résout vers une adresse privée n'est pas détecté : le serveur ne résout aucun nom.
     """
-    host = origin.host
+    host = origin.host.rstrip(".")
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
-        return host == "localhost" or host.endswith((".localhost", ".local"))
+        return "." not in host or host.endswith(LOCAL_SUFFIXES)
     if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
         address = address.ipv4_mapped
     return not address.is_global

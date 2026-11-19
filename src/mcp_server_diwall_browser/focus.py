@@ -14,14 +14,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from .output import bounded_text
-from .perception import NAME_LIMIT, Snapshot
+from .perception import FRAME_TAGS, NAME_LIMIT, Snapshot
 
 if TYPE_CHECKING:
     from .browser import Tab, TabRegistry
 
 # Ce qui n'est pas un élément qui a le focus : le document lui-même.
 NO_FOCUS_TAGS = frozenset({"body", "html", "#document"})
-FRAME_TAGS = frozenset({"iframe", "frame", "object", "embed"})
 FRAME_ROLE = "frame"
 UNKNOWN_ROLE = "unknown"
 # Les attributs lus dans l'ordre quand le navigateur ne donne ni nom ni description.

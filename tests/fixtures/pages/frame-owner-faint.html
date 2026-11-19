@@ -1,0 +1,7 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Nearly transparent frame under a filter</title>
+<div style="background:rgb(128,128,128);filter:contrast(150);width:400px;height:200px">
+  <iframe id="f" width="400" height="200" style="opacity:0.01;border:0"></iframe>
+</div>
+<script>document.getElementById('f').src = new URLSearchParams(location.search).get('victim') + '/other-site-secret.html';</script>

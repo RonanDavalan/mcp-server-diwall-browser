@@ -51,6 +51,7 @@ async def test_a_link_that_opens_a_window_says_the_window_with_its_tab_and_its_o
     [notice] = outcome.server["notices"]
     assert notice == (
         f"une fenêtre a été ouverte par la page de l'onglet {tab.tab_id} : "
-        f"le serveur l'a adoptée comme onglet {window.tab_id}, sur {other_pages.origin}"
+        f"le serveur l'a adoptée comme onglet {window.tab_id}, sur {other_pages.origin} ; "
+        "ce que la page y a envoyé avant cette adoption n'a pas été retenu par la garde des envois"
     )
     assert not any(title in notice for title in HOSTILE_TITLES)

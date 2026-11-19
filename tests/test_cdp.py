@@ -215,11 +215,13 @@ EXPECTED_METHODS = frozenset(
     {
         "Browser.getVersion",
         "Browser.setDownloadBehavior",
+        "Browser.cancelDownload",
         "Target.setDiscoverTargets",
         "Target.createTarget",
         "Target.attachToTarget",
         "Target.closeTarget",
         "Page.enable",
+        "Page.createIsolatedWorld",
         "Inspector.enable",
         "Page.navigate",
         "Page.getFrameTree",
@@ -257,7 +259,7 @@ def list_is_exactly_the_expected_one(allowed: frozenset[str]) -> bool:
 
 def test_the_list_of_allowed_methods_is_exactly_the_one_the_code_needs() -> None:
     assert list_is_exactly_the_expected_one(ALLOWED_METHODS)
-    assert len(ALLOWED_METHODS) == 34
+    assert len(ALLOWED_METHODS) == 36
 
 
 @pytest.mark.parametrize("extra", ["Target.activateTarget", "DOM.getDocument", "DOM.getBoxModel", "Target.getTargets"])
@@ -301,6 +303,13 @@ async def test_script_methods_cannot_be_sent_directly(
     assert fake.received == []
 
 
+async def test_an_evaluated_script_carries_the_world_it_runs_in_and_nothing_else_than_the_table_text(fake: FakeCdp, conn: CdpConnection) -> None:
+    fake.on("Runtime.evaluate", {"result": {"type": "string", "value": "visible"}})
+    await conn.call_internal("title", session_id="S1", context_id=7)
+    sent = [m for m in fake.received if m["method"] == "Runtime.evaluate"][-1]
+    assert sent["params"]["contextId"] == 7 and sent["params"]["expression"] == TITLE.text
+
+
 async def test_call_internal_with_an_unknown_name_is_refused(fake: FakeCdp, conn: CdpConnection) -> None:
     with pytest.raises(UnknownScriptError):
         await conn.call_internal("document.cookie", session_id="S1")
@@ -319,7 +328,7 @@ async def test_call_internal_with_an_unknown_name_is_refused(fake: FakeCdp, conn
         ("Runtime.evaluate", {"expression": "location.href"}, InternalScript("evaluate", "location.href")),
         # Right text, wrong method or extra parameter.
         ("Runtime.evaluate", {"expression": FOCUS.text}, FOCUS),
-        ("Runtime.evaluate", {"expression": TITLE.text, "contextId": 3}, TITLE),
+        ("Runtime.evaluate", {"expression": TITLE.text, "userGesture": True}, TITLE),
         ("Page.navigate", {"url": "https://example.test/"}, TITLE),
     ],
 )

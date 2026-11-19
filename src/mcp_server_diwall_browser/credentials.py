@@ -141,6 +141,10 @@ def resolve(volume: Volume, page_origin: Origin, key: str, name: str | None = No
             f"plusieurs fichiers d'identifiants sont liés à l'origine {page_origin.canonical} : {names}",
         )
     chosen = bound[0]
+    # Seules les valeurs du fichier retenu entrent au registre de rédaction : celles d'un fichier lu puis écarté feraient d'une page
+    # l'oracle de ce que contiennent les autres.
+    for value in chosen.values.values():
+        register_secret(value)
     if key not in chosen.values:
         _refuse(chosen.basename, "key_missing")
     return Secret(chosen.values[key], key, chosen.allowed_origins)
@@ -227,11 +231,6 @@ def _parse(basename: str, raw: bytes) -> _CredentialFile:
         _refuse(basename, "not_json")
     if not isinstance(data, dict):
         _refuse(basename, "not_json")
-
-    # Enregistrer d'abord : quoi qu'il arrive ensuite, ces valeurs sont maintenant en mémoire.
-    for key in KEYS:
-        if isinstance(data.get(key), str):
-            register_secret(data[key])
 
     if "allowed_origins" not in data:
         _refuse(basename, "missing_allowed_origins")

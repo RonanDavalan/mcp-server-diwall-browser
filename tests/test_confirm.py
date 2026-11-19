@@ -179,7 +179,7 @@ def test_the_upload_window_says_the_file_leaving_its_size_and_the_site() -> None
         "Cela envoie un fichier de votre ordinateur.",
         "Site : jobs.example.test",
         "Données envoyées à : apply.example.test",
-        "Fichier : cv.pdf (123456 octets)",
+        "Fichier : cv.pdf (123456 octets), confié à la page de jobs.example.test, qui peut le lire et le transmettre ailleurs",
     ]
 
 
@@ -187,7 +187,7 @@ def test_the_upload_window_has_no_destination_line_without_a_form_and_cleans_the
     text = build_text(upload_request(form_target_origin=None, file_name="cv\u202e\x00" + "x" * 300 + ".pdf"))
     assert "Données envoyées" not in text
     line = next(line for line in text.splitlines() if line.startswith("Fichier :"))
-    assert "\u202e" not in line and "\x00" not in line and len(line) <= len("Fichier : ") + 120 + len(" (123456 octets)")
+    assert "\u202e" not in line and "\x00" not in line and line.split(" (123456 octets)")[0].__len__() <= len("Fichier : ") + 120
 
 
 def test_an_upload_request_needs_its_file_fields() -> None:

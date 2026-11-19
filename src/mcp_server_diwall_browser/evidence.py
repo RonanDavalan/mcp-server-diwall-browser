@@ -35,6 +35,10 @@ DOWNLOAD_BEGIN_WAIT_S = 0.5
 IN_PROGRESS = "in_progress"
 COMPLETED = "completed"
 CANCELED = "canceled"
+TOO_LARGE = "too_large"
+# Le plafond d'un téléchargement quand le profil n'en dit pas (``limits.download_max_bytes``), et la place que le disque garde libre.
+DOWNLOAD_CEILING_BYTES = 100 * 1024 * 1024
+FREE_SPACE_RESERVE_BYTES = 64 * 1024 * 1024
 
 IN_PROGRESS_NOTICE = (
     "un téléchargement est encore en cours : le fichier arrivera dans le répertoire chiffré sous son nom final quand il sera fini, "
@@ -86,9 +90,22 @@ class EvidenceWriter:
 class DownloadManager:
     """Envoie les téléchargements dans le volume, ou les interdit quand il est fermé."""
 
-    def __init__(self, volume: Volume, connection: CdpConnection) -> None:
+    def __init__(
+        self,
+        volume: Volume,
+        connection: CdpConnection,
+        *,
+        ceiling: Callable[[], int] = lambda: DOWNLOAD_CEILING_BYTES,
+        free_space: Callable[[Path], int] | None = None,
+    ) -> None:
         self._volume = volume
         self._connection = connection
+        self._ceiling = ceiling
+        self._free_space = free_space or (lambda _directory: volume.free_bytes(DOWNLOADS_DIR))
+        # Le plafond de ce geste : celui du profil, ramené à la place que le disque a encore.
+        self._limit = DOWNLOAD_CEILING_BYTES
+        self._count = 0
+        self._tasks: set[asyncio.Future[Any]] = set()
         self._directory: tuple[str, ...] | None = None
         self._pending: dict[str, tuple[tuple[str, ...], str]] = {}
         self._notices: list[str] = []
@@ -114,6 +131,12 @@ class DownloadManager:
             directory = self._volume.ensure_dir(*parts)
         except ToolError:
             self._directory = None
+            await self._connection.send("Browser.setDownloadBehavior", {"behavior": "deny", "eventsEnabled": True})
+            return "deny"
+        self._limit = min(self._ceiling(), self._free_space(directory) - FREE_SPACE_RESERVE_BYTES)
+        if self._limit <= 0:
+            self._directory = None
+            self._notices.append("le disque du répertoire chiffré n'a pas assez de place libre : aucun téléchargement n'est accepté")
             await self._connection.send("Browser.setDownloadBehavior", {"behavior": "deny", "eventsEnabled": True})
             return "deny"
         self._directory = parts
@@ -195,7 +218,12 @@ class DownloadManager:
             if isinstance(guid, str) and self._directory is not None:
                 suggested = params.get("suggestedFilename")
                 self._pending[guid] = (self._directory, suggested if isinstance(suggested, str) else "")
-                self._reports[guid] = {"state": IN_PROGRESS, "file": safe_name(suggested) if isinstance(suggested, str) else ""}
+                self._count += 1
+                self._reports[guid] = {
+                    "state": IN_PROGRESS,
+                    "file": safe_name(suggested) if isinstance(suggested, str) else "",
+                    "number": str(self._count),
+                }
                 self._operation.append(guid)
                 self._unacknowledged.add(guid)
                 self._acknowledged.clear()
@@ -209,14 +237,43 @@ class DownloadManager:
                 self._unacknowledged.discard(guid)
                 if not self._unacknowledged:
                     self._acknowledged.set()
+            if guid in self._pending and state == "inProgress" and self._over(params):
+                self._stop(guid)
+                return
             if guid not in self._pending or state not in ("completed", "canceled"):
                 return
             directory, suggested = self._pending.pop(guid)
             if state == "canceled":
+                if self._reports[guid]["state"] == TOO_LARGE:
+                    return
                 self._reports[guid]["state"] = CANCELED
                 self._notices.append("un téléchargement a été annulé")
                 return
             self._settle(directory, guid, suggested)
+
+    def _over(self, params: dict[str, Any]) -> bool:
+        """Le téléchargement dépasse-t-il le plafond, par la taille annoncée ou par ce qui est déjà arrivé ?"""
+        sizes = [params.get("receivedBytes"), params.get("totalBytes")]
+        return any(isinstance(size, (int, float)) and not isinstance(size, bool) and size > self._limit for size in sizes)
+
+    def _stop(self, guid: str) -> None:
+        """Annuler un téléchargement trop gros : le navigateur le coupe et retire ce qu'il en avait rangé."""
+        if self._reports[guid]["state"] == TOO_LARGE:
+            return
+        self._reports[guid]["state"] = TOO_LARGE
+        self._notices.append(
+            f"le téléchargement {self._reports[guid]['number']} dépasse le plafond du profil "
+            f"(limits.download_max_bytes : {self._limit} octets) : il a été annulé"
+        )
+        task = asyncio.ensure_future(self._cancel(guid))
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _cancel(self, guid: str) -> None:
+        try:
+            await self._connection.send("Browser.cancelDownload", {"guid": guid})
+        except (ToolError, CdpError) as exc:
+            _log.warning("a download over the ceiling could not be cancelled (%s)", type(exc).__name__)
 
     def _settle(self, directory: tuple[str, ...], guid: str, suggested: str) -> None:
         wanted = safe_name(suggested)
@@ -228,8 +285,19 @@ class DownloadManager:
             self._notices.append("un fichier téléchargé n'a pas pu être rangé dans le répertoire chiffré")
             return
         self._reports[guid].update(state=COMPLETED, file=final.name)
-        # Seul le nom réduit est dit ; le fichier lui-même est une donnée de page, jamais ouvert.
-        self._notices.append(f"fichier téléchargé dans le répertoire chiffré : {final.name}")
+        # Le nom est un texte de la page : il ne se dit jamais dans ``server`` (``page_content`` le porte, étiqueté).
+        self._notices.append(f"un fichier a été téléchargé dans le répertoire chiffré (téléchargement {self._reports[guid]['number']})")
+
+
+def server_downloads(report: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Ce que le serveur affirme d'un téléchargement : son numéro et son état, jamais le nom que la page lui a donné."""
+    return [{"number": item["number"], "state": item["state"]} for item in report]
+
+
+def page_downloads(report: list[dict[str, str]]) -> dict[str, Any] | None:
+    """Les noms des téléchargements, tels que la page les propose : une donnée de page, à lire comme telle."""
+    names = [{"number": item["number"], "name_proposed_by_the_page": item["file"]} for item in report if item.get("file")]
+    return {"downloads": names} if names else None
 
 
 _DOWNLOAD_ADDRESS = (

@@ -1,0 +1,5 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Object</title>
+<object id="o" width="400" height="200" type="text/html"></object>
+<script>document.getElementById('o').data = new URLSearchParams(location.search).get('victim') + '/other-site-secret.html';</script>

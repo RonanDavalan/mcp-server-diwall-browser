@@ -64,7 +64,7 @@ async def test_a_visible_field_receives_the_file_of_the_deposit_after_an_allow_a
         "L'assistant veut envoyer un fichier par « Résumé »",
         "Cela envoie un fichier de votre ordinateur.",
         f"Site : {rig.pages.origin.split('://', 1)[1]}",
-        f"Fichier : cv.pdf ({len(CONTENT)} octets)",
+        f"Fichier : cv.pdf ({len(CONTENT)} octets), confié à la page de {rig.pages.origin.split('://', 1)[1]}, qui peut le lire et le transmettre ailleurs",
     ]
     assert outcome.server["file_name"] == "cv.pdf" and outcome.server["file_size"] == len(CONTENT)
     assert outcome.server["file_digest"] == digest[:12] and outcome.server["target_origin"] == rig.pages.origin

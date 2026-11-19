@@ -6,8 +6,11 @@ de ceux des sites, désigne les tours de ces pages comme celui d'AI Studio ou de
 
 from __future__ import annotations
 
+import asyncio
 import json
+import re
 import stat
+from pathlib import Path
 
 import pytest
 from conftest import ROOT_LINE
@@ -139,3 +142,12 @@ async def test_a_closed_volume_and_a_site_not_admitted_refuse_before_any_scroll(
         await rig.actions.save_page(tab.tab_id, "piege")
     assert caught.value.code in ("encrypted_dir_closed", "encrypted_dir_undetermined")
     assert not (rig.paths.project / "pages").exists()
+
+
+async def test_the_markdown_of_a_page_keeps_no_image_syntax_the_page_wrote_as_text(rig: Rig) -> None:  # noqa: F811
+    tab = await rig.registry.open_tab(rig.pages.url("markup-in-text.html"))
+    await asyncio.sleep(0.8)
+    outcome = await rig.actions.save_page(tab.tab_id, "notes")
+    text = (rig.paths.project / Path(outcome.server["page_path"])).read_text(encoding="utf-8")
+    assert not re.search(r"(?<!\\)!\[diagram\]", text) and not re.search(r'(?<!\\)<img src="http://tracker', text)
+    assert "tracker.example.invalid/beacon-md.png" in text, "the text of the page is kept, only its syntax is not"

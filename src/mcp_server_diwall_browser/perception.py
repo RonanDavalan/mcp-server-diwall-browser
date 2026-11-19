@@ -142,7 +142,9 @@ MAX_LAYER_CANDIDATES = 100
 OVERLAY_LINE = 'overlay "layer above the page"'
 
 FIELD_TAGS = frozenset({"input", "textarea", "select"})
-FRAME_TAGS = frozenset({"iframe", "frame"})
+# Les éléments qui portent le document d'un autre site : une seule définition, que le masque de l'image, le focus et les gestes
+# lisent ; un nom absent d'ici laisserait les pixels d'un autre site dans l'image publiée.
+FRAME_TAGS = frozenset({"iframe", "frame", "object", "embed", "fencedframe", "portal"})
 # Éléments qui ne sont jamais rendus, quelle que soit la page : non comptés comme cachés.
 NEVER_RENDERED_TAGS = frozenset({"head", "script", "style", "meta", "link", "title", "template", "noscript", "base"})
 # Raisons pour lesquelles le navigateur cache un nœud aux technologies d'assistance
@@ -460,6 +462,13 @@ class Dom:
         if node.styles.get("visibility") in ("hidden", "collapse"):
             return False
         return round(self.effective_opacity(node), 9) > MIN_OPACITY
+
+    def paints_at_all(self, node: DomNode) -> bool:
+        """Vrai quand le nœud met le moindre pixel à l'écran : seul l'opacité exactement nulle ne peint rien, un filtre d'un ancêtre
+        (``contrast``) rend sinon visible un nœud d'opacité 0,01."""
+        if node.styles.get("visibility") in ("hidden", "collapse"):
+            return False
+        return round(self.effective_opacity(node), 9) > 0
 
     def by_id(self, identifier: str) -> DomNode | None:
         if self._ids is None:
@@ -922,7 +931,7 @@ def mask_boxes(dom: Dom, viewport: Box, fields: dict[int, _Field]) -> tuple[list
         and node.box is not None
         and node.box.finite()
         and node.box.intersects(viewport)
-        and dom.paints(node)
+        and dom.paints_at_all(node)
     ]
     return sensitive, frames  # type: ignore[return-value]
 

@@ -666,7 +666,7 @@ def _md_block(block: tuple[Any, ...], shift: int) -> str:
         return "#" * min(6, block[1] + shift) + " " + " ".join(_md_inline(block[2]).splitlines()).strip()
     if kind == "pre":
         fence = "`" * max(3, _longest_run(block[2], "`") + 1)
-        return f"{fence}{block[1]}\n{block[2]}\n{fence}"
+        return f"{fence}{_FENCE_INFO.sub('', block[1])}\n{block[2]}\n{fence}"
     if kind == "list":
         return _md_list(block[1], block[2], shift)
     if kind == "quote":
@@ -717,11 +717,27 @@ def _md_cell(blocks: list[tuple[Any, ...]]) -> str:
     return "\\|".join(" ".join(render_markdown_blocks(blocks).split()).split("|"))
 
 
+# Ce qu'un texte de la page garde de sa syntaxe s'il entre tel quel dans le Markdown : une image distante (``![x](adresse)``), un lien
+# de référence ou du HTML brut (``<img>``) font charger une adresse choisie par la page quand un lecteur ouvre le fichier. Les crochets
+# et les chevrons échappés ferment les trois ; le pipe est échappé par la cellule d'un tableau, qui le connaît.
+_MD_SYNTAX = re.compile(r"([\\`*_\[\]<>])")
+_LINK_UNSAFE = {"(": "%28", ")": "%29", " ": "%20", "<": "%3C", ">": "%3E", "`": "%60", "\\": "%5C", "\n": "%0A", "\t": "%09"}
+_FENCE_INFO = re.compile(r"[^A-Za-z0-9_+.#-]")
+
+
+def _md_escape(text: str) -> str:
+    return _MD_SYNTAX.sub(r"\\\1", text)
+
+
+def _md_address(address: str) -> str:
+    return "".join(_LINK_UNSAFE.get(char, char) for char in address)
+
+
 def _md_inline(run: list[Any]) -> str:
     out = []
     for item in run:
         if isinstance(item, str):
-            out.append("  \n".join(item.split("\n")))
+            out.append("  \n".join(_md_escape(item).split("\n")))
         elif item[0] == "strong":
             out.append("**" + _md_inline(item[1]).strip() + "**")
         elif item[0] == "em":
@@ -731,11 +747,11 @@ def _md_inline(run: list[Any]) -> str:
             pad = " " if item[1].startswith("`") or item[1].endswith("`") else ""
             out.append(f"{fence}{pad}{item[1]}{pad}{fence}")
         elif item[0] == "a":
-            out.append("[" + _md_inline(item[2]).strip() + "](" + item[1] + ")")
+            out.append("[" + _md_inline(item[2]).strip() + "](" + _md_address(item[1]) + ")")
         elif item[0] == "br":
             out.append("  \n")
         elif item[0] == "img":
-            out.append(f"[image : {item[1]}]" if item[1] else "[image]")
+            out.append(f"[image : {_md_escape(item[1])}]" if item[1] else "[image]")
         elif item[0] == "mark":
             out.append(item[1])
     return "".join(out)

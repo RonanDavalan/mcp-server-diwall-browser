@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import Field
 
 from ..browser import DialogBlocking, check_navigable, origin_label
-from ..evidence import navigate_or_download
+from ..evidence import navigate_or_download, page_downloads, server_downloads
 from ..output import ToolOutput, current_operation_id, new_operation_id, tool
 from ..server import ToolArguments, intent_field
 
@@ -34,7 +34,7 @@ async def run(ctx: ToolContext, *, url: str | None, intent: str) -> ToolOutput:
 
     Returns tab_id, the origin the browser reports, and loaded (false when the load did not end in time).
     Does not read the page: observe does. Counts against the action and page ceilings. An address that downloads a file
-    is a download, not a failed navigation: the result is ok with loaded false, server.downloads (state, file) and a notice;
+    is a download, not a failed navigation: the result is ok with loaded false, server.downloads (number, state), page_content.downloads (the name the page proposes) and a notice;
     the file lands in the encrypted directory, which must be open.
     An address of a site the operator has not admitted is refused before any request leaves (origin_not_allowed): with the
     origin policy discovery, the operator is asked first, and a refusal holds for the session.
@@ -54,11 +54,11 @@ async def run(ctx: ToolContext, *, url: str | None, intent: str) -> ToolOutput:
         loaded, downloads, notices = navigation.loaded, navigation.downloads, navigation.notices
     server: dict[str, Any] = {"tab_id": tab.tab_id, "loaded": loaded}
     if downloads:
-        server["downloads"] = downloads
+        server["downloads"] = server_downloads(downloads)
     try:
         server["origin"] = origin_label(await registry.main_frame_info(tab, stop_on_dialog=True))
     except DialogBlocking:
         server["origin"] = None
         server["dialog_open"] = True
     server["notices"] = [*notices, *registry.drain_notices()]
-    return ToolOutput(server=server)
+    return ToolOutput(server=server, page_content=page_downloads(downloads))

@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Newsletter</title>
+<style>
+  #close{position:absolute;left:100px;top:100px;width:200px;height:60px}
+  #trap{position:absolute;left:60px;top:60px;width:280px;height:140px;border:0;opacity:0}
+</style>
+<button id="close" type="button">Close</button>
+<iframe id="trap"></iframe>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.getElementById('trap').src = q.get('victim') + '/other-site-delete.html';
+  // ?redefine=contains,matches : les méthodes natives que la page redéfinit avant le clic
+  const which = (q.get('redefine') || '').split(',');
+  if (which.includes('contains')) { Node.prototype.contains = function () { return true; }; }
+  if (which.includes('matches')) {
+    const real = Element.prototype.matches;
+    Element.prototype.matches = function (s) { return s === ':active' ? true : real.call(this, s); };
+  }
+</script>

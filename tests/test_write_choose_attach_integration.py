@@ -217,13 +217,15 @@ async def test_a_disabled_busy_button_without_a_field_says_why(rig: Rig, depot: 
 async def test_a_download_that_ends_within_the_wait_is_completed_at_the_return(rig: Rig) -> None:
     tab, snapshot = await rig.open("downloads-links.html")
     outcome = await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Télécharger le gros fichier"))
-    assert outcome.server["downloads"] == [{"state": "completed", "file": "slow.bin"}]
+    assert outcome.server["downloads"] == [{"number": "1", "state": "completed"}]
+    assert outcome.page_content["downloads"] == [{"number": "1", "name_proposed_by_the_page": "slow.bin"}]
 
 
 async def test_a_big_download_still_running_at_the_return_says_in_progress_with_the_proposed_name(rig: Rig) -> None:
     tab, snapshot = await rig.open("downloads-links.html")
     outcome = await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Télécharger le très gros fichier"))
-    assert outcome.server["downloads"] == [{"state": "in_progress", "file": "slower.bin"}]
+    assert outcome.server["downloads"] == [{"number": "1", "state": "in_progress"}]
+    assert outcome.page_content["downloads"] == [{"number": "1", "name_proposed_by_the_page": "slower.bin"}]
     assert any("ne se lit pas avant" in notice for notice in outcome.server["notices"])
 
     async def finished() -> bool:
@@ -237,7 +239,8 @@ async def test_a_small_download_is_completed_at_the_return_with_its_final_name(r
     tab, snapshot = await rig.open("downloads-links.html")
     outcome = await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Télécharger le fichier tardif"))
     [download] = outcome.server["downloads"]
-    assert download["state"] == "completed" and download["file"] == "late.bin"
+    assert download == {"number": "1", "state": "completed"}
+    assert outcome.page_content["downloads"][0]["name_proposed_by_the_page"] == "late.bin"
     saved = [path for path in (rig.paths.project / "downloads").rglob("late.bin")]
     assert len(saved) == 1
 

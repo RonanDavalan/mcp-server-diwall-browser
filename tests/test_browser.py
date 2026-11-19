@@ -30,7 +30,7 @@ from mcp_server_diwall_browser.browser import (
     read_proc_net_tcp,
     verify_loopback_listening,
 )
-from mcp_server_diwall_browser.cdp import CdpConnection
+from mcp_server_diwall_browser.cdp import CdpConnection, CdpError
 from mcp_server_diwall_browser.output import ToolError
 
 TCP_HEADER = (
@@ -664,6 +664,62 @@ async def test_open_tab_without_address_stays_blank(fake: FakeCdp, fake_browser:
     assert info.origin == "about:blank"
     frame = await registry.main_frame_info(tab)
     assert frame.url == "about:blank" and frame.origin is None
+
+
+async def test_the_server_scripts_run_in_one_isolated_world_made_once(
+    fake: FakeCdp, fake_browser: FakeBrowser, registry: TabRegistry
+) -> None:
+    fake.on("Runtime.evaluate", {"result": {"type": "string", "value": "visible"}})
+    tab = await registry.open_tab("https://example.test/start")
+    await registry.run_script(tab, "tab_visibility")
+    await registry.run_script(tab, "tab_visibility")
+    assert len(fake_browser.worlds) == 1 and fake_browser.worlds[0]["frameId"] == tab.main_frame_id
+    sent = [m["params"] for m in fake.received if m["method"] == "Runtime.evaluate"]
+    assert [p["contextId"] for p in sent] == [1, 1]
+
+
+async def test_a_node_is_resolved_in_the_isolated_world_of_the_server(
+    fake: FakeCdp, fake_browser: FakeBrowser, registry: TabRegistry
+) -> None:
+    fake.on("DOM.resolveNode", {"object": {"objectId": "O1"}})
+    tab = await registry.open_tab("https://example.test/start")
+    resolved = await registry.resolve_object(tab, 42)
+    assert resolved["object"]["objectId"] == "O1"
+    sent = [m["params"] for m in fake.received if m["method"] == "DOM.resolveNode"]
+    assert sent == [{"backendNodeId": 42, "executionContextId": 1}]
+
+
+async def test_a_world_the_browser_destroyed_with_the_page_is_made_again_once(
+    fake: FakeCdp, fake_browser: FakeBrowser, registry: TabRegistry
+) -> None:
+    answers = iter([FakeCdpError(-32000, "Cannot find context with specified id"), {"result": {"type": "string", "value": "visible"}}])
+
+    def evaluate(params: dict[str, Any], session_id: str | None) -> Any:
+        answer = next(answers)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    fake.on("Runtime.evaluate", handler=evaluate)
+    tab = await registry.open_tab("https://example.test/start")
+    result = await registry.run_script(tab, "tab_visibility")
+    assert result["result"]["value"] == "visible"
+    assert len(fake_browser.worlds) == 2
+    sent = [m["params"]["contextId"] for m in fake.received if m["method"] == "Runtime.evaluate"]
+    assert sent == [1, 2]
+
+
+async def test_a_world_that_stays_missing_is_an_error_after_one_retry(
+    fake: FakeCdp, fake_browser: FakeBrowser, registry: TabRegistry
+) -> None:
+    def evaluate(params: dict[str, Any], session_id: str | None) -> Any:
+        raise FakeCdpError(-32000, "Cannot find context with specified id")
+
+    fake.on("Runtime.evaluate", handler=evaluate)
+    tab = await registry.open_tab("https://example.test/start")
+    with pytest.raises(CdpError):
+        await registry.run_script(tab, "tab_visibility")
+    assert len(fake_browser.worlds) == 2
 
 
 def leak_search_text(*values: Any) -> str:

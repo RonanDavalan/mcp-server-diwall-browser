@@ -137,7 +137,7 @@ async def test_a_download_is_in_progress_with_the_proposed_name_then_completed_w
     manager = DownloadManager(volume, connection)
     await manager.prepare("op1")
     await begin(fake, "g1", "rapport final.pdf")
-    assert manager.recent() == [{"state": IN_PROGRESS, "file": safe_name("rapport final.pdf")}]
+    assert manager.recent() == [{"state": IN_PROGRESS, "file": safe_name("rapport final.pdf"), "number": "1"}]
     await manager.forbid()
     await end(manager, fake, paths.project / "downloads" / "op1", "g1")
     [latest] = manager.recent()
