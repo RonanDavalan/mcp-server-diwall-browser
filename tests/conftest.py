@@ -213,3 +213,15 @@ def fresh_secret_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     from mcp_server_diwall_browser import output
 
     monkeypatch.setattr(output, "_registry", output._SecretRegistry())
+
+
+def git_tracked_files(root: Path) -> list[str]:
+    """La liste que ``git ls-files`` donne pour ``root`` ; le test qui la lit se saute, avec un message, hors d'un dépôt git
+    (une copie extraite par ``git archive``) ou sans le programme git."""
+    import subprocess
+
+    try:
+        listed = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("ce dossier n'est pas un dépôt git (ou git est absent) : la liste des fichiers suivis n'existe pas ; essai sauté")
+    return listed.stdout.splitlines()

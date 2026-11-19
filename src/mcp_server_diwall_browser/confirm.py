@@ -17,7 +17,7 @@ import enum
 import os
 import re
 import textwrap
-import shutil
+import stat
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -44,6 +44,8 @@ PROGRESS_INTERVAL_S = 10.0
 NAME_LIMIT = 120
 # Le nom que la page donne à la cible n'occupe que ce qu'il faut pour la reconnaître dans la première ligne de la fenêtre.
 HEADLINE_NAME_LIMIT = 60
+# Les guillemets qu'un texte de la page ne doit pas pouvoir écrire : ceux du serveur (« ») qui ferment la citation, et les droits.
+_QUOTE_MARKS = str.maketrans("", "", '«»"“”„‟‹›')
 REASON_LIMIT = 200
 DIGEST_SHOWN = 12
 MAX_AMOUNTS = 3
@@ -282,9 +284,17 @@ def _title(category_title: str, label: str | None) -> str:
     return f"{title} — {label}" if label else title
 
 
+def page_text(text: object, limit: int) -> str:
+    """Un texte de la page rendu montrable dans la fenêtre : nettoyé et borné comme ``bounded_text``, sans aucun guillemet.
+
+    Le guillemet est le seul moyen de fermer le texte cité : sans lui, un nom ne peut pas passer pour la phrase du serveur.
+    """
+    return " ".join(bounded_text(text, limit).translate(_QUOTE_MARKS).split())
+
+
 def _headline_name(name: object) -> str:
     """Le nom de la cible, nettoyé, et coupé à ``HEADLINE_NAME_LIMIT`` caractères suivis de « … » quand il est plus long."""
-    cleaned = bounded_text(name, 10 * NAME_LIMIT)
+    cleaned = page_text(name, 10 * NAME_LIMIT)
     return cleaned[:HEADLINE_NAME_LIMIT] + "…" if len(cleaned) > HEADLINE_NAME_LIMIT else cleaned
 
 
@@ -318,11 +328,11 @@ def build_window(request: ConfirmRequest) -> WindowText:
             lines.append(f"Données envoyées aussi à {named['more']} autre(s) site(s)")
     if request.gesture == "upload_file":
         lines.append(
-            f"Fichier : {bounded_text(request.file_name, NAME_LIMIT)} ({request.file_size} octets), "
+            f"Fichier : {page_text(request.file_name, NAME_LIMIT)} ({request.file_size} octets), "
             f"confié à la page de {site}, qui peut le lire et le transmettre ailleurs"
         )
     if request.amounts:
-        lines.append("Montant : " + ", ".join(bounded_text(amount, 32) for amount in request.amounts[:MAX_AMOUNTS]))
+        lines.append("Montant lu dans la page : " + ", ".join(page_text(amount, 32) for amount in request.amounts[:MAX_AMOUNTS]))
     if request.ceiling is not None:
         lines.append(f"Plafond atteint : {request.ceiling} gestes sans fenêtre par heure ; celui-ci en demande une.")
     return WindowText(
@@ -465,6 +475,45 @@ Spawn = Callable[..., Awaitable[Any]]
 AlertFailure = Callable[[str], None]
 
 
+def is_trusted_program(path: str, *, stat_of: Callable[..., Any] = os.stat) -> bool:
+    """Le programme et chaque dossier qui le contient appartiennent à ``root`` et ne s'écrivent ni par le groupe ni par les autres.
+
+    Un dossier collant (``/tmp``, le magasin d'un gestionnaire de paquets) peut être écrit par le groupe : personne n'y remplace le
+    fichier d'un autre. Le chemin est déjà résolu : un lien n'est jamais suivi ici.
+    """
+    try:
+        info = stat_of(path)
+        if info.st_uid != 0 or info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+            return False
+        directory = os.path.dirname(path)
+        while True:
+            info = stat_of(directory)
+            writable = info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+            if info.st_uid != 0 or (writable and not info.st_mode & stat.S_ISVTX):
+                return False
+            parent = os.path.dirname(directory)
+            if parent == directory:
+                return True
+            directory = parent
+    except OSError:
+        return False
+
+
+def trusted_which(name: str, search_path: str | None = None) -> str | None:
+    """Le premier exécutable de ce nom dans le ``PATH`` dont le chemin résolu est de confiance (``is_trusted_program``) ;
+    la recherche continue après un programme qui ne l'est pas, qu'un dossier de l'utilisateur placé en tête ne cache pas le vrai."""
+    directories = (os.environ.get("PATH", os.defpath) if search_path is None else search_path).split(os.pathsep)
+    for directory in directories:
+        if not directory:
+            continue
+        candidate = os.path.join(directory, name)
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            resolved = os.path.realpath(candidate)
+            if is_trusted_program(resolved):
+                return candidate
+    return None
+
+
 class NativeDialogChannel:
     """Une fenêtre kdialog ou zenity, démarrée sans interpréteur de commandes, que le serveur attend et tue.
 
@@ -475,7 +524,7 @@ class NativeDialogChannel:
     def __init__(
         self,
         *,
-        which: Callable[[str], str | None] = shutil.which,
+        which: Callable[[str], str | None] = trusted_which,
         spawn: Spawn = asyncio.create_subprocess_exec,
         environ: Mapping[str, str] = os.environ,
         timeout_s: float | None = None,
@@ -852,7 +901,7 @@ _REFUSALS = {
 def _target(request: ConfirmRequest, mark: int | None) -> str:
     """La cible dite par le serveur : son rôle et son repère, jamais son nom, qui est un texte de la page."""
     if request.gesture == "upload_file":
-        return f"fichier « {bounded_text(request.file_name, NAME_LIMIT)} »"
+        return f"fichier « {page_text(request.file_name, NAME_LIMIT)} »"
     role = _role_label(bounded_text(request.element_role, 40))
     return f"{role}, repère {mark}" if mark is not None else role
 

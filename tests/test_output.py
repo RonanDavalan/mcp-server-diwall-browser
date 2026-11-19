@@ -432,3 +432,24 @@ async def test_refused_arguments_have_their_own_code() -> None:
 
 def test_a_query_name_written_with_a_lookalike_letter_is_redacted() -> None:
     assert sanitize_url("https://example.test/a?t\u043eken=abc&page=2") == "https://example.test/a?t\u043eken=<redacted>&page=2"
+
+
+# --- whole names of address parameters that carry a secret -----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name", ["sig", "ticket", "sid", "nonce", "hash", "magic", "login_hint", "id_token", "sessid", "SID", "Ticket", "sig%20"],
+)
+def test_the_value_of_a_parameter_with_a_whole_name_of_the_list_is_redacted(name: str) -> None:
+    out = sanitize_url(f"https://example.test/p?{name}=abc123&x=1")
+    assert "abc123" not in out and "x=1" in out, out
+
+
+@pytest.mark.parametrize("name", ["design", "assign", "tickets", "hashtag", "magical", "signal", "sidebar", "t", "nonces", "resid"])
+def test_a_name_that_only_contains_a_whole_name_keeps_its_value(name: str) -> None:
+    out = sanitize_url(f"https://example.test/p?{name}=visible")
+    assert "visible" in out, out
+
+
+def test_the_whole_names_are_compared_on_the_decoded_name_of_the_parameter() -> None:
+    assert "abc123" not in sanitize_url("https://example.test/p?%73ig=abc123")

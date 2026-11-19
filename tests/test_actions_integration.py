@@ -124,7 +124,7 @@ async def rig(launched: LaunchedBrowser, pages: PageServer, other_pages: PageSer
         journal=Journal(volume, lambda: ("test-client", "1.0")),
         volume=volume,
         evidence=EvidenceWriter(volume),
-        downloads=DownloadManager(volume, attachment.connection, ceiling=lambda: profile().limits.download_max_bytes),
+        downloads=DownloadManager(volume, attachment.connection, ceiling=lambda: profile().limits.download_max_bytes, listed=policy.listed),
         settle_start_s=0.3,
     )
     holder["rig"] = Rig(

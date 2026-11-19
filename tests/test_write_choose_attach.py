@@ -134,10 +134,11 @@ async def test_a_download_is_in_progress_with_the_proposed_name_then_completed_w
     tmp_path: Path, fake: FakeCdp, connection: CdpConnection
 ) -> None:
     paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     await manager.prepare("op1")
     await begin(fake, "g1", "rapport final.pdf")
-    assert manager.recent() == [{"state": IN_PROGRESS, "file": safe_name("rapport final.pdf"), "number": "1"}]
+    [first] = manager.recent()
+    assert (first["state"], first["file"], first["number"]) == (IN_PROGRESS, safe_name("rapport final.pdf"), "1")
     await manager.forbid()
     await end(manager, fake, paths.project / "downloads" / "op1", "g1")
     [latest] = manager.recent()
@@ -147,7 +148,7 @@ async def test_a_download_is_in_progress_with_the_proposed_name_then_completed_w
 
 async def test_the_report_of_a_gesture_is_given_once_and_only_for_its_own_downloads(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
     _paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     await manager.prepare("op1")
     await begin(fake, "g1", "a.bin")
     assert len(manager.drain_report()) == 1
@@ -159,7 +160,7 @@ async def test_the_report_of_a_gesture_is_given_once_and_only_for_its_own_downlo
 
 async def test_a_canceled_download_is_reported_canceled(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
     _paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     await manager.prepare("op1")
     await begin(fake, "g1", "a.bin")
     await fake.emit("Browser.downloadProgress", {"guid": "g1", "totalBytes": 10, "receivedBytes": 3, "state": "canceled"})
@@ -169,7 +170,7 @@ async def test_a_canceled_download_is_reported_canceled(tmp_path: Path, fake: Fa
 
 async def test_wait_finished_returns_as_soon_as_the_download_ends_and_gives_up_at_the_limit(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
     paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     await manager.prepare("op1")
     await begin(fake, "g1", "a.bin")
     loop = asyncio.get_running_loop()
@@ -184,7 +185,7 @@ async def test_wait_finished_returns_as_soon_as_the_download_ends_and_gives_up_a
 
 async def test_only_the_last_ten_downloads_are_kept_for_status(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
     _paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     for number in range(13):
         await manager.prepare(f"op{number}")
         await begin(fake, f"g{number}", f"f{number}.bin")
@@ -195,7 +196,7 @@ async def test_closing_the_setting_keeps_the_events_open_so_that_a_late_download
     tmp_path: Path, fake: FakeCdp, connection: CdpConnection
 ) -> None:
     _paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     await manager.prepare("op1")
     await manager.forbid()
     assert fake.received[-1]["params"] == {"behavior": "deny", "eventsEnabled": True}

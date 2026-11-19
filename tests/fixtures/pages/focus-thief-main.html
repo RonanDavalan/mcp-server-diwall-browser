@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Connexion</title></head>
+<body>
+<h1>Connexion</h1>
+<form action="/write?e=login" method="post" onsubmit="return false">
+<label for="pw">Mot de passe</label>
+<input id="pw" name="password" type="password" autocomplete="current-password">
+<label for="note">Note de livraison</label>
+<input id="note" name="note" type="text">
+</form>
+<button id="pay" type="button" onclick="fetch('/write?e=paid', {method: 'POST', body: 'x=1'});">Payer maintenant</button>
+<div id="slot"></div>
+<script>
+  // ?frame=<adresse d'un autre site>, ?tag=iframe|object|embed|fencedframe|portal, ?where=body|open|closed (où le cadre se pose),
+  // ?when=now|late|focus (au chargement, 100 ms après, ou à la première prise de focus d'un champ).
+  const params = new URLSearchParams(location.search);
+  const target = params.get('frame');
+  const tag = params.get('tag') || 'iframe';
+  const where = params.get('where') || 'body';
+  const when = params.get('when') || 'now';
+  let added = false;
+  function add() {
+    if (!target || added) { return; }
+    added = true;
+    const owner = document.createElement(tag);
+    if (tag === 'object') { owner.data = target; } else { owner.src = target; }
+    owner.style = 'width: 300px; height: 80px; border: 1px solid #ccc';
+    let into = document.getElementById('slot');
+    if (where !== 'body') {
+      const host = document.createElement('div');
+      into.appendChild(host);
+      into = host.attachShadow({ mode: where });
+    }
+    into.appendChild(owner);
+  }
+  if (when === 'now') { add(); }
+  else if (when === 'late') { setTimeout(add, 100); }
+  else { document.addEventListener('focusin', add, { once: true }); }
+</script>
+</body></html>

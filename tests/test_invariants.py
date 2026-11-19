@@ -1364,7 +1364,7 @@ def test_devtools_check_catches_a_method_out_of_the_list(tmp_path: Path, module:
 # --- la fabrique ne prend ses dépendances que de son appelant ---------------------------------------
 
 ENVIRONMENT_NAMES = frozenset(
-    {"HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "MCP_DIWALL_BROWSER_PROFILE", "ENV_VAR", "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "SUDO_USER"}
+    {"HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "MCP_DIWALL_BROWSER_PROFILE", "ENV_VAR", "WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "SUDO_USER", "PATH"}
 )
 
 
@@ -1434,10 +1434,9 @@ def forbidden_files(tracked: list[str]) -> list[str]:
 
 
 def tracked_files() -> list[str]:
-    import subprocess
+    from conftest import git_tracked_files
 
-    listed = subprocess.run(["git", "ls-files"], cwd=PACKAGE_DIR.parent.parent, capture_output=True, text=True, check=True)
-    return listed.stdout.splitlines()
+    return git_tracked_files(PACKAGE_DIR.parent.parent)
 
 
 def test_no_forbidden_file_is_tracked() -> None:

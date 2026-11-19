@@ -149,7 +149,7 @@ async def bench(tmp_path: Path) -> AsyncIterator[Bench]:
         journal=Journal(volume, lambda: ("test-client", "1.0")),
         volume=volume,
         evidence=EvidenceWriter(volume),
-        downloads=DownloadManager(volume, attachment.connection),
+        downloads=DownloadManager(volume, attachment.connection, listed=policy.listed),
         settle_start_s=0.05,
         settle_load_s=2.0,
     )
@@ -362,7 +362,7 @@ async def test_pay_now_asks_the_operator_with_a_text_built_from_the_page(bench: 
     assert question.splitlines()[1] == "Cela peut payer."
     assert f"Site : {ORIGIN.split('://', 1)[1]}" in question
     assert "Outil" not in question
-    assert "Montant : 42,00 €" in question
+    assert "Montant lu dans la page : 42,00 €" in question
     assert outcome.gate == {"red_list": True, "confirmation": "granted"}
     assert [params["type"] for _, params in bench.browser.mouse] == ["mouseMoved", "mousePressed", "mouseReleased"]
 
@@ -1159,9 +1159,9 @@ async def test_an_ordinary_field_is_filled_with_text(bench: Bench) -> None:
     assert [m for m in after_focus if m in ("Runtime.callFunctionOn", "Runtime.evaluate", "Input.insertText")] == [
         "Runtime.callFunctionOn",  # select the old content
         "Runtime.callFunctionOn",  # the focus is inside the element
-        "Runtime.callFunctionOn",  # the guard of the input, put in the page
         "Input.insertText",
         "Runtime.callFunctionOn",  # the guard lifted
+        "Runtime.callFunctionOn",  # the frames shown again
     ]
 
 

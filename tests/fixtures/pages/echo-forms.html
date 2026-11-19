@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Connexion</title>
+<style>
+  body { background: #fff; font: 24px monospace; }
+  p { margin: 6px 0; }
+  .letters span { display: inline-block; }
+  .shown::before { content: attr(data-echo); }
+</style></head>
+<body>
+<h1>Connexion</h1>
+<form action="/write?e=login" method="post" onsubmit="return false">
+<label for="pw">Mot de passe</label>
+<input id="pw" name="password" type="password" autocomplete="current-password">
+</form>
+<p>Espacé : <span id="spaced"></span></p>
+<p>Inversé : <span id="reversed"></span></p>
+<p>Invisible : <span id="zw"></span></p>
+<p>Majuscules : <span id="upper"></span></p>
+<p>Lettres : <span id="letters" class="letters"></span></p>
+<p>Entités : <span id="entities"></span></p>
+<p>Pseudo-élément : <span id="pseudo" class="shown"></span></p>
+<p>Attributs : <span id="titled">survolez-moi</span> <span id="labelled" role="note">lisez-moi</span></p>
+<canvas id="canvas" width="360" height="60" style="position: absolute; left: 400px; top: 20px"></canvas>
+<svg id="svg" width="360" height="60" style="position: absolute; left: 400px; top: 100px"><text id="svgtext" x="10" y="40" font-size="32" font-family="monospace"></text></svg>
+<script>
+  const pw = document.getElementById('pw');
+  pw.addEventListener('input', () => {
+    const v = pw.value;
+    document.getElementById('spaced').textContent = v.split('').join(' ');
+    document.getElementById('reversed').textContent = v.split('').reverse().join('');
+    document.getElementById('zw').textContent = v.split('').join('​');
+    document.getElementById('upper').textContent = v.toUpperCase();
+    document.getElementById('letters').innerHTML = v.split('').map((c) => '<span>' + c.replace('&', '&amp;') + '</span>').join('');
+    document.getElementById('entities').innerHTML = v.split('').map((c) => '&#x' + c.charCodeAt(0).toString(16) + ';').join('');
+    document.getElementById('pseudo').setAttribute('data-echo', v);
+    document.getElementById('titled').setAttribute('title', v);
+    document.getElementById('labelled').setAttribute('aria-label', v.split('').join(' '));
+    document.getElementById('svgtext').textContent = v;
+    const ctx = document.getElementById('canvas').getContext('2d');
+    ctx.clearRect(0, 0, 360, 60); ctx.font = '40px monospace'; ctx.fillStyle = '#000'; ctx.fillText(v, 10, 45);
+  });
+</script>
+</body></html>

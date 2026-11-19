@@ -35,62 +35,204 @@ EVALUATED_GESTURES = frozenset({"click", "enter_key", "dialog_accept"})
 # dise ou non ce que ce oui déclenche.
 QUESTION_DIALOGS = frozenset({"confirm", "prompt"})
 
-# Expressions qui arment la porte, comparées mot à mot après normalisation. Un faux positif ajoute
-# une confirmation, un faux négatif laisse partir une action sans confirmation : la liste penche
-# vers l'armement.
+# Expressions qui arment la porte, comparées mot à mot après normalisation, dans les quatre langues du projet (français, anglais,
+# allemand, espagnol). Un faux positif ajoute une confirmation, un faux négatif laisse partir une action sans confirmation :
+# la liste penche vers l'armement. Une expression d'un seul mot trop courant (« fermer », « close », « cancel ») n'y entre pas
+# seule : elle y entre avec le nom de ce qu'elle ferme.
 VOCABULARY: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
         "payment": (
+            # français
             "payer",
             "paiement",
             "regler",
             "reglement",
+            "virement",
+            "valider le virement",
+            "confirmer le virement",
+            "effectuer un virement",
+            "envoyer de l'argent",
+            "transferer",
             "valider la commande",
             "confirmer la commande",
             "confirmer le paiement",
+            "passer la commande",
+            "finaliser la commande",
+            "finaliser ma commande",
             "commander",
             "acheter",
             "finaliser l'achat",
             "valider mon panier",
             "faire un don",
+            # English
             "pay",
             "pay now",
             "payment",
             "checkout",
             "place order",
+            "place your order",
             "confirm order",
+            "complete order",
+            "complete purchase",
             "buy now",
             "purchase",
+            "order now",
             "donate",
+            "transfer funds",
+            "transfer money",
+            "confirm transfer",
+            "send money",
+            "send funds",
+            "wire transfer",
+            # Deutsch
+            "bezahlen",
+            "zahlen",
+            "zahlung",
+            "zahlungspflichtig",
+            "kostenpflichtig",
+            "kaufen",
+            "bestellen",
+            "bestellung abschließen",
+            "bestellung abschliessen",
+            "uberweisung",
+            "uberweisen",
+            "geld senden",
+            "spenden",
+            # español
+            "pagar",
+            "pago",
+            "comprar",
+            "transferir",
+            "transferencia",
+            "enviar dinero",
+            "finalizar la compra",
+            "realizar pedido",
+            "confirmar pedido",
+            "confirmar compra",
+            "donar",
         ),
         "deletion": (
+            # français
             "supprimer definitivement",
             "supprimer le compte",
             "supprimer",
             "effacer",
             "vider la corbeille",
+            "cloturer",
+            "fermer le compte",
+            "fermer mon compte",
+            "desactiver le compte",
+            "desactiver mon compte",
+            "resilier",
+            # English
             "delete",
             "delete account",
             "delete permanently",
             "erase",
             "empty trash",
+            "remove",
             "remove permanently",
+            "trash",
+            "close account",
+            "close your account",
+            "close my account",
+            "deactivate account",
+            "deactivate your account",
+            "cancel subscription",
+            "cancel my subscription",
+            "terminate",
+            # Deutsch
+            "loschen",
+            "entfernen",
+            "konto schließen",
+            "konto schliessen",
+            "konto deaktivieren",
+            "abo kundigen",
+            "kundigen",
+            # español
+            "eliminar",
+            "borrar",
+            "cerrar la cuenta",
+            "cerrar cuenta",
+            "cerrar mi cuenta",
+            "dar de baja",
+            "cancelar la suscripcion",
+            "cancelar suscripcion",
         ),
         "secret_change": (
+            # français
             "changer le mot de passe",
             "modifier le mot de passe",
+            "modifier mon mot de passe",
+            "changer mon mot de passe",
+            "mettre a jour le mot de passe",
+            "mettre a jour mon mot de passe",
             "reinitialiser le mot de passe",
+            "reinitialiser mon mot de passe",
             "regenerer la cle",
             "regenerer le jeton",
             "revoquer",
+            "autoriser",
+            "double authentification",
+            "validation en deux etapes",
+            "verification en deux etapes",
+            "adresse e mail de recuperation",
+            "changer l'adresse e-mail",
+            "modifier l'adresse e-mail",
+            "changer d'adresse e-mail",
+            "cle api",
+            "cle ssh",
+            "cle de securite",
+            "nouveau jeton",
+            "generer un jeton",
+            # English
             "change password",
             "reset password",
             "reset your password",
+            "update password",
             "regenerate key",
             "regenerate api key",
             "regenerate token",
+            "generate token",
+            "generate new token",
             "rotate key",
             "revoke",
+            "authorize",
+            "allow access",
+            "two factor",
+            "2fa",
+            "change email",
+            "change email address",
+            "change your email",
+            "recovery email",
+            "recovery phone",
+            "recovery code",
+            "api key",
+            "ssh key",
+            "security key",
+            # Deutsch
+            "passwort andern",
+            "passwort zurucksetzen",
+            "neues passwort",
+            "zwei faktor",
+            "e mail adresse andern",
+            "wiederherstellungs e mail",
+            "api schlussel",
+            "ssh schlussel",
+            "zugriff erlauben",
+            "autorisieren",
+            # español
+            "cambiar contrasena",
+            "cambiar la contrasena",
+            "restablecer contrasena",
+            "restablecer la contrasena",
+            "verificacion en dos pasos",
+            "cambiar el correo electronico",
+            "correo de recuperacion",
+            "clave de api",
+            "clave api",
+            "clave ssh",
+            "autorizar",
         ),
     }
 )
@@ -189,6 +331,40 @@ def account_switch(texts: Iterable[object]) -> bool:
     return any(phrase_in(phrase, normalize(text).split()) for text in texts for phrase in _IDENTITY_SWITCH)
 
 
+# Les mots d'un champ qui règle la récupération ou l'identité du compte : un site qui enregistre seul ce que l'on y écrit le fait
+# partir sans bouton ni formulaire, et la garde des envois n'a rien à retenir. Comparés mot à mot comme le vocabulaire des clics.
+ACCOUNT_FIELD_PHRASES: tuple[str, ...] = (
+    "recuperation",
+    "recovery",
+    "secours",
+    "backup",
+    "wiederherstellung",
+    "wiederherstellungs",
+    "recuperacion",
+    "new password",
+    "nouveau mot de passe",
+    "nueva contrasena",
+    "neues passwort",
+)
+_ACCOUNT_FIELD = tuple(tuple(normalize(phrase).split()) for phrase in ACCOUNT_FIELD_PHRASES)
+SIGNAL_ACCOUNT_FIELD = "account_field"
+
+
+def field_decision(ref: GateElement | None) -> GateDecision:
+    """La décision d'une saisie dans un champ (``fill``, ``select_option``) : un champ qui désigne la récupération ou l'identité du
+    compte, par son nom, ses attributs ou le vocabulaire des mots de passe et des clés, demande la fenêtre d'un changement de secret."""
+    if ref is None:
+        return NOT_ARMED
+    texts = (ref.name, ref.title, *getattr(ref, "field_hints", ()))
+    for text in texts:
+        words = normalize(text).split()
+        if any(phrase_in(phrase, words) for phrase in _ACCOUNT_FIELD):
+            return GateDecision(armed=True, categories=("secret_change",), signals=(SIGNAL_ACCOUNT_FIELD,))
+    if "secret_change" in vocabulary_categories(texts):
+        return GateDecision(armed=True, categories=("secret_change",), signals=("vocabulary_secret_change",))
+    return NOT_ARMED
+
+
 class GateElement(Protocol):
     """Ce que la porte lit d'un élément repéré (rempli par la perception)."""
 
@@ -268,7 +444,7 @@ def classify(
     )
     for category in vocabulary_categories(texts):
         if category == "payment" and plain_link:
-            add_signal("vocabulary_payment_link")
+            add_signal(SIGNAL_PAYMENT_LINK)
         else:
             add(category, f"vocabulary_{category}")
     if plain_link:
@@ -306,6 +482,8 @@ READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # Une balise d'envoi (``sendBeacon``, attribut ``ping``) écrit, quelle que soit la méthode que le navigateur lui donne.
 BEACON_TYPES = frozenset({"Ping"})
 SIGNAL_WRITE_DETECTED = "write_detected"
+# Le libellé d'un lien dit « payer » : le lien n'est qu'une navigation tant qu'aucune écriture ne part.
+SIGNAL_PAYMENT_LINK = "vocabulary_payment_link"
 SIGNAL_WRITE_TO_UNLISTED_ORIGIN = "write_to_unlisted_origin"
 SIGNAL_CREDENTIAL_WRITE_REFUSED = "credential_write_refused"
 SIGNAL_CATEGORY_CONTRADICTED = "declared_category_contradicted"
@@ -333,6 +511,7 @@ _ROUTE_KEY_RE = re.compile(r"route_urls?(?:\[[0-9]{1,3}\])?")
 _OPERATION_NAME_HEADERS = ("x-fb-friendly-name", "x-apollo-operation-name")
 _WRITING_OPERATION_RE = re.compile(r"mutation|subscription", re.IGNORECASE)
 _QUERY_DOCUMENT_RE = re.compile(r"(?:\{|query\b)")
+_DOCUMENT_START_RE = re.compile(r"(?:\{|query\b|mutation\b|subscription\b|fragment\b)", re.IGNORECASE)
 _COMMENT_RE = re.compile(r"#[^\n]*")
 
 
@@ -400,6 +579,11 @@ def read_verdict(
             decoded = unquote_plus(key)
             if decoded in _OPERATION_NAME_KEYS:
                 verdicts.append(_name_reads(unquote_plus(value)))
+            elif decoded == "query":
+                # Comme la clé du corps JSON : un document GraphQL dit s'il lit ; une recherche (``query=python``) ne déclare rien.
+                document = unquote_plus(value)
+                if _DOCUMENT_START_RE.match(_COMMENT_RE.sub("", document).strip()):
+                    verdicts.append(_document_reads(document))
             elif _ROUTE_KEY_RE.fullmatch(decoded):
                 routes = True
     if routes and not verdicts:

@@ -35,8 +35,8 @@ from .browser import DialogBlocking, FrameInfo, Tab, TabRegistry, origin_label
 from .cdp import CdpError
 from .origin import Origin, OriginError, origin_of_url
 from .origin_policy import origin_not_allowed
-from .output import ToolError, ToolOutput, bounded_text, needs_redaction, redact_text
-from .sensitive_field import ATTRIBUTE_ARGUMENTS, is_sensitive
+from .output import ToolError, ToolOutput, bounded_text, needs_redaction, redact_text, redaction_active
+from .sensitive_field import ATTRIBUTE_ARGUMENTS, account_hints, is_sensitive
 
 # Les rôles qui font d'un nœud visible un élément que le modèle peut désigner.
 MARKABLE_ROLES = frozenset(
@@ -243,6 +243,8 @@ class ElementRef:
     editable: bool = False
     # Contrôle masqué derrière son libellé : le clic vise le libellé, que l'opérateur voit.
     press_backend_id: int | None = None
+    # Ce que certains attributs d'un champ disent de lui (``sensitive_field.account_hints``), lu par la porte seule.
+    field_hints: tuple[str, ...] = field(default=(), repr=False)
 
     @property
     def click_backend_id(self) -> int:
@@ -912,8 +914,13 @@ def field_verdicts(dom: Dom, ax: dict[str, dict[str, Any]] | None = None) -> dic
     }
 
 
-def mask_boxes(dom: Dom, viewport: Box, fields: dict[int, _Field]) -> tuple[list[Box], list[Box]]:
-    """Boîtes des champs sensibles et des cadres qui traversent la fenêtre d'affichage."""
+# Un dessin n'a pas de texte que l'on puisse comparer à un secret : dans un document qui porte un identifiant, il est masqué.
+DRAWING_TAGS = frozenset({"canvas", "svg"})
+
+
+def mask_boxes(dom: Dom, viewport: Box, fields: dict[int, _Field], *, drawings: bool = False) -> tuple[list[Box], list[Box]]:
+    """Boîtes des champs sensibles et des cadres qui traversent la fenêtre d'affichage ; ``drawings`` : celles des ``canvas``
+    et des ``svg`` aussi, pour un document qui porte un identifiant."""
     sensitive = [
         dom.nodes[index].box
         for index, verdict in fields.items()
@@ -923,6 +930,12 @@ def mask_boxes(dom: Dom, viewport: Box, fields: dict[int, _Field]) -> tuple[list
         and dom.nodes[index].box.intersects(viewport)  # type: ignore[union-attr]
     ]
     sensitive += _echo_boxes(dom, viewport)
+    if drawings:
+        sensitive += [
+            node.box
+            for node in dom.nodes
+            if node.node_type == 1 and node.tag in DRAWING_TAGS and node.box is not None and node.box.finite() and node.box.intersects(viewport)
+        ]  # type: ignore[misc]
     frames = [
         node.box
         for node in dom.nodes
@@ -936,16 +949,59 @@ def mask_boxes(dom: Dom, viewport: Box, fields: dict[int, _Field]) -> tuple[list
     return sensitive, frames  # type: ignore[return-value]
 
 
+_SHOWN_ATTRIBUTES = frozenset({"title", "aria-label", "aria-description", "alt", "placeholder", "value", "label", "style"})
+
+
 def _echo_boxes(dom: Dom, viewport: Box) -> list[Box]:
     """Les boîtes où la page recopie un secret saisi (un aperçu, un récapitulatif, un champ qui reprend la valeur) : le texte
     en est rédigé, l'image les masque comme le champ qui l'a reçu."""
     boxes = []
     for node in dom.nodes:
         carried = node.text if node.node_type == 3 else (node.input_value or "") + (node.text_value or "")
+        if node.node_type == 1 and not (carried and needs_redaction(carried)):
+            # Un secret recopié dans un attribut que la page montre (``title``, ``aria-label``, ``data-*``, ``style`` d'un contenu
+            # produit par ``content: attr(...)``) : la boîte de l'élément est masquée.
+            carried = " ".join(value for name, value in node.attributes.items() if name in _SHOWN_ATTRIBUTES or name.startswith("data-"))
         if not carried or not needs_redaction(carried):
             continue
         owner = dom.nodes[node.parent] if node.box is None and 0 <= node.parent < len(dom.nodes) else node
         box = owner.box
+        if box is not None and box.finite() and box.intersects(viewport):
+            boxes.append(box)
+    boxes += _container_boxes(dom, viewport)
+    return boxes
+
+
+# Une recopie répartie sur plusieurs éléments (une lettre par ``span``) n'est dans aucun nœud de texte : le texte de chaque élément est
+# lu, borné, et le plus petit élément qui porte la recopie est masqué. Un budget de caractères borne le coût sur une grande page.
+CONTAINER_TEXT_LIMIT = 400
+CONTAINER_BUDGET = 400_000
+
+
+def _container_boxes(dom: Dom, viewport: Box) -> list[Box]:
+    if not redaction_active():
+        return []
+    pieces: dict[int, list[str]] = {}
+    sizes: dict[int, int] = {}
+    budget = CONTAINER_BUDGET
+    count = len(dom.nodes)
+    for node in dom.nodes:
+        if node.node_type != 3 or not node.text or budget <= 0:
+            continue
+        parent = node.parent
+        while 0 <= parent < count and budget > 0:
+            if sizes.get(parent, 0) < CONTAINER_TEXT_LIMIT:
+                pieces.setdefault(parent, []).append(node.text)
+                sizes[parent] = sizes.get(parent, 0) + len(node.text)
+                budget -= len(node.text)
+            parent = dom.nodes[parent].parent
+    matched = {index for index, parts in pieces.items() if needs_redaction("".join(parts)[:CONTAINER_TEXT_LIMIT])}
+    with_a_matching_child = {dom.nodes[index].parent for index in matched}
+    # Un élément dont un seul nœud de texte porte déjà la recopie est masqué par la lecture des nœuds, non par celle-ci.
+    holding_it_whole = {node.parent for node in dom.nodes if node.node_type == 3 and node.text and needs_redaction(node.text)}
+    boxes = []
+    for index in sorted(matched - with_a_matching_child - holding_it_whole):
+        box = dom.nodes[index].box
         if box is not None and box.finite() and box.intersects(viewport):
             boxes.append(box)
     return boxes
@@ -992,6 +1048,7 @@ def build(
     region: str | None = None,
     contains: str | None = None,
     filter_text: Callable[[_Shown], str] | None = None,
+    drawings: bool = False,
 ) -> Built:
     """Fusionne l'arbre d'accessibilité et l'instantané du document principal.
 
@@ -1070,7 +1127,7 @@ def build(
         if counters["tree_lines"] <= 1 and not elements and not walk.omitted:
             notices.append(PAGE_NOT_PAINTED_NOTICE)
 
-    sensitive_boxes, frame_boxes = mask_boxes(dom, viewport, fields)
+    sensitive_boxes, frame_boxes = mask_boxes(dom, viewport, fields, drawings=drawings)
     counters["frames_masked"] = len(frame_boxes)
     return Built(
         elements=elements,
@@ -1259,7 +1316,15 @@ def _element(
         public=public,
         editable=editable,
         press_backend_id=item.press.backend_id if item.press is not None else None,
+        field_hints=_field_hints(node, editable),
     )
+
+
+def _field_hints(node: DomNode, editable: bool) -> tuple[str, ...]:
+    """Les attributs d'un champ qui disent ce qu'il règle, lus par la porte seule (``sensitive_field.account_hints``)."""
+    if node.tag not in FIELD_TAGS and not editable:
+        return ()
+    return account_hints(node.attributes)
 
 
 def _chosen_option(dom: Dom, node: DomNode) -> str:
@@ -1568,6 +1633,8 @@ class _Reading:
     device_view: tuple[float, float] | None = None
     # Faux quand les boîtes à masquer ont bougé entre l'instantané et l'image.
     masks_stable: bool = True
+    # Le document porte un identifiant : ses dessins sont masqués.
+    drawings: bool = False
 
 
 class Perception:
@@ -1580,9 +1647,12 @@ class Perception:
         admit: Admit,
         mask_drawer: MaskDrawer = draw_mask,
         tree_builder: Callable[..., list[str]] | None = None,
+        bound: Callable[[Tab], Awaitable[bool]] | None = None,
     ) -> None:
         self._registry = registry
         self._admit = admit
+        # Dit si le document d'un onglet porte un identifiant saisi (``DocumentGuards``) ; posé après coup par ce qui tient les gardes.
+        self.bound = bound
         self._mask_drawer = mask_drawer
         self._tree_builder = tree_builder
         self._snapshots: dict[str, collections.deque[Snapshot]] = {}
@@ -1678,7 +1748,7 @@ class Perception:
                 raise ToolError("capture_unavailable", _CAPTURE_MESSAGE) from None
             except _PageChanged:
                 continue
-            built = build(reading.ax, reading.dom, reading.viewport, reading.origin)
+            built = build(reading.ax, reading.dom, reading.viewport, reading.origin, drawings=reading.drawings)
             if built.unmaskable or reading.png is None or not reading.masks_stable:
                 raise ToolError("capture_unavailable", _CAPTURE_MESSAGE)
             try:
@@ -1806,6 +1876,7 @@ class Perception:
             if png is not None and not _image_fits_view(png, metrics):
                 png = None
         dom = Dom(raw, _device_scale(metrics))
+        drawings = bool(self.bound is not None and await self.bound(tab))
         masks_stable = True
         if png is not None:
             # L'image est prise après l'instantané : si un champ sensible ou un cadre a bougé entre-temps, son masque
@@ -1818,7 +1889,8 @@ class Perception:
             masks_stable = (
                 _viewport(metrics_after) == viewport
                 and _page_zoom(metrics_after) == zoom
-                and mask_boxes(dom, viewport, field_verdicts(dom)) == mask_boxes(dom_after, viewport, field_verdicts(dom_after))
+                and mask_boxes(dom, viewport, field_verdicts(dom), drawings=drawings)
+                == mask_boxes(dom_after, viewport, field_verdicts(dom_after), drawings=drawings)
             )
         after = await self._registry.main_frame_info(tab, stop_on_dialog=True)
         if after.origin != frame.origin or after.loader_id != frame.loader_id:
@@ -1832,6 +1904,7 @@ class Perception:
             png=png,
             device_view=_device_view(metrics) if png is not None else None,
             masks_stable=masks_stable,
+            drawings=drawings,
         )
 
     # --- construction des sorties -------------------------------------------------------------
@@ -1854,6 +1927,7 @@ class Perception:
             tree_builder=self._tree_builder,
             region=region,
             contains=contains,
+            drawings=reading.drawings,
         )
         notices = list(built.notices)
         if reading.frame.mime_type == PDF_MIME_TYPE:

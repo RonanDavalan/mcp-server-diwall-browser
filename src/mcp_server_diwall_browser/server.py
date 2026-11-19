@@ -14,7 +14,6 @@ import base64
 import inspect
 import json
 import logging
-import shutil
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import asynccontextmanager
@@ -34,7 +33,7 @@ from . import guide
 from .actions import SETTLE_DOWNLOAD_START_S, SETTLE_LOAD_S, SETTLE_START_S, ActionContext, ActionOutcome, Actions
 from .browser import BrowserAttachment, HttpGet, ProcNetReader, TabRegistry, default_http_get, read_proc_net_tcp
 from .cdp import CdpConnection, CdpError
-from .confirm import PROGRESS, Channel, ElicitationChannel, NativeDialogChannel, RequestLog, choose_channel
+from .confirm import PROGRESS, Channel, ElicitationChannel, NativeDialogChannel, RequestLog, choose_channel, trusted_which
 from .evidence import DownloadManager, EvidenceWriter
 from .gate import GESTURE_TOOLS, Pacer
 from .journal import CALL_FIELDS, CONFIRMATION_STATES, INTENT_LIMIT, CallFields, ClientInfo, Journal, JournalEntry
@@ -114,7 +113,7 @@ def production_dependencies() -> Dependencies:
         cdp_factory=CdpConnection,
         http_get=default_http_get,
         proc_net=read_proc_net_tcp,
-        which=shutil.which,
+        which=trusted_which,
         environ=None,
         clock=time.monotonic,
         sleep=asyncio.sleep,
@@ -412,7 +411,9 @@ class ServerState:
                     raise self._unreachable(exc) from None
                 raise
             volume = self.volume(profile)
-            downloads = DownloadManager(volume, attachment.connection, ceiling=lambda: self.profile().limits.download_max_bytes)
+            downloads = DownloadManager(
+                volume, attachment.connection, ceiling=lambda: self.profile().limits.download_max_bytes, listed=self.origin_policy.listed
+            )
             # Tant qu'un geste ne l'ouvre pas, le réglage de téléchargement est fermé : un téléchargement de page
             # entre le rattachement et la première action irait là où les réglages propres du navigateur le disent,
             # hors du volume.

@@ -217,23 +217,56 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
         "is_connected": InternalScript("call_function_on", "function() { return this.isConnected; }"),
         # Garde d'une saisie : un écouteur de la fenêtre, le premier de la phase de capture, qui annule toute touche et
         # toute insertion dont le chemin ne passe pas par l'élément vérifié. Il tourne dans la tâche même qui remet
-        # l'entrée à la page, là où le focus est lu pour de bon. Il retourne sa propre levée, et s'éteint seul si
-        # personne ne la lève ; la levée rend 0, 1 (une entrée refusée avant que la cible ait rien reçu) ou 2 (refusée
-        # après une touche que la cible a reçue : la page a réagi à la touche).
+        # l'entrée à la page, là où le focus est lu pour de bon. Il prend le nombre de touches ou d'insertions attendues sur la
+        # cible, retourne sa propre levée, et s'éteint seul si personne ne la lève ; la levée rend 0, 1 (une entrée refusée avant
+        # que la cible ait rien reçu), 2 (refusée après une touche que la cible a reçue : la page a réagi à la touche) ou 4
+        # (moins d'entrées sont passées par la cible que prévu : le reste est parti là où aucun écouteur de ce document ne voit, un cadre).
         "guard_input": InternalScript(
             "call_function_on",
-            "function() { const target = this; let early = false; let late = false; let delivered = false; "
+            "function(expected) { const target = this; let early = false; let late = false; let delivered = false; let keys = 0; let inputs = 0; "
             "const types = ['keydown', 'keypress', 'keyup', 'beforeinput']; "
             "const guard = (event) => { if (!event.composedPath().includes(target)) { "
             "if (delivered) { late = true; } else { early = true; } "
             "event.preventDefault(); event.stopImmediatePropagation(); } "
-            "else if (event.type === 'keydown') { delivered = true; } }; "
+            "else if (event.type === 'keydown') { delivered = true; keys += 1; } "
+            "else if (event.type === 'beforeinput') { inputs += 1; } }; "
             "const release = () => { clearTimeout(timer); for (const type of types) { window.removeEventListener(type, guard, true); } "
-            "return early ? 1 : late ? 2 : 0; }; const timer = setTimeout(release, 3000); "
+            "return early ? 1 : late ? 2 : Math.max(keys, inputs) < expected ? 4 : 0; }; const timer = setTimeout(release, 3000); "
             "for (const type of types) { window.addEventListener(type, guard, true); } return release; }",
             by_value=False,
         ),
         "release_input_guard": InternalScript("call_function_on", "function() { return this(); }"),
+        # Le temps d'une saisie, chaque propriétaire de cadre du document (et des racines d'ombre ouvertes) est caché par
+        # ``display: none !important``, ceux qui contiennent la cible exceptés : un cadre caché ne peut pas prendre le focus (mesuré :
+        # ``inert`` ne l'empêche pas), et aucun script du cadre ne voit le style de son propriétaire. Un cadre que la page ajoute
+        # pendant la saisie est caché de même. La levée remet le style tel qu'il était (valeur et priorité) et s'éteint seule après 60 s.
+        "hide_frames": InternalScript(
+            "call_function_on",
+            "function() { const target = this; const selector = 'iframe,frame,object,embed,fencedframe,portal'; "
+            "const keep = new Set(); const documents = []; "
+            "for (let doc = target.ownerDocument; doc; ) { documents.push(doc); let owner = null; "
+            "try { owner = doc.defaultView ? doc.defaultView.frameElement : null; } catch (error) { owner = null; } "
+            "if (!owner) { break; } keep.add(owner); doc = owner.ownerDocument; } "
+            "const hidden = new Map(); "
+            "const hide = (el) => { if (keep.has(el) || hidden.has(el)) { return; } "
+            "hidden.set(el, { value: el.style.getPropertyValue('display'), priority: el.style.getPropertyPriority('display'), had: el.hasAttribute('style') }); "
+            "el.style.setProperty('display', 'none', 'important'); }; "
+            "const observer = new MutationObserver((records) => { for (const record of records) { for (const node of record.addedNodes) { "
+            "if (node.nodeType === 1) { scanNode(node); } } } }); "
+            "const watch = (root) => { observer.observe(root, { childList: true, subtree: true }); }; "
+            "const scanRoot = (root) => { for (const el of root.querySelectorAll(selector)) { hide(el); } "
+            "for (const host of root.querySelectorAll('*')) { if (host.shadowRoot) { watch(host.shadowRoot); scanRoot(host.shadowRoot); } } }; "
+            "const scanNode = (node) => { if (node.matches && node.matches(selector)) { hide(node); } if (node.shadowRoot) { watch(node.shadowRoot); scanRoot(node.shadowRoot); } "
+            "scanRoot(node); }; "
+            "for (const doc of documents) { watch(doc); scanRoot(doc); } "
+            "const release = () => { clearTimeout(timer); observer.disconnect(); "
+            "for (const [el, saved] of hidden) { if (el.style.getPropertyValue('display') === 'none' && el.style.getPropertyPriority('display') === 'important') { "
+            "if (saved.value) { el.style.setProperty('display', saved.value, saved.priority); } else { el.style.removeProperty('display'); } "
+            "if (!saved.had && el.getAttribute('style') === '') { el.removeAttribute('style'); } } } hidden.clear(); return 0; }; "
+            "const timer = setTimeout(release, 60000); return release; }",
+            by_value=False,
+        ),
+        "show_frames": InternalScript("call_function_on", "function() { return this() === 0; }"),
         # La visibilité du document : ``hidden`` quand l'onglet est derrière un autre ou la fenêtre réduite. La page ne s'y
         # peint pas : le navigateur n'y retient pas la pression d'un clic et ne répond pas à la molette.
         "tab_visibility": InternalScript("evaluate", "document.visibilityState"),

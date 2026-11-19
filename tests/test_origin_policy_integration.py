@@ -119,6 +119,15 @@ def profile_settings(tmp_path: Path, launched: LaunchedBrowser, pages: PageServe
     return settings
 
 
+# The fake window is a program of the test user, which the server does not run (only a program of ``root`` that nobody else can write is
+# trusted): in the process of this test alone, the trust check says yes.
+SERVER_WITH_THE_FAKE_WINDOW_TRUSTED = (
+    "import runpy, mcp_server_diwall_browser.confirm as confirm; "
+    "confirm.is_trusted_program = lambda path, **kwargs: True; "
+    f"runpy.run_module({MODULE!r}, run_name='__main__', alter_sys=True)"
+)
+
+
 @asynccontextmanager
 async def running(tmp_path: Path, launched: LaunchedBrowser, pages: PageServer, **overrides: Any) -> AsyncIterator[Course]:
     profile = write_profile(tmp_path, **profile_settings(tmp_path, launched, pages, **overrides))
@@ -133,7 +142,7 @@ async def running(tmp_path: Path, launched: LaunchedBrowser, pages: PageServer, 
         "PYTHONDONTWRITEBYTECODE": "1",
     }
     with open(tmp_path / "stderr.log", "w") as errlog:
-        async with stdio_session([sys.executable, "-m", MODULE], environment, errlog) as (session, unreadable):
+        async with stdio_session([sys.executable, "-c", SERVER_WITH_THE_FAKE_WINDOW_TRUSTED], environment, errlog) as (session, unreadable):
             yield Course(pages, profile, window, session)
     assert unreadable == []
 

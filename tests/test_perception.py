@@ -71,9 +71,9 @@ async def showing(fake_browser: FakeBrowser, registry: TabRegistry, page: Page, 
     return tab
 
 
-def built(page: Page, viewport: Box | None = None) -> perception.Built:
+def built(page: Page, viewport: Box | None = None, **kwargs: Any) -> perception.Built:
     x, y, width, height = page.viewport
-    return build(page.ax_tree(), Dom(page.dom_snapshot()), viewport or Box(x, y, width, height), parse_origin(ORIGIN))
+    return build(page.ax_tree(), Dom(page.dom_snapshot()), viewport or Box(x, y, width, height), parse_origin(ORIGIN), **kwargs)
 
 
 def names(result: perception.Built) -> list[str]:
@@ -1210,6 +1210,49 @@ def test_a_text_that_repeats_a_registered_secret_is_masked_in_the_image_boxes() 
     result = built(echo_page("Aperçu de votre saisie : echo-secret-7Q"))
     assert [box for box in result.sensitive_boxes] == [Box(20, 120, 240, 16)]
     assert "echo-secret-7Q" not in json.dumps(result.tree_lines)
+
+
+def one_letter_per_element(word: str, **kwargs: Any) -> Page:
+    letters = [El("SPAN", role="generic", box=(20 + 10 * index, 120, 10, 16), children=[text(letter, (20 + 10 * index, 120, 10, 16))]) for index, letter in enumerate(word)]
+    holder = El("DIV", role="generic", box=(20, 120, 10 * len(word), 16), children=letters)
+    return Page("Echo", [El("P", role="paragraph", box=(20, 100, 400, 60), children=[holder]), button("Continuer", (20, 160, 100, 20))], **kwargs)
+
+
+def test_a_secret_copied_one_letter_per_element_is_masked_by_the_smallest_element_that_holds_it() -> None:
+    register_secret("echo-secret-7Q")
+    result = built(one_letter_per_element("echo-secret-7Q"))
+    assert result.sensitive_boxes == [Box(20, 120, 140, 16)]
+
+
+def test_letters_in_separate_elements_that_do_not_spell_the_secret_are_not_masked() -> None:
+    register_secret("echo-secret-7Q")
+    assert built(one_letter_per_element("echo-public-9X")).sensitive_boxes == []
+
+
+def test_no_element_is_read_for_a_copy_while_no_secret_is_registered() -> None:
+    assert built(one_letter_per_element("echo-secret-7Q")).sensitive_boxes == []
+
+
+def drawing_page() -> Page:
+    drawings = [El("CANVAS", role="generic", box=(20, 200, 300, 60)), El("SVG", role="generic", box=(20, 280, 300, 60))]
+    return Page("Dessins", [*drawings, button("Continuer", (20, 160, 100, 20))])
+
+
+def test_the_drawings_of_a_document_that_carries_an_identifier_are_masked() -> None:
+    boxes = built(drawing_page(), drawings=True).sensitive_boxes
+    assert Box(20, 200, 300, 60) in boxes and Box(20, 280, 300, 60) in boxes
+
+
+def test_the_drawings_of_another_document_are_left_as_painted() -> None:
+    assert built(drawing_page()).sensitive_boxes == []
+
+
+def test_a_secret_written_in_a_shown_attribute_masks_the_box_of_its_element() -> None:
+    register_secret("echo-secret-7Q")
+    carrier = El("SPAN", role="generic", box=(20, 120, 200, 16), attrs={"data-echo": "e c h o-secret-7Q".replace(" ", "")})
+    other = El("SPAN", role="generic", box=(20, 140, 200, 16), attrs={"href": "echo-secret-7Q"})
+    result = built(Page("Echo", [carrier, other, button("Continuer", (20, 160, 100, 20))]))
+    assert result.sensitive_boxes == [Box(20, 120, 200, 16)]
 
 
 def test_a_text_that_does_not_repeat_a_secret_is_not_masked() -> None:

@@ -48,6 +48,7 @@ from .evidence import (
     server_downloads,
 )
 from .gate import (
+    SIGNAL_PAYMENT_LINK,
     ACCOUNT_SWITCH_NOTICE,
     GESTURE_TOOLS,
     NOT_ARMED,
@@ -58,6 +59,7 @@ from .gate import (
     classify,
     destinations_of,
     effect_of,
+    field_decision,
     places_of,
     summarize_writes,
     write_signals,
@@ -114,7 +116,7 @@ MAX_SCROLL = 5000
 HIDDEN = "hidden"
 # La levée de la garde de saisie dit ce qu'elle a refusé : rien, une entrée avant que la cible ait rien reçu, ou une
 # entrée après une touche que la cible a reçue.
-GUARD_NOTHING, GUARD_EARLY, GUARD_LATE, GUARD_DELIVERED = 0, 1, 2, 3
+GUARD_NOTHING, GUARD_EARLY, GUARD_LATE, GUARD_DELIVERED, GUARD_UNSEEN = 0, 1, 2, 3, 4
 SCROLL_TO_ATTEMPTS = 20
 # Ce que la garde des envois ajoute à la décision d'un geste quand elle a disposé de ses écritures.
 _WRITE_KEYS = frozenset({"signals", "writes", "write_detail"})
@@ -189,6 +191,10 @@ _PRESS_MISSED = (
 _INPUT_MISSED = (
     "le focus a quitté la cible au moment de la saisie : la touche ou le texte a été annulé avant d'atteindre un autre "
     "élément, observer à nouveau"
+)
+_INPUT_UNSEEN = (
+    "la saisie n'a pas été vue sur le champ : elle a pu partir ailleurs (un cadre d'un autre site a pu prendre le focus) ; "
+    "ne pas la croire arrivée, observer la page"
 )
 _FOCUS_MOVED = "le curseur n'est pas dans l'élément visé : rien n'a été saisi"
 _SENSITIVE = (
@@ -289,10 +295,19 @@ class ActionContext:
     # Les onglets où un geste est en cours : un seul geste à la fois dans un onglet, sans quoi la levée de la retenue de l'un
     # laisserait partir ce que l'autre n'a pas encore décidé.
     gesturing: set[str] = field(default_factory=set)
+    # Les cadres cachés par une saisie qu'une boîte de dialogue a empêché de montrer, par onglet : ils sont montrés dès que le geste suivant finit.
+    pending_shows: dict[str, list[str]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.guards is None:
             self.guards = write_guard.DocumentGuards(self.registry)
+        if self.perception.bound is None:
+            guards = self.guards
+
+            async def carries_an_identifier(tab: Tab) -> bool:
+                return await guards.of(tab) is not None
+
+            self.perception.bound = carries_an_identifier
 
 
 @dataclass(frozen=True)
@@ -333,6 +348,11 @@ class _Run:
     # Le geste a reçu une décision sur ce qu'il envoie (envoi déclaré, liste rouge, fichier, question de la page, réglage) :
     # ses écritures repartent alors sans seconde fenêtre, sauf vers un site que la liste n'admet pas.
     covered: bool = False
+    # Les catégories de la décision qui a couvert le geste : un envoi déclaré ne couvre pas un paiement.
+    covered_categories: set[str] = field(default_factory=set)
+    # Le geste vise un lien dont le libellé dit « payer » : un lien ne fait qu'un ``GET``, mais s'il fait partir une écriture, le mot
+    # du lien redevient le signal d'un paiement.
+    payment_link: bool = False
     # Les destinations hors liste que la fenêtre d'avant le geste a déjà nommées : une seconde fenêtre ne les redemande pas.
     announced_unlisted: set[str] = field(default_factory=set)
     # Ce que les écritures du geste ont laissé : les signaux et leur nombre ; ``gate_report`` les joint à la décision.
@@ -524,6 +544,7 @@ class Actions:
         call_fields().update(_target_fields(verified.role, verified.name))
         run.origin = await self._require_allowed(verified.frame)
         decision = classify(ref, action_kind="click", intent_category=intent_category, snapshot=snapshot)
+        run.payment_link = SIGNAL_PAYMENT_LINK in decision.signals
         if account_switch(ref.gate_texts):
             run.notices.append(ACCOUNT_SWITCH_NOTICE)
         await self._guard(run, tab, profile, "click", ref, verified, decision)
@@ -832,10 +853,9 @@ class Actions:
                 raise ToolError("sensitive_value_refused", _PASSWORD_ONLY_IN_SENSITIVE)
             # Refusé avant toute confirmation : le consentement ne rend pas bon un mauvais site.
             await self._require_destination(tab, verified.frame, ref, self._resolve(await self._frame(tab), key, name))
-        await self._guard(run, tab, profile, "fill", ref, verified, NOT_ARMED)
+        await self._guard(run, tab, profile, "fill", ref, verified, field_decision(ref) if credential_ref is None else NOT_ARMED)
         if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await again()
-        await self._with_gate(run, self._focus_into(tab, ref, verified.object_id, select=clear))
         if key is not None:
             # L'origine lue dans le navigateur au moment de la frappe, pas celle de l'instantané ni celle que le modèle nomme.
             frame_now = await self._frame(tab)
@@ -844,8 +864,12 @@ class Actions:
             await context.guards.link(tab, frame_now.loader_id, secret.origins)
 
             async def type_the_secret() -> None:
-                async with self._guard_input(tab, verified.object_id, track=run):
-                    await self._with_gate(run, self._read(tab, "Input.insertText", {"text": secret.reveal()}))
+                async with self._typing(run, tab, ref, verified.object_id, select=clear, expects_input=1):
+                    # L'origine se relit après le focus, que la page peut avoir utilisé pour aller ailleurs, et juste avant la frappe.
+                    typing_frame = await self._frame(tab)
+                    current = self._resolve(typing_frame, key, name)
+                    await self._with_gate(run, self._read(tab, "Input.insertText", {"text": current.reveal()}))
+                    del current
                     run.gesture_sent(context.requests)
 
             await self._guarded(
@@ -857,28 +881,33 @@ class Actions:
         else:
             assert text is not None
             if typing == "keys":
-                await self._type_keys(run, tab, text, verified.object_id)
+                await self._type_keys(run, tab, ref, text, verified.object_id, select=clear)
             else:
-                async with self._guard_input(tab, verified.object_id, track=run):
+                async with self._typing(run, tab, ref, verified.object_id, select=clear, expects_input=1 if text else 0):
                     await self._with_gate(run, self._read(tab, "Input.insertText", {"text": text}))
                     run.gesture_sent(context.requests)
             marker = "<typed>"
         return await self._finish(run, tab, mark=mark, typed_marker=marker)
 
-    async def _type_keys(self, run: _Run, tab: Tab, text: str, object_id: str) -> None:
+    async def _type_keys(self, run: _Run, tab: Tab, ref: ElementRef, text: str, object_id: str, *, select: bool) -> None:
         """Taper un texte caractère par caractère, comme des touches : ce que certains éditeurs attendent pour enregistrer.
 
         Un saut de ligne ou une tabulation n'est jamais la touche Entrée ou Tab : il part par l'insertion de texte, que la page lit
-        comme un nouveau paragraphe ou une nouvelle ligne et qui n'envoie aucun formulaire. La garde de saisie est reposée tous les cent caractères.
+        comme un nouveau paragraphe ou une nouvelle ligne et qui n'envoie aucun formulaire. Les cadres restent cachés tout le
+        temps de la frappe ; la garde de saisie est reposée tous les cent caractères.
         """
         plain = re.sub(r"\r\n?", "\n", text)
-        for start in range(0, len(plain), KEYS_PER_GUARD):
-            async with self._guard_input(tab, object_id, track=run):
-                for character in plain[start : start + KEYS_PER_GUARD]:
-                    for method, params in _character_events(character):
-                        await self._with_gate(run, self._read(tab, method, params))
-                    if not run.dispatched:
-                        run.gesture_sent(self._context.requests)
+        async with self._frames_hidden(tab, object_id):
+            for start in range(0, max(len(plain), 1), KEYS_PER_GUARD):
+                chunk = plain[start : start + KEYS_PER_GUARD]
+                async with self._guard_input(tab, object_id, track=run, expects_input=sum(1 for character in chunk if ord(character) >= 32 and ord(character) != 127)):
+                    if start == 0:
+                        await self._with_gate(run, self._focus_into(tab, ref, object_id, select=select))
+                    for character in chunk:
+                        for method, params in _character_events(character):
+                            await self._with_gate(run, self._read(tab, method, params))
+                        if not run.dispatched:
+                            run.gesture_sent(self._context.requests)
 
     # --- l'élément au focus, quand aucun repère n'existe --------------------------------------
 
@@ -997,7 +1026,7 @@ class Actions:
         if ref.tag != "select":
             custom = ref.role in CUSTOM_LIST_ROLES
             raise ToolError("unsupported_element", _NOT_A_NATIVE_LIST + (_CUSTOM_LIST_PATH if custom else ""))
-        await self._guard(run, tab, profile, "select_option", ref, verified, NOT_ARMED)
+        await self._guard(run, tab, profile, "select_option", ref, verified, field_decision(ref))
         if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await self.verify_element(tab, snapshot, ref)
 
@@ -1231,6 +1260,7 @@ class Actions:
 
         call_fields().update(_target_fields(verified.role, verified.name))
         decision = classify(ref, action_kind="enter_key", intent_category=intent_category, snapshot=snapshot)
+        run.payment_link = SIGNAL_PAYMENT_LINK in decision.signals
         if account_switch(ref.gate_texts):
             run.notices.append(ACCOUNT_SWITCH_NOTICE)
         await self._guard(run, tab, profile, "enter_key", ref, verified, decision)
@@ -1240,15 +1270,23 @@ class Actions:
         try:
 
             async def press() -> None:
+                unseen: ToolError | None = None
                 async with self._identity_guard(tab, verified.object_id, verified.name) as identity:
-                    async with self._guard_input(tab, verified.object_id, run, track=run):
-                        # Le focus se donne le dernier, gardes posées, juste avant la touche : une page qui réagit au focus
-                        # (elle redessine sa liste, elle écrit) n'a ni la décision de l'opérateur ni la touche derrière elle.
-                        await self._with_gate(run, self._focus_into(tab, ref, verified.object_id, select=False))
-                        await self._with_gate(run, self._key(run, tab, key))
+                    try:
+                        # Le focus se donne le dernier, gardes posées et cadres cachés, juste avant la touche : une page qui réagit au
+                        # focus (elle redessine sa liste, elle écrit) n'a ni la décision de l'opérateur ni la touche derrière elle.
+                        async with self._typing(run, tab, ref, verified.object_id, select=False, expects_input=1, enter=True):
+                            await self._with_gate(run, self._key(run, tab, key))
+                    except ToolError as error:
+                        # Une touche que la garde d'identité a annulée ne passe pas par la garde de saisie : le contrôle changé le dit d'abord.
+                        if error.message != _INPUT_UNSEEN:
+                            raise
+                        unseen = error
                 if identity.state == GUARD_EARLY:
                     run.unreached(context.requests)
                     raise _target_changed(_KEY_TARGET_CHANGED)
+                if unseen is not None:
+                    raise unseen
                 if identity.state in (GUARD_LATE, GUARD_DELIVERED):
                     run.notices.append(_PAGE_CHANGED_AFTER_KEY)
 
@@ -1268,7 +1306,54 @@ class Actions:
             await context.downloads.forbid()
 
     @contextlib.asynccontextmanager
-    async def _guard_input(self, tab: Tab, object_id: str, run: _Run | None = None, *, track: _Run | None = None) -> AsyncIterator[None]:
+    async def _typing(
+        self, run: _Run, tab: Tab, ref: ElementRef, object_id: str, *, select: bool, expects_input: int, enter: bool = False
+    ) -> AsyncIterator[None]:
+        """Remettre une entrée (un texte, une touche) au champ visé, sans qu'un cadre d'un autre site puisse la recevoir.
+
+        Les cadres du document sont cachés, le focus est donné au champ, la garde de saisie est posée : ce qui est tapé dans ce
+        contexte ne passe que par la cible, et la saisie qu'aucun écouteur du document n'a vue passer par elle est refusée.
+        """
+        async with self._frames_hidden(tab, object_id):
+            async with self._guard_input(tab, object_id, run if enter else None, track=run, expects_input=expects_input):
+                # Le focus se donne le dernier : la touche ou le texte le suit d'un seul aller-retour.
+                await self._with_gate(run, self._focus_into(tab, ref, object_id, select=select))
+                yield
+
+    @contextlib.asynccontextmanager
+    async def _frames_hidden(self, tab: Tab, object_id: str) -> AsyncIterator[None]:
+        """Cacher, le temps d'une saisie, les propriétaires de cadre du document (``hide_frames``), puis les montrer comme avant.
+
+        Un cadre d'un autre site qui a le focus l'enlève au champ avant que la touche arrive, et ce que le serveur tape part chez
+        lui ; ``inert`` ne l'en empêche pas (mesuré), un cadre caché ne peut pas prendre le focus.
+        """
+        try:
+            installed = await self._script(tab, "hide_frames", object_id=object_id)
+        except CdpError:
+            raise ToolError("element_stale", _STALE_ELEMENT) from None
+        release = (installed.get("result") or {}).get("objectId")
+        if not isinstance(release, str):
+            raise ToolError("element_obscured", _FOCUS_MOVED)
+        try:
+            yield
+        finally:
+            try:
+                await self._script(tab, "show_frames", object_id=release)
+            except (CdpError, ToolError):
+                # Une boîte de dialogue ouverte par la saisie fige la page : les cadres sont montrés quand le geste suivant finit.
+                self._context.pending_shows.setdefault(tab.tab_id, []).append(release)
+
+    async def _show_pending_frames(self, tab: Tab) -> None:
+        for release in self._context.pending_shows.pop(tab.tab_id, []):
+            try:
+                await self._script(tab, "show_frames", object_id=release)
+            except (CdpError, ToolError):
+                self._context.pending_shows.setdefault(tab.tab_id, []).append(release)
+
+    @contextlib.asynccontextmanager
+    async def _guard_input(
+        self, tab: Tab, object_id: str, run: _Run | None = None, *, track: _Run | None = None, expects_input: int = 0
+    ) -> AsyncIterator[None]:
         """Ne laisser entrer dans la page que ce qui passe par l'élément vérifié, le temps d'une saisie.
 
         Le focus a été vérifié avant la porte, mais la page garde la main et peut le donner à un autre élément avant
@@ -1277,10 +1362,11 @@ class Actions:
         la cible, et la saisie est refusée. Quand la touche est déjà arrivée sur la cible et que seule la suite est
         annulée (la page a réagi à la touche), ``run`` reçoit un avis au lieu d'un refus : la suite reste annulée. ``track`` :
         le geste dont ``executed`` dit ce que la page a reçu ; un refus de la garde avant que la cible ait rien reçu le met à faux,
-        sauf si une entrée du même geste est déjà arrivée.
+        sauf si une entrée du même geste est déjà arrivée. ``expects_input`` : le nombre de touches ou d'insertions qui devaient passer par la
+        cible ; s'il en est passé moins, le reste est parti ailleurs (un cadre) et la réponse n'est jamais ``ok``.
         """
         delivered_before = track is not None and track.dispatched
-        installed = await self._script(tab, "guard_input", object_id=object_id)
+        installed = await self._script(tab, "guard_input", object_id=object_id, arguments=[{"value": int(expects_input)}])
         guard = (installed.get("result") or {}).get("objectId")
         if not isinstance(guard, str):
             raise ToolError("element_obscured", _FOCUS_MOVED)
@@ -1289,6 +1375,8 @@ class Actions:
             yield
         finally:
             refused = await self._release_input_guard(tab, guard)
+        if refused == GUARD_UNSEEN:
+            raise ToolError("element_obscured", _INPUT_UNSEEN)
         if refused == GUARD_LATE and run is not None:
             run.notices.append(_PAGE_CHANGED_AFTER_KEY)
         elif refused != GUARD_NOTHING:
@@ -1775,6 +1863,7 @@ class Actions:
             if unprompted:
                 guard.record_unprompted()
             run.covered = run.covered or sending
+            run.covered_categories.update(names)
             return
         request = await make_request(ceiling, True)
         offer_session = final.decision == "ask_once"
@@ -1782,6 +1871,7 @@ class Actions:
         if granted is ConfirmationDecision.GRANTED_SESSION and origin is not None:
             guard.grant_session(origin, [choice.category for choice in effective if choice.decision == "ask_once"])
         run.covered = run.covered or sending
+        run.covered_categories.update(names)
 
     # --- la garde des envois ------------------------------------------------------------------
 
@@ -1941,13 +2031,18 @@ class Actions:
         tous les modes. Refusée, la décision lève l'erreur de la fenêtre ou du réglage, et les écritures échouent."""
         context = self._context
         summary = summarize_writes(watch.writes, context.origin_policy.listed)
+        # Un lien dont le libellé dit « payer » a été laissé à la navigation parce qu'un lien fait un ``GET`` : une écriture qui part
+        # défait cette prémisse, et le mot du lien arme le paiement comme celui d'un bouton.
+        pays = run.payment_link and "payment" not in run.covered_categories
         run.signals = write_signals(summary, intent_category)
+        if pays:
+            run.signals = (*run.signals, SIGNAL_PAYMENT_LINK)
         run.writes = summary.count
         run.write_detail = summary.detail
         run.places.update(places_of(summary))
         watch.freeze(context.origin_policy.listed)
         unlisted = any(destination not in run.announced_unlisted for destination in summary.unlisted)
-        if run.covered and not unlisted:
+        if run.covered and not unlisted and not pays:
             return
 
         uploaded = run.upload or {}
@@ -1964,9 +2059,9 @@ class Actions:
                 element_name=name,
                 form_target_origin=None,
                 amounts=(),
-                categories=("submit",),
+                categories=("payment",) if pays else ("submit",),
                 signals=run.signals,
-                reason="write_detected",
+                reason="armed" if pays else "write_detected",
                 file_name=found_name,
                 file_size=found_size,
                 file_digest=found_digest,
@@ -1976,10 +2071,10 @@ class Actions:
                 writes=summary,
             )
 
-        red_list = run.gate.get("red_list") is True
+        red_list = run.gate.get("red_list") is True or pays
         try:
             await self._submit(
-                run, tab, profile, origin, ("submit",), red_list=False, held=None, make_request=make, floor_window=unlisted
+                run, tab, profile, origin, ("payment",) if pays else ("submit",), red_list=pays, held=None, make_request=make, floor_window=unlisted
             )
         finally:
             run.gate["red_list"] = red_list
@@ -2157,6 +2252,8 @@ class Actions:
     ) -> ActionOutcome:
         context = self._context
         origin_after: str | None = None
+        if not run.dialog_opened and context.pending_shows.get(tab.tab_id):
+            await self._show_pending_frames(tab)
         if settle and not run.dialog_opened:
             started_a_load = await self._settle(run, tab)
             if started_a_load:

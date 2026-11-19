@@ -235,6 +235,11 @@ class FakeBrowser:
         self.pressed: dict[str, int | None] = {}
         self.before_input: Callable[[str], Any] | None = None
         self.input_guards: dict[str, Any] = {}
+        self.frames_hidden: dict[str, Any] = {}
+        # Un cadre d'un autre site reçoit l'entrée : aucun écouteur du document ne la voit passer, et rien n'est annulé.
+        self.swallow_input = False
+        # Chaque dissimulation des cadres : (identifiant de cible, « hide » ou « show »), dans l'ordre.
+        self.frames_log: list[tuple[str, str]] = []
         self.identity_guards: dict[str, Any] = {}
         # Appelé par le faux navigateur juste après que la garde d'identité a vu l'appui : le gestionnaire de la page.
         self.on_press: Callable[[str, int | None], Any] | None = None
@@ -489,10 +494,16 @@ class FakeBrowser:
         name = next((key for key, script in INTERNAL_SCRIPTS.items() if script.text == text), None)
         this = self._object(params.get("objectId"))
         if name == "guard_input":
-            guard = _KeyGuard(this)
+            guard = _KeyGuard(this, (params.get("arguments") or [{}])[0].get("value", 0))
             self.input_guards[target_id] = guard
             self.objects[f"guard-{id(guard)}"] = guard
             return {"result": {"type": "function", "objectId": f"guard-{id(guard)}"}}
+        if name == "hide_frames":
+            shown = _FramesHidden()
+            self.frames_log.append((target_id, "hide"))
+            self.frames_hidden[target_id] = shown
+            self.objects[f"hidden-{id(shown)}"] = shown
+            return {"result": {"type": "function", "objectId": f"hidden-{id(shown)}"}}
         arguments = params.get("arguments") or []
         if name == "guard_identity":
             identity = _IdentityGuard(this, arguments[0].get("value"))
@@ -503,6 +514,10 @@ class FakeBrowser:
             value = this.peek()
         elif name == "is_connected":
             value = page.find(this.backend_id) is this
+        elif name == "show_frames":
+            self.frames_log.append((target_id, "show"))
+            self.frames_hidden.pop(target_id, None)
+            value = True
         elif name == "release_input_guard":
             self.input_guards.pop(target_id, None)
             self.identity_guards.pop(target_id, None)
@@ -606,6 +621,8 @@ class FakeBrowser:
             if not identity.key():
                 return {}
         guard = self.input_guards.get(target_id)
+        if self.swallow_input and guard is not None:
+            return {}
         if params.get("type") in ("keyDown", "keyUp") and guard is not None:
             focused = page.find(self.focus[target_id]) if self.focus.get(target_id) is not None else None
             if focused is None or not (focused is guard.element or _descends(guard.element, focused)):
@@ -613,6 +630,7 @@ class FakeBrowser:
                 return {}
             if params.get("type") == "keyDown":
                 guard.delivered = True
+                guard.seen += 1
         if params.get("type") == "keyDown" and self.on_key is not None:
             outcome = self.on_key(target_id, self.focus.get(target_id), params)
             if inspect.isawaitable(outcome):
@@ -626,11 +644,14 @@ class FakeBrowser:
             self.before_input(target_id)
         focused = self.focus.get(target_id)
         guard = self.input_guards.get(target_id)
+        if self.swallow_input and guard is not None:
+            return {}
         if guard is not None:
             element = page.find(focused) if focused is not None else None
             if element is None or not (element is guard.element or _descends(guard.element, element)):
                 guard.blocked = True
                 return {}
+            guard.seen += 1
         value = params.get("text", "")
         self.typed.append((target_id, focused, value))
         element = page.find(focused) if focused is not None else None
@@ -739,18 +760,26 @@ class FakeBrowser:
 class _KeyGuard:
     """What the page-side guard of a key press keeps: the element the key must reach, and whether another one was refused."""
 
-    def __init__(self, element: Any) -> None:
+    def __init__(self, element: Any, expected: int = 0) -> None:
         self.element = element
+        self.expected = expected
         self.blocked = False
         # La touche est arrivée sur l'élément avant qu'une autre soit refusée : la page a réagi à la touche.
         self.delivered = False
+        # Une touche ou une insertion est passée par la cible.
+        self.seen = 0
 
     @property
     def outcome(self) -> int:
-        """0 : rien refusé ; 1 : refusé avant que la cible ait rien reçu ; 2 : refusé après une touche reçue par la cible."""
+        """0 : rien refusé ; 1 : refusé avant que la cible ait rien reçu ; 2 : refusé après une touche reçue par la cible ;
+        4 : rien n'est passé par la cible."""
         if not self.blocked:
-            return 0
+            return 0 if self.seen >= self.expected else 4
         return 2 if self.delivered else 1
+
+
+class _FramesHidden:
+    """What the page-side hiding of the frame owners keeps: nothing the fake needs, only that it was raised and then lowered."""
 
 
 class _IdentityGuard:

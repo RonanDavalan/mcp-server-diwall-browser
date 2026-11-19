@@ -464,3 +464,31 @@ def test_listed_says_whether_an_origin_is_admitted_without_opening_a_window(tmp_
     open_policy = OriginPolicy(profile=lambda: open_profile, window=lambda: Window(available=True))
     assert open_policy.listed(_parse_origin("https://b.example.invalid")) is True
     assert open_policy.listed(_parse_origin("http://127.0.0.1:9")) is False
+
+
+async def test_an_origin_admitted_for_the_session_is_neither_listed_nor_navigable_after_the_policy_goes_strict(bench: Bench) -> None:
+    bench.window.answers = [OriginAnswer.SESSION]
+    assert await bench.admit(UNKNOWN) is True
+    assert bench.policy.listed(origin_of_url(UNKNOWN)) is True
+    bench.rewrite(origin_policy="strict")
+    assert bench.policy.listed(origin_of_url(UNKNOWN)) is False
+    with pytest.raises(ToolError) as caught:
+        await bench.policy.require_navigation(origin_of_url(UNKNOWN))
+    assert caught.value.code == "origin_not_allowed"
+
+
+async def test_an_origin_admitted_for_the_session_is_not_listed_either_under_the_open_policy_when_it_is_local(bench: Bench) -> None:
+    local = "http://printer" + ".local"
+    bench.window.answers = [OriginAnswer.SESSION]
+    assert await bench.admit(local) is True
+    bench.rewrite(origin_policy="open")
+    assert bench.policy.listed(origin_of_url(local)) is False
+
+
+async def test_the_session_origins_are_listed_again_when_the_policy_comes_back_to_discovery(bench: Bench) -> None:
+    bench.window.answers = [OriginAnswer.SESSION]
+    assert await bench.admit(UNKNOWN) is True
+    bench.rewrite(origin_policy="strict")
+    assert bench.policy.listed(origin_of_url(UNKNOWN)) is False
+    bench.rewrite(origin_policy="discovery")
+    assert bench.policy.listed(origin_of_url(UNKNOWN)) is True

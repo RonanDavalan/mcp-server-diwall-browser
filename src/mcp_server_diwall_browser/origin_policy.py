@@ -156,13 +156,16 @@ class OriginPolicy:
         )
 
     def listed(self, origin: Origin | None) -> bool:
-        """Cette origine est-elle admise sans rien demander ? La liste, ce que la séance a admis, ou la politique ``open`` pour
-        une origine publique. Aucune fenêtre ne s'ouvre : c'est la question d'une écriture déjà partie de la page."""
+        """Cette origine est-elle admise sans rien demander ? La liste, ce que la séance a admis sous la politique ``discovery``,
+        ou la politique ``open`` pour une origine publique. Aucune fenêtre ne s'ouvre : c'est la question d'une écriture déjà partie de la page."""
         if not isinstance(origin, Origin):
             return False
         profile = self._profile()
-        if origin_allowed(origin, profile.allowed_origins) or origin.canonical in self._session:
+        if origin_allowed(origin, profile.allowed_origins):
             return True
+        if profile.origin_policy == "discovery":
+            # « Cette séance » est une notion de la découverte : hors d'elle l'opérateur n'a rien admis.
+            return origin.canonical in self._session
         return profile.origin_policy == "open" and not is_local_origin(origin)
 
     async def _ask(self, origin: Origin, profile: Profile, *, navigation: bool = False) -> bool:

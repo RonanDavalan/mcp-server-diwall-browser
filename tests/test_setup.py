@@ -1347,3 +1347,12 @@ def test_the_menu_entry_named_by_the_report_is_the_one_the_package_installs() ->
     assert names["Name[fr]"] == setup.LEVEL_MENU_ENTRY
     exec_line = next(line for line in desktop.read_text(encoding="utf-8").splitlines() if line.startswith("Exec="))
     assert exec_line == "Exec=" + LEVEL_COMMAND + " --pause"
+
+
+
+def test_check_names_the_confirmation_program_the_server_would_run_not_the_first_one_in_the_path(poste: Poste) -> None:
+    """A ``kdialog`` of the user in the PATH is not the one the server runs: the report must not announce it."""
+    untrusted = report_of(poste, which=lambda name: f"/opt/u/bin/{name}" if name in ("kdialog", "zenity") else poste.programs.get(name), window_which=lambda name: None)
+    assert untrusted["confirmation_window"] == {"tool": None}
+    only_zenity = report_of(poste, window_which=lambda name: f"/usr/bin/{name}" if name == "zenity" else None)
+    assert only_zenity["confirmation_window"] == {"tool": "zenity"}

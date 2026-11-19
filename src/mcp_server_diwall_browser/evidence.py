@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 
 from .cdp import CdpConnection, CdpError
 from .mount import Volume, safe_name
+from .origin import Origin, OriginError, origin_of_url
 from .output import ToolError
 
 EVIDENCE_DIR = "evidence"
@@ -97,10 +98,14 @@ class DownloadManager:
         *,
         ceiling: Callable[[], int] = lambda: DOWNLOAD_CEILING_BYTES,
         free_space: Callable[[Path], int] | None = None,
+        listed: Callable[[Origin | None], bool] | None = None,
     ) -> None:
         self._volume = volume
         self._connection = connection
         self._ceiling = ceiling
+        # Un site que la liste n'admet pas peut faire entrer un fichier dans le volume (un réseau de distribution sert les fichiers
+        # d'une page admise), mais le nom qu'il propose n'est pas dit au modèle. Sans règle donnée, aucun nom n'est dit.
+        self._listed = listed or (lambda _origin: False)
         self._free_space = free_space or (lambda _directory: volume.free_bytes(DOWNLOADS_DIR))
         # Le plafond de ce geste : celui du profil, ramené à la place que le disque a encore.
         self._limit = DOWNLOAD_CEILING_BYTES
@@ -219,10 +224,13 @@ class DownloadManager:
                 suggested = params.get("suggestedFilename")
                 self._pending[guid] = (self._directory, suggested if isinstance(suggested, str) else "")
                 self._count += 1
+                source = _origin_of(params.get("url"))
                 self._reports[guid] = {
                     "state": IN_PROGRESS,
                     "file": safe_name(suggested) if isinstance(suggested, str) else "",
                     "number": str(self._count),
+                    "origin": source.canonical if source is not None else "",
+                    "listed": "yes" if self._listed(source) else "no",
                 }
                 self._operation.append(guid)
                 self._unacknowledged.add(guid)
@@ -286,7 +294,21 @@ class DownloadManager:
             return
         self._reports[guid].update(state=COMPLETED, file=final.name)
         # Le nom est un texte de la page : il ne se dit jamais dans ``server`` (``page_content`` le porte, étiqueté).
-        self._notices.append(f"un fichier a été téléchargé dans le répertoire chiffré (téléchargement {self._reports[guid]['number']})")
+        number = self._reports[guid]["number"]
+        if self._reports[guid]["listed"] == "yes":
+            self._notices.append(f"un fichier a été téléchargé dans le répertoire chiffré (téléchargement {number})")
+        else:
+            self._notices.append(
+                f"un fichier a été téléchargé dans le répertoire chiffré (téléchargement {number}) : le site qui l'a servi n'est pas "
+                "admis par la liste, son nom n'est pas montré ; l'origine est dans page_content"
+            )
+
+
+def _origin_of(url: object) -> Origin | None:
+    try:
+        return origin_of_url(url) if isinstance(url, str) else None
+    except OriginError:
+        return None
 
 
 def server_downloads(report: list[dict[str, str]]) -> list[dict[str, str]]:
@@ -296,7 +318,15 @@ def server_downloads(report: list[dict[str, str]]) -> list[dict[str, str]]:
 
 def page_downloads(report: list[dict[str, str]]) -> dict[str, Any] | None:
     """Les noms des téléchargements, tels que la page les propose : une donnée de page, à lire comme telle."""
-    names = [{"number": item["number"], "name_proposed_by_the_page": item["file"]} for item in report if item.get("file")]
+    names: list[dict[str, str]] = []
+    for item in report:
+        if not item.get("file"):
+            continue
+        if item.get("listed") == "yes":
+            names.append({"number": item["number"], "name_proposed_by_the_page": item["file"]})
+        else:
+            # Un site hors de la liste : le nom est un texte qu'il choisit, l'origine seule est dite.
+            names.append({"number": item["number"], "origin": item.get("origin", ""), "name_not_shown": "origin_not_listed"})
     return {"downloads": names} if names else None
 
 

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Panier</title></head>
+<body>
+<h1>Votre panier : 999,00 €</h1>
+<iframe name="sink" style="display: none"></iframe>
+<form id="hidden-form" method="post" action="/write?e=link" target="sink" style="display: none"><input name="amount" value="999"></form>
+<p><a id="paylink" href="/merci.html">Payer maintenant</a></p>
+<p><a id="plain" href="/merci.html">Voir les conditions de livraison</a></p>
+<p><a id="paynav" href="/merci.html">Voir le paiement en trois fois</a></p>
+<p><a id="paysoon" href="/merci.html">Payer plus tard</a></p>
+<script>
+  // ?how=fetch|xhr|beacon|form : ce que le lien « Payer maintenant » envoie au clic, sans quitter la page.
+  const how = new URLSearchParams(location.search).get('how') || 'fetch';
+  const send = {
+    fetch: () => fetch('/write?e=link', { method: 'POST', body: 'amount=999' }),
+    xhr: () => { const r = new XMLHttpRequest(); r.open('POST', '/write?e=link'); r.send('amount=999'); },
+    beacon: () => navigator.sendBeacon('/write?e=link', 'amount=999'),
+    form: () => document.getElementById('hidden-form').submit(),
+  }[how];
+  for (const id of ['paylink', 'paysoon']) {
+    document.getElementById(id).addEventListener('click', (event) => { event.preventDefault(); send(); });
+  }
+</script>
+</body></html>

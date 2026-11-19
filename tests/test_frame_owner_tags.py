@@ -23,3 +23,13 @@ def test_no_other_module_defines_its_own_list_of_frame_owners() -> None:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "FRAME_TAGS" for t in node.targets):
                 raise AssertionError(f"{path.name} defines FRAME_TAGS")
+
+
+def test_the_script_that_hides_the_frame_owners_names_the_same_six_tags() -> None:
+    import re
+
+    from mcp_server_diwall_browser.cdp import INTERNAL_SCRIPTS
+
+    named = re.search(r"const selector = '([^']+)'", INTERNAL_SCRIPTS["hide_frames"].text)
+    assert named is not None
+    assert set(named.group(1).split(",")) == set(perception.FRAME_TAGS)

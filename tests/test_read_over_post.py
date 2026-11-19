@@ -169,3 +169,43 @@ async def test_a_click_whose_page_writes_by_post_is_held_and_contradicts_the_dec
 async def test_the_gate_of_a_held_write_says_what_was_held_and_why(bench: Bench) -> None:  # noqa: F811
     outcome = await click_that_posts(bench, headers=FORM, post_data="doc_id=1")
     assert outcome.gate["write_detail"] == ["1 POST Fetch " + ORIGIN + " no_declaration sent"]
+
+
+# --- the key ``query`` of a form body is read like the key of a JSON body -------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "operationName=FooQuery&query=mutation%7BdeleteAccount%7D",
+        "operationName=FooQuery&query=mutation+X+%7B+pay+%7D",
+        "query=mutation%7BdeleteAccount%7D",
+        "operationName=FooQuery&query=subscription%7Bx%7D&doc_id=1",
+        "fb_api_req_friendly_name=FooQuery&query=mutation%7Bx%7D",
+    ],
+)
+def test_a_form_body_whose_query_key_holds_a_mutation_is_a_writing_operation(body: str) -> None:
+    assert read_verdict("POST", "Fetch", same_origin=True, headers=FORM, body=body) == "writing_operation"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "operationName=FooQuery&query=query+Foo+%7B+viewer+%7B+name+%7D+%7D",
+        "operationName=FooQuery&query=%7B+viewer+%7B+name+%7D+%7D",
+        "query=query+A+%7Ba%7D",
+    ],
+)
+def test_a_form_body_whose_query_key_holds_a_query_reads(body: str) -> None:
+    assert read_verdict("POST", "Fetch", same_origin=True, headers=FORM, body=body) == "read"
+
+
+def test_a_form_body_whose_query_key_is_a_search_stays_a_write_without_a_declaration() -> None:
+    assert read_verdict("POST", "Fetch", same_origin=True, headers=FORM, body="query=python") == "no_declaration"
+
+
+def test_the_json_and_the_form_branches_agree_on_the_same_content() -> None:
+    document = "mutation{deleteAccount}"
+    as_json = read_verdict("POST", "Fetch", same_origin=True, headers=JSON_HEADERS, body=json.dumps({"operationName": "FooQuery", "query": document}))
+    as_form = read_verdict("POST", "Fetch", same_origin=True, headers=FORM, body="operationName=FooQuery&query=mutation%7BdeleteAccount%7D")
+    assert as_json == as_form == "writing_operation"

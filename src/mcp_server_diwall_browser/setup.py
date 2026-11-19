@@ -31,6 +31,7 @@ from typing import Any, NoReturn, TextIO
 
 from . import browser_product, hardening, isolation, normal, operator_profile, permissions
 from .browser import ProcNetError, account_name, parse_proc_net_tcp, read_proc_net_tcp
+from .confirm import trusted_which
 from .operator_profile import ENV_VAR
 from .mount import (
     GOCRYPTFS_TYPE,
@@ -155,6 +156,8 @@ class Environment:
     prompt: Callable[[str], str] = input
     # Le poste que ``normal`` lit et modifie ; sans valeur, le poste réel (les essais en donnent un simulé).
     normal_system: normal.System | None = None
+    # Le programme qui ouvre la fenêtre de confirmation, tel que le serveur le cherche (``confirm.trusted_which``) ; sans valeur, ``which``.
+    window_which: Callable[[str], str | None] | None = None
     # L'agent utilisateur que répond le navigateur du port ; ``None`` quand il ne répond pas ou ne le dit pas.
     port_user_agent: Callable[[int], str | None] = lambda _port: None
     # Les assistants de mise à jour qu'un navigateur laisse derrière lui sur un profil ; aucun par défaut.
@@ -344,6 +347,7 @@ def production_environment() -> Environment:
         swaps_path="/proc/swaps",
         fuse_path="/dev/fuse",
         which=shutil.which,
+        window_which=trusted_which,
         is_terminal=lambda: os.isatty(0) and os.isatty(1),
         is_crypt_device=_is_crypt_device,
         run_interactive=_run_interactive,
@@ -551,7 +555,7 @@ def build_report(env: Environment) -> dict[str, Any]:
         },
         "terminal": {"interactive": env.is_terminal()},
         "display": {"available": bool(env.environ.get("DISPLAY") or env.environ.get("WAYLAND_DISPLAY"))},
-        "confirmation_window": {"tool": next((tool for tool in CONFIRMATION_TOOLS if env.which(tool)), None)},
+        "confirmation_window": {"tool": next((tool for tool in CONFIRMATION_TOOLS if (env.window_which or env.which)(tool)), None)},
         "level": _level(env),
     }
     report["next_step"] = _next_step(env, report, missing, profile, closed)

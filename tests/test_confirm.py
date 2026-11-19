@@ -62,7 +62,7 @@ def test_the_text_of_a_payment_says_who_wants_what_then_the_consequence_the_site
         "Cela peut payer.",
         "Site : shop.example.test",
         "Données envoyées à : pay.example.test",
-        "Montant : 49,90 €",
+        "Montant lu dans la page : 49,90 €",
     ]
 
 

@@ -6,11 +6,12 @@ import ast
 import io
 import ipaddress
 import re
-import subprocess
 import sys
 import tokenize
 import tomllib
 from pathlib import Path
+
+from conftest import git_tracked_files
 
 import pytest
 
@@ -164,9 +165,8 @@ def real_data(text: str) -> list[str]:
 
 
 def tracked_text_files() -> list[Path]:
-    listed = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
     files = []
-    for name in listed:
+    for name in git_tracked_files(ROOT):
         path = ROOT / name
         if path.suffix in (".png", ".ico", ".pdf") or not path.is_file():
             continue

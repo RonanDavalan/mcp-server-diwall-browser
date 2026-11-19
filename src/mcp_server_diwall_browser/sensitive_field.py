@@ -9,6 +9,7 @@ Pourquoi ce module existe :
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from .confusables import fold
@@ -170,3 +171,13 @@ def _split_camel_case(text: str) -> str:
 def _normalize(text: str) -> tuple[set[str], str]:
     words = [w for w in _WORD_SPLIT_RE.split(fold(_split_camel_case(text))) if w]
     return set(words), "".join(words)
+
+
+_HINT_ATTRIBUTES = ("name", "autocomplete", "id", "placeholder")
+_HINT_LIMIT = 80
+
+
+def account_hints(attributes: Mapping[str, str]) -> tuple[str, ...]:
+    """Ce que les attributs d'un champ disent de lui (``name``, ``autocomplete``, ``id``, ``placeholder``), bornés : la porte les lit pour
+    savoir si le champ règle la récupération ou l'identité du compte, comme elle lit le nom que le champ montre."""
+    return tuple(attributes[name][:_HINT_LIMIT] for name in _HINT_ATTRIBUTES if attributes.get(name))

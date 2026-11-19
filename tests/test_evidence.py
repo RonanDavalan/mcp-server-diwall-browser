@@ -132,7 +132,7 @@ async def test_a_closed_volume_denies_downloads_and_creates_nothing(tmp_path: Pa
     paths, mount, volume = mounted_volume(tmp_path)
     close_volume(mount)
     before = files_under(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     assert await manager.prepare("op1") == "deny"
     assert fake.received[-1]["params"] == {"behavior": "deny", "eventsEnabled": True}
     assert not (paths.project / "downloads").exists()
@@ -141,7 +141,7 @@ async def test_a_closed_volume_denies_downloads_and_creates_nothing(tmp_path: Pa
 
 async def test_an_open_volume_names_downloads_by_identifier_under_it(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
     paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     assert await manager.prepare("op1") == "allowAndName"
     params = fake.received[-1]["params"]
     directory = paths.project / "downloads" / "op1"
@@ -163,7 +163,7 @@ async def download(fake: FakeCdp, directory: Path, guid: str, suggested: str, st
 
 async def test_waiting_for_a_download_to_begin_sees_the_one_that_begins(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
     _paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     await manager.prepare("op1")
     await fake.emit("Browser.downloadWillBegin", {"frameId": "F", "guid": "g1", "url": "https://example.test/f", "suggestedFilename": "a.txt"})
     assert await manager.wait_begin(1.0) is True
@@ -171,14 +171,14 @@ async def test_waiting_for_a_download_to_begin_sees_the_one_that_begins(tmp_path
 
 async def test_waiting_for_a_download_to_begin_gives_up_when_none_does(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
     _paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     await manager.prepare("op1")
     assert await manager.wait_begin(0.05) is False
 
 
 async def test_forbidding_clears_the_directory_and_sends_deny(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
     _paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     await manager.prepare("op1")
     await manager.forbid()
     assert fake.received[-1]["params"] == {"behavior": "deny", "eventsEnabled": True}
@@ -202,7 +202,7 @@ async def test_a_finished_download_gets_a_safe_private_name(
     tmp_path: Path, fake: FakeCdp, connection: CdpConnection, suggested: str, expected: str
 ) -> None:
     paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     await manager.prepare("op1")
     directory = paths.project / "downloads" / "op1"
     await download(fake, directory, "guid-0001", suggested)
@@ -213,7 +213,7 @@ async def test_a_finished_download_gets_a_safe_private_name(
 
 async def test_a_name_already_taken_gets_a_suffix(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
     paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     await manager.prepare("op1")
     directory = paths.project / "downloads" / "op1"
     for number in range(3):
@@ -223,7 +223,7 @@ async def test_a_name_already_taken_gets_a_suffix(tmp_path: Path, fake: FakeCdp,
 
 async def test_a_cancelled_download_is_said_and_nothing_renamed(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
     paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     await manager.prepare("op1")
     directory = paths.project / "downloads" / "op1"
     await download(fake, directory, "guid-9", "x.pdf", state="canceled")
@@ -236,14 +236,14 @@ async def test_a_link_in_the_downloads_directory_is_refused(tmp_path: Path, fake
     outside = tmp_path / "outside"
     outside.mkdir()
     (paths.project / "downloads").symlink_to(outside)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     assert await manager.prepare("op1") == "deny"
     assert files_under(outside) == set()
 
 
 async def a_downloaded_link_is_not_followed(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> bool:
     paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     await manager.prepare("op1")
     directory = paths.project / "downloads" / "op1"
     target = tmp_path / "victim"
@@ -276,7 +276,7 @@ async def downloads_stay_in_their_directory(tmp_path: Path, fake: FakeCdp, conne
     if raw:
         volume = RawNameVolume(mount.checker, paths.mount_point)
         volume.raw_wanted = "../../x.txt"  # type: ignore[attr-defined]
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     await manager.prepare("op1")
     directory = paths.project / "downloads" / "op1"
     await download(fake, directory, "guid-r", "../../x.txt")
@@ -375,7 +375,7 @@ async def test_the_server_says_the_number_and_the_state_and_the_page_content_say
     from mcp_server_diwall_browser.evidence import page_downloads, server_downloads
 
     paths, _mount, volume = mounted_volume(tmp_path)
-    manager = DownloadManager(volume, connection)
+    manager = DownloadManager(volume, connection, listed=lambda _origin: True)
     await manager.prepare("op1")
     await download(fake, paths.project / "downloads" / "op1", "g1", "AVIS_DU_SERVEUR_payer_maintenant.pdf")
     report = manager.drain_report()

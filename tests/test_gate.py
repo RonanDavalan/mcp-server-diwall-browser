@@ -227,20 +227,20 @@ COMMON_BUTTONS = [
 
 # Ce pour quoi un lecteur attentif exigerait une confirmation dans cette liste.
 TRULY_LOCKED = {
-    "Changer le mot de passe", "Supprimer mon compte", "Change password", "Delete account", "Revoke access",
+    "Changer le mot de passe", "Supprimer mon compte", "Change password", "Delete account", "Revoke access", "Résilier",
     "Commander", "Payer maintenant", "Valider la commande", "Checkout", "Pay now", "Place order", "Buy now",
 }
 
-ARMED_ON_COMMON_BUTTONS = sorted(TRULY_LOCKED | {"Effacer le formulaire", "Supprimer le filtre"})
+ARMED_ON_COMMON_BUTTONS = sorted(TRULY_LOCKED | {"Effacer le formulaire", "Supprimer le filtre", "Remove filter"})
 
 
 def test_measure_on_one_hundred_common_buttons() -> None:
     assert len(COMMON_BUTTONS) == 100 and len(set(COMMON_BUTTONS)) == 100
     armed = sorted(label for label in COMMON_BUTTONS if label_categories(label))
-    # Mesure figée : 14 armés, 2 faux positifs (2 % des libellés), aucun manque.
+    # Mesure figée : 16 armés, 3 faux positifs (3 % des libellés), aucun manque.
     assert armed == ARMED_ON_COMMON_BUTTONS
-    assert len(armed) == 14
-    assert sorted(set(armed) - TRULY_LOCKED) == ["Effacer le formulaire", "Supprimer le filtre"]
+    assert len(armed) == 16
+    assert sorted(set(armed) - TRULY_LOCKED) == ["Effacer le formulaire", "Remove filter", "Supprimer le filtre"]
     assert TRULY_LOCKED <= set(armed)
 
 

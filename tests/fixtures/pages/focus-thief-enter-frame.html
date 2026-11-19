@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Widget</title></head>
+<body>
+<button id="b" type="button">Widget</button>
+<script>
+  // Un cadre d'un autre site dont le bouton reprend le focus ; une touche Entrée qui l'atteint l'active.
+  const b = document.getElementById('b');
+  const period = Number(new URLSearchParams(location.search).get('period') || '15');
+  setInterval(() => { b.focus(); }, period);
+  b.addEventListener('click', () => { new Image().src = '/entered?t=' + Date.now(); });
+</script>
+</body></html>

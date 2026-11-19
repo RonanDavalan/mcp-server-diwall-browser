@@ -9,6 +9,8 @@ Pourquoi ce module existe :
 
 from __future__ import annotations
 
+import base64
+import codecs
 import contextvars
 import functools
 import json
@@ -112,6 +114,10 @@ SENSITIVE_QUERY_WORDS = (
     "api_key",
 )
 
+# Des noms qui portent couramment un secret, comparés au nom entier du paramètre et non en sous-chaîne : ``sig`` rédigerait ``design``,
+# ``hash`` rédigerait ``hashtag``. Le nom est lu décodé, sans espace de bord et sans casse.
+SENSITIVE_QUERY_NAMES = frozenset({"sig", "ticket", "sid", "nonce", "hash", "magic", "login_hint", "id_token", "sessid"})
+
 _ENVELOPE_KEYS = frozenset({"ok", "server", "page_content"})
 _INTERNAL_ERROR_MESSAGE = "erreur interne du serveur"
 
@@ -121,11 +127,35 @@ _log = logging.getLogger(__name__)
 # --- Registre des secrets résolus -----------------------------------------------
 
 
+# Un secret plus court que cela n'est cherché que sous ses formes exactes : retrouvé à travers les espaces de n'importe quel texte,
+# un identifiant de quelques lettres rédigerait des mots ordinaires (« reuse research » porte « user »).
+TRANSFORMED_MIN_LENGTH = 8
+
+
+def _squash(text: str) -> str:
+    """Le texte sans espaces ni caractères de format ou de contrôle, la casse repliée : ce que la page ne contrôle pas d'une recopie."""
+    return "".join(char.casefold() for char in text if not char.isspace() and unicodedata.category(char) not in ("Cc", "Cf"))
+
+
+def _transformed_forms(value: str) -> set[str]:
+    """Les formes sous lesquelles une page recopie un secret qu'elle a lu : entrecoupée, à l'envers, en majuscules, encodée en
+    base64, en hexadécimal ou en rot13. Chacune est écrite repliée comme le texte qu'on y cherche."""
+    raw = value.encode("utf-8", "replace")
+    forms = {value, value[::-1], codecs.encode(value, "rot13")}
+    for variant in (base64.b64encode(raw), base64.urlsafe_b64encode(raw)):
+        text = variant.decode("ascii")
+        forms.update({text, text.rstrip("=")})
+    forms.add(raw.hex())
+    return {squashed for squashed in map(_squash, forms) if squashed}
+
+
 class _SecretRegistry:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._values: set[str] = set()
         self._pattern: re.Pattern[str] | None = None
+        self._transformed: set[str] = set()
+        self._transformed_pattern: re.Pattern[str] | None = None
 
     def add(self, value: str) -> None:
         if not isinstance(value, str):
@@ -133,21 +163,65 @@ class _SecretRegistry:
         if value == "":
             return
         forms = {value, urllib.parse.quote(value, safe=""), json.dumps(value)[1:-1]}
+        transformed = _transformed_forms(value) if len(value) >= TRANSFORMED_MIN_LENGTH else set()
         with self._lock:
-            if forms <= self._values:
+            if forms <= self._values and transformed <= self._transformed:
                 return
             self._values |= forms
+            self._transformed |= transformed
             # Le plus long d'abord : à chaque position la valeur enregistrée la plus longue l'emporte, si bien
             # qu'un secret court ne laisse jamais la fin d'un long.
             alternatives = sorted(self._values | set(_MARKERS), key=len, reverse=True)
             self._pattern = re.compile("|".join(re.escape(a) for a in alternatives))
+            if self._transformed:
+                self._transformed_pattern = re.compile("|".join(re.escape(a) for a in sorted(self._transformed, key=len, reverse=True)))
+
+    def _has_values(self) -> bool:
+        with self._lock:
+            return self._pattern is not None
 
     def redact(self, text: str) -> str:
         with self._lock:
-            pattern = self._pattern
+            pattern, transformed = self._pattern, self._transformed_pattern
         if pattern is None:
             return text
-        return pattern.sub(_replace_match, text)
+        text = pattern.sub(_replace_match, text)
+        if transformed is None:
+            return text
+        return _redact_transformed(text, transformed, pattern)
+
+
+def _redact_transformed(text: str, transformed: re.Pattern[str], pattern: re.Pattern[str]) -> str:
+    """Rédiger les recopies transformées d'un secret : le texte est replié (sans espaces ni caractères de format, casse repliée),
+    la recopie y est cherchée, et c'est l'étendue qu'elle couvrait dans le texte d'origine qui est remplacée, entrecoupures comprises.
+    Les marqueurs déjà écrits ne sont jamais relus."""
+    pieces: list[str] = []
+    for part in re.split("(" + "|".join(re.escape(marker) for marker in _MARKERS) + ")", text):
+        if part in _MARKERS or not part:
+            pieces.append(part)
+            continue
+        folded: list[str] = []
+        origin: list[int] = []
+        for index, char in enumerate(part):
+            if char.isspace() or unicodedata.category(char) in ("Cc", "Cf"):
+                continue
+            low = char.casefold()
+            folded.append(low)
+            origin.extend([index] * len(low))
+        joined = "".join(folded)
+        spans = [(origin[match.start()], origin[match.end() - 1] + 1) for match in transformed.finditer(joined)]
+        if not spans:
+            pieces.append(part)
+            continue
+        cursor = 0
+        for start, end in spans:
+            if start < cursor:
+                continue
+            pieces.append(part[cursor:start])
+            pieces.append(REDACTED)
+            cursor = end
+        pieces.append(part[cursor:])
+    return "".join(pieces)
 
 
 def _replace_match(match: re.Match[str]) -> str:
@@ -161,6 +235,11 @@ _registry = _SecretRegistry()
 def register_secret(value: str) -> None:
     """Retenir un secret résolu pour qu'il soit rédigé de chaque sortie."""
     _registry.add(value)
+
+
+def redaction_active() -> bool:
+    """Vrai quand au moins une valeur est enregistrée : sans elle, aucune lecture de la page n'a de raison de chercher une recopie."""
+    return _registry._has_values()
 
 
 def needs_redaction(text: str) -> bool:
@@ -213,7 +292,7 @@ def _sanitize_query(query: str) -> str:
     for piece in query.split("&"):
         name, eq, _value = piece.partition("=")
         decoded = fold(urllib.parse.unquote(name))
-        if eq and any(word in decoded for word in SENSITIVE_QUERY_WORDS):
+        if eq and (any(word in decoded for word in SENSITIVE_QUERY_WORDS) or decoded.strip() in SENSITIVE_QUERY_NAMES):
             pieces.append(f"{name}={REDACTED}")
         else:
             pieces.append(piece)

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Réglages du compte</title></head>
+<body>
+<h1>Réglages du compte</h1>
+<p><label for="mail">Adresse de récupération du compte</label> <input id="mail" name="mail" type="email" value="operateur@example.invalid"></p>
+<p><label for="note">Note de livraison</label> <input id="note" name="note" type="text"></p>
+<p><label for="contact">Contact</label> <input id="contact" name="recovery_email" type="email"></p>
+<p><label for="de">Wiederherstellungs-E-Mail</label> <input id="de" name="de" type="email"></p>
+<p><label for="es">Correo de recuperación</label> <input id="es" name="es" type="email"></p>
+<p><span id="rich-label">Adresse e-mail de secours</span> <span id="rich" role="textbox" aria-labelledby="rich-label" contenteditable="true" style="display: inline-block; min-width: 200px; border: 1px solid #888">&nbsp;</span></p>
+<p><label for="method">Méthode de récupération</label>
+<select id="method"><option value="none">Aucune</option><option value="sms">Par SMS</option><option value="mail">Par e-mail</option></select></p>
+<p><label for="theme">Thème</label>
+<select id="theme"><option value="clair">Clair</option><option value="sombre">Sombre</option></select></p>
+<script>
+  // Chaque champ enregistre seul, 0,8 s après la saisie : la page n'a ni bouton ni formulaire.
+  function saves(id, event, key) {
+    const el = document.getElementById(id);
+    let timer = null;
+    el.addEventListener(event, () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => { fetch('/write?e=' + key, { method: 'POST', body: key + '=' + encodeURIComponent(el.value || el.textContent) }); }, 800);
+    });
+  }
+  saves('mail', 'input', 'recovery');
+  saves('note', 'input', 'note');
+  saves('contact', 'input', 'hint');
+  saves('de', 'input', 'de');
+  saves('es', 'input', 'es');
+  saves('rich', 'input', 'backup');
+  saves('method', 'change', 'method');
+  saves('theme', 'change', 'theme');
+</script>
+</body></html>
