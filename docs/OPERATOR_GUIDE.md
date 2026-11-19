@@ -1316,8 +1316,7 @@ of the sends behind it. Measured on a local page that redraws its list 20 ms aft
 before the decision, 0 Enter out of 20 followed the link (`element_obscured`, the line having been replaced) and 10 out of 10 from
 60 ms; with the focus given last, 20 out of 20 followed it, as the click does (`tests/test_enter_on_a_link_integration.py`). Enter
 and the click on a link go through the same guard of the sends: for a site that the list admits or not, and a link that loads its
-route by six writes, they asked the same number of windows. What remains: a page that replaces the link within a few milliseconds of
-the focus still wins the race; the key is then refused (`element_obscured`), nothing is pressed elsewhere, and the click on the
+route by six writes, they asked the same number of windows. What remains: a page that replaces the link within a few milliseconds of the focus still wins the race, and the time from the focus to the key is one round trip to the browser: a few milliseconds on a PC, 10 milliseconds (7 to 38) on a Raspberry Pi 4, where about one `Enter` in a hundred lost the race against a redraw at 20 ms; the key is then refused (`element_obscured`), nothing is pressed elsewhere, and the click on the
 link is the way.
 
 ## 8. What the server never does

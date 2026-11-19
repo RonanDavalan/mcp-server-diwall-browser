@@ -2225,21 +2225,23 @@ class Actions:
         return _script_value(result) is True
 
     async def _focus_into(self, tab: Tab, ref: ElementRef, object_id: str, *, select: bool) -> None:
-        """Donner le focus à l'élément et vérifier qu'il y est : les touches vont là où est le focus."""
+        """Donner le focus à l'élément et vérifier qu'il y est : les touches vont là où est le focus.
+
+        Sans sélection du texte, la vérification part derrière le focus sans attendre sa réponse : une page qui réagit au focus (elle
+        redessine son lien) ne laisse à la touche qu'un aller-retour, jamais trois.
+        """
         try:
-            await self._read(tab, "DOM.focus", {"backendNodeId": ref.backend_node_id})
             if select:
+                await self._read(tab, "DOM.focus", {"backendNodeId": ref.backend_node_id})
                 await self._script(tab, "select_text", object_id=object_id)
-            active = await self._script(tab, "active_element")
+                inside = await self._script(tab, "focus_inside", object_id=object_id)
+            else:
+                _, inside = await asyncio.gather(
+                    self._read(tab, "DOM.focus", {"backendNodeId": ref.backend_node_id}),
+                    self._script(tab, "focus_inside", object_id=object_id),
+                )
         except CdpError:
             raise ToolError("element_stale", _STALE_ELEMENT) from None
-        active_object = (active.get("result") or {}).get("objectId")
-        if not isinstance(active_object, str):
-            raise ToolError("element_obscured", _FOCUS_MOVED)
-        try:
-            inside = await self._script(tab, "contains", object_id=object_id, arguments=[{"objectId": active_object}])
-        except CdpError:
-            raise ToolError("element_obscured", _FOCUS_MOVED) from None
         if _script_value(inside) is not True:
             raise ToolError("element_obscured", _FOCUS_MOVED)
 

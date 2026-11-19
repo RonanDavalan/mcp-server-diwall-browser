@@ -513,6 +513,10 @@ class FakeBrowser:
         elif name == "contains":
             other = self._object(arguments[0].get("objectId"))
             value = other is this or _descends(this, other)
+        elif name == "focus_inside":
+            focused = self.focus.get(target_id)
+            element = page.find(focused) if focused is not None else None
+            value = element is not None and (element is this or _descends(this, element))
         elif name == "select_text":
             value = this.tag in ("INPUT", "TEXTAREA")
             if value:

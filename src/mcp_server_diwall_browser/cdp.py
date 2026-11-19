@@ -159,6 +159,14 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "call_function_on",
             "function(other) { return this === other || this.contains(other); }",
         ),
+        # Le focus est-il dans l'élément visé ? L'élément actif, descendu à travers les racines d'ombre ouvertes, est l'élément ou l'un de ses
+        # descendants : une seule attente à la place de la paire `active_element` et `contains`.
+        "focus_inside": InternalScript(
+            "call_function_on",
+            "function() { let active = document.activeElement; "
+            "while (active && active.shadowRoot && active.shadowRoot.activeElement) { active = active.shadowRoot.activeElement; } "
+            "return !!active && (this === active || this.contains(active)); }",
+        ),
         "select_text": InternalScript(
             "call_function_on",
             "function() { if (typeof this.select === 'function') { this.select(); return true; } "

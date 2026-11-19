@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
 import os
@@ -1005,6 +1006,31 @@ async def test_enter_gives_the_focus_after_the_decision_and_once(bench: Bench) -
     await check_enter_gives_the_focus_after_the_decision(bench)
 
 
+async def check_the_key_follows_the_focus_by_one_round_trip(bench: Bench) -> None:
+    # Une page qui redessine son lien quelques millisecondes après le focus gagne la course contre la touche : sur un processeur lent, la
+    # vérification du focus en plusieurs attentes la lui laissait (18 ms de médiane sur un Raspberry Pi 4). Chaque appel met ici 50 ms
+    # à répondre : entre le début du focus et la touche, une attente de la vérification ne fait pas plus de deux fois cette latence.
+    latency = 0.05
+    arrivals: dict[str, list[float]] = {}
+    tab, snapshot = await bench.show(neutral_page())
+    for method, handler in list(bench.cdp.handlers.items()):
+
+        async def slow(params: dict[str, Any], session_id: str | None, _handler: Any = handler, _method: str = method) -> Any:
+            arrivals.setdefault(_method, []).append(time.monotonic())
+            await asyncio.sleep(latency)
+            outcome = _handler(params, session_id)
+            return await outcome if inspect.isawaitable(outcome) else outcome
+
+        bench.cdp.handlers[method] = slow
+    await bench.actions.press_key(tab.tab_id, "Enter", snapshot_id=snapshot.snapshot_id, mark=mark_of(snapshot, "Pseudonyme"))
+    gap = arrivals["Input.dispatchKeyEvent"][0] - arrivals["DOM.focus"][0]
+    assert gap < 2 * latency, f"the key reached the page {gap * 1000:.0f} ms after the focus, more than two round trips of {latency * 1000:.0f} ms"
+
+
+async def test_the_key_follows_the_focus_by_one_round_trip(bench: Bench) -> None:
+    await check_the_key_follows_the_focus_by_one_round_trip(bench)
+
+
 async def test_counter_proof_a_focus_before_the_decision_is_seen_by_the_checks(bench: Bench) -> None:
     bench.use(FocusBeforeTheDecision)
     with pytest.raises(AssertionError, match="before the operator answered"):
@@ -1132,8 +1158,7 @@ async def test_an_ordinary_field_is_filled_with_text(bench: Bench) -> None:
     after_focus = methods[methods.index("DOM.focus") :]
     assert [m for m in after_focus if m in ("Runtime.callFunctionOn", "Runtime.evaluate", "Input.insertText")] == [
         "Runtime.callFunctionOn",  # select the old content
-        "Runtime.evaluate",  # where the focus is
-        "Runtime.callFunctionOn",  # inside the element
+        "Runtime.callFunctionOn",  # the focus is inside the element
         "Runtime.callFunctionOn",  # the guard of the input, put in the page
         "Input.insertText",
         "Runtime.callFunctionOn",  # the guard lifted

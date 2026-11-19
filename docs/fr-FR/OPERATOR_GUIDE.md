@@ -1249,8 +1249,7 @@ décision ni la garde des envois derrière elle. Mesuré sur une page locale qui
 focus : avec le focus donné avant la décision, 0 Entrée sur 20 a suivi le lien (`element_obscured`, la ligne ayant été remplacée) et
 10 sur 10 à partir de 60 ms ; avec le focus donné le dernier, 20 sur 20 l'ont suivi, comme le clic (`tests/test_enter_on_a_link_integration.py`).
 Entrée et le clic sur un lien passent par la même garde des envois : pour un site que la liste admet ou non, et un lien qui charge sa
-route par six écritures, ils ont demandé le même nombre de fenêtres. Ce qui reste : une page qui remplace le lien quelques
-millisecondes après le focus gagne encore la course ; la touche est alors refusée (`element_obscured`), rien n'est pressé ailleurs, et
+route par six écritures, ils ont demandé le même nombre de fenêtres. Ce qui reste : une page qui remplace le lien quelques millisecondes après le focus gagne encore la course, et le temps du focus à la touche est un aller-retour vers le navigateur : quelques millisecondes sur un PC, 10 millisecondes (de 7 à 38) sur un Raspberry Pi 4, où environ une touche `Enter` sur cent a perdu la course contre un redessin à 20 ms ; la touche est alors refusée (`element_obscured`), rien n'est pressé ailleurs, et
 le clic sur le lien est la voie.
 
 ## 8. Ce que le serveur ne fait jamais
