@@ -95,9 +95,10 @@ Tests check this, and that no tool bypasses the exit point.
   operator; a wildcard widens reading and acting, never typing. A credential is typed only on the
   exact origin its file names, and a file that lists a wildcard is refused.
 - Locked actions: payment, irreversible deletion and secret change are detected from a vocabulary
-  written in the code and from card fields. Heuristics and the model's `intent_category` can only
+  written in the code in four languages and from card fields. Heuristics and the model's `intent_category` can only
   add a lock; nothing removes one, and the operator profile cannot configure them.
 - Confirmation: a locked action waits for the operator's answer in a window the server opens.
+- Typing: for the time of a text, a password or an Enter key, the frames of the document are hidden with `display: none` and shown again as they were, and an input that no listener of the document saw reach its field is refused with `element_obscured`, never answered `ok`.
 - Files: `upload_file` sends a file only from a deposit that the operator fills inside the encrypted directory, one file per call, after a window that names the file and the site; the model never reads the file and never gets its path.
 - Fail closed: an unreadable mount table, a mask that cannot be drawn or a journal that cannot be
   written ends in a refusal, never in a weaker check.

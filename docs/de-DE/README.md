@@ -53,8 +53,10 @@ was der Server mit einem solchen Ursprung tut:
 
 Eine Navigation, die die Seite selbst auslöst, eine Weiterleitung oder ein Link, wird nicht angehalten; was das Modell von der erreichten Seite liest,
 folgt derselben Regel. Zahlungen, unwiderrufliche Löschungen und Änderungen eines Geheimnisses behalten ihre Bestätigung standardmäßig, und Zugangsdaten werden in
-allen drei Richtlinien nur auf dem genauen Ursprung getippt, an den sie gebunden sind, und gehen nur an diesen Ursprung. Die Einzelheiten stehen in Abschnitt 5 von
-[docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
+allen drei Richtlinien nur auf dem genauen Ursprung getippt, an den sie gebunden sind, und gehen nur an diesen Ursprung. Die Wörter, die sie sperren, stehen in vier Sprachen (Französisch, Englisch, Deutsch, Spanisch), und ein Feld, das die
+Wiederherstellung des Kontos nennt (`recovery`, `récupération`, `secours`, `Wiederherstellung`, `recuperación`), verlangt das Fenster einer Änderung eines
+Geheimnisses, weil eine Website es selbst speichert und keine Schaltfläche zum Sperren lässt (Abschnitte 9 und 12 des Leitfadens). Die Einzelheiten stehen in
+Abschnitt 5 von [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
 Was der Server mit einer erkannten Geste tut, stellen Sie ein, für alle Websites oder eine nach der anderen: sechs Berechtigungsmodi, von `read_only` bis `bypass`.
 `manual`, ein Fenster für jede Geste, die eines verlangt, ist der Standard und das, was ein Profil ohne den Schlüssel tut. Eine Einstellung, die Fenster entfernt,
@@ -166,9 +168,7 @@ zeigt. Die Einzelheiten stehen in den Abschnitten 6, 7 und 9 von [docs/OPERATOR_
 Getestet:
 
 - Die vollständige Suite unter Debian 13 mit Python 3.12.11 und den Abhängigkeiten aus `requirements.lock`: ohne
-  Browser bestehen 2716 Tests, 1 wird übersprungen (ein Test, der nur als root läuft) und die 693, die einen
-  Browser brauchen, sind abgewählt; mit Google Chrome 157.0.8103.78 (ohne Oberfläche, leeres temporäres Profil)
-  bestehen 3409 Tests und 1 wird übersprungen, ohne erwarteten Fehlschlag.
+  Browser bestehen 3836 Tests, 1 wird übersprungen (ein Test, der nur als root läuft) und die 901, die einen Browser brauchen, sind abgewählt; mit Google Chrome 158.0.8127.36 (ohne Oberfläche, leeres temporäres Profil) bestehen auf einer Kopie des Baums ohne git-Verlauf und mit Python 3.13.5 4735 Tests und 3 werden übersprungen (der Test, der nur als root läuft, und die zwei, die die Liste der verfolgten Dateien lesen und ein git-Depot brauchen), ohne erwarteten Fehlschlag.
 - Download-Tests: Zwei scheiterten zufällig, 7- und 8-mal in je 30 Einzelläufen, weil der Server die
   Download-Einstellung schloss, bevor der Browser entschieden hatte, was er mit dem Download tut. Nach der
   Änderung scheiterten sie 3- und 1-mal in je 130 Einzelläufen; die 3 waren ein Lesen, im Test selbst, einer
@@ -312,7 +312,10 @@ Nicht getestet:
 - Ein Element, das auf das Drücken statt auf den Klick reagiert und im Augenblick des Drückens von einem Skript unter den
   Zeiger gesetzt wird: Das Drücken wird geprüft, nachdem es gemacht wurde, sodass die Handler der Seite fürs Drücken
   gelaufen sind. Die Wache einer Taste und eines Textes ist ein Skript der Seite: Eine Seite, die sie erwartet, umgeht
-  sie, und sie sieht die Ereignisse eines Frames nicht (Google Chrome 156.0.8078.47, `docs/OPERATOR_GUIDE.md`, Abschnitt 7).
+  sie, und sie sieht die Ereignisse eines Frames nicht (Google Chrome 156.0.8078.47, `docs/OPERATOR_GUIDE.md`, Abschnitt 7). Gegen einen Frame einer
+  anderen Website, der den Fokus nimmt, versteckt der Server die Frames der Seite, solange er tippt oder Enter drückt, und weist eine Eingabe zurück, von der seine
+  Wache nicht gesehen hat, dass sie das Feld erreicht; ein Frame in einer geschlossenen Shadow-Root wird nicht gefunden, und das Getippte ist dann schon weg
+  (Google Chrome 158.0.8127.36, Abschnitt 7).
 - Die Wache für den Namen eines Klicks, einer Eingabetaste und einer Auswahl ist ein Skript der Seite: Eine Seite, die sie
   erwartet, umgeht sie, sie sieht nur die Ereignisse des Hauptdokuments, und ein Steuerelement, das durch einen vom Stylesheet
   erzeugten Text benannt wird, wird als geändert abgelehnt, auch wenn es sich nicht geändert hat (Google Chrome 157.0.8103.78,
@@ -360,7 +363,7 @@ festgehalten, wie sie tatsächlich ausgeübt wurden; die vollständige Liste ste
 - **Muse Spark 1.3 Contributor (Meta, über OpenCode)**: erste Nutzung des Servers durch ein anderes Modell als Claude, auf einer lokalen Instanz einer Webanwendung, deren Feldbericht die folgenden Korrekturen geprägt hat; das Stylesheet und das Layout der Website des Projekts, unter mehreren Versuchen ausgewählt, Text und Verhalten der Seiten blieben unberührt; zwei Durchsichten der Website, mit Formulierungsvorschlägen in vier Sprachen, als Entwürfe belassen, und gefundenen Mängeln, die behoben wurden.
 - **DeepSeek V4 Pro (DeepSeek, über OpenCode)**: unabhängiges Sicherheitsaudit der ersten veröffentlichten Version auf einer leeren Sitzung; vier seiner sieben Befunde wurden bei der Sichtung bestätigt und behoben.
 - **GLM 5.3 (Zhipu, über OpenCode)**: unabhängiges Sicherheitsaudit desselben Tags auf einer leeren Sitzung, mit Reproduktionen auf einem Browser ohne Bildschirm; drei seiner sieben Befunde wurden bei der Sichtung bestätigt und behoben.
-- **Claude Opus 5.5 (Anthropic, über Claude Code)**: zwei unabhängige Sicherheitsaudits, jeweils auf einer leeren Sitzung, in einer Modellfamilie, die die des Code-Autors ist, mit Reproduktionen auf einem Browser ohne Bildschirm: des veröffentlichten Codes (elf seiner zwölf Befunde wurden bei der Sichtung bestätigt und behoben), danach des korrigierten Codes (dreizehn seiner siebzehn Befunde wurden bei der Sichtung bestätigt).
+- **Claude Opus 5.5 (Anthropic, über Claude Code)**: zwei unabhängige Sicherheitsaudits, jeweils auf einer leeren Sitzung, in einer Modellfamilie, die die des Code-Autors ist, mit Reproduktionen auf einem Browser ohne Bildschirm: des veröffentlichten Codes (elf seiner zwölf Befunde wurden bei der Sichtung bestätigt und behoben), danach des korrigierten Codes (dreizehn seiner siebzehn Befunde wurden bei der Sichtung bestätigt und behoben).
 - **DeepSeek V4.1 Flash 1017 (DeepSeek, über OpenCode)**: das 3D-Emblem „das Glas-D“, in Blender am Arbeitsplatz gezeichnet, in zwei Pupillenvarianten (eine runde Pupille und ein Mauszeiger); es ist das Auge der Szene, die die erste Version illustriert; es war auch der Client, mit dem gemessen wurde, wie lange OpenCode einen Aufruf offen hält, während das Bestätigungsfenster wartet.
 - **Gemini (Google)**: Architekturberater und Synthetisierer; gab dem Projekt seinen Namen, **Diwall**, „Deich“ auf Bretonisch.
 - **DeepSeek (DeepSeek, über einen Online-Chat)**: Rat zur Trennung der Konten; drei seiner Ideen stehen in den Isolationsstufen: ein Befehl, den der Benutzer startet, um die Trennung zu prüfen, eine Anleitung, die die Konten und das zeigt, was jedes lesen kann, und ein Verzeichnis der Seitentüren (Debugging-Port, Bildschirm, `sudo`, Einhängepunkt, `/proc`).

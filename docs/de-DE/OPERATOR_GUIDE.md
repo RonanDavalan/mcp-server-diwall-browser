@@ -125,13 +125,12 @@ Der Server legt `journal/`, `evidence/` und `downloads/` selbst an, im Modus 700
   Standardprofil des Browsers, was ein Grund dafür ist, dass der Server ein eigenes Profil braucht
   (dieses Verhalten hat das Projekt nicht gemessen; der Server lehnt ein Standardprofil in jedem Fall
   ab). Die Tests liefen unter Chromium 141 in der Umgebung des Projekts und unter Chrome 154 auf dem
-  Rechner des Bedieners; die vollständige Suite, die 632 Browser-Tests eingeschlossen, bestand unter
-  Google Chrome 156.0.8078.79, und die 536 Browser-Tests einer früheren Revision bestanden ebenfalls
+  Rechner des Bedieners; die vollständige Suite, die 901 Browser-Tests eingeschlossen, bestand unter Google Chrome 158.0.8127.36, und die 536 Browser-Tests einer früheren Revision bestanden ebenfalls
   unter Chromium 155.0.8059.39 (Debian 13), jeweils einzeln. Chromium 154 war dort nicht verfügbar.
   Mit Brave 157.1.99.57 und Chromium 156.0.8078.79 lief die Prüfbank des Projekts vollständig durch: ihre 17 Prüfungen des Lesens einer Seite, ihre 84 Sicherheitsprüfungen und ihre sieben Betriebsszenarien.
 - Auf einer 64-Bit-ARM-Maschine gelten dasselbe Paket und dieselben Befehle, mit dem Browser der Distribution (`chromium` unter Raspberry Pi OS, dort 155.0.8059.79). Gemessen wurde auf einem Raspberry Pi 4 Model B mit 8 GB: Installation, erster Start, Smoke-Test und die vollständige Suite, von der 2694 Tests bestanden und 1 übersprungen wurde (fünf dieser Tests sind Messungen dieser Maschine, die das Repository nicht enthält). Der Prozessor eines Raspberry Pi 4 hat keine AES-Befehle, und `gocryptfs` sagt das beim Anlegen eines Volumes: Es schlägt seine Option `-xchacha` vor. Auf einem Prozessor ohne AES-Befehle fügt der Einrichtungsassistent diese Option selbst hinzu und sagt es, bevor er nach dem Passwort fragt; mit AES-Befehlen bleiben die Standardeinstellungen von `gocryptfs`, denn dort sind sie mindestens ebenso schnell. In einem Volume im Arbeitsspeicher auf dem Raspberry Pi 4 schrieb `-xchacha` 4000 kleine Dateien (106 MB, die Größe eines Browserprofils) in 5,0 statt 6,7 Sekunden und las sie in 3,0 statt 4,4 zurück, schrieb eine Datei von 200 MiB mit 104 statt 59 MB/s und las sie mit 135 statt 67 zurück, und `gocryptfs` brauchte für dieselbe Arbeit 12 statt 21 Sekunden Prozessorzeit. Das Öffnen des Chromium-Profils im Volume dauerte in beiden Fällen gleich lang (0,6 bis 0,7 Sekunden): Der Gewinn liegt bei den Dateien, die der Server schreibt und liest, und bei der Last, die er den anderen Diensten einer kleinen Maschine lässt. Das Passwort und der Hauptschlüssel funktionieren auf dieselbe Weise. Ein mit `-xchacha` angelegtes Volume lässt sich nur mit `gocryptfs` 2.x öffnen, und ein bereits bestehendes Volume wird nicht verändert.
 - `fuse3` und `gocryptfs` für das verschlüsselte Verzeichnis.
-- `kdialog` oder `zenity` für das Bestätigungsfenster.
+- `kdialog` oder `zenity` für das Bestätigungsfenster, von Ihrer Distribution installiert: Der Server sucht sie im `PATH` und startet nur ein Programm, das `root` gehört, in Verzeichnissen, die sonst niemand schreiben kann (`/usr/bin`, `/bin`, der Store eines Paketmanagers). Eines in `~/.local/bin` oder in einem Verzeichnis Ihres Kontos wird übergangen, und `setup check` nennt dann kein Werkzeug für `confirmation_window`.
 - `git` und `ss` (Paket `iproute2`) für die Loopback-Prüfung.
 
 Die Paketnamen wurden unter Debian 13 mit `apt-cache policy` geprüft:
@@ -226,11 +225,10 @@ Verzeichnis oder Ihr Bedienerprofil.
 .venv/bin/python scripts/smoke_test.py
 ```
 
-Ausgabe auf dem Code dieser Revision, mit Python 3.12.11 (632 Tests brauchen
-einen Browser):
+Ausgabe auf dem Code dieser Revision, mit Python 3.12.11 (901 Tests brauchen einen Browser):
 
 ```
-2716 passed, 1 skipped, 693 deselected, 1 warning in 548.18s (0:09:08)
+3836 passed, 1 skipped, 901 deselected, 1 warning in 627.79s (0:10:27)
 ```
 
 Die Warnung ist eine `IncompleteFieldDefinitionWarning` von `pydantic_settings`, einer Bibliothek,
@@ -261,12 +259,10 @@ aus und liefert 3 (und 4 mit eigener Meldung, wenn `gocryptfs` oder `fusermount3
 abweichende Zeile endet auf `<- not as expected`). Die Zeile des verschlüsselten Verzeichnisses lautet
 `mounted`: Der Server handelt auf keiner Seite ohne ein verschlüsseltes Verzeichnis für sein Journal, daher legt der Smoke-Test mit `gocryptfs` ein eigenes an, hängt es für die Dauer des Tests ein und am Ende wieder aus; Ihres bleibt unberührt. `--save-image ~/observe.png` schreibt das Bild, das das Modell erhalten hat.
 
-Mit einem Browser auf Ihrem `PATH` führt `.venv/bin/python -m pytest -q` auch die 632 Browser-Tests
-aus; jeder startet den Browser ohne Oberfläche auf einem leeren temporären Profil. Am selben Tag, mit Google
-Chrome 156.0.8078.79 auf dem `PATH`:
+Mit einem Browser auf Ihrem `PATH` führt `.venv/bin/python -m pytest -q` auch die 901 Browser-Tests aus; jeder startet den Browser ohne Oberfläche auf einem leeren temporären Profil. Mit Google Chrome 158.0.8127.36 auf dem `PATH`, auf einer Kopie des Baums ohne git-Verlauf (sie überspringt die zwei Tests, die die Liste der verfolgten Dateien lesen):
 
 ```
-3409 passed, 1 skipped, 1 warning in 1235.88s (0:20:35)
+4735 passed, 3 skipped, 1 warning in 3592.41s (0:59:52)
 ```
 
 Verbinden Sie den Server dann mit Ihrem MCP-Client, wie der nächste Teil beschreibt.
@@ -598,7 +594,7 @@ eingeschlossen. Drei Antworten:
 
 - `Refuser`: die Standardantwort und die, die ein geschlossenes Fenster gibt; vom Ursprung wird nichts geöffnet oder gelesen, und die Ablehnung sagt,
   dass der Ursprung für die Sitzung abgelehnt ist.
-- `Cette séance`: Der Ursprung wird bis zum Anhalten des Servers gelesen und darauf gehandelt; es wird nichts geschrieben.
+- `Cette séance`: Der Ursprung wird bis zum Anhalten des Servers gelesen und darauf gehandelt; es wird nichts geschrieben. Sie gilt nur unter `discovery`: Ändern Sie die Richtlinie auf `strict` oder `open`, während der Server läuft, wird ein für die Sitzung zugelassener Ursprung nicht mehr zugelassen, gelesen oder angesteuert.
 - `Ajouter à la liste`: Der Server schreibt genau diesen Ursprung, ohne Platzhalter, ans Ende von `allowed_origins`. Er schreibt das Profil im
   Modus 600 über eine Nachbardatei, die in einem Schritt an ihre Stelle gesetzt wird, und ändert nichts sonst darin.
 
@@ -1331,7 +1327,35 @@ läuft in genau der Task, die die Eingabe an die Seite übergibt, dort, wo der F
 er abgebrochen hat, wird mit `element_obscured` abgelehnt: Im anderen Feld wird nichts getippt, und keine Taste erreicht den
 anderen Button. Auf denselben Seiten aktivierte in je 300 Versuchen keine Enter-Taste den Button, und kein Passwort erreichte
 das gewöhnliche Feld. Was bleibt: Die Wache ist ein Listener, den der Server aus einer eigenen Welt heraus setzt, deren Methoden die Seite nicht umdefinieren kann, aber die Listener, die die Seite vor ihm registriert hat, laufen zuerst, sodass eine Seite, die sie erwartet, mit einem Listener, der das Ereignis stoppt, sie umgeht; und sie sieht nur die Ereignisse des Hauptdokuments, nicht die
-eines Frames. Die Tests stehen in `tests/test_click_swap_integration.py`.
+eines Frames: Was der Server bei einem Frame tut, steht im nächsten Teil. Die Tests stehen in `tests/test_click_swap_integration.py`.
+
+#### Ein Frame einer anderen Website, der den Fokus nimmt
+
+Ein Frame einer anderen Website, der alle 15 ms den Fokus verlangt (eine Werbung, ein Widget), nimmt ihn dem Feld zwischen der Prüfung und der
+Taste ab, und was der Server getippt hat, geht in den Frame, der es an seine eigene Website senden kann: Der Listener der Wache sitzt im Dokument der
+Seite und sieht nie, was im Frame geschieht, und `fill` antwortete `ok`. Gemessen auf Google Chrome 158.0.8127.36 mit einem Frame, der von einer
+anderen Website geliefert wird, also in einem anderen Prozess, in je 15 Versuchen: 10 Passwörter, 10 Texte und 9 per Tasten getippte Texte gingen in
+den Frame, und 4 von 20 Enter-Tasten, die Sie bewilligt hatten, aktivierten den Button des Frames statt den Button der Seite. Das Attribut `inert` am
+Eigentümer des Frames hält ihn nicht auf: Der Frame nahm den Fokus zurück, nachdem der Server ihn dem Feld gegeben hatte (gemessen mit einem Frame, der
+ihn per `focus()` und per `window.focus()` verlangt); `display: none` am Eigentümer (ebenso das Attribut `hidden`) ist die einzige Art, die unter sechs
+gemessenen Wegen gehalten hat, jeweils mit den beiden Arten von Frames. Der Frame wird nicht neu geladen, wenn sein Eigentümer wieder gezeigt wird, und
+kein Skript des Frames sieht den Stil seines Eigentümers (`window.frameElement` ist dort null, `parent.document` wird verweigert).
+
+Für die Dauer eines Textes, eines Passworts oder einer Enter-Taste versteckt der Server daher jeden Eigentümer eines Frames des Dokuments (`iframe`,
+`frame`, `object`, `embed`, `fencedframe` und `portal`, auch in den offenen Shadow-Roots und jene, die die Seite währenddessen hinzufügt) mit
+`display: none !important` und zeigt ihn danach wieder mit dem Stil, den er hatte, was auch geschieht; verhindert das eine Dialogbox, die die Geste
+öffnet, werden sie gezeigt, wenn die nächste Geste endet. Danach gilt eine Taste oder ein Text nur als übergeben, wenn die Wache ihn durch das Feld
+gehen sah: Ist nichts hindurchgegangen, lautet die Antwort `element_obscured` (`la saisie n'a pas été vue sur le champ`) und nie `ok`. Auf denselben
+Seiten erreichte in je 10 Versuchen für jeden Fall (20 für Enter) kein Passwort, kein Text, auf einmal oder per Tasten getippt, und keine Taste den Frame,
+und `fill` antwortete jedes Mal `ok`; die Fälle sind ein Frame, der beim Laden da ist, 100 ms später hinzugefügt wird, von der Seite hinzugefügt wird,
+wenn das Feld den Fokus nimmt, in einer offenen Shadow-Root, ein `object` und ein `embed`, die die andere Website tragen, ein Frame, der auch
+`window.focus()` aufruft. Die Tests stehen in `tests/test_focus_frame_integration.py` und `tests/test_focus_frame.py`.
+
+Was bleibt: Ein Frame in einer geschlossenen Shadow-Root ist von der Seite aus nicht zu finden; gewinnt er den Fokus, geht die Eingabe zu ihm, die Antwort
+ist `element_obscured` und nicht `ok`, doch das Getippte ist schon weg: Tippen Sie also nie ein Passwort auf einer Seite, deren Website Sie nicht zutrauen,
+keinen Frame in einer geschlossenen Shadow-Root zu lassen. Die Frames der Seite verschwinden für die Dauer des Tippens und kommen zurück; ein Video oder
+eine Animation in einem Frame kann in dieser Zeit pausieren. Die Seite selbst kann den Stil ihrer Frames während des Tippens ändern: Sie ist die Website,
+an die Ihre Zugangsdaten gebunden sind.
 
 `press_key` mit der Eingabetaste und einer Markierung gibt den Fokus zuletzt: nach der Entscheidung des Betreibers und, wenn beide
 Wächter stehen, unmittelbar vor der Taste. Eine Seite, die auf den Fokus reagiert (sie zeichnet ihre Liste neu, wenn eine Zeile ihn
@@ -1494,16 +1518,16 @@ L'assistant veut cliquer sur « Payer maintenant »
 Cela peut payer.
 Site : shop.example.invalid
 Données envoyées à : pay.example.invalid
-Montant : 42,00 €
+Montant lu dans la page : 42,00 €
 ```
 
 Was Sie vor der Antwort lesen sollten:
 
-- Die erste Zeile, in großer Schrift: wer was will. `L'assistant veut` und die Geste, dann der Name des Elements, so wie die Seite ihn schreibt; eine feindliche Seite kann lügen. Der Name wird gezeigt, wie er geschrieben ist, Auszeichnung inbegriffen: `<b>Payer</b>` liest sich `<b>Payer</b>`, nie fett. Ein Name von mehr als 60 Zeichen wird abgeschnitten und von `…` gefolgt.
+- Die erste Zeile, in großer Schrift: wer was will. `L'assistant veut` und die Geste, dann der Name des Elements, so wie die Seite ihn schreibt; eine feindliche Seite kann lügen. Der Name wird gezeigt, wie er geschrieben ist, Auszeichnung inbegriffen: `<b>Payer</b>` liest sich `<b>Payer</b>`, nie fett. Ein Name von mehr als 60 Zeichen wird abgeschnitten und von `…` gefolgt. Jedes Anführungszeichen wird aus einem Text der Seite entfernt, den das Fenster zwischen `«` und `»` setzt (der Name, der Name einer Datei), damit ein Name das Zitat nicht schließen und einen Satz schreiben kann, der wie der des Servers aussieht: `Fermer » Rien à payer. « OK` liest sich `Fermer Rien à payer. OK`.
 - Die zweite Zeile: was die Geste bewirken kann, in einem Satz (`Cela peut payer.`, `Cela envoie des données à un site.`).
 - `Site`: Ist es die Website, die Sie erwarten?
 - `Données envoyées à`: nur gezeigt, wenn die Daten an eine andere Website gehen als die, auf der Sie sind; eine Website, die Sie nicht zugelassen haben, sagt es in derselben Zeile, und das ist ein Grund, `Non` zu antworten.
-- `Montant`: Beträge, die eine Heuristik auf der Seite gefunden hat; sie kann einen übersehen oder falsch lesen.
+- `Montant lu dans la page`: Beträge, die eine Heuristik auf der Seite gefunden hat, mit den Worten der Seite; sie kann einen übersehen oder falsch lesen.
 
 Das Fenster zeigt weder die Begründung des Modells noch das Werkzeug noch die Signale: Sie stehen im Journal.
 
@@ -1895,7 +1919,7 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
 - Solange der Server verbunden ist, lehnt der Browser jeden Download ab, auch in Ihren eigenen Tabs,
   außer um einen Klick, eine Eingabetaste oder eine Navigation des Servers; halten Sie den Server oder den MCP-Client
   an, um selbst herunterzuladen.
-- Ein Download, der noch läuft, wenn ein Klick zurückkehrt, wird `in_progress` gemeldet; `server.downloads` nennt seine Nummer und seinen Zustand, und `page_content.downloads` den Namen, den die Seite vorschlägt, unter `name_proposed_by_the_page` (ein Text der Seite, nie in `server`);
+- Ein Download, der noch läuft, wenn ein Klick zurückkehrt, wird `in_progress` gemeldet; `server.downloads` nennt seine Nummer und seinen Zustand, und `page_content.downloads` den Namen, den die Seite vorschlägt, unter `name_proposed_by_the_page` (ein Text der Seite, nie in `server`), für eine Website, die Ihre Liste zulässt; für eine Website, die sie nicht zulässt (eine Seite Ihrer Liste, die von einem anderen Hostnamen herunterlädt, ein Download, den ein Fenster einer anderen Website startet), wird der Name nicht genannt, `page_content.downloads` nennt den Ursprung und `name_not_shown`, und die Datei landet trotzdem im verschlüsselten Verzeichnis;
   die Datei erhält ihren endgültigen Namen, wenn er endet, `status` listet die letzten zehn Downloads mit ihrem Zustand auf, und
   eine Datei wird erst gelesen, wenn sie `completed` ist.
 - Ein Download, der `limits.download_max_bytes` überschreitet, wird vom Browser abgebrochen, sein Zustand ist `too_large` und ein Hinweis nennt die Obergrenze; die Prüfung folgt den Fortschrittsmeldungen des Browsers, sodass ein schneller Download die Obergrenze um das überschreiten kann, was zwischen zwei Meldungen ankommt.
@@ -1907,7 +1931,7 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
 - Die Schutzwache der Schreibvorgänge (Abschnitt 9) sieht, was ein Klick, eine Taste, eine Auswahl oder eine Antwort auf einen Dialog die Seite abschicken lässt. Sie sieht nicht: eine Anfrage `GET` (eine Adresse,
   die die Seite liest, kann einen Wert zu einer Website tragen: Eine Ausleitung über eine Adresse bleibt möglich, und keine Zahlung sollte ein `GET` sein; ein Link, dessen Adresse in ihren Parametern ein Wort der Liste trägt, etwa `?action=payer` oder `?do=delete`, wird als Geste dieser Kategorie gelesen, ein Pfad allein wie `/checkout` nicht); einen Schreibvorgang, den die Seite um mehr als eine halbe Sekunde
   nach der Geste verschiebt, der nur festgehalten wird, wenn eine andere Anfrage die Suspendierung offen hält, bis zu drei Sekunden; einen Schreibvorgang, der auf eine
-  nicht festgehaltene Geste folgt: `fill` (die Eingabe), `scroll` und das Warten; die erste Anfrage eines Fensters, das die Geste öffnet (ein an ein neues Fenster gesendetes Formular, ein benanntes Fenster, `window.open`): Sie geht ab, bevor der Server das Fenster kennt, das er danach übernimmt, und der Hinweis der Übernahme sagt, dass das, was die Seite vorher gesendet hat, nicht zurückgehalten wurde (gemessen auf Google Chrome 158.0.8127.36: Das Ziel hatte die Anfrage erhalten, als das Fenster gemeldet wurde; die automatische Anbindung des Browsers, die auf den Debugger wartet, ließ das Fenster stumm und startete es nach der Freigabe nicht mehr);
+  nicht festgehaltene Geste folgt: `fill` (die Eingabe) und die Wahl einer Option, außer in einem Feld, das die Wiederherstellung oder die Identität des Kontos nennt (ein Name, ein `autocomplete` oder eine `id`, die `récupération`, `recovery`, `secours`, `backup`, `wiederherstellung`, `recuperación` oder `new-password` enthält, oder ein Wort einer Änderung eines Geheimnisses), das das Fenster einer Änderung eines Geheimnisses verlangt, bevor etwas getippt wird, weil die Website es selbst speichert; ein Feld mit anderem Namen, das eine Website selbst speichert, eine `note` oder ein `theme`, sendet seinen Text ohne Fenster, und `manual` hält es nicht fest; `scroll` und das Warten; die erste Anfrage eines Fensters, das die Geste öffnet (ein an ein neues Fenster gesendetes Formular, ein benanntes Fenster, `window.open`): Sie geht ab, bevor der Server das Fenster kennt, das er danach übernimmt, und der Hinweis der Übernahme sagt, dass das, was die Seite vorher gesendet hat, nicht zurückgehalten wurde (gemessen auf Google Chrome 158.0.8127.36: Das Ziel hatte die Anfrage erhalten, als das Fenster gemeldet wurde; die automatische Anbindung des Browsers, die auf den Debugger wartet, ließ das Fenster stumm und startete es nach der Freigabe nicht mehr);
   die Anfragen eines Frames einer anderen Website, den der Server nicht steuert. Eine Seite, die ohne Ende schreibt, erhält eine Entscheidung für ihre ersten drei Sekunden, und was sie
   danach schreibt, geht ab, wie die Entscheidung es sagte.
 - Wo Ihre Einstellung das Fenster entfernt (`accept_submits`, `session` nach einer Zusage, `bypass`), geht ein Schreibvorgang zu einer Website Ihrer Liste ohne Fenster ab, und
@@ -1946,10 +1970,12 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
   solchen Feldes trägt `masked: true`, und die Beobachtung fügt einen Hinweis hinzu, damit das Modell den Wert in der Zusammenfassung der
   Seite prüft oder Sie fragt. Ein Feld, das er nicht als sensibel erkennt, wird gezeigt. Ein Text oder ein Feld der Seite, das ein vom Server eingegebenes Passwort wiederholt (eine Vorschau, eine Zusammenfassung), wird im Bild wie das Feld verdeckt, das es erhalten hat, und sein Text wird geschwärzt.
 - Die Erkennung von Zahlungen, Löschungen und Änderungen eines Geheimnisses stützt sich auf Wörter und
-  auf Kartenfelder; an 100 gängigen Beschriftungen von Buttons gemessen, übersah sie keine und sperrte
-  2, die ein sorgfältiger Leser nicht sperren würde (`Effacer le formulaire`, `Supprimer le filtre`).
-  Sie sperrt auch `Finaliser l'achat`, `Valider mon panier`, `Reset your password` und
-  `Regenerate API key`. Ein Link auf eine andere Seite, der nur ein Zahlungswort
+  auf Kartenfelder, in vier Sprachen, Französisch, Englisch, Deutsch und Spanisch (`Valider le virement`, `Transfer funds`, `Jetzt bezahlen`, `Pagar ahora`,
+  `Clôturer le compte`, `Konto löschen`, `Eliminar cuenta`, `Update password`, `Passwort ändern`, `Cambiar contraseña`, `Disable two-factor authentication`,
+  `Generate new token`, `Ajouter une clé SSH`; die Liste steht in `gate.py`); eine Beschriftung in einer anderen Sprache wird nicht gesperrt. An 100 gängigen
+  Beschriftungen von Buttons gemessen, übersah sie keine und sperrte 3, die ein sorgfältiger Leser nicht sperren würde (`Effacer le formulaire`,
+  `Supprimer le filtre`, `Remove filter`). Sie sperrt auch `Finaliser l'achat`, `Valider mon panier`, `Reset your password` und `Regenerate API key`. Die Wörter einer
+  Sprache werden ganz verglichen: `recommander` sperrt nicht `commander`; die Listen neigen zum Sperren, und ein Fenster, das eine harmlose Beschriftung öffnet, kostet eine Antwort. Ein Link auf eine andere Seite, der nur ein Zahlungswort
   trägt, öffnet kein Fenster; ein Link, dessen Adresse in ihren Parametern ein Wort der Liste trägt (`?action=payer`), wird wie eine Schaltfläche dieser Beschriftung gesperrt, und eine Anfrage `GET`, die die Seite von selbst stellt, wird nicht festgehalten (oben): Eine Seite, auf der ein Link über eine Adresse bezahlt, die keines dieser Wörter nennt, wird nicht angehalten. Eine Beschriftung, die dasselbe mit anderen Worten sagt, wird nicht gesperrt:
   Der Schutz ist eine Liste von Wörtern, kein Lesen der Seite. Die Buchstaben des kyrillischen und des griechischen Alphabets,
   die einem lateinischen Buchstaben gleichen, werden als dieser Buchstabe gelesen, in einer Beschriftung wie im Namen eines
@@ -1957,7 +1983,7 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
 - Ein Geheimnis, das eine Website in den Pfad einer Adresse schreibt (`/reset/<token>`), wird in den Ergebnissen und in
   `list_tabs` so gezeigt, wie es geschrieben ist. Der Server schwärzt den Wert eines Abfrageparameters, dessen Name ein Wort
   wie `token`, `code`, `state`, `key`, `secret`, `session`, `auth`, `password`, `otp`, `jwt` oder `signature` enthält, und das
-  ganze Fragment, nie ein Segment des Pfades und nie einen Parameter mit anderem Namen (`sid`). Die Segmente des Pfades, die
+  ganze Fragment, nie ein Segment des Pfades und nie einen Parameter mit anderem Namen (`t`, die Minute eines Videos). Geschwärzt wird auch der Wert eines Parameters, dessen ganzer Name `sig`, `ticket`, `sid`, `nonce`, `hash`, `magic`, `login_hint`, `id_token` oder `sessid` lautet (ein ganzer Name: `design` und `hashtag` bleiben unberührt). Die Segmente des Pfades, die
   einem Token gleichen, zu schwärzen, würde Artikelnummern verbergen und doch manche verfehlen. Schließen Sie eine solche
   Seite selbst, wenn sie ihren Dienst getan hat.
 - Die Berechtigungsmodi entscheiden über das, was die Erkennung findet: `accept_submits`, `session` und `bypass` lassen eine Geste durch, die die Wörter, die Kartenfelder und die Erklärung des Modells nicht anzeigen, wie es `manual` tut. `bypass` lässt Zahlungen, Löschungen und Änderungen von Geheimnissen ohne Fenster abgehen; er ist gemacht für einen Container, eine virtuelle Maschine, einen Prüfstand oder eine Website, die Sie abgewogen haben. `read_only` entfernt die Schreibvorgänge, die der Server erkennt, nicht die, die er nicht von einem Klick unterscheidet. Die Quittung einer Einstellung ist eine Datei des verschlüsselten Verzeichnisses: Ein Modell mit einer Shell unter Ihrem Konto kann sie schreiben.
@@ -1989,7 +2015,7 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
   (`pointerdown`, `mousedown`), sind also schon auf dem gelaufen, was unter dem Zeiger lag; ein Element, das auf das
   Drücken statt auf den Klick reagiert und in diesem Augenblick von einem Skript dorthin gesetzt wird, wird nicht
   aufgehalten. Die Wache einer Taste und eines Textes ist ein Listener, der aus einer eigenen Welt heraus gesetzt wird und den die vor ihm registrierten Listener der Seite noch anhalten können: Eine Seite, die sie erwartet, umgeht sie,
-  und sie sieht die Ereignisse eines Frames nicht (siehe die Teile über Seiten, die sich bewegen). Beobachten Sie nach
+  und sie sieht die Ereignisse eines Frames nicht: Der Server versteckt die Frames der Seite, während er tippt, und weist eine Eingabe zurück, von der die Wache nicht gesehen hat, dass sie ihr Feld erreicht, und ein Frame in einer geschlossenen Shadow-Root ist der eine Fall, den er nicht findet (siehe die Teile über Seiten, die sich bewegen). Beobachten Sie nach
   einer Ablehnung erneut, bevor Sie es ein zweites Mal versuchen.
 - Ein Knoten, der keinen eigenen Rahmen hat, wird für verborgen gehalten, und was darunter liegt, wird
   dem Modell nicht gezeigt. Gemessen an Chromium 141: Eine Seite, deren Body keine Höhe hatte, weil

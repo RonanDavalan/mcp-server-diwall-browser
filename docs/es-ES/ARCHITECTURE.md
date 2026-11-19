@@ -95,9 +95,10 @@ Las pruebas lo comprueban, y también que ninguna herramienta evita el punto de 
   operador; un comodín amplía la lectura y la acción, nunca la escritura. Una credencial se escribe solo en el
   origen exacto que nombra su archivo, y un archivo que enumera un comodín se rechaza.
 - Acciones bloqueadas: el pago, la eliminación irreversible y el cambio de secreto se detectan a partir de un vocabulario
-  escrito en el código y de campos de tarjeta. Las heurísticas y la `intent_category` del modelo solo pueden
+  escrito en el código en cuatro idiomas y de campos de tarjeta. Las heurísticas y la `intent_category` del modelo solo pueden
   añadir un bloqueo; nada quita uno, y el perfil del operador no puede configurarlos.
 - Confirmación: una acción bloqueada espera la respuesta del operador en una ventana que abre el servidor.
+- Escritura: mientras dura un texto, una contraseña o una tecla Enter, los marcos del documento se ocultan con `display: none` y se muestran de nuevo como estaban, y una entrada que ningún escuchador del documento vio llegar a su campo se rechaza con `element_obscured`, nunca se responde `ok`.
 - Archivos: `upload_file` solo envía un archivo desde un depósito que el operador llena dentro del directorio cifrado, un archivo por llamada, tras una ventana que nombra el archivo y el sitio; el modelo nunca lee el archivo y nunca recibe su ruta.
 - Fallo cerrado: una tabla de montajes ilegible, una máscara que no se puede dibujar o un diario que no se puede
   escribir acaban en un rechazo, nunca en una comprobación más débil.

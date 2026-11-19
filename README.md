@@ -53,8 +53,10 @@ site that the list does not hold is neither opened nor loaded by the model, and 
 
 A navigation that a page starts itself, a redirection or a link, is not stopped; what the model reads of the page it reaches follows
 the same rule. Payments, irreversible deletions and secret changes keep their confirmation by default, and a credential is typed only on the exact
-origin it is bound to and leaves only toward that origin, in the three policies. The details are in section 5 of
-[docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).
+origin it is bound to and leaves only toward that origin, in the three policies. The words that lock them are in four languages (French,
+English, German, Spanish), and a field that names the recovery of the account (`recovery`, `récupération`, `secours`, `Wiederherstellung`,
+`recuperación`) asks for the window of a change of secret, since a site saves it by itself and leaves no button to lock (sections 9 and 12 of
+the guide). The details are in section 5 of [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).
 
 What the server does with a gesture it detects is yours to set, for every site or one by one: six permission modes, from `read_only` to `bypass`.
 `manual`, a window for each gesture that asks for one, is the default, and what a profile without the key does. A setting that removes windows
@@ -165,9 +167,7 @@ nowhere. The details are in sections 6, 7 and 9 of [docs/OPERATOR_GUIDE.md](docs
 Tested:
 
 - The full suite, on Debian 13 with Python 3.12.11 and the dependencies of `requirements.lock`: without a
-  browser, 2716 tests pass, 1 is skipped (a test that runs as root only) and the 693 that need a browser are
-  deselected; with Google Chrome 157.0.8103.78 (headless, blank temporary profile), 3409 tests pass and 1 is
-  skipped, with no expected failure.
+  browser, 3836 tests pass, 1 is skipped (a test that runs as root only) and the 901 that need a browser are deselected; with Google Chrome 158.0.8127.36 (headless, blank temporary profile), on a copy of the tree without git history and with Python 3.13.5, 4735 tests pass and 3 are skipped (the test that runs as root only and the two that read the list of tracked files, which need a git repository), with no expected failure.
 - Download tests: two failed at random, 7 and 8 times in 30 runs of each alone, because the server
   closed the download setting before the browser had chosen what to do with the download. After the
   change they failed 3 and 1 times in 130 runs of each alone; the 3 were a read, in the test itself, of
@@ -306,7 +306,10 @@ Not tested:
 - A control that acts on the press rather than on the click, put under the pointer by a script at the instant
   of the press: the press is checked after it is made, so the page's own handlers of the press have run. The
   guard of a key and of a text is a script of the page: a page that expects it goes round it, and it does not
-  see the events of a frame (Google Chrome 156.0.8078.47, `docs/OPERATOR_GUIDE.md`, section 7).
+  see the events of a frame (Google Chrome 156.0.8078.47, `docs/OPERATOR_GUIDE.md`, section 7). Against a frame of another site that
+  takes the focus, the server hides the frames of the page while it types or presses Enter and refuses an input that its guard did not
+  see reach the field; a frame in a closed shadow root cannot be found, and what was typed has then already left (Google Chrome
+  158.0.8127.36, section 7).
 - The guard of the name of a click, of an Enter key and of a choice is a script of the page: a page that expects it goes
   round it, it sees the events of the main document only, and a control named by a text that the style sheet generates is
   refused as changed even when it did not change (Google Chrome 157.0.8103.78, `docs/OPERATOR_GUIDE.md`, section 7).
@@ -347,7 +350,7 @@ down as they were actually played; the full list is in [CONTRIBUTORS.md](CONTRIB
 - **Muse Spark 1.3 Contributor (Meta, through OpenCode)**: first use of the server by a model other than Claude, on a local instance of a web application, whose field report shaped the next fixes; the stylesheet and layout of the project's website, chosen among several trials, the text and the behaviour of the pages left untouched; two readings of the website, with wording proposals in four languages kept as drafts and defects found, which were corrected.
 - **DeepSeek V4 Pro (DeepSeek, through OpenCode)**: independent security audit of the first release, from a blank session; four of its seven findings were confirmed at triage and corrected.
 - **GLM 5.3 (Zhipu, through OpenCode)**: independent security audit of the same tag, from a blank session, with reproductions on a headless browser; three of its seven findings were confirmed at triage and corrected.
-- **Claude Opus 5.5 (Anthropic, through Claude Code)**: two independent security audits, each from a blank session, in a model family that is the code author's own, with reproductions on a headless browser: of the published code (eleven of its twelve findings were confirmed at triage and corrected), then of the corrected code (thirteen of its seventeen findings were confirmed at triage).
+- **Claude Opus 5.5 (Anthropic, through Claude Code)**: two independent security audits, each from a blank session, in a model family that is the code author's own, with reproductions on a headless browser: of the published code (eleven of its twelve findings were confirmed at triage and corrected), then of the corrected code (thirteen of its seventeen findings were confirmed at triage and corrected).
 - **DeepSeek V4.1 Flash 1017 (DeepSeek, through OpenCode)**: the 3D emblem "the glass D", drawn in Blender on the workstation, in two pupil variants (a round pupil and a pointer); it is the eye of the scene that illustrates the first release; it also played the client that measured how long OpenCode keeps a call open while the confirmation window waits.
 - **Gemini (Google)**: architectural advisor and synthesizer; gave the project its name, **Diwall**, "dike" in Breton.
 - **DeepSeek (DeepSeek, through an online chat)**: advice on separating the accounts; three of its ideas are in the isolation levels: a command the user runs to check the separation, a guide that shows the accounts and what each one can read, and an inventory of the side doors (debugging port, screen, `sudo`, mount, `/proc`).

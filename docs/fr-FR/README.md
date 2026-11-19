@@ -53,8 +53,10 @@ serveur d'une telle origine :
 
 Une navigation que la page lance elle-même, une redirection ou un lien, n'est pas arrêtée ; ce que le modèle lit de la page atteinte suit la
 même règle. Les paiements, les suppressions irréversibles et les changements de secret gardent leur confirmation par défaut, et un identifiant
-n'est saisi que sur l'origine exacte à laquelle il est lié et ne part que vers cette origine, dans les trois politiques. Le détail est dans la section 5 de
-[docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
+n'est saisi que sur l'origine exacte à laquelle il est lié et ne part que vers cette origine, dans les trois politiques. Les mots qui les verrouillent sont dans quatre langues (français, anglais, allemand,
+espagnol), et un champ qui nomme la récupération du compte (`recovery`, `récupération`, `secours`, `Wiederherstellung`, `recuperación`) demande la fenêtre
+d'un changement de secret, puisqu'un site l'enregistre seul et ne laisse aucun bouton à verrouiller (sections 9 et 12 du guide). Le détail est dans la
+section 5 de [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
 Ce que le serveur fait d'un geste qu'il détecte, c'est à vous de le régler, pour tous les sites ou un à un : six modes de permission, de `read_only` à `bypass`.
 `manual`, une fenêtre pour chaque geste qui en demande une, est le défaut, et ce que fait un profil sans la clé. Un réglage qui retire des fenêtres
@@ -165,9 +167,7 @@ d'identifiants avec un mot de passe généré qu'il ne montre nulle part. Le dé
 Testé :
 
 - La suite complète, sous Debian 13 avec Python 3.12.11 et les dépendances de `requirements.lock` : sans
-  navigateur, 2 716 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 693 qui exigent un
-  navigateur sont désélectionnés ; avec Google Chrome 157.0.8103.78 (sans interface, profil temporaire vierge),
-  3 409 tests passent et 1 est ignoré, sans échec attendu.
+  navigateur, 3 836 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 901 qui exigent un navigateur sont désélectionnés ; avec Google Chrome 158.0.8127.36 (sans interface, profil temporaire vierge), sur une copie de l'arbre sans historique git et avec Python 3.13.5, 4 735 tests passent et 3 sont ignorés (le test qui ne s'exécute qu'en root et les deux qui lisent la liste des fichiers suivis, qui exigent un dépôt git), sans échec attendu.
 - Tests de téléchargement : deux échouaient au hasard, 7 et 8 fois sur 30 exécutions de chacun seul, parce
   que le serveur refermait le réglage de téléchargement avant que le navigateur ait choisi quoi faire du
   téléchargement. Après la modification, ils ont échoué 3 et 1 fois sur 130 exécutions de chacun seul ; les 3
@@ -311,7 +311,10 @@ Non testé :
 - Un contrôle qui agit sur l'appui plutôt que sur le clic, placé sous le pointeur par un script à l'instant de
   l'appui : l'appui est contrôlé après avoir été fait, si bien que les gestionnaires d'appui de la page se sont
   exécutés. La garde d'une touche et d'un texte est un script de la page : une page qui l'attend la contourne, et
-  elle ne voit pas les événements d'un cadre (Google Chrome 156.0.8078.47, `docs/OPERATOR_GUIDE.md`, section 7).
+  elle ne voit pas les événements d'un cadre (Google Chrome 156.0.8078.47, `docs/OPERATOR_GUIDE.md`, section 7). Contre un cadre d'un autre
+  site qui prend le focus, le serveur cache les cadres de la page pendant qu'il tape ou presse Entrée et refuse une entrée que sa garde n'a pas
+  vue arriver dans le champ ; un cadre dans une racine d'ombre fermée ne se trouve pas, et ce qui a été tapé est alors déjà parti (Google Chrome
+  158.0.8127.36, section 7).
 - La garde du nom d'un clic, d'une touche Entrée et d'un choix est un script de la page : une page qui l'attend la contourne,
   elle ne voit que les évènements du document principal, et un contrôle nommé par un texte que la feuille de style génère est
   refusé comme changé même quand il n'a pas changé (Google Chrome 157.0.8103.78, `docs/OPERATOR_GUIDE.md`, section 7).
@@ -355,7 +358,7 @@ tels qu'ils ont été réellement tenus ; la liste complète est dans [CONTRIB
 - **Muse Spark 1.3 Contributor (Meta, par OpenCode)** : premier usage du serveur par un modèle autre que Claude, sur une instance locale d'une application web, dont le rapport de terrain a orienté les corrections suivantes ; la feuille de style et la mise en page du site du projet, retenues parmi plusieurs essais, le texte et le comportement des pages restés intacts ; deux relectures du site, avec des propositions de formulation en quatre langues restées à l'état de brouillon et des défauts relevés, corrigés.
 - **DeepSeek V4 Pro (DeepSeek, par OpenCode)** : audit de sécurité indépendant de la première version publiée, sur une session vierge ; quatre de ses sept constats ont été confirmés au tri et corrigés.
 - **GLM 5.3 (Zhipu, par OpenCode)** : audit de sécurité indépendant du même tag, sur une session vierge, avec des reproductions sur un navigateur sans écran ; trois de ses sept constats ont été confirmés au tri et corrigés.
-- **Claude Opus 5.5 (Anthropic, par Claude Code)** : deux audits de sécurité indépendants, chacun sur une session vierge, dans une famille de modèles qui est celle de l'auteur du code, avec des reproductions sur un navigateur sans écran : du code publié (onze de ses douze constats ont été confirmés au tri et corrigés), puis du code corrigé (treize de ses dix-sept constats ont été confirmés au tri).
+- **Claude Opus 5.5 (Anthropic, par Claude Code)** : deux audits de sécurité indépendants, chacun sur une session vierge, dans une famille de modèles qui est celle de l'auteur du code, avec des reproductions sur un navigateur sans écran : du code publié (onze de ses douze constats ont été confirmés au tri et corrigés), puis du code corrigé (treize de ses dix-sept constats ont été confirmés au tri et corrigés).
 - **DeepSeek V4.1 Flash 1017 (DeepSeek, par OpenCode)** : l'emblème en 3D « le D de verre », dessiné dans Blender sur le poste de travail, en deux variantes de pupille (une pupille ronde et un pointeur) ; il est l'œil de la scène qui illustre la première version ; il a aussi joué le client qui a mesuré combien de temps OpenCode garde un appel ouvert pendant que la fenêtre de confirmation attend.
 - **Gemini (Google)** : conseiller d'architecture et synthétiseur ; a donné son nom au projet, **Diwall**, « digue » en breton.
 - **DeepSeek (DeepSeek, par un échange en ligne)** : conseil sur la séparation des comptes ; trois de ses idées sont dans les niveaux d'isolation : une commande que l'utilisateur lance pour vérifier la séparation, un guide qui montre les comptes et ce que chacun peut lire, et un inventaire des portes latérales (port de débogage, écran, `sudo`, montage, `/proc`).

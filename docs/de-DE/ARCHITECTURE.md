@@ -99,11 +99,12 @@ auf. Tests prüfen das und dass kein Werkzeug die Ausgabestelle umgeht.
   nie das Tippen. Zugangsdaten werden nur auf dem genauen Ursprung getippt, den ihre Datei nennt, und
   eine Datei, die einen Platzhalter aufführt, wird abgelehnt.
 - Gesperrte Aktionen: Zahlung, unwiderrufliche Löschung und Änderung eines Geheimnisses werden anhand
-  eines im Code geschriebenen Vokabulars und anhand von Kartenfeldern erkannt. Heuristiken und die
+  eines im Code in vier Sprachen geschriebenen Vokabulars und anhand von Kartenfeldern erkannt. Heuristiken und die
   `intent_category` des Modells können nur eine Sperre hinzufügen; nichts hebt eine auf, und das
   Bedienerprofil kann sie nicht konfigurieren.
 - Bestätigung: Eine gesperrte Aktion wartet auf die Antwort des Bedieners in einem Fenster, das der
   Server öffnet.
+- Eingabe: Für die Dauer eines Textes, eines Passworts oder einer Enter-Taste werden die Frames des Dokuments mit `display: none` versteckt und danach so gezeigt, wie sie waren, und eine Eingabe, die kein Listener des Dokuments in ihrem Feld ankommen sah, wird mit `element_obscured` abgelehnt, nie mit `ok` beantwortet.
 - Dateien: `upload_file` sendet eine Datei nur aus einem Depot, das der Bediener im verschlüsselten Verzeichnis füllt, eine Datei pro Aufruf, nach einem Fenster, das die Datei und die Website nennt; das Modell liest die Datei nie und erhält nie ihren Pfad.
 - Im Zweifel abgelehnt: Eine nicht lesbare Mount-Tabelle, eine Maske, die sich nicht zeichnen lässt,
   oder ein Journal, das sich nicht schreiben lässt, endet in einer Ablehnung, nie in einer schwächeren

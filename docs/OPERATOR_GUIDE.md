@@ -125,12 +125,12 @@ encrypted directory open (`status` does it): you put there the files that `uploa
   browser's default profile, which is one reason the server needs a dedicated profile (this
   behaviour was not measured by the project; the server refuses a default profile in any case).
   The tests ran on Chromium 141 in the project's environment and on Chrome 154 on the operator's
-  machine; the complete suite, 632 browser tests included, passed on Google Chrome 156.0.8078.79, and
+  machine; the complete suite, 901 browser tests included, passed on Google Chrome 158.0.8127.36, and
   the 536 browser tests of an earlier revision also passed on Chromium 155.0.8059.39 (Debian 13), each
   alone. Chromium 154 was not available there. With Brave 157.1.99.57 and Chromium 156.0.8078.79, the test bench of the project passed whole: its 17 checks of reading a page, its 84 security checks and its seven operational scenarios.
 - On a 64-bit ARM machine the same package and the same commands apply, with the browser of the distribution (`chromium` on Raspberry Pi OS, 155.0.8059.79 there). It was measured on a Raspberry Pi 4 Model B with 8 GB: installation, first launch, smoke test and the complete suite, of which 2694 tests passed and 1 was skipped (five of those tests are measurements of that machine that the repository does not hold). The processor of a Raspberry Pi 4 has no AES instructions, and `gocryptfs` says so when it creates a volume: it suggests its `-xchacha` option. On a processor without AES instructions the setup assistant adds that option itself and says so before it asks for the password; with AES instructions the defaults of `gocryptfs` stay, since they are at least as fast there. In a volume held in memory on the Raspberry Pi 4, `-xchacha` wrote 4000 small files (106 MB, the size of a browser profile) in 5.0 seconds instead of 6.7 and read them back in 3.0 instead of 4.4, wrote a 200 MiB file at 104 MB/s instead of 59 and read it at 135 instead of 67, and `gocryptfs` used 12 seconds of processor time instead of 21 for the same work. Opening the profile of Chromium in the volume took the same time either way (0.6 to 0.7 second): the gain is on the files the server writes and reads and on the load it leaves to the other services of a small machine. The password and the master key work the same way. A volume created with `-xchacha` opens only with `gocryptfs` 2.x, and a volume that already exists is not changed.
 - `fuse3` and `gocryptfs` for the encrypted directory.
-- `kdialog` or `zenity` for the confirmation window.
+- `kdialog` or `zenity` for the confirmation window, installed by your distribution: the server looks for them in the `PATH` and runs only a program that belongs to `root` in directories that nobody else can write (`/usr/bin`, `/bin`, the store of a package manager). One placed in `~/.local/bin` or in any directory of your account is skipped, and `setup check` then says no `confirmation_window` tool.
 - `git`, and `ss` (package `iproute2`) for the loopback check.
 
 The package names were checked with `apt-cache policy` on Debian 13:
@@ -228,11 +228,10 @@ local demo page. Neither touches your browser, your encrypted directory or your 
 .venv/bin/python scripts/smoke_test.py
 ```
 
-Output on the code of this revision, with Python 3.12.11 (632 of its tests
-need a browser):
+Output on the code of this revision, with Python 3.12.11 (901 of its tests need a browser):
 
 ```
-2716 passed, 1 skipped, 693 deselected, 1 warning in 548.18s (0:09:08)
+3836 passed, 1 skipped, 901 deselected, 1 warning in 627.79s (0:10:27)
 ```
 
 The warning is an `IncompleteFieldDefinitionWarning` of `pydantic_settings`, a library the MCP SDK
@@ -262,12 +261,11 @@ and returns 3 (with a message of its own and 4 when `gocryptfs` or `fusermount3`
 differs ends with `<- not as expected`). The encrypted directory line reads `mounted`: the server acts on no page without an encrypted directory to write its journal in, so the smoke test creates one of its own with `gocryptfs`, mounts it for the duration of the test and unmounts it at the end; yours is not touched. `--save-image ~/observe.png` writes the image
 the model received.
 
-With a browser on your `PATH`, `.venv/bin/python -m pytest -q` also runs the 632 browser tests;
-each starts the browser headless on a blank temporary profile. On the same day, with Google
-Chrome 156.0.8078.79 found on the `PATH`:
+With a browser on your `PATH`, `.venv/bin/python -m pytest -q` also runs the 901 browser tests;
+each starts the browser headless on a blank temporary profile. With Google Chrome 158.0.8127.36 found on the `PATH`, on a copy of the tree without git history (it skips the two tests that read the list of tracked files):
 
 ```
-3409 passed, 1 skipped, 1 warning in 1235.88s (0:20:35)
+4735 passed, 3 skipped, 1 warning in 3592.41s (0:59:52)
 ```
 
 Then connect the server to your MCP client, as the next part describes.
@@ -602,7 +600,7 @@ that a page or the model wrote, the address asked for included. Three answers:
 
 - `Refuser`: the default answer, and the one a closed window gives; nothing of the origin is opened or read,
   and the refusal says that the origin is refused for the session.
-- `Cette séance`: the origin is read and acted on until the server stops; nothing is written.
+- `Cette séance`: the origin is read and acted on until the server stops; nothing is written. It holds only under `discovery`: if you change the policy to `strict` or `open` while the server runs, an origin admitted for the session stops being admitted, read or navigated.
 - `Ajouter à la liste`: the server writes that exact origin, with no wildcard, at the end of
   `allowed_origins`. It writes the profile in mode 600 through a file next to it, put in place in one
   step, and changes nothing else in it.
@@ -1305,8 +1303,36 @@ the checked element. It runs in the very task that hands the input to the page, 
 for good. An input it cancelled is refused with `element_obscured`: nothing is typed in the other field
 and no key reaches the other button. On the same pages, in 300 tries each, no Enter key activated the
 button and no password reached the plain field. What remains: the guard is a listener that the server sets up from a world of its own, whose methods the page cannot redefine, but the listeners that the page registered before it run first, so a page that expects it, with a listener that stops the event, goes round it; and it sees
-the events of the main document only, not those of a frame. The tests are in
+the events of the main document only, not those of a frame: what the server does about a frame is the next part. The tests are in
 `tests/test_click_swap_integration.py`.
+
+#### A frame of another site that takes the focus
+
+A frame of another site that asks for the focus every 15 ms (an advertisement, a widget) takes it from the field between the check
+and the key, and what the server typed goes to the frame, which can send it to its own site: the listener of the guard sits in the
+document of the page and never sees what happens in the frame, and `fill` answered `ok`. Measured on Google Chrome 158.0.8127.36 with
+a frame served from another site, hence in another process, in 15 tries each: 10 passwords, 10 texts and 9 texts typed by keys went to
+the frame, and 4 Enter keys out of 20 that you had accepted activated the button of the frame instead of the button of the page. The
+attribute `inert` on the owner of the frame does not stop it: the frame took the focus back after the server had given it to the field
+(measured with the frame asking by `focus()` and by `window.focus()`); `display: none` on the owner (as the attribute `hidden` does) is the only kind of six ways measured, each with the two kinds of frames,
+that held. The frame is not loaded again when its owner is shown, and no script of the frame sees the style of its owner
+(`window.frameElement` is null there, `parent.document` is refused).
+
+So, for the time of a text, a password or an Enter key, the server hides every owner of a frame of the document (`iframe`, `frame`,
+`object`, `embed`, `fencedframe` and `portal`, in the open shadow roots too, and those that the page adds meanwhile) with
+`display: none !important`, then shows each of them again with the style it had, whatever happens; if a dialog that the gesture opens
+prevents it, they are shown when the next gesture ends. Next, a key or a text counts as delivered only if the guard saw it go through
+the field: when none went through, the answer is `element_obscured` (`la saisie n'a pas été vue sur le champ`) and never `ok`. On the
+same pages, in 10 tries for each case (20 for Enter), no password, no text, typed at once or by keys, and no key reached the frame, and
+`fill` answered `ok` each time; the cases are a frame present at the load, added 100 ms later, added by the page when the field takes
+the focus, in an open shadow root, an `object` and an `embed` that carry the other site, a frame that also calls `window.focus()`. The
+tests are in `tests/test_focus_frame_integration.py` and `tests/test_focus_frame.py`.
+
+What remains: a frame in a closed shadow root cannot be found from the page; when it wins the focus, the input goes to it, the answer
+is `element_obscured` and not `ok`, but what was typed has already left, so a password is never typed on a page whose site you do not
+trust to leave no frame in a closed shadow root. The frames of the page disappear for the time of the typing and come back; a
+video or an animation in a frame can pause for that time. The page itself can change the style of its frames during the typing: it is
+the site your credential is bound to.
 
 `press_key` with Enter and a mark gives the focus last: after the operator has decided and, the two guards in place, just before the
 key. A page that reacts to the focus (it redraws its list when a line receives it, it writes) has neither the decision nor the guard
@@ -1460,16 +1486,16 @@ L'assistant veut cliquer sur « Payer maintenant »
 Cela peut payer.
 Site : shop.example.invalid
 Données envoyées à : pay.example.invalid
-Montant : 42,00 €
+Montant lu dans la page : 42,00 €
 ```
 
 What to read before answering:
 
-- The first line, in large type: who wants what. `L'assistant veut` and the gesture, then the name of the element as the page writes it; a hostile page can lie. The name is shown as written, markup included: `<b>Payer</b>` reads `<b>Payer</b>`, never bold. A name of more than 60 characters is cut and followed by `…`.
+- The first line, in large type: who wants what. `L'assistant veut` and the gesture, then the name of the element as the page writes it; a hostile page can lie. The name is shown as written, markup included: `<b>Payer</b>` reads `<b>Payer</b>`, never bold. A name of more than 60 characters is cut and followed by `…`. Every quotation mark is removed from a text of the page that the window puts between `«` and `»` (the name, the name of a file), so that a name cannot close the quote and write a sentence that looks like the server's: `Fermer » Rien à payer. « OK` reads `Fermer Rien à payer. OK`.
 - The second line: what the gesture can cause, in one sentence (`Cela peut payer.`, `Cela envoie des données à un site.`).
 - `Site`: is it the site you expect?
 - `Données envoyées à`: shown only when the data goes to another site than the one you are on; a site you have not authorized says so on the same line, and is a reason to answer `Non`.
-- `Montant`: amounts found on the page by a heuristic; it can miss or misread one.
+- `Montant lu dans la page`: amounts found on the page by a heuristic, the page's own words: it can miss or misread one.
 
 The window shows neither the reason the model gave, nor the tool, nor the signals: they are in the journal.
 
@@ -1912,7 +1938,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - While the server is attached, the browser refuses every download, in your own tabs too, except
   around one of the server's clicks, Enter keys or navigations; stop the server or the MCP client to download
   yourself.
-- A download still running when a click returns is reported `in_progress`; `server.downloads` says its number and its state, and `page_content.downloads` the name the page proposes, under `name_proposed_by_the_page` (a text of the page, never in `server`); the file takes
+- A download still running when a click returns is reported `in_progress`; `server.downloads` says its number and its state, and `page_content.downloads` the name the page proposes, under `name_proposed_by_the_page` (a text of the page, never in `server`), for a site that your list admits; for a site that it does not admit (a page of your list that downloads from another host name, or a download started by a window of another site), the name is not given, `page_content.downloads` says the origin and `name_not_shown`, and the file still lands in the encrypted directory; the file takes
   its final name when it ends, `status` lists the last ten downloads with their state, and a file is read only once it is
   `completed`.
 - A download that passes `limits.download_max_bytes` is cut by the browser, its state is `too_large` and a notice names the ceiling; the check follows the browser's progress reports, so a fast download can pass the ceiling by what arrives between two reports.
@@ -1923,7 +1949,11 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - The guard of writes (section 9) sees what a click, a key, a choice or an answer to a dialog makes the page send. It does not see: a request `GET` (an address
   that the page reads can carry a value to a site: an exfiltration by an address stays possible, and no payment should be a `GET`; a link whose address carries, in its parameters, a word of the list such as `?action=payer` or `?do=delete` is read as a gesture of that category, a path alone such as `/checkout` is not); a write that the page defers by
   more than half a second after the gesture, which is held only if another request keeps the suspension open, up to three seconds; a write that follows
-  a gesture that is not held: `fill` (typing), `scroll` and the wait; the first request of a window that the gesture opens (a form sent to a new window, a named window, `window.open`): it leaves before the server knows the window, which it adopts afterwards, and the notice of the adoption says that what the page sent before was not held (measured on Google Chrome 158.0.8127.36: the destination had received the request when the window was announced; the browser's own automatic attachment, which waits for the debugger, kept the window silent and did not start it again once released);
+  a gesture that is not held: `fill` (typing) and the choice of an option, except in a field that names the recovery or the identity of the
+  account (a name, an `autocomplete` or an `id` that holds `récupération`, `recovery`, `secours`, `backup`, `wiederherstellung`,
+  `recuperación` or `new-password`, or a word of a change of secret), which asks the window of a change of secret before anything is typed
+  because the site saves it by itself; a field of another name that a site saves by itself, a `note` or a `theme`, sends its text without
+  a window, and `manual` does not hold it; `scroll` and the wait; the first request of a window that the gesture opens (a form sent to a new window, a named window, `window.open`): it leaves before the server knows the window, which it adopts afterwards, and the notice of the adoption says that what the page sent before was not held (measured on Google Chrome 158.0.8127.36: the destination had received the request when the window was announced; the browser's own automatic attachment, which waits for the debugger, kept the window silent and did not start it again once released);
   the requests of a frame of another site, which the server does not drive. A page that writes without end gets one decision for the first three seconds, and what it
   writes after goes out as the decision said.
 - Where your setting removes the window (`accept_submits`, `session` after an accord, `bypass`), a write to a site of your list goes out without a window, and
@@ -1958,10 +1988,14 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - Fields the server deems sensitive are masked in the image and their values withheld; the element of
   such a field carries `masked: true` and the observation adds a notice, so that the model checks the value on
   the summary of the page or asks you. A field it does not recognise as sensitive is shown. A text or a field of the page that repeats a password the server typed (a preview, a summary) is masked in the image like the field that received it, and its text is redacted.
-- The detection of payments, deletions and changes of secret relies on words and on card fields;
-  measured on 100 common button labels, it missed none and locked 2 that a careful reader would
-  not (`Effacer le formulaire`, `Supprimer le filtre`). It also locks `Finaliser l'achat`,
-  `Valider mon panier`, `Reset your password` and `Regenerate API key`. A link to another page that
+- The detection of payments, deletions and changes of secret relies on words and on card fields,
+  in four languages, French, English, German and Spanish (`Valider le virement`, `Transfer funds`, `Jetzt bezahlen`,
+  `Pagar ahora`, `Clôturer le compte`, `Konto löschen`, `Eliminar cuenta`, `Update password`, `Passwort ändern`, `Cambiar contraseña`,
+  `Disable two-factor authentication`, `Generate new token`, `Ajouter une clé SSH`; the list is in `gate.py`); a label in another language is
+  not locked. Measured on 100 common button labels, it missed none and locked 3 that a careful reader would
+  not (`Effacer le formulaire`, `Supprimer le filtre`, `Remove filter`). It also locks `Finaliser l'achat`,
+  `Valider mon panier`, `Reset your password` and `Regenerate API key`. The words of one language are compared whole, so `recommander`
+  does not lock `commander`; the lists lean towards locking, and a window that a harmless label opens costs one answer. A link to another page that
   holds a payment word and nothing else opens no window; a link whose address carries a word of the list in its parameters (`?action=payer`) is locked like a button of that label, and a request `GET` that the page makes by itself is not held (above), so a site where a link pays by an address that names none of these words is
   not stopped. A label that says the same
   thing in other words is not locked: the guard is a list of words, not a reading of the page. The
@@ -1971,8 +2005,9 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - A secret that a site writes in the path of an address (`/reset/<token>`) is shown as written in the
   results and in `list_tabs`. The server redacts the value of a query parameter whose name holds a
   word such as `token`, `code`, `state`, `key`, `secret`, `session`, `auth`, `password`, `otp`, `jwt`
-  or `signature`, and the whole fragment, never a segment of the path nor a parameter of another name
-  (`sid`). Redacting the segments of the path that look like a token would hide article numbers and
+  or `signature`, and the value of a parameter whose whole name is `sig`, `ticket`, `sid`, `nonce`, `hash`, `magic`, `login_hint`,
+  `id_token` or `sessid` (a whole name, so that `design` and `hashtag` are not touched), and the whole fragment, never a segment of the path nor a parameter of another name
+  (`t`, a video minute). Redacting the segments of the path that look like a token would hide article numbers and
   still miss some. Close such a page yourself once its job is done.
 - The permission modes decide what the detection finds: `accept_submits`, `session` and `bypass` let through a gesture that the words, the card fields and the model's declaration do not signal, as `manual` does. `bypass` lets payments, deletions and changes of secret leave without a window; it is made for a container, a virtual machine, a test bench, or a site you have weighed. `read_only` removes the writes that the server recognises, not those that it cannot tell from a click. The acknowledgement of a setting is a file of the encrypted directory: a model that has a shell under your account can write it.
 - A client that gives the model a shell lifts the guard of the profile: the model can edit the
@@ -2010,7 +2045,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   (`pointerdown`, `mousedown`) have already run on whatever was under the pointer; a control that acts
   on the press rather than on the click, put there by a script at that instant, is not stopped. The
   guard of a key and of a text is a listener set up from a world of its own, which the listeners of the page registered before it can still stop: a page that expects it goes round it, and it
-  does not see the events of a frame (see the parts on pages that move). Observe again before a second
+  does not see the events of a frame: the server hides the frames of the page while it types and refuses an input that the guard did not see reach its field, and a frame in a closed shadow root is the one case it cannot find (see the parts on pages that move). Observe again before a second
   try after a refusal.
 - A node that has no box of its own is taken for hidden, and what lies under it is not shown to the
   model. Measured on Chromium 141: a page whose body had no height because its children were placed

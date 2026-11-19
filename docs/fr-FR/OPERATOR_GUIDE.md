@@ -121,12 +121,11 @@ que le répertoire chiffré est ouvert. Il crée `depot/` en mode 700 dès qu'il
 - Un navigateur de la famille Chromium : Google Chrome, Chromium, Brave ou Opera. Le serveur ne vérifie pas la version du navigateur. Chrome 136 et les versions suivantes ignorent le port de débogage sur le profil par défaut du
   navigateur, ce qui est une des raisons pour lesquelles le serveur exige un profil dédié (le projet n'a pas mesuré ce
   comportement ; le serveur refuse de toute façon un profil par défaut). Les tests ont tourné sous Chromium 141 dans
-  l'environnement du projet et sous Chrome 154 sur la machine de l'opérateur ; la suite complète, dont 632 tests de
-  navigateur, a passé sous Google Chrome 156.0.8078.79, et les 536 tests de navigateur d'une révision antérieure ont aussi
+  l'environnement du projet et sous Chrome 154 sur la machine de l'opérateur ; la suite complète, dont 901 tests de navigateur, a passé sous Google Chrome 158.0.8127.36, et les 536 tests de navigateur d'une révision antérieure ont aussi
   passé sous Chromium 155.0.8059.39 (Debian 13), chacun seul. Chromium 154 n'y était pas disponible. Avec Brave 157.1.99.57 et Chromium 156.0.8078.79, le banc d'essai du projet passe entier : ses 17 contrôles de lecture d'une page, ses 84 contrôles de sécurité et ses sept scénarios opérationnels.
 - Sur une machine ARM 64 bits, le même paquet et les mêmes commandes s'appliquent, avec le navigateur de la distribution (`chromium` sous Raspberry Pi OS, 155.0.8059.79 sur ce poste). Cela a été mesuré sur un Raspberry Pi 4 Model B de 8 Go : l'installation, le premier lancement, le test de fumée et la suite complète, dont 2 694 tests ont réussi et 1 a été ignoré (cinq de ces tests sont des mesures de ce poste que le dépôt ne contient pas). Le processeur d'un Raspberry Pi 4 n'a pas d'instructions AES, et `gocryptfs` le dit quand il crée un volume : il suggère son option `-xchacha`. Sur un processeur sans instructions AES, l'assistant d'installation ajoute lui-même cette option et le dit avant de demander le mot de passe ; avec des instructions AES, les réglages par défaut de `gocryptfs` restent, puisqu'ils y sont au moins aussi rapides. Dans un volume tenu en mémoire vive sur le Raspberry Pi 4, `-xchacha` a écrit 4 000 petits fichiers (106 Mo, la taille d'un profil de navigateur) en 5,0 secondes au lieu de 6,7 et les a relus en 3,0 au lieu de 4,4, a écrit un fichier de 200 Mio à 104 Mo/s au lieu de 59 et l'a relu à 135 au lieu de 67, et `gocryptfs` a employé 12 secondes de processeur au lieu de 21 pour le même travail. L'ouverture du profil de Chromium dans le volume a pris le même temps dans les deux cas (0,6 à 0,7 seconde) : le gain porte sur les fichiers que le serveur écrit et relit et sur la charge qu'il laisse aux autres services d'une petite machine. Le mot de passe et la clé maîtresse fonctionnent de la même façon. Un volume créé avec `-xchacha` ne s'ouvre qu'avec `gocryptfs` 2.x, et un volume qui existe déjà n'est pas changé.
 - `fuse3` et `gocryptfs` pour le répertoire chiffré.
-- `kdialog` ou `zenity` pour la fenêtre de confirmation.
+- `kdialog` ou `zenity` pour la fenêtre de confirmation, installés par votre distribution : le serveur les cherche dans le `PATH` et ne lance qu'un programme qui appartient à `root`, dans des dossiers que personne d'autre ne peut écrire (`/usr/bin`, `/bin`, le magasin d'un gestionnaire de paquets). Un programme placé dans `~/.local/bin` ou dans un dossier de votre compte est ignoré, et `setup check` ne dit alors aucun outil pour `confirmation_window`.
 - `git`, et `ss` (paquet `iproute2`) pour la vérification de la boucle locale.
 
 Les noms de paquets ont été vérifiés avec `apt-cache policy` sous Debian 13 :
@@ -218,11 +217,10 @@ des deux ne touche à votre navigateur, à votre répertoire chiffré ni à votr
 .venv/bin/python scripts/smoke_test.py
 ```
 
-Sortie sur le code de cette révision, avec Python 3.12.11 (632 tests exigent un
-navigateur) :
+Sortie sur le code de cette révision, avec Python 3.12.11 (901 tests exigent un navigateur) :
 
 ```
-2716 passed, 1 skipped, 693 deselected, 1 warning in 548.18s (0:09:08)
+3836 passed, 1 skipped, 901 deselected, 1 warning in 627.79s (0:10:27)
 ```
 
 L'avertissement est un `IncompleteFieldDefinitionWarning` de `pydantic_settings`, une bibliothèque que le SDK MCP
@@ -251,12 +249,11 @@ votre `PATH`, dans cet ordre. Sans aucun d'eux, il affiche
 et rend 3 (et 4, avec un message à lui, quand `gocryptfs` ou `fusermount3` manque). Il rend 0 quand le résultat est celui attendu, et 1 quand il diffère (la ligne qui diffère se termine par
 `<- not as expected`). La ligne du répertoire chiffré lit `mounted` : le serveur n'agit sur aucune page sans répertoire chiffré où écrire son journal, si bien que le test de fumée en crée un à lui avec `gocryptfs`, le monte le temps du test et le démonte à la fin ; le vôtre n'est pas touché. `--save-image ~/observe.png` écrit l'image que le modèle a reçue.
 
-Avec un navigateur dans votre `PATH`, `.venv/bin/python -m pytest -q` lance aussi les 632 tests de navigateur ; chacun
-démarre le navigateur sans interface sur un profil temporaire vierge. Le même jour, avec Google Chrome
-156.0.8078.79 trouvé dans le `PATH` :
+Avec un navigateur dans votre `PATH`, `.venv/bin/python -m pytest -q` lance aussi les 901 tests de navigateur ; chacun
+démarre le navigateur sans interface sur un profil temporaire vierge. Avec Google Chrome 158.0.8127.36 trouvé dans le `PATH`, sur une copie de l'arbre sans historique git (elle saute les deux tests qui lisent la liste des fichiers suivis) :
 
 ```
-3409 passed, 1 skipped, 1 warning in 1235.88s (0:20:35)
+4735 passed, 3 skipped, 1 warning in 3592.41s (0:59:52)
 ```
 
 Branchez ensuite le serveur à votre client MCP, comme le décrit la partie suivante.
@@ -568,7 +565,7 @@ Trois réponses :
 
 - `Refuser` : la réponse par défaut, et celle que donne une fenêtre fermée ; rien de l'origine n'est ouvert ni lu, et le refus dit
   que l'origine est refusée pour la séance.
-- `Cette séance` : l'origine est lue et agie jusqu'à l'arrêt du serveur ; rien n'est écrit.
+- `Cette séance` : l'origine est lue et agie jusqu'à l'arrêt du serveur ; rien n'est écrit. Elle ne vaut que sous `discovery` : si vous changez la politique pour `strict` ou `open` pendant que le serveur tourne, une origine admise pour la séance cesse d'être admise, lue ou navigable.
 - `Ajouter à la liste` : le serveur écrit cette origine exacte, sans joker, à la fin de `allowed_origins`. Il écrit le profil en
   mode 600 par un fichier voisin, mis en place en une seule étape, et n'y change rien d'autre.
 
@@ -1240,7 +1237,35 @@ s'exécute dans la tâche même qui remet l'entrée à la page, là où le focus
 refusée avec `element_obscured` : rien n'est saisi dans l'autre champ et aucune touche n'atteint l'autre bouton. Sur les
 mêmes pages, en 300 essais chacune, aucune touche Entrée n'a activé le bouton et aucun mot de passe n'a atteint le champ
 ordinaire. Ce qui reste : la garde est un écouteur que le serveur pose depuis un monde à lui, dont la page ne peut pas redéfinir les méthodes, mais les écouteurs que la page a enregistrés avant lui s'exécutent d'abord, si bien qu'une page qui l'attend, avec un écouteur qui arrête l'évènement, la contourne ; et elle ne voit que les événements du document principal, pas ceux d'un
-cadre. Les tests sont dans `tests/test_click_swap_integration.py`.
+cadre : ce que le serveur fait d'un cadre est la partie suivante. Les tests sont dans `tests/test_click_swap_integration.py`.
+
+#### Un cadre d'un autre site qui prend le focus
+
+Un cadre d'un autre site qui demande le focus toutes les 15 ms (une publicité, un widget) le prend au champ entre la vérification et la
+touche, et ce que le serveur a tapé part dans le cadre, qui peut l'envoyer à son propre site : l'écouteur de la garde est dans le document de
+la page et ne voit jamais ce qui se passe dans le cadre, et `fill` répondait `ok`. Mesuré sur Google Chrome 158.0.8127.36 avec un cadre servi
+par un autre site, donc dans un autre processus, en 15 essais chacun : 10 mots de passe, 10 textes et 9 textes tapés par touches sont partis dans
+le cadre, et 4 touches Entrée sur 20 que vous aviez accordées ont activé le bouton du cadre au lieu du bouton de la page. L'attribut `inert`
+sur le propriétaire du cadre ne l'arrête pas : le cadre a repris le focus après que le serveur l'a donné au champ (mesuré avec un cadre qui le
+demande par `focus()` et par `window.focus()`) ; `display: none` sur le propriétaire (comme l'attribut `hidden`) est la seule sorte qui a tenu
+parmi six manières mesurées, chacune avec les deux sortes de cadres. Le cadre n'est pas rechargé quand son propriétaire est montré de nouveau, et
+aucun script du cadre ne voit le style de son propriétaire (`window.frameElement` y est nul, `parent.document` est refusé).
+
+Le temps d'un texte, d'un mot de passe ou d'une touche Entrée, le serveur cache donc chaque propriétaire de cadre du document (`iframe`, `frame`,
+`object`, `embed`, `fencedframe` et `portal`, dans les racines d'ombre ouvertes aussi, et ceux que la page ajoute entre-temps) par
+`display: none !important`, puis le montre de nouveau avec le style qu'il avait, quoi qu'il arrive ; si une boîte de dialogue que le geste ouvre
+l'en empêche, ils sont montrés quand le geste suivant se termine. Ensuite, une touche ou un texte ne compte comme remis que si la garde l'a vu
+passer par le champ : quand rien n'est passé, la réponse est `element_obscured` (`la saisie n'a pas été vue sur le champ`) et jamais `ok`.
+Sur les mêmes pages, en 10 essais pour chaque cas (20 pour Entrée), aucun mot de passe, aucun texte, tapé d'un coup ou par touches, et aucune
+touche n'a atteint le cadre, et `fill` a répondu `ok` chaque fois ; les cas sont un cadre présent au chargement, ajouté 100 ms plus tard, ajouté par
+la page quand le champ prend le focus, dans une racine d'ombre ouverte, un `object` et un `embed` qui portent l'autre site, un cadre qui appelle aussi
+`window.focus()`. Les tests sont dans `tests/test_focus_frame_integration.py` et `tests/test_focus_frame.py`.
+
+Ce qui reste : un cadre dans une racine d'ombre fermée ne se trouve pas depuis la page ; quand il gagne le focus, l'entrée y va, la réponse est
+`element_obscured` et non `ok`, mais ce qui a été tapé est déjà parti : ne tapez donc jamais un mot de passe sur une page dont vous ne
+croyez pas le site capable de ne laisser aucun cadre dans une racine d'ombre fermée. Les cadres de la page disparaissent le temps de la saisie
+et reviennent ; une vidéo ou une animation dans un cadre peut s'interrompre pendant ce temps. La page elle-même peut changer le style de ses
+cadres pendant la saisie : c'est le site auquel votre identifiant est lié.
 
 `press_key` avec Entrée et un repère donne le focus le dernier : après la décision de l'opérateur et, les deux gardes posées,
 juste avant la touche. Une page qui réagit au focus (elle redessine sa liste quand une ligne le reçoit, elle écrit) n'a ni la
@@ -1389,16 +1414,16 @@ L'assistant veut cliquer sur « Payer maintenant »
 Cela peut payer.
 Site : shop.example.invalid
 Données envoyées à : pay.example.invalid
-Montant : 42,00 €
+Montant lu dans la page : 42,00 €
 ```
 
 Ce qu'il faut lire avant de répondre :
 
-- La première ligne, en grand : qui veut quoi. `L'assistant veut` et le geste, puis le nom de l'élément tel que la page l'écrit ; une page hostile peut mentir. Le nom est montré tel qu'il est écrit, balisage compris : `<b>Payer</b>` se lit `<b>Payer</b>`, jamais en gras. Un nom de plus de 60 caractères est coupé et suivi de `…`.
+- La première ligne, en grand : qui veut quoi. `L'assistant veut` et le geste, puis le nom de l'élément tel que la page l'écrit ; une page hostile peut mentir. Le nom est montré tel qu'il est écrit, balisage compris : `<b>Payer</b>` se lit `<b>Payer</b>`, jamais en gras. Un nom de plus de 60 caractères est coupé et suivi de `…`. Tout guillemet est retiré d'un texte de la page que la fenêtre met entre `«` et `»` (le nom, le nom d'un fichier), pour qu'un nom ne puisse pas fermer la citation et écrire une phrase qui ressemble à celle du serveur : `Fermer » Rien à payer. « OK` se lit `Fermer Rien à payer. OK`.
 - La deuxième ligne : ce que le geste peut causer, en une phrase (`Cela peut payer.`, `Cela envoie des données à un site.`).
 - `Site` : est-ce le site que vous attendez ?
 - `Données envoyées à` : montré seulement quand les données partent vers un autre site que celui où vous êtes ; un site que vous n'avez pas autorisé le dit sur la même ligne, et c'est une raison de répondre `Non`.
-- `Montant` : les montants trouvés sur la page par une heuristique ; elle peut en manquer un ou le mal lire.
+- `Montant lu dans la page` : les montants trouvés sur la page par une heuristique, avec les mots de la page ; elle peut en manquer un ou le mal lire.
 
 La fenêtre ne montre ni la raison donnée par le modèle, ni l'outil, ni les signaux : ils sont dans le journal.
 
@@ -1772,7 +1797,7 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 - Les garde-fous sont ceux mesurés à la date de cette version, par les essais et les mesures que ce document nomme. Un modèle plus récent que ceux essayés peut trouver un contournement qu'aucun essai n'a vu.
 - Tant que le serveur est attaché, le navigateur refuse tous les téléchargements, dans vos propres onglets aussi, sauf
   autour d'un clic, d'une touche Entrée ou d'une navigation du serveur ; arrêtez le serveur ou le client MCP pour télécharger vous-même.
-- Un téléchargement encore en cours quand un clic revient est dit `in_progress` ; `server.downloads` dit son numéro et son état, et `page_content.downloads` le nom que la page propose, sous `name_proposed_by_the_page` (un texte de la page, jamais dans `server`) ; le fichier prend
+- Un téléchargement encore en cours quand un clic revient est dit `in_progress` ; `server.downloads` dit son numéro et son état, et `page_content.downloads` le nom que la page propose, sous `name_proposed_by_the_page` (un texte de la page, jamais dans `server`), pour un site que votre liste admet ; pour un site qu'elle n'admet pas (une page de votre liste qui télécharge depuis un autre nom d'hôte, un téléchargement lancé par une fenêtre d'un autre site), le nom n'est pas donné, `page_content.downloads` dit l'origine et `name_not_shown`, et le fichier arrive quand même dans le répertoire chiffré ; le fichier prend
   son nom final quand il se termine, `status` liste les dix derniers téléchargements avec leur état, et un fichier ne se lit
   qu'une fois `completed`.
 - Un téléchargement qui dépasse `limits.download_max_bytes` est coupé par le navigateur, son état est `too_large` et un avis nomme le plafond ; le contrôle suit les rapports de progression du navigateur, si bien qu'un téléchargement rapide peut dépasser le plafond de ce qui arrive entre deux rapports.
@@ -1783,7 +1808,7 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 - La garde des écritures (section 9) voit ce qu'un clic, une touche, un choix ou une réponse à une boîte de dialogue fait partir de la page. Elle ne voit pas : une requête `GET` (une adresse
   que la page lit peut porter une valeur vers un site : une exfiltration par une adresse reste possible, et aucun paiement ne devrait être un `GET` ; un lien dont l'adresse porte dans ses paramètres un mot de la liste, comme `?action=payer` ou `?do=delete`, est lu comme un geste de cette catégorie, un chemin seul comme `/checkout` ne l'est pas) ; une écriture que la page diffère de
   plus d'une demi-seconde après le geste, qui n'est retenue que si une autre requête garde la suspension ouverte, jusqu'à trois secondes ; une écriture qui suit
-  un geste qui n'est pas retenu : `fill` (la saisie), `scroll` et l'attente ; la première requête d'une fenêtre que le geste ouvre (un formulaire envoyé vers une nouvelle fenêtre, une fenêtre nommée, `window.open`) : elle part avant que le serveur connaisse la fenêtre, qu'il adopte ensuite, et l'avis de l'adoption dit que ce que la page a envoyé avant n'a pas été retenu (mesuré sur Google Chrome 158.0.8127.36 : la destination avait reçu la requête quand la fenêtre a été annoncée ; l'attachement automatique du navigateur, qui attend le débogueur, laissait la fenêtre muette et ne la faisait plus démarrer une fois libérée) ;
+  un geste qui n'est pas retenu : `fill` (la saisie) et le choix d'une option, sauf dans un champ qui nomme la récupération ou l'identité du compte (un nom, un `autocomplete` ou un `id` qui contient `récupération`, `recovery`, `secours`, `backup`, `wiederherstellung`, `recuperación` ou `new-password`, ou un mot d'un changement de secret), qui demande la fenêtre d'un changement de secret avant que rien soit tapé parce que le site l'enregistre seul ; un champ d'un autre nom qu'un site enregistre seul, une `note` ou un `theme`, envoie son texte sans fenêtre, et `manual` ne le retient pas ; `scroll` et l'attente ; la première requête d'une fenêtre que le geste ouvre (un formulaire envoyé vers une nouvelle fenêtre, une fenêtre nommée, `window.open`) : elle part avant que le serveur connaisse la fenêtre, qu'il adopte ensuite, et l'avis de l'adoption dit que ce que la page a envoyé avant n'a pas été retenu (mesuré sur Google Chrome 158.0.8127.36 : la destination avait reçu la requête quand la fenêtre a été annoncée ; l'attachement automatique du navigateur, qui attend le débogueur, laissait la fenêtre muette et ne la faisait plus démarrer une fois libérée) ;
   les requêtes d'un cadre d'un autre site, que le serveur ne pilote pas. Une page qui écrit sans fin reçoit une décision pour ses trois premières secondes, et ce qu'elle
   écrit ensuite part comme la décision l'a dit.
 - Là où votre réglage retire la fenêtre (`accept_submits`, `session` après un accord, `bypass`), une écriture vers un site de votre liste part sans fenêtre, et
@@ -1817,18 +1842,22 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 - Les champs que le serveur juge sensibles sont masqués dans l'image et leurs valeurs retenues ; l'élément d'un tel champ
   porte `masked: true` et l'observation ajoute une notice, pour que le modèle vérifie la valeur sur le récapitulatif de la
   page ou vous la demande. Un champ qu'il ne reconnaît pas comme sensible est montré. Un texte ou un champ de la page qui reprend un mot de passe que le serveur a saisi (un aperçu, un récapitulatif) est masqué dans l'image comme le champ qui l'a reçu, et son texte est rédigé.
-- La détection des paiements, des suppressions et des changements de secret repose sur des mots et sur des champs de carte ;
-  mesurée sur 100 libellés de boutons courants, elle n'en a manqué aucun et en a verrouillé 2 qu'un lecteur attentif
-  n'aurait pas verrouillés (`Effacer le formulaire`, `Supprimer le filtre`). Elle verrouille aussi `Finaliser l'achat`,
-  `Valider mon panier`, `Reset your password` et `Regenerate API key`. Un lien vers une autre page qui ne
+- La détection des paiements, des suppressions et des changements de secret repose sur des mots et sur des champs de carte, en quatre langues,
+  français, anglais, allemand et espagnol (`Valider le virement`, `Transfer funds`, `Jetzt bezahlen`, `Pagar ahora`, `Clôturer le compte`, `Konto löschen`,
+  `Eliminar cuenta`, `Update password`, `Passwort ändern`, `Cambiar contraseña`, `Disable two-factor authentication`, `Generate new token`,
+  `Ajouter une clé SSH` ; la liste est dans `gate.py`) ; un libellé dans une autre langue n'est pas verrouillé. Mesurée sur 100 libellés de boutons
+  courants, elle n'en a manqué aucun et en a verrouillé 3 qu'un lecteur attentif n'aurait pas verrouillés (`Effacer le formulaire`, `Supprimer le filtre`,
+  `Remove filter`). Elle verrouille aussi `Finaliser l'achat`, `Valider mon panier`, `Reset your password` et `Regenerate API key`. Les mots d'une langue se
+  comparent entiers : `recommander` ne verrouille pas `commander` ; les listes penchent vers le verrouillage, et une fenêtre qu'ouvre un libellé inoffensif coûte une réponse. Un lien vers une autre page qui ne
   porte qu'un mot de paiement n'ouvre aucune fenêtre ; un lien dont l'adresse porte un mot de la liste dans ses paramètres (`?action=payer`) est verrouillé comme un bouton de ce libellé, et une requête `GET` que la page fait d'elle-même n'est pas retenue (ci-dessus) : un site où un lien paie par une adresse qui ne nomme aucun de ces mots n'est pas arrêté. Un libellé qui dit la même chose avec d'autres mots
   n'est pas verrouillé : le garde-fou est une liste de mots, pas une lecture de la page. Les lettres des alphabets cyrillique
   et grec qui ressemblent à une lettre latine sont lues comme cette lettre, dans un libellé comme dans le nom d'un champ ;
   les autres ruses d'écriture (un chiffre à la place d'une lettre, des espaces au milieu d'un mot) ne le sont pas.
 - Un secret qu'un site écrit dans le chemin d'une adresse (`/reset/<token>`) est montré tel quel dans les résultats et dans
   `list_tabs`. Le serveur rédige la valeur d'un paramètre de requête dont le nom contient un mot tel que `token`, `code`,
-  `state`, `key`, `secret`, `session`, `auth`, `password`, `otp`, `jwt` ou `signature`, et tout le fragment, jamais un
-  segment du chemin ni un paramètre d'un autre nom (`sid`). Rédiger les segments du chemin qui ressemblent à un jeton
+  `state`, `key`, `secret`, `session`, `auth`, `password`, `otp`, `jwt` ou `signature`, la valeur d'un paramètre dont le nom entier est `sig`, `ticket`, `sid`, `nonce`, `hash`, `magic`, `login_hint`, `id_token` ou `sessid` (un nom entier : `design` et
+  `hashtag` ne sont pas touchés), et tout le fragment, jamais un
+  segment du chemin ni un paramètre d'un autre nom (`t`, la minute d'une vidéo). Rédiger les segments du chemin qui ressemblent à un jeton
   cacherait des numéros d'article et en manquerait encore. Fermez vous-même une telle page quand elle a fait son office.
 - Les modes de permission décident de ce que la détection trouve : `accept_submits`, `session` et `bypass` laissent passer un geste que les mots, les champs de carte et la déclaration du modèle ne signalent pas, comme le fait `manual`. `bypass` laisse partir paiements, suppressions et changements de secret sans fenêtre ; il est fait pour un conteneur, une machine virtuelle, un banc d'essai, ou un site que vous avez pesé. `read_only` retire les écritures que le serveur reconnaît, pas celles qu'il ne distingue pas d'un clic. L'accusé d'un réglage est un fichier du répertoire chiffré : un modèle qui a un shell sous votre compte peut l'écrire.
 - Un client qui donne un shell au modèle lève la garde du profil : le modèle peut modifier le profil de l'opérateur, `origin_policy` comprise, et lire
@@ -1855,7 +1884,7 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 - L'appui d'un clic est contrôlé après avoir été fait : les gestionnaires que la page a attachés à l'appui (`pointerdown`,
   `mousedown`) se sont donc déjà exécutés sur ce qui se trouvait sous le pointeur ; un contrôle qui agit sur l'appui plutôt
   que sur le clic, placé là par un script à cet instant, n'est pas arrêté. La garde d'une touche et d'un texte est un écouteur posé depuis un monde à lui, que les écouteurs de la page enregistrés avant lui peuvent encore arrêter : une page qui l'attend la contourne, et elle
-  ne voit pas les événements d'un cadre (voir les parties
+  ne voit pas les événements d'un cadre : le serveur cache les cadres de la page pendant qu'il tape et refuse une entrée que la garde n'a pas vue arriver dans son champ, et un cadre dans une racine d'ombre fermée est le seul cas qu'il ne trouve pas (voir les parties
   sur les pages qui bougent). Observez de nouveau avant un second essai après un refus.
 - Un nœud qui n'a pas de boîte à lui est pris pour caché, et ce qui se trouve dessous n'est pas montré au modèle. Mesuré sur
   Chromium 141 : une page dont le corps n'avait aucune hauteur parce que ses enfants étaient placés hors du flux n'a donné

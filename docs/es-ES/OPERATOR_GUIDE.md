@@ -124,13 +124,12 @@ El servidor crea él mismo `journal/`, `evidence/` y `downloads/`, en modo 700, 
   en el perfil predeterminado del navegador, que es una de las razones por las que el servidor
   necesita un perfil dedicado (el proyecto no midió este comportamiento; el servidor rechaza un perfil
   predeterminado en cualquier caso). Las pruebas se ejecutaron en Chromium 141 en el entorno del
-  proyecto y en Chrome 154 en la máquina del operador; la batería completa, con las 632 pruebas de
-  navegador incluidas, pasó en Google Chrome 156.0.8078.79, y las 536 pruebas de navegador de una
+  proyecto y en Chrome 154 en la máquina del operador; la batería completa, con las 901 pruebas de navegador incluidas, pasó en Google Chrome 158.0.8127.36, y las 536 pruebas de navegador de una
   revisión anterior también pasaron en Chromium 155.0.8059.39 (Debian 13), cada una por separado.
   Chromium 154 no estaba disponible allí. Con Brave 157.1.99.57 y Chromium 156.0.8078.79, el banco de pruebas del proyecto pasó entero: sus 17 comprobaciones de lectura de una página, sus 84 comprobaciones de seguridad y sus siete escenarios operativos.
 - En un equipo ARM de 64 bits se aplican el mismo paquete y los mismos comandos, con el navegador de la distribución (`chromium` en Raspberry Pi OS, 155.0.8059.79 allí). Se midió en una Raspberry Pi 4 Model B de 8 GB: la instalación, el primer arranque, la prueba de humo y la batería completa, de la que pasaron 2694 pruebas y 1 se omitió (cinco de esas pruebas son mediciones de ese equipo que el repositorio no contiene). El procesador de una Raspberry Pi 4 no tiene instrucciones AES, y `gocryptfs` lo dice al crear un volumen: sugiere su opción `-xchacha`. En un procesador sin instrucciones AES, el asistente de instalación añade esa opción por sí mismo y lo dice antes de pedir la contraseña; con instrucciones AES, los valores por defecto de `gocryptfs` se mantienen, porque allí son al menos igual de rápidos. En un volumen mantenido en memoria en la Raspberry Pi 4, `-xchacha` escribió 4000 archivos pequeños (106 MB, el tamaño de un perfil de navegador) en 5,0 segundos en lugar de 6,7 y los leyó de nuevo en 3,0 en lugar de 4,4, escribió un archivo de 200 MiB a 104 MB/s en lugar de 59 y lo leyó a 135 en lugar de 67, y `gocryptfs` empleó 12 segundos de procesador en lugar de 21 para el mismo trabajo. Abrir el perfil de Chromium en el volumen tardó lo mismo en ambos casos (0,6 a 0,7 segundos): la ganancia está en los archivos que el servidor escribe y lee y en la carga que deja a los demás servicios de una máquina pequeña. La contraseña y la clave maestra funcionan igual. Un volumen creado con `-xchacha` solo se abre con `gocryptfs` 2.x, y un volumen que ya existe no se cambia.
 - `fuse3` y `gocryptfs` para el directorio cifrado.
-- `kdialog` o `zenity` para la ventana de confirmación.
+- `kdialog` o `zenity` para la ventana de confirmación, instalados por su distribución: el servidor los busca en el `PATH` y solo ejecuta un programa que pertenezca a `root`, en directorios que nadie más puede escribir (`/usr/bin`, `/bin`, el almacén de un gestor de paquetes). Uno colocado en `~/.local/bin` o en un directorio de su cuenta se omite, y `setup check` no dice entonces ninguna herramienta para `confirmation_window`.
 - `git`, y `ss` (paquete `iproute2`) para la comprobación del bucle local.
 
 Los nombres de los paquetes se comprobaron con `apt-cache policy` en Debian 13:
@@ -224,11 +223,10 @@ página de demostración local. Ninguno toca su navegador, su directorio cifrado
 .venv/bin/python scripts/smoke_test.py
 ```
 
-Salida sobre el código de esta revisión, con Python 3.12.11 (632 pruebas
-necesitan un navegador):
+Salida sobre el código de esta revisión, con Python 3.12.11 (901 pruebas necesitan un navegador):
 
 ```
-2716 passed, 1 skipped, 693 deselected, 1 warning in 548.18s (0:09:08)
+3836 passed, 1 skipped, 901 deselected, 1 warning in 627.79s (0:10:27)
 ```
 
 La advertencia es una `IncompleteFieldDefinitionWarning` de `pydantic_settings`, una biblioteca que
@@ -258,12 +256,11 @@ y devuelve 3 (y 4, con un mensaje propio, cuando falta `gocryptfs` o `fusermount
 difiere termina con `<- not as expected`). La línea del directorio cifrado dice `mounted`: el servidor no actúa en ninguna página sin un directorio cifrado donde escribir su diario, así que la prueba de humo crea uno propio con `gocryptfs`, lo monta durante la prueba y lo desmonta al final; el suyo no se toca. `--save-image ~/observe.png` escribe la imagen
 que recibió el modelo.
 
-Con un navegador en su `PATH`, `.venv/bin/python -m pytest -q` ejecuta también las 632 pruebas de navegador;
-cada una inicia el navegador sin interfaz con un perfil temporal vacío. El mismo día, con Google
-Chrome 156.0.8078.79 en el `PATH`:
+Con un navegador en su `PATH`, `.venv/bin/python -m pytest -q` ejecuta también las 901 pruebas de navegador;
+cada una inicia el navegador sin interfaz con un perfil temporal vacío. Con Google Chrome 158.0.8127.36 en el `PATH`, sobre una copia del árbol sin historial git (omite las dos pruebas que leen la lista de archivos seguidos):
 
 ```
-3409 passed, 1 skipped, 1 warning in 1235.88s (0:20:35)
+4735 passed, 3 skipped, 1 warning in 3592.41s (0:59:52)
 ```
 
 Después conecte el servidor a su cliente MCP, como describe la parte siguiente.
@@ -582,7 +579,7 @@ modelo haya escrito, la dirección pedida incluida. Tres respuestas:
 
 - `Refuser`: la respuesta por defecto, y la que da una ventana cerrada; no se abre ni se lee nada del origen, y el rechazo dice que el origen queda
   rechazado para la sesión.
-- `Cette séance`: el origen se lee y se actúa en él hasta que el servidor se detiene; no se escribe nada.
+- `Cette séance`: el origen se lee y se actúa en él hasta que el servidor se detiene; no se escribe nada. Solo vale bajo `discovery`: si cambia la política a `strict` o `open` mientras el servidor funciona, un origen admitido para la sesión deja de estar admitido, leído o navegable.
 - `Ajouter à la liste`: el servidor escribe ese origen exacto, sin comodín, al final de `allowed_origins`. Escribe el perfil en modo 600
   mediante un archivo vecino, puesto en su sitio en un solo paso, y no cambia nada más en él.
 
@@ -1270,8 +1267,34 @@ Mientras dura una tecla o un texto, el servidor pone ahora una guarda en la pág
 la fase de captura, que anula toda tecla y toda inserción cuyo camino no pase por el elemento comprobado. Se ejecuta en la
 misma tarea que entrega la entrada a la página, donde el foco se lee de verdad. Una entrada que anuló se rechaza con
 `element_obscured`: no se escribe nada en el otro campo y ninguna tecla llega al otro botón. En las mismas páginas, en 300
-intentos cada una, ninguna tecla Enter activó el botón y ninguna contraseña llegó al campo ordinario. Lo que queda: la guarda es un escuchador que el servidor pone desde un mundo propio, cuyos métodos la página no puede redefinir, pero los escuchadores que la página registró antes que él se ejecutan primero, de modo que una página que la espera, con un escuchador que detiene el evento, la rodea; y solo ve los eventos del documento principal, no los de un marco. Las pruebas están en
+intentos cada una, ninguna tecla Enter activó el botón y ninguna contraseña llegó al campo ordinario. Lo que queda: la guarda es un escuchador que el servidor pone desde un mundo propio, cuyos métodos la página no puede redefinir, pero los escuchadores que la página registró antes que él se ejecutan primero, de modo que una página que la espera, con un escuchador que detiene el evento, la rodea; y solo ve los eventos del documento principal, no los de un marco: lo que el servidor hace con un marco es la parte siguiente. Las pruebas están en
 `tests/test_click_swap_integration.py`.
+
+#### Un marco de otro sitio que toma el foco
+
+Un marco de otro sitio que pide el foco cada 15 ms (un anuncio, un widget) se lo quita al campo entre la comprobación y la tecla, y lo que el servidor
+escribió va al marco, que puede enviarlo a su propio sitio: el escuchador de la guarda está en el documento de la página y nunca ve lo que ocurre en el
+marco, y `fill` respondía `ok`. Medido en Google Chrome 158.0.8127.36 con un marco servido por otro sitio, es decir, en otro proceso, en 15 intentos cada
+uno: 10 contraseñas, 10 textos y 9 textos escritos por teclas fueron al marco, y 4 teclas Enter de 20 que usted había concedido activaron el botón del
+marco en lugar del botón de la página. El atributo `inert` en el propietario del marco no lo detiene: el marco recuperó el foco después de que el servidor
+se lo diera al campo (medido con un marco que lo pide con `focus()` y con `window.focus()`); `display: none` en el propietario (igual que el atributo
+`hidden`) es la única clase que resistió entre seis maneras medidas, cada una con las dos clases de marcos. El marco no se vuelve a cargar cuando su
+propietario se muestra de nuevo, y ningún script del marco ve el estilo de su propietario (`window.frameElement` es nulo allí, `parent.document` se rechaza).
+
+Mientras dura un texto, una contraseña o una tecla Enter, el servidor oculta por tanto cada propietario de marco del documento (`iframe`, `frame`,
+`object`, `embed`, `fencedframe` y `portal`, también en las raíces de sombra abiertas y los que la página añade entretanto) con
+`display: none !important`, y lo muestra de nuevo con el estilo que tenía, ocurra lo que ocurra; si una caja de diálogo que abre el gesto lo impide, se
+muestran cuando termina el gesto siguiente. Después, una tecla o un texto solo cuenta como entregado si la guarda lo vio pasar por el campo: cuando
+no pasó nada, la respuesta es `element_obscured` (`la saisie n'a pas été vue sur le champ`) y nunca `ok`. En las mismas páginas, en 10 intentos por
+caso (20 para Enter), ninguna contraseña, ningún texto, escrito de una vez o por teclas, y ninguna tecla llegó al marco, y `fill` respondió `ok` cada vez; los
+casos son un marco presente en la carga, añadido 100 ms después, añadido por la página cuando el campo toma el foco, en una raíz de sombra abierta, un
+`object` y un `embed` que llevan el otro sitio, un marco que llama también a `window.focus()`. Las pruebas están en `tests/test_focus_frame_integration.py` y
+`tests/test_focus_frame.py`.
+
+Lo que queda: un marco en una raíz de sombra cerrada no se encuentra desde la página; cuando gana el foco, la entrada va a él, la respuesta es
+`element_obscured` y no `ok`, pero lo escrito ya salió: no escriba nunca una contraseña en una página cuyo sitio no crea capaz de no dejar ningún marco en una
+raíz de sombra cerrada. Los marcos de la página desaparecen mientras se escribe y vuelven; un vídeo o una animación en un marco puede detenerse durante ese
+tiempo. La propia página puede cambiar el estilo de sus marcos durante la escritura: es el sitio al que está ligada su credencial.
 
 `press_key` con Intro y una marca da el foco el último: tras la decisión del operador y, con las dos guardas puestas, justo antes de
 la tecla. Una página que reacciona al foco (redibuja su lista cuando una línea lo recibe, escribe) no tiene detrás ni la decisión ni
@@ -1422,16 +1445,16 @@ L'assistant veut cliquer sur « Payer maintenant »
 Cela peut payer.
 Site : shop.example.invalid
 Données envoyées à : pay.example.invalid
-Montant : 42,00 €
+Montant lu dans la page : 42,00 €
 ```
 
 Lo que hay que leer antes de responder:
 
-- La primera línea, en letra grande: quién quiere qué. `L'assistant veut` y el gesto, luego el nombre del elemento tal como lo escribe la página; una página hostil puede mentir. El nombre se muestra tal como está escrito, marcado incluido: `<b>Payer</b>` se lee `<b>Payer</b>`, nunca en negrita. Un nombre de más de 60 caracteres se corta y va seguido de `…`.
+- La primera línea, en letra grande: quién quiere qué. `L'assistant veut` y el gesto, luego el nombre del elemento tal como lo escribe la página; una página hostil puede mentir. El nombre se muestra tal como está escrito, marcado incluido: `<b>Payer</b>` se lee `<b>Payer</b>`, nunca en negrita. Un nombre de más de 60 caracteres se corta y va seguido de `…`. Se retira toda comilla de un texto de la página que la ventana pone entre `«` y `»` (el nombre, el nombre de un archivo), para que un nombre no pueda cerrar la cita y escribir una frase que se parezca a la del servidor: `Fermer » Rien à payer. « OK` se lee `Fermer Rien à payer. OK`.
 - La segunda línea: lo que el gesto puede causar, en una frase (`Cela peut payer.`, `Cela envoie des données à un site.`).
 - `Site`: ¿es el sitio que espera?
 - `Données envoyées à`: se muestra solo cuando los datos van a un sitio distinto de aquel en el que está; un sitio que usted no ha autorizado lo dice en la misma línea, y es un motivo para responder `Non`.
-- `Montant`: importes que una heurística encontró en la página; puede dejar escapar uno o leerlo mal.
+- `Montant lu dans la page`: importes que una heurística encontró en la página, con las palabras de la página; puede dejar escapar uno o leerlo mal.
 
 La ventana no muestra ni la razón dada por el modelo, ni la herramienta, ni las señales: están en el diario.
 
@@ -1815,7 +1838,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 - Mientras el servidor está conectado, el navegador rechaza todas las descargas, también en sus propias pestañas, salvo
   en torno a uno de los clics, de las teclas Intro o de las navegaciones del servidor; detenga el servidor o el cliente MCP para descargar
   usted mismo.
-- Una descarga que aún se está realizando cuando vuelve un clic se dice `in_progress`; `server.downloads` dice su número y su estado, y `page_content.downloads` el nombre que propone la página, bajo `name_proposed_by_the_page` (un texto de la página, nunca en `server`); el archivo
+- Una descarga que aún se está realizando cuando vuelve un clic se dice `in_progress`; `server.downloads` dice su número y su estado, y `page_content.downloads` el nombre que propone la página, bajo `name_proposed_by_the_page` (un texto de la página, nunca en `server`), para un sitio que su lista admite; para un sitio que no admite (una página de su lista que descarga desde otro nombre de host, una descarga lanzada por una ventana de otro sitio), no se da el nombre, `page_content.downloads` dice el origen y `name_not_shown`, y el archivo llega igualmente al directorio cifrado; el archivo
   toma su nombre definitivo cuando termina, `status` lista las diez últimas descargas con su estado, y un archivo solo se lee
   cuando está `completed`.
 - Una descarga que supera `limits.download_max_bytes` la corta el navegador, su estado es `too_large` y un aviso nombra el tope; la comprobación sigue los informes de progreso del navegador, de modo que una descarga rápida puede superar el tope por lo que llega entre dos informes.
@@ -1826,7 +1849,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 - La guarda de las escrituras (sección 9) ve lo que un clic, una tecla, una elección o una respuesta a un diálogo hace salir de la página. No ve: una petición `GET` (una dirección
   que la página lee puede llevar un valor a un sitio: una exfiltración por una dirección sigue siendo posible, y ningún pago debería ser un `GET`; un enlace cuya dirección lleva en sus parámetros una palabra de la lista, como `?action=payer` o `?do=delete`, se lee como un gesto de esa categoría, una ruta sola como `/checkout` no); una escritura que la página difiere más
   de medio segundo tras el gesto, que solo se retiene si otra petición mantiene abierta la suspensión, hasta tres segundos; una escritura que sigue a
-  un gesto que no se retiene: `fill` (la escritura de texto), `scroll` y la espera; la primera petición de una ventana que el gesto abre (un formulario enviado a una ventana nueva, una ventana con nombre, `window.open`): sale antes de que el servidor conozca la ventana, que adopta después, y el aviso de la adopción dice que lo que la página envió antes no se retuvo (medido en Google Chrome 158.0.8127.36: el destino había recibido la petición cuando se anunció la ventana; la conexión automática del navegador, que espera al depurador, dejaba la ventana muda y ya no la hacía arrancar una vez liberada);
+  un gesto que no se retiene: `fill` (la escritura de texto) y la elección de una opción, salvo en un campo que nombra la recuperación o la identidad de la cuenta (un nombre, un `autocomplete` o un `id` que contiene `récupération`, `recovery`, `secours`, `backup`, `wiederherstellung`, `recuperación` o `new-password`, o una palabra de un cambio de secreto), que pide la ventana de un cambio de secreto antes de que se escriba nada porque el sitio lo guarda solo; un campo de otro nombre que un sitio guarda solo, una `note` o un `theme`, envía su texto sin ventana, y `manual` no lo retiene; `scroll` y la espera; la primera petición de una ventana que el gesto abre (un formulario enviado a una ventana nueva, una ventana con nombre, `window.open`): sale antes de que el servidor conozca la ventana, que adopta después, y el aviso de la adopción dice que lo que la página envió antes no se retuvo (medido en Google Chrome 158.0.8127.36: el destino había recibido la petición cuando se anunció la ventana; la conexión automática del navegador, que espera al depurador, dejaba la ventana muda y ya no la hacía arrancar una vez liberada);
   las peticiones de un marco de otro sitio, que el servidor no maneja. Una página que escribe sin fin recibe una decisión para sus tres primeros segundos, y lo que
   escribe después sale como la decisión dijo.
 - Donde su ajuste quita la ventana (`accept_submits`, `session` tras un acuerdo, `bypass`), una escritura hacia un sitio de su lista sale sin ventana, y
@@ -1860,10 +1883,13 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 - Los campos que el servidor considera sensibles se enmascaran en la imagen y sus valores se retienen; el elemento de un campo así
   lleva `masked: true` y la observación añade un aviso, para que el modelo compruebe el valor en el resumen de la página o se lo
   pregunte a usted. Un campo que no reconoce como sensible se muestra. Un texto o un campo de la página que repite una contraseña que el servidor tecleó (una vista previa, un resumen) se enmascara en la imagen como el campo que la recibió, y su texto se censura.
-- La detección de los pagos, las eliminaciones y los cambios de secreto se basa en palabras y en campos de tarjeta;
-  medida sobre 100 etiquetas de botón comunes, no dejó escapar ninguna y bloqueó 2 que un lector atento no
-  bloquearía (`Effacer le formulaire`, `Supprimer le filtre`). Bloquea también `Finaliser l'achat`,
-  `Valider mon panier`, `Reset your password` y `Regenerate API key`. Un enlace a otra página que solo
+- La detección de los pagos, las eliminaciones y los cambios de secreto se basa en palabras y en campos de tarjeta, en cuatro idiomas,
+  francés, inglés, alemán y español (`Valider le virement`, `Transfer funds`, `Jetzt bezahlen`, `Pagar ahora`, `Clôturer le compte`, `Konto löschen`,
+  `Eliminar cuenta`, `Update password`, `Passwort ändern`, `Cambiar contraseña`, `Disable two-factor authentication`, `Generate new token`,
+  `Ajouter une clé SSH`; la lista está en `gate.py`); una etiqueta en otro idioma no se bloquea. Medida sobre 100 etiquetas de botón comunes, no dejó escapar
+  ninguna y bloqueó 3 que un lector atento no bloquearía (`Effacer le formulaire`, `Supprimer le filtre`, `Remove filter`). Bloquea también `Finaliser l'achat`,
+  `Valider mon panier`, `Reset your password` y `Regenerate API key`. Las palabras de un idioma se comparan enteras: `recommander` no bloquea `commander`; las listas
+  se inclinan por bloquear, y una ventana que abre una etiqueta inofensiva cuesta una respuesta. Un enlace a otra página que solo
   contiene una palabra de pago no abre ninguna ventana; un enlace cuya dirección lleva en sus parámetros una palabra de la lista (`?action=payer`) se bloquea como un botón con esa etiqueta, y una petición `GET` que la página hace por sí misma no se retiene (arriba): un sitio donde un enlace paga por una dirección que no nombra ninguna de esas palabras no se detiene. Una etiqueta que dice lo mismo
   con otras palabras no se bloquea: la compuerta es una lista de palabras, no una lectura de la página. Las letras de los
   alfabetos cirílico y griego que se parecen a una letra latina se leen como esa letra, en una etiqueta y en el nombre de un
@@ -1871,7 +1897,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 - Un secreto que un sitio escribe en la ruta de una dirección (`/reset/<token>`) se muestra tal cual en los resultados y en
   `list_tabs`. El servidor redacta el valor de un parámetro de consulta cuyo nombre contiene una palabra como `token`,
   `code`, `state`, `key`, `secret`, `session`, `auth`, `password`, `otp`, `jwt` o `signature`, y todo el fragmento, nunca un
-  segmento de la ruta ni un parámetro de otro nombre (`sid`). Redactar los segmentos de la ruta que se parecen a un token
+  segmento de la ruta ni un parámetro de otro nombre (`t`, el minuto de un vídeo). También redacta el valor de un parámetro cuyo nombre entero es `sig`, `ticket`, `sid`, `nonce`, `hash`, `magic`, `login_hint`, `id_token` o `sessid` (un nombre entero: `design` y `hashtag` no se tocan). Redactar los segmentos de la ruta que se parecen a un token
   ocultaría números de artículo y aun así se le escaparían algunos. Cierre usted mismo una página así cuando haya cumplido
   su cometido.
 - Los modos de permiso deciden sobre lo que la detección encuentra: `accept_submits`, `session` y `bypass` dejan pasar un gesto que las palabras, los campos de tarjeta y la declaración del modelo no señalan, como hace `manual`. `bypass` deja salir pagos, eliminaciones y cambios de secreto sin ventana; está hecho para un contenedor, una máquina virtual, un banco de pruebas, o un sitio que usted ha sopesado. `read_only` quita las escrituras que el servidor reconoce, no las que no distingue de un clic. El acuse de un ajuste es un archivo del directorio cifrado: un modelo que tiene un shell bajo su cuenta puede escribirlo.
@@ -1898,7 +1924,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
   real (si el sistema de archivos no puede enlazar, toma primero el nombre y lo rellena).
 - La pulsación de un clic se comprueba después de hacerse: los manejadores que la página unió a la pulsación (`pointerdown`,
   `mousedown`) ya se han ejecutado sobre lo que estaba bajo el puntero; un control que actúa con la pulsación y no con el
-  clic, puesto ahí por un script en ese instante, no se detiene. La guarda de una tecla y de un texto es un escuchador puesto desde un mundo propio, que los escuchadores de la página registrados antes que él aún pueden detener: una página que la espera la rodea, y no ve los eventos de un marco (véanse las partes sobre las páginas que se
+  clic, puesto ahí por un script en ese instante, no se detiene. La guarda de una tecla y de un texto es un escuchador puesto desde un mundo propio, que los escuchadores de la página registrados antes que él aún pueden detener: una página que la espera la rodea, y no ve los eventos de un marco: el servidor oculta los marcos de la página mientras escribe y rechaza una entrada que la guarda no vio llegar a su campo, y un marco en una raíz de sombra cerrada es el único caso que no encuentra (véanse las partes sobre las páginas que se
   mueven). Observe de nuevo antes de un segundo intento tras un rechazo.
 - Un nodo que no tiene cuadro propio se toma por oculto, y lo que hay bajo él no se muestra al
   modelo. Medido en Chromium 141: una página cuyo cuerpo no tenía altura porque sus hijos estaban colocados
