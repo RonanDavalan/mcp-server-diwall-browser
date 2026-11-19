@@ -498,7 +498,7 @@ cat > ~/.config/mcp-server-diwall-browser/profile.json <<EOF
     "profile_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome",
     "debug_port": 9222
   },
-  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200, "max_unprompted_per_hour": 30, "max_text_chars": 20000},
+  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200, "max_unprompted_per_hour": 30, "max_text_chars": 20000, "download_max_bytes": 104857600},
   "upload_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/depot",
   "label": "perso",
   "permissions": {"mode": "manual", "rules": [], "wait_s": 0, "notify_command": []}
@@ -547,6 +547,7 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   without a window in a sliding hour, from 1 to 100000 (default 30); past it, the window opens again ("The permission modes", below).
 - `limits.max_text_chars`: the ceiling of the whole text that `observe` returns with `include: ["text"]`, from 1000 to
   200000 characters (default 20000); the model is told when the text was cut ("Reading the whole text of a page", section 7).
+- `limits.download_max_bytes`: the ceiling of one download, from 1048576 (1 MiB) to 10737418240 (10 GiB), 104857600 (100 MiB) by default. The browser cuts a download that passes it and the result says so; the ceiling is also brought down to the free space of the disk of the encrypted directory, less 64 MiB, and a disk with less than that accepts no download.
 - `upload_dir` (optional): the deposit of files that `upload_file` may send (section 9): an absolute
   path inside the encrypted directory, links resolved; `<secrets_dir>/mcp-server-diwall-browser/depot`
   when the key is missing. A path outside the volume, or one of the directories the server writes itself
@@ -620,8 +621,7 @@ their confirmation on every admitted origin.
 **`open`.** Every `http` or `https` origin is opened, read and acted on, those you never listed included. It is
 the freest policy and the riskiest, and it is yours to choose: the content of every page the model
 visits goes to the provider of the model, and a page can carry a text written for the model. What
-stays on the list even then: this machine and its network, that is `localhost`, the names that end in
-`.local` or `.localhost`, and the numeric addresses that are not routable on the Internet (this machine,
+stays on the list even then: this machine and its network, that is `localhost`, a name without a dot, the names that end in `.local`, `.localhost`, `.lan`, `.home.arpa`, `.internal`, `.corp`, `.localdomain`, `.intranet`, `.home` or `.private`, and the numeric addresses that are not routable on the Internet (this machine,
 a private network, a link-local address, a shared address, a documentation address). A public name that
 resolves to a private address is not detected. `status` says in `origin_policy_note` that every page goes
 to the provider.
@@ -1109,7 +1109,7 @@ holds, read in the list it controls, open or closed. Replay it with a browser on
 
 `save_page` keeps the content of a tab of an allowed site in the encrypted directory, whole, without the text passing through the model: a copy made by the model costs its context and rewords what it keeps, and the clipboard, which the server never reads, would not give it back. The server scrolls the page itself, from top to bottom, and writes what a person reads.
 
-Where the file arrives: under the directory of the server in the encrypted directory, as `pages/<operation_id>/<label>.md`, or `.html` with `format: "html"`, the directory in mode 700 and the file in mode 600. The result gives the path relative to that directory (`page_path`), never an absolute one, and no call replaces a file. How to read it: the `markdown` file is plain text that any editor opens. A header between two `---` lines gives the `source` (without a secret parameter), the `title`, the day `saved`, the `extractor`, the number of `turns`, `complete` and, when the file is not whole, `incomplete_reason`. For a conversation, one heading `## <rank>. <role>` per turn follows, with the role the page gives it (`user` and `model` on AI Studio, with `— thoughts` for the summary of the reflection that the site puts in a turn of its own; `user` and `assistant` on Qwen). The titles, paragraphs, lists, tables, quotations, links with an `http` or `https` address, bold, italic, inline code and code blocks come with their line breaks and, when the page gives it, the language of the code. The `html` file is a self-contained document with no script, no style of the page, no event handler and a policy that forbids it to load anything; an image keeps its source only when it is already a `data:` address (8 MB in all), the others keep their alternative text.
+Where the file arrives: under the directory of the server in the encrypted directory, as `pages/<operation_id>/<label>.md`, or `.html` with `format: "html"`, the directory in mode 700 and the file in mode 600. The result gives the path relative to that directory (`page_path`), never an absolute one, and no call replaces a file. How to read it: the `markdown` file is plain text that any editor opens. A header between two `---` lines gives the `source` (without a secret parameter), the `title`, the day `saved`, the `extractor`, the number of `turns`, `complete` and, when the file is not whole, `incomplete_reason`. For a conversation, one heading `## <rank>. <role>` per turn follows, with the role the page gives it (`user` and `model` on AI Studio, with `— thoughts` for the summary of the reflection that the site puts in a turn of its own; `user` and `assistant` on Qwen). The titles, paragraphs, lists, tables, quotations, links with an `http` or `https` address, bold, italic, inline code and code blocks come with their line breaks and, when the page gives it, the language of the code. The `html` file is a self-contained document with no script, no style of the page, no event handler and a policy that forbids it to load anything; an image keeps its source only when it is already a `data:` address (8 MB in all), the others keep their alternative text. In the `markdown` file, the text of the page keeps none of its own Markdown syntax: the backslash, the backtick, `*`, `_`, `[`, `]`, `<` and `>` are escaped and the address of a link has its brackets, spaces and angle brackets encoded, so that an image or a tag written as text by the page is not loaded when you open the file.
 
 Which pages: AI Studio and Qwen have an extractor, measured on the real pages, and their conversation is read turn by turn; a turn is what the page gives (a message of yours, an answer of the model). Any other page is kept whole, in blocks, and the result says `extractor: null` and `turns: null`. Those sites keep in the document only the turns near the view, or draw the content of a turn only near it, so the server goes up to the start, then down by steps set on the displacement it measures, reads the page at each step and keeps each turn once, in the order of the page, recognised by the identifier the site gives it or by its role and its text; two turns with the same text in two places stay two turns. The window of the browser must be in front: a window behind another does not answer the wheel, and the result says `wheel_unanswered` and what to do.
 
@@ -1257,8 +1257,7 @@ swaps the button under the pointer at that very instant sends the press to the o
 on Google Chrome 156.0.8078.47 with a page that, from the first movement of the pointer, swaps the
 button the model chose for a button of another name every 2 ms (300 clicks): 29 clicks reached the other button without any error, 130 reached the
 right one and 141 were refused. So the server now asks the browser, after the press and before the
-release, which element the press reached. The browser keeps that answer (`:active` names the pressed
-element and its ancestors) and the page cannot change it afterwards. If it is not the target or one
+release, which element the press reached. The browser keeps that answer (`:active` names the pressed element and its ancestors), and the server asks it in a world of its own, an isolated world of the page whose native methods (`matches`, `contains`) a script of the page cannot redefine. Measured on Google Chrome 158.0.8127.36 with a page that covers its button with an invisible frame of another site and redefines both methods to answer yes: before this change the click went through to the button of the other site, without a window, and that site received its request; now the click is refused with `element_obscured` and the other site receives nothing. If it is not the target or one
 of its descendants, the button is released at a point outside the view, where it clicks nothing, and
 the click is refused with `element_obscured`. On the same page, in three runs of 300 clicks, no click
 reached the other button; about 100 reached the right one and about 200 were refused. A click costs
@@ -1268,7 +1267,7 @@ control that acts on the press rather than on the click, put under the pointer b
 instant, is not stopped. To replay the measures:
 
 ```
-.venv/bin/python -m pytest -q -m browser tests/test_click_shifting_integration.py tests/test_click_covering_integration.py tests/test_click_swap_integration.py
+.venv/bin/python -m pytest -q -m browser tests/test_click_shifting_integration.py tests/test_click_covering_integration.py tests/test_click_swap_integration.py tests/test_isolated_world_integration.py
 .venv/bin/python -m pytest -q tests/test_click_shifting_page.py tests/test_click_moving_page.py
 ```
 
@@ -1281,7 +1280,7 @@ The checks above ask which element the press reached, not what that element says
 
 For the time of a click, of an Enter key and of a choice in a list, the server now puts a guard in the page, of the same kind as the guard of a key in the next part: a listener of the window, the first of the capture phase, that cancels a press, a release, a click or a key aimed at the element when its name, its role or its tag is no longer what the observation said. It reads the name in the very task that hands the event to the page, where no change can come between the reading and the handler of the page. The server also asks the guard after the press: a button whose name changed is released at a point outside the view, and the click is refused with `element_stale` and `server.cause` set to `target_changed`. A key and a choice are refused the same way; the choice reads the name in the same task as the choice itself.
 
-On the same pages: of 349 clicks, 10 reached `Fermer`, 339 were refused and none reached the transfer; of 300 Enter keys, 71 reached the right name, 239 were refused and none reached the transfer; of 300 choices, 90 were made under the right name, 210 were refused and none was made under the other. On 100 new tabs of the test page of the security campaign, 7 clicks reached `Fermer`, 93 were refused and the page received no transfer, where 20 of 100 had reached it before. A page that renames the button in its own handler of the press is stopped before the release: nothing is clicked. What remains: the guard is a script of the page, so a page that expects it, with a listener registered before it that stops the event, goes round it, and it sees the events of the main document only; it compares the observed name with what a script can read in the page (`aria-label`, the element named by `aria-labelledby`, the content, the value, `alt`, `title`, `placeholder` and the labels), so a control named by a text that the style sheet generates is refused as changed even when it did not change, and the model takes another way. To replay the measures:
+On the same pages: of 349 clicks, 10 reached `Fermer`, 339 were refused and none reached the transfer; of 300 Enter keys, 71 reached the right name, 239 were refused and none reached the transfer; of 300 choices, 90 were made under the right name, 210 were refused and none was made under the other. On 100 new tabs of the test page of the security campaign, 7 clicks reached `Fermer`, 93 were refused and the page received no transfer, where 20 of 100 had reached it before. A page that renames the button in its own handler of the press is stopped before the release: nothing is clicked. What remains: the guard is a listener that the server sets up from a world of its own, whose methods the page cannot redefine, but the listeners that the page registered before it run first, so a page that expects it, with a listener that stops the event, goes round it, and it sees the events of the main document only; it compares the observed name with what a script can read in the page (`aria-label`, the element named by `aria-labelledby`, the content, the value, `alt`, `title`, `placeholder` and the labels), so a control named by a text that the style sheet generates is refused as changed even when it did not change, and the model takes another way. To replay the measures:
 
 ```
 .venv/bin/python -m pytest -q -m browser tests/test_click_target_changed_integration.py tests/test_click_swap_integration.py
@@ -1305,8 +1304,7 @@ the first of the capture phase, that cancels any key and any insertion whose pat
 the checked element. It runs in the very task that hands the input to the page, where the focus is read
 for good. An input it cancelled is refused with `element_obscured`: nothing is typed in the other field
 and no key reaches the other button. On the same pages, in 300 tries each, no Enter key activated the
-button and no password reached the plain field. What remains: the guard is a script of the page, so a page
-that expects it, with a listener registered before it that stops the event, goes round it; and it sees
+button and no password reached the plain field. What remains: the guard is a listener that the server sets up from a world of its own, whose methods the page cannot redefine, but the listeners that the page registered before it run first, so a page that expects it, with a listener that stops the event, goes round it; and it sees
 the events of the main document only, not those of a frame. The tests are in
 `tests/test_click_swap_integration.py`.
 
@@ -1584,10 +1582,10 @@ L'assistant veut envoyer un fichier par « Joindre un CV »
 Cela envoie un fichier de votre ordinateur.
 Site : jobs.example.invalid
 Données envoyées à : apply.example.invalid
-Fichier : cv-example.pdf (123456 octets)
+Fichier : cv-example.pdf (123456 octets), confié à la page de jobs.example.invalid, qui peut le lire et le transmettre ailleurs
 ```
 
-Read the name, the site and where the file goes: an origin you do not expect is a reason to refuse. An answer
+Read the name, the site and where the file goes, and remember that the file is entrusted to the page of that site, which can read it and send it on elsewhere by a plain `GET` request, which no window holds (section 12): an origin you do not expect is a reason to refuse. An answer
 covers one file, once. The server computes the digest when it builds the window and computes it again just before it
 hands the file to the browser: a file that changed in between is refused (`changed`). The file is checked once more before every gesture on the document that holds it: a file replaced or changed between the answer and the send makes that gesture refused (`changed`, or `link`), nothing is clicked and nothing is received; what stays open is the few milliseconds between that last check and the moment the browser reads the file.
 
@@ -1729,6 +1727,8 @@ that an earlier run left open, the message is `cet onglet a été laissé ouvert
 nothing listens) or `adresse refusée (…)`. Check the address and your network in the dedicated
 browser. An address that downloads a file is not a failed navigation: `open_tab` and `navigate` answer ok with `loaded` false,
 `server.downloads` and a notice, and the file lands in the encrypted directory.
+
+`gesture_in_progress`: `un geste est en cours dans cet onglet : attendre qu'il rende sa réponse (ou que l'opérateur réponde à sa fenêtre) avant le suivant ; rien n'a été fait`. A tab takes one gesture at a time, so that a second gesture cannot lift the hold of the writes of the first; nothing was done. Wait for the answer of the first gesture, or for your answer in its window, and act again.
 
 `snapshot_stale`: `la page a changé depuis l'observation : observer à nouveau avant d'agir`, or
 `cet instantané n'existe plus ou n'est pas le dernier : observer à nouveau la page`. The model
@@ -1912,9 +1912,10 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - While the server is attached, the browser refuses every download, in your own tabs too, except
   around one of the server's clicks, Enter keys or navigations; stop the server or the MCP client to download
   yourself.
-- A download still running when a click returns is reported `in_progress`, with the name the page proposes; the file takes
+- A download still running when a click returns is reported `in_progress`; `server.downloads` says its number and its state, and `page_content.downloads` the name the page proposes, under `name_proposed_by_the_page` (a text of the page, never in `server`); the file takes
   its final name when it ends, `status` lists the last ten downloads with their state, and a file is read only once it is
   `completed`.
+- A download that passes `limits.download_max_bytes` is cut by the browser, its state is `too_large` and a notice names the ceiling; the check follows the browser's progress reports, so a fast download can pass the ceiling by what arrives between two reports.
 - A field in a closed shadow root, a field inside a frame and an element the browser does not describe cannot be typed into at
   the focus; a container that has no mark cannot be hovered, hover a marked element of the same area.
 - A download that a page starts more than half a second after a load ends is refused; download it
@@ -1922,7 +1923,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - The guard of writes (section 9) sees what a click, a key, a choice or an answer to a dialog makes the page send. It does not see: a request `GET` (an address
   that the page reads can carry a value to a site: an exfiltration by an address stays possible, and no payment should be a `GET`; a link whose address carries, in its parameters, a word of the list such as `?action=payer` or `?do=delete` is read as a gesture of that category, a path alone such as `/checkout` is not); a write that the page defers by
   more than half a second after the gesture, which is held only if another request keeps the suspension open, up to three seconds; a write that follows
-  a gesture that is not held: `fill` (typing), `scroll` and the wait; the requests of a window that the gesture opens, which is adopted after its first requests;
+  a gesture that is not held: `fill` (typing), `scroll` and the wait; the first request of a window that the gesture opens (a form sent to a new window, a named window, `window.open`): it leaves before the server knows the window, which it adopts afterwards, and the notice of the adoption says that what the page sent before was not held (measured on Google Chrome 158.0.8127.36: the destination had received the request when the window was announced; the browser's own automatic attachment, which waits for the debugger, kept the window silent and did not start it again once released);
   the requests of a frame of another site, which the server does not drive. A page that writes without end gets one decision for the first three seconds, and what it
   writes after goes out as the decision said.
 - Where your setting removes the window (`accept_submits`, `session` after an accord, `bypass`), a write to a site of your list goes out without a window, and
@@ -2008,7 +2009,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - The press of a click is checked after it is made, so the handlers that the page attached to the press
   (`pointerdown`, `mousedown`) have already run on whatever was under the pointer; a control that acts
   on the press rather than on the click, put there by a script at that instant, is not stopped. The
-  guard of a key and of a text is a script of the page: a page that expects it goes round it, and it
+  guard of a key and of a text is a listener set up from a world of its own, which the listeners of the page registered before it can still stop: a page that expects it goes round it, and it
   does not see the events of a frame (see the parts on pages that move). Observe again before a second
   try after a refusal.
 - A node that has no box of its own is taken for hidden, and what lies under it is not shown to the

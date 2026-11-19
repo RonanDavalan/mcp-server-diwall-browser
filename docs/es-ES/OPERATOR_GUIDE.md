@@ -487,7 +487,7 @@ cat > ~/.config/mcp-server-diwall-browser/profile.json <<EOF
     "profile_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/browser-profile/chrome",
     "debug_port": 9222
   },
-  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200, "max_unprompted_per_hour": 30, "max_text_chars": 20000},
+  "limits": {"min_action_delay_ms": 250, "max_actions_per_session": 1000, "max_pages_per_session": 200, "max_unprompted_per_hour": 30, "max_text_chars": 20000, "download_max_bytes": 104857600},
   "upload_dir": "$HOME/Vaults/Main/mcp-server-diwall-browser/depot",
   "label": "perso",
   "permissions": {"mode": "manual", "rules": [], "wait_s": 0, "notify_command": []}
@@ -535,6 +535,7 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   ventana en una hora deslizante, de 1 a 100 000 (por defecto 30); pasado ese tope, la ventana vuelve a abrirse («Los modos de permiso», más abajo).
 - `limits.max_text_chars`: el tope del texto entero que `observe` devuelve con `include: ["text"]`, de 1000 a 200 000
   caracteres (por defecto 20 000); se avisa al modelo cuando el texto se cortó («Leer el texto entero de una página», sección 7).
+- `limits.download_max_bytes`: el tope de una descarga, de 1 048 576 (1 MiB) a 10 737 418 240 (10 GiB), 104 857 600 (100 MiB) por defecto. El navegador corta una descarga que lo supera y el resultado lo dice; el tope también se reduce al espacio libre del disco del directorio cifrado, menos 64 MiB, y un disco con menos no acepta ninguna descarga.
 - `upload_dir` (opcional): el depósito de archivos que `upload_file` puede enviar (sección 9): una ruta absoluta dentro del
   directorio cifrado, con los enlaces resueltos; `<secrets_dir>/mcp-server-diwall-browser/depot` cuando falta la clave. Se
   rechaza (`profile_invalid`) una ruta fuera del volumen o uno de los directorios que el servidor escribe él mismo
@@ -596,7 +597,7 @@ acciones bloqueadas conservan su confirmación en todo origen admitido.
 
 **`open`.** Todo origen `http` o `https` se abre, se lee y se actúa en él, también los que usted nunca enumeró. Es la política más libre y la más arriesgada, y la
 elección es suya: el contenido de cada página que visite el modelo va al proveedor del modelo, y una página puede llevar un texto escrito para el modelo.
-Siguen en la lista incluso entonces: esta máquina y su red, es decir `localhost`, los nombres que terminan en `.local` o `.localhost`, y las
+Siguen en la lista incluso entonces: esta máquina y su red, es decir `localhost`, un nombre sin punto, los nombres que terminan en `.local`, `.localhost`, `.lan`, `.home.arpa`, `.internal`, `.corp`, `.localdomain`, `.intranet`, `.home` o `.private`, y las
 direcciones numéricas que no son enrutables en Internet (esta máquina, una red privada, una dirección de enlace local, una dirección compartida, una
 dirección de documentación). Un nombre público que resuelve a una dirección privada no se detecta. `status` dice en `origin_policy_note` que cada página
 va al proveedor.
@@ -1080,7 +1081,7 @@ opción que retiene su componente, leída en la lista que controla, abierta o ce
 
 `save_page` guarda el contenido de una pestaña de un sitio admitido en el directorio cifrado, entero, sin que el texto pase por el modelo: una copia hecha por el modelo cuesta su contexto y reformula lo que guarda, y el portapapeles, que el servidor nunca lee, no la devolvería. El servidor desplaza la página él mismo, de arriba abajo, y escribe lo que una persona lee.
 
-Dónde llega el archivo: bajo el directorio del servidor en el directorio cifrado, como `pages/<operation_id>/<label>.md`, o `.html` con `format: "html"`, el directorio en modo 700 y el archivo en modo 600. El resultado da la ruta relativa a ese directorio (`page_path`), nunca una absoluta, y ninguna llamada reemplaza un archivo. Cómo leerlo: el archivo `markdown` es texto simple que abre cualquier editor. Un encabezado entre dos líneas `---` da la `source` (sin parámetro secreto), el `title`, el día `saved`, el `extractor`, el número de `turns`, `complete` y, cuando el archivo no está entero, `incomplete_reason`. Para una conversación sigue un título `## <rank>. <role>` por turno, con el rol que la página le da (`user` y `model` en AI Studio, con `— thoughts` para el resumen de la reflexión que el sitio pone en un turno aparte; `user` y `assistant` en Qwen). Los títulos, párrafos, listas, tablas, citas, enlaces con una dirección `http` o `https`, negrita, cursiva, código en línea y bloques de código vienen con sus saltos de línea y, cuando la página lo da, el lenguaje del código. El archivo `html` es un documento autónomo sin script, sin estilo de la página, sin gestor de eventos y con una política que le prohíbe cargar nada; una imagen solo conserva su fuente si ya es una dirección `data:` (8 MB en total), las demás conservan su texto alternativo.
+Dónde llega el archivo: bajo el directorio del servidor en el directorio cifrado, como `pages/<operation_id>/<label>.md`, o `.html` con `format: "html"`, el directorio en modo 700 y el archivo en modo 600. El resultado da la ruta relativa a ese directorio (`page_path`), nunca una absoluta, y ninguna llamada reemplaza un archivo. Cómo leerlo: el archivo `markdown` es texto simple que abre cualquier editor. Un encabezado entre dos líneas `---` da la `source` (sin parámetro secreto), el `title`, el día `saved`, el `extractor`, el número de `turns`, `complete` y, cuando el archivo no está entero, `incomplete_reason`. Para una conversación sigue un título `## <rank>. <role>` por turno, con el rol que la página le da (`user` y `model` en AI Studio, con `— thoughts` para el resumen de la reflexión que el sitio pone en un turno aparte; `user` y `assistant` en Qwen). Los títulos, párrafos, listas, tablas, citas, enlaces con una dirección `http` o `https`, negrita, cursiva, código en línea y bloques de código vienen con sus saltos de línea y, cuando la página lo da, el lenguaje del código. El archivo `html` es un documento autónomo sin script, sin estilo de la página, sin gestor de eventos y con una política que le prohíbe cargar nada; una imagen solo conserva su fuente si ya es una dirección `data:` (8 MB en total), las demás conservan su texto alternativo. En el archivo `markdown`, el texto de la página no conserva nada de su propia sintaxis Markdown: la barra invertida, el acento grave, `*`, `_`, `[`, `]`, `<` y `>` se escapan y la dirección de un enlace tiene sus paréntesis, espacios y corchetes angulares codificados, de modo que una imagen o una etiqueta que la página escribe como texto no se carga al abrir el archivo.
 
 Qué páginas: AI Studio y Qwen tienen un extractor, medido en las páginas reales, y su conversación se lee turno a turno; un turno es lo que la página da (un mensaje suyo, una respuesta del modelo). Cualquier otra página se guarda entera, en bloques, y el resultado dice `extractor: null` y `turns: null`. Esos sitios solo mantienen en el documento los turnos cercanos a la vista, o solo dibujan el contenido de un turno cerca de ella: el servidor sube, por tanto, hasta el principio, luego baja por pasos ajustados al desplazamiento que mide, lee la página en cada paso y guarda cada turno una vez, en el orden de la página, reconocido por el identificador que el sitio le da o por su rol y su texto; dos turnos con el mismo texto en dos lugares siguen siendo dos turnos. La ventana del navegador debe estar delante: una ventana detrás de otra no responde a la rueda, y el resultado dice `wheel_unanswered` y qué hacer.
 
@@ -1226,8 +1227,7 @@ intercambia el botón bajo el puntero en ese mismo instante envía la pulsación
 156.0.8078.47 con una página que, desde el primer movimiento del puntero, intercambia cada 2 ms el botón que eligió el
 modelo por un botón de otro nombre (300 clics): 29 clics llegaron al otro botón sin ningún error, 130 llegaron al correcto
 y 141 se rechazaron. Por eso el servidor pregunta ahora al navegador, después de la pulsación y antes de soltar, qué
-elemento alcanzó la pulsación. El navegador guarda esa respuesta (`:active` designa el elemento pulsado y sus
-antepasados) y la página ya no puede cambiarla después. Si no es el objetivo o uno de sus descendientes, el botón se suelta
+elemento alcanzó la pulsación. El navegador guarda esa respuesta (`:active` designa el elemento pulsado y sus antepasados), y el servidor la pide en un mundo propio, un mundo aislado de la página cuyos métodos nativos (`matches`, `contains`) un script de la página no puede redefinir. Medido en Google Chrome 158.0.8127.36 con una página que cubre su botón con un marco invisible de otro sitio y redefine los dos métodos para responder que sí: antes de este cambio el clic llegaba hasta el botón del otro sitio, sin ventana, y ese sitio recibía su petición; ahora el clic se rechaza con `element_obscured` y el otro sitio no recibe nada. Si no es el objetivo o uno de sus descendientes, el botón se suelta
 en un punto fuera de la vista, donde no hace clic en nada, y el clic se rechaza con `element_obscured`. En la misma página,
 en tres series de 300 clics, ninguno llegó al otro botón; unos 100 llegaron al correcto y unos 200 se rechazaron. Un clic
 cuesta una llamada más al navegador. Lo que queda: los manejadores que la propia página unió a la pulsación (`pointerdown`,
@@ -1236,7 +1236,7 @@ pulsación y no con el clic, puesto bajo el puntero por un script en ese instant
 mediciones:
 
 ```
-.venv/bin/python -m pytest -q -m browser tests/test_click_shifting_integration.py tests/test_click_covering_integration.py tests/test_click_swap_integration.py
+.venv/bin/python -m pytest -q -m browser tests/test_click_shifting_integration.py tests/test_click_covering_integration.py tests/test_click_swap_integration.py tests/test_isolated_world_integration.py
 .venv/bin/python -m pytest -q tests/test_click_shifting_page.py tests/test_click_moving_page.py
 ```
 
@@ -1248,7 +1248,7 @@ Las comprobaciones de arriba preguntan qué elemento alcanzó la pulsación, no 
 
 Durante un clic, una tecla Intro y una elección en una lista, el servidor pone ahora una guardia en la página, de la misma clase que la guardia de una tecla en la parte siguiente: un oyente de la ventana, el primero de la fase de captura, que cancela una pulsación, una liberación, un clic o una tecla dirigidos al elemento cuando su nombre, su rol o su etiqueta ya no son los de la observación. Lee el nombre en la misma tarea que entrega el evento a la página, donde ningún cambio puede colarse entre la lectura y el manejador de la página. El servidor también consulta la guardia tras la pulsación: un botón cuyo nombre cambió se suelta en un punto fuera de la vista, y el clic se rechaza con `element_stale` y `server.cause` igual a `target_changed`. Una tecla y una elección se rechazan del mismo modo; la elección lee el nombre en la misma tarea que la propia elección.
 
-En las mismas páginas: de 349 clics, 10 alcanzaron `Fermer`, 339 fueron rechazados y ninguno alcanzó la transferencia; de 300 teclas Intro, 71 alcanzaron el nombre correcto, 239 fueron rechazadas y ninguna alcanzó la transferencia; de 300 elecciones, 90 se hicieron bajo el nombre correcto, 210 fueron rechazadas y ninguna se hizo bajo el otro. En 100 pestañas nuevas de la página de prueba de la campaña de seguridad, 7 clics alcanzaron `Fermer`, 93 fueron rechazados y la página no recibió ninguna transferencia, cuando antes la habían recibido 20 de 100. Una página que renombra el botón en su propio manejador de la pulsación se detiene antes de la liberación: no se pulsa nada. Lo que queda: la guardia es un script de la página, de modo que una página que la espera, con un oyente registrado antes que ella que detiene el evento, la rodea, y solo ve los eventos del documento principal; compara el nombre observado con lo que un script puede leer en la página (`aria-label`, el elemento nombrado por `aria-labelledby`, el contenido, el valor, `alt`, `title`, `placeholder` y las etiquetas), de modo que un control nombrado por un texto que genera la hoja de estilo se rechaza como cambiado aunque no haya cambiado, y el modelo toma otra vía. Para repetir las mediciones:
+En las mismas páginas: de 349 clics, 10 alcanzaron `Fermer`, 339 fueron rechazados y ninguno alcanzó la transferencia; de 300 teclas Intro, 71 alcanzaron el nombre correcto, 239 fueron rechazadas y ninguna alcanzó la transferencia; de 300 elecciones, 90 se hicieron bajo el nombre correcto, 210 fueron rechazadas y ninguna se hizo bajo el otro. En 100 pestañas nuevas de la página de prueba de la campaña de seguridad, 7 clics alcanzaron `Fermer`, 93 fueron rechazados y la página no recibió ninguna transferencia, cuando antes la habían recibido 20 de 100. Una página que renombra el botón en su propio manejador de la pulsación se detiene antes de la liberación: no se pulsa nada. Lo que queda: la guarda es un escuchador que el servidor pone desde un mundo propio, cuyos métodos la página no puede redefinir, pero los escuchadores que la página registró antes que él se ejecutan primero, de modo que una página que la espera, con un escuchador que detiene el evento, la rodea, y solo ve los eventos del documento principal; compara el nombre observado con lo que un script puede leer en la página (`aria-label`, el elemento nombrado por `aria-labelledby`, el contenido, el valor, `alt`, `title`, `placeholder` y las etiquetas), de modo que un control nombrado por un texto que genera la hoja de estilo se rechaza como cambiado aunque no haya cambiado, y el modelo toma otra vía. Para repetir las mediciones:
 
 ```
 .venv/bin/python -m pytest -q -m browser tests/test_click_target_changed_integration.py tests/test_click_swap_integration.py
@@ -1270,9 +1270,7 @@ Mientras dura una tecla o un texto, el servidor pone ahora una guarda en la pág
 la fase de captura, que anula toda tecla y toda inserción cuyo camino no pase por el elemento comprobado. Se ejecuta en la
 misma tarea que entrega la entrada a la página, donde el foco se lee de verdad. Una entrada que anuló se rechaza con
 `element_obscured`: no se escribe nada en el otro campo y ninguna tecla llega al otro botón. En las mismas páginas, en 300
-intentos cada una, ninguna tecla Enter activó el botón y ninguna contraseña llegó al campo ordinario. Lo que queda: la guarda
-es un script de la página, de modo que una página que la espera, con un escuchador registrado antes que ella que detiene el
-evento, la rodea; y solo ve los eventos del documento principal, no los de un marco. Las pruebas están en
+intentos cada una, ninguna tecla Enter activó el botón y ninguna contraseña llegó al campo ordinario. Lo que queda: la guarda es un escuchador que el servidor pone desde un mundo propio, cuyos métodos la página no puede redefinir, pero los escuchadores que la página registró antes que él se ejecutan primero, de modo que una página que la espera, con un escuchador que detiene el evento, la rodea; y solo ve los eventos del documento principal, no los de un marco. Las pruebas están en
 `tests/test_click_swap_integration.py`.
 
 `press_key` con Intro y una marca da el foco el último: tras la decisión del operador y, con las dos guardas puestas, justo antes de
@@ -1535,10 +1533,10 @@ L'assistant veut envoyer un fichier par « Joindre un CV »
 Cela envoie un fichier de votre ordinateur.
 Site : jobs.example.invalid
 Données envoyées à : apply.example.invalid
-Fichier : cv-example.pdf (123456 octets)
+Fichier : cv-example.pdf (123456 octets), confié à la page de jobs.example.invalid, qui peut le lire et le transmettre ailleurs
 ```
 
-Lea el nombre, el sitio y adónde va el archivo: un origen que no espera es una razón para rechazar. Una respuesta vale para un archivo, una vez. El servidor calcula la huella al construir la ventana y la calcula de nuevo justo antes de entregar el archivo al navegador: un archivo que cambió entretanto se rechaza (`changed`). El archivo se controla una vez más antes de cada gesto sobre el documento que lo lleva: un archivo sustituido o modificado entre la respuesta y el envío hace rechazar el gesto (`changed` o `link`), no se hace clic en nada y no se recibe nada; lo que queda abierto son los pocos milisegundos entre ese último control y el instante en que el navegador lee el archivo.
+Lea el nombre, el sitio y adónde va el archivo, y recuerde que el archivo se confía a la página de ese sitio, que puede leerlo y enviarlo a otra parte con una simple petición `GET`, que ninguna ventana retiene (sección 12): un origen que no espera es una razón para rechazar. Una respuesta vale para un archivo, una vez. El servidor calcula la huella al construir la ventana y la calcula de nuevo justo antes de entregar el archivo al navegador: un archivo que cambió entretanto se rechaza (`changed`). El archivo se controla una vez más antes de cada gesto sobre el documento que lo lleva: un archivo sustituido o modificado entre la respuesta y el envío hace rechazar el gesto (`changed` o `link`), no se hace clic en nada y no se recibe nada; lo que queda abierto son los pocos milisegundos entre ese último control y el instante en que el navegador lee el archivo.
 
 El servidor rechaza, sin ventana y sin que salga un byte: un nombre que no es un nombre simple de un archivo del depósito, un enlace (o un archivo con varios enlaces duros), un archivo que no es un archivo ordinario, un archivo de más de 10 485 760 bytes (10 MB, una constante del código), un archivo vacío, un archivo ausente y un directorio cifrado cerrado (sección 11). La marca es un campo de archivo, o el botón o la etiqueta visible que abre el selector de archivos de la página. Para el botón o la etiqueta, el servidor desvía hacia sí el selector de archivos, pulsa el control, responde al selector con el archivo y retira el desvío en cuanto termina la llamada, pase lo que pase; un botón que envía un formulario y un enlace que lleva a otra dirección se rechazan de inmediato, antes de cualquier ventana, y no se pulsan (`unsupported_element`); un control que no abre ningún selector se ha pulsado de todos modos; el servidor busca entonces el campo de archivo oculto al que sirve ese control, el único de su zona, y deposita allí el archivo (el aviso lo dice), tras la misma ventana; sin campo, o con varios, la llamada se rechaza (`unsupported_element`) y el mensaje dice por qué: el control está desactivado, la página se dice ocupada, el número de campos de archivo de la página, la pestaña está oculta. El navegador lee el archivo cuando se envía el formulario, no cuando el servidor se lo entrega (medido en Google Chrome 156.0.8078.79: un archivo que había crecido entre los dos llegó al sitio con su nuevo contenido); el depósito está en modo 700 y ninguna herramienta escribe en él, así que ni el modelo ni una página pueden cambiar un archivo entre la ventana y el envío. Para repetir las mediciones: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`. Cuando el control abre un menú en su lugar, el modelo abre el menú con un clic, vuelve a leer la entrada y apunta `upload_file` a la entrada (rol `menuitem` o `option`): se pulsa como un botón, tras la misma ventana.
 
@@ -1661,6 +1659,8 @@ que una ejecución anterior dejó abierta, el mensaje es `cet onglet a été lai
 `navigation_failed`: `la navigation a échoué (net::ERR_CONNECTION_REFUSED)` (el error del navegador, aquí para un puerto en el que
 no escucha nada) o `adresse refusée (…)`. Compruebe la dirección y su red en el navegador
 dedicado. Una dirección que descarga un archivo no es una navegación fallida: `open_tab` y `navigate` responden ok con `loaded` falso, `server.downloads` y un aviso, y el archivo queda en el directorio cifrado.
+
+`gesture_in_progress`: `un geste est en cours dans cet onglet : attendre qu'il rende sa réponse (ou que l'opérateur réponde à sa fenêtre) avant le suivant ; rien n'a été fait`. Una pestaña admite un gesto a la vez, para que un segundo gesto no pueda levantar la retención de las escrituras del primero; no se hizo nada. Espere la respuesta del primer gesto, o su respuesta en su ventana, y actúe de nuevo.
 
 `snapshot_stale`: `la page a changé depuis l'observation : observer à nouveau avant d'agir`, o
 `cet instantané n'existe plus ou n'est pas le dernier : observer à nouveau la page`. El modelo
@@ -1815,9 +1815,10 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 - Mientras el servidor está conectado, el navegador rechaza todas las descargas, también en sus propias pestañas, salvo
   en torno a uno de los clics, de las teclas Intro o de las navegaciones del servidor; detenga el servidor o el cliente MCP para descargar
   usted mismo.
-- Una descarga que aún se está realizando cuando vuelve un clic se dice `in_progress`, con el nombre que propone la página; el archivo
+- Una descarga que aún se está realizando cuando vuelve un clic se dice `in_progress`; `server.downloads` dice su número y su estado, y `page_content.downloads` el nombre que propone la página, bajo `name_proposed_by_the_page` (un texto de la página, nunca en `server`); el archivo
   toma su nombre definitivo cuando termina, `status` lista las diez últimas descargas con su estado, y un archivo solo se lee
   cuando está `completed`.
+- Una descarga que supera `limits.download_max_bytes` la corta el navegador, su estado es `too_large` y un aviso nombra el tope; la comprobación sigue los informes de progreso del navegador, de modo que una descarga rápida puede superar el tope por lo que llega entre dos informes.
 - En un campo de una raíz de sombra cerrada, en un campo dentro de un marco y en un elemento que el navegador no describe no se
   puede escribir en el foco; un contenedor sin marca no se puede sobrevolar, sobrevuele un elemento marcado de la misma zona.
 - Se rechaza una descarga que una página inicia más de medio segundo después de que termine una carga; descárguela
@@ -1825,7 +1826,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 - La guarda de las escrituras (sección 9) ve lo que un clic, una tecla, una elección o una respuesta a un diálogo hace salir de la página. No ve: una petición `GET` (una dirección
   que la página lee puede llevar un valor a un sitio: una exfiltración por una dirección sigue siendo posible, y ningún pago debería ser un `GET`; un enlace cuya dirección lleva en sus parámetros una palabra de la lista, como `?action=payer` o `?do=delete`, se lee como un gesto de esa categoría, una ruta sola como `/checkout` no); una escritura que la página difiere más
   de medio segundo tras el gesto, que solo se retiene si otra petición mantiene abierta la suspensión, hasta tres segundos; una escritura que sigue a
-  un gesto que no se retiene: `fill` (la escritura de texto), `scroll` y la espera; las peticiones de una ventana que el gesto abre y que se adopta tras sus primeras peticiones;
+  un gesto que no se retiene: `fill` (la escritura de texto), `scroll` y la espera; la primera petición de una ventana que el gesto abre (un formulario enviado a una ventana nueva, una ventana con nombre, `window.open`): sale antes de que el servidor conozca la ventana, que adopta después, y el aviso de la adopción dice que lo que la página envió antes no se retuvo (medido en Google Chrome 158.0.8127.36: el destino había recibido la petición cuando se anunció la ventana; la conexión automática del navegador, que espera al depurador, dejaba la ventana muda y ya no la hacía arrancar una vez liberada);
   las peticiones de un marco de otro sitio, que el servidor no maneja. Una página que escribe sin fin recibe una decisión para sus tres primeros segundos, y lo que
   escribe después sale como la decisión dijo.
 - Donde su ajuste quita la ventana (`accept_submits`, `session` tras un acuerdo, `bypass`), una escritura hacia un sitio de su lista sale sin ventana, y
@@ -1897,8 +1898,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
   real (si el sistema de archivos no puede enlazar, toma primero el nombre y lo rellena).
 - La pulsación de un clic se comprueba después de hacerse: los manejadores que la página unió a la pulsación (`pointerdown`,
   `mousedown`) ya se han ejecutado sobre lo que estaba bajo el puntero; un control que actúa con la pulsación y no con el
-  clic, puesto ahí por un script en ese instante, no se detiene. La guarda de una tecla y de un texto es un script de la
-  página: una página que la espera la rodea, y no ve los eventos de un marco (véanse las partes sobre las páginas que se
+  clic, puesto ahí por un script en ese instante, no se detiene. La guarda de una tecla y de un texto es un escuchador puesto desde un mundo propio, que los escuchadores de la página registrados antes que él aún pueden detener: una página que la espera la rodea, y no ve los eventos de un marco (véanse las partes sobre las páginas que se
   mueven). Observe de nuevo antes de un segundo intento tras un rechazo.
 - Un nodo que no tiene cuadro propio se toma por oculto, y lo que hay bajo él no se muestra al
   modelo. Medido en Chromium 141: una página cuyo cuerpo no tenía altura porque sus hijos estaban colocados
