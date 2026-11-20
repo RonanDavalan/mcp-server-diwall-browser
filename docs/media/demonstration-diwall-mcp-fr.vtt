@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.950
+Un modèle qui pilote votre navigateur lit ce que la page affiche, numéro de carte compris.
+
+00:00:04.000 --> 00:00:08.950
+Avec Diwall MCP, les champs sensibles sont masqués dans l'image que le modèle reçoit.
+
+00:00:09.000 --> 00:00:12.450
+Un mot de passe ne se tape pas en clair : le champ refuse le texte.
+
+00:00:12.500 --> 00:00:16.450
+Avant un paiement, le serveur ouvre une fenêtre sur votre écran ; la réponse par défaut est Refuser.
+
+00:00:16.500 --> 00:00:21.650
+Ici, personne ne répond.
+
+00:00:21.700 --> 00:00:24.950
+Au bout de 90 secondes, le clic n'est pas exécuté : la page n'a rien reçu.
+
+00:00:25.000 --> 00:00:26.950
+mcp-server-diwall-browser, libre, sous licence MIT.

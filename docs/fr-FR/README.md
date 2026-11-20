@@ -11,6 +11,12 @@ navigateur de la famille Chromium que l'opérateur démarre avec un profil dédi
 à l'interface de bouclage, ainsi qu'un répertoire chiffré (gocryptfs) pour les identifiants, les captures,
 les téléchargements et les fichiers que le modèle peut joindre à un formulaire.
 
+## La démonstration en 27 secondes
+
+Un modèle qui pilote votre navigateur lit ce que la page affiche, numéro de carte compris. Avec Diwall MCP, les champs sensibles sont masqués dans l'image que le modèle reçoit, un mot de passe ne se tape jamais en clair, et une fenêtre s'ouvre sur votre écran avant un paiement : sans réponse, rien n'est envoyé. Sélectionnez l'image pour lire le film (27 s, sans son, sous-titres en [SRT](../media/demonstration-diwall-mcp-fr.srt) et [WebVTT](../media/demonstration-diwall-mcp-fr.vtt) ; une copie [WebM](../media/demonstration-diwall-mcp-fr.webm) est à côté).
+
+[![Démonstration de Diwall MCP : le numéro de carte, les champs masqués, la fenêtre de confirmation](../media/demonstration-diwall-mcp-fr-apercu.png)](../media/demonstration-diwall-mcp-fr.mp4)
+
 ## Avant le premier usage
 
 Le serveur ne travaille pas sans répertoire chiffré : le profil du navigateur auquel il s'attache garde vos sessions

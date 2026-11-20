@@ -11,6 +11,12 @@ Chromium-family browser that the operator starts with a dedicated profile and a 
 bound to the loopback interface, and an encrypted directory (gocryptfs) for credentials, captures,
 downloads and the files the model may attach to a form.
 
+## The demonstration in 27 seconds
+
+A model that drives your browser sees what the page shows, card number included. With Diwall MCP the sensitive fields are masked in the image the model receives, a password is never typed in clear, and a window opens on your screen before a payment: with no answer, nothing is sent. Select the picture to play the film (27 s, no sound, subtitles in [SRT](docs/media/demonstration-diwall-mcp-en.srt) and [WebVTT](docs/media/demonstration-diwall-mcp-en.vtt); a [WebM](docs/media/demonstration-diwall-mcp-en.webm) copy is next to it).
+
+[![Diwall MCP demonstration: the card number, the masked fields, the confirmation window](docs/media/demonstration-diwall-mcp-en-apercu.png)](docs/media/demonstration-diwall-mcp-en.mp4)
+
 ## Before the first use
 
 The server does not work without an encrypted directory: the profile of the browser it attaches to keeps your

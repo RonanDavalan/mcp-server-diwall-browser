@@ -10,6 +10,12 @@ accesibilidad que el operador, y actúa en la misma sesión autenticada. Necesit
 Chromium que el operador inicia con un perfil dedicado y un puerto de depuración enlazado a la interfaz de
 bucle local, y un directorio cifrado (gocryptfs) para las credenciales, las capturas, las descargas y los archivos que el modelo puede adjuntar a un formulario.
 
+## La demostración en 27 segundos
+
+Un modelo que maneja su navegador lee lo que muestra la página, número de tarjeta incluido. Con Diwall MCP, los campos sensibles quedan enmascarados en la imagen que recibe el modelo, una contraseña nunca se escribe en claro y antes de un pago se abre una ventana en su pantalla: sin respuesta, no se envía nada. Seleccione la imagen para reproducir la película (27 s, sin sonido, subtítulos en [SRT](../media/demonstration-diwall-mcp-es.srt) y [WebVTT](../media/demonstration-diwall-mcp-es.vtt); una copia [WebM](../media/demonstration-diwall-mcp-es.webm) está al lado).
+
+[![Demostración de Diwall MCP: el número de tarjeta, los campos enmascarados, la ventana de confirmación](../media/demonstration-diwall-mcp-es-apercu.png)](../media/demonstration-diwall-mcp-es.mp4)
+
 ## Antes del primer uso
 
 El servidor no funciona sin un directorio cifrado: el perfil del navegador al que se conecta guarda sus sesiones

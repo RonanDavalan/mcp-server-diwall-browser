@@ -11,6 +11,12 @@ der Chromium-Familie, den der Bediener mit einem eigenen Profil und einem an die
 gebundenen Debugging-Port startet, sowie ein verschlüsseltes Verzeichnis (gocryptfs) für Zugangsdaten, Aufnahmen,
 Downloads und die Dateien, die das Modell an ein Formular anhängen darf.
 
+## Die Demonstration in 27 Sekunden
+
+Ein Modell, das Ihren Browser steuert, liest, was die Seite zeigt, die Kartennummer eingeschlossen. Mit Diwall MCP sind die sensiblen Felder in dem Bild maskiert, das das Modell erhält, ein Passwort wird nie im Klartext getippt, und vor einer Zahlung öffnet sich ein Fenster auf Ihrem Bildschirm: Ohne Antwort wird nichts gesendet. Wählen Sie das Bild, um den Film abzuspielen (27 s, ohne Ton, Untertitel als [SRT](../media/demonstration-diwall-mcp-de.srt) und [WebVTT](../media/demonstration-diwall-mcp-de.vtt); eine [WebM](../media/demonstration-diwall-mcp-de.webm)-Kopie liegt daneben).
+
+[![Demonstration von Diwall MCP: die Kartennummer, die maskierten Felder, das Bestätigungsfenster](../media/demonstration-diwall-mcp-de-apercu.png)](../media/demonstration-diwall-mcp-de.mp4)
+
 ## Vor dem ersten Gebrauch
 
 Der Server arbeitet nicht ohne verschlüsseltes Verzeichnis: Das Profil des Browsers, an den er sich anbindet, hält Ihre
