@@ -1422,13 +1422,18 @@ _DOCUMENTED_CAPTURE = "docs/images/observe-demo.png"
 _DOCUMENTED_ILLUSTRATION = "docs/images/scene-diwall-mcp.png"
 
 
+def _is_demonstration_poster(name: str) -> bool:
+    """L'image d'aperçu de la démonstration du README, une par langue : ``docs/media/demonstration-diwall-mcp-<langue>-apercu.png``."""
+    return re.fullmatch(r"docs/media/demonstration-diwall-mcp-(en|fr|de|es)-apercu\.png", name) is not None
+
+
 def forbidden_files(tracked: list[str]) -> list[str]:
     found = []
     for name in tracked:
         parts = name.split("/")
         if parts[-1] in _FORBIDDEN_NAMES or parts[-1].endswith(".jsonl") or _FORBIDDEN_DIRECTORIES & set(parts[:-1]):
             found.append(name)
-        elif name.lower().endswith(_CAPTURE_SUFFIXES) and name not in (_DOCUMENTED_CAPTURE, _DOCUMENTED_ILLUSTRATION):
+        elif name.lower().endswith(_CAPTURE_SUFFIXES) and name not in (_DOCUMENTED_CAPTURE, _DOCUMENTED_ILLUSTRATION) and not _is_demonstration_poster(name):
             found.append(name)
     return found
 
@@ -1459,5 +1464,5 @@ def test_forbidden_file_check_catches_each_kind() -> None:
         "tests/fixtures/capture.JPG",
     ]
     kept = ["README.md", "LICENSE", "SECURITY.md", "CHANGELOG.md", "tests/fixtures/pages/basic.html", "docs/images/observe-demo.png",
-            "docs/images/scene-diwall-mcp.png"]
+            "docs/images/scene-diwall-mcp.png", "docs/media/demonstration-diwall-mcp-fr-apercu.png"]
     assert forbidden_files(planted + kept) == planted

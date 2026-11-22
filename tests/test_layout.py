@@ -168,7 +168,7 @@ def tracked_text_files() -> list[Path]:
     files = []
     for name in git_tracked_files(ROOT):
         path = ROOT / name
-        if path.suffix in (".png", ".ico", ".pdf") or not path.is_file():
+        if path.suffix in (".png", ".ico", ".pdf", ".mp4") or not path.is_file():
             continue
         files.append(path)
     return files
