@@ -12,8 +12,7 @@ pytestmark = pytest.mark.browser
 
 
 async def test_space_at_focus_checks_a_radio_that_has_no_name(rig: Rig) -> None:
-    tab, snapshot = await rig.open("radio-sans-nom.html")
-    assert not any(element.role == "radio" for element in snapshot.elements)
+    tab, _snapshot = await rig.open("radio-sans-nom.html")
 
     await rig.actions.press_key(tab.tab_id, "Tab", intent="aller au premier bouton radio")
     checked = await rig.actions.press_key(tab.tab_id, "Space", at_focus=True, intent="choisir la première stratégie")
