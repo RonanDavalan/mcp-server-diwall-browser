@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : radio stylisé, sans nom ni libellé</title>
+<style>
+  body { font-family: sans-serif; padding: 2rem; }
+  .ligne { display: grid; grid-template-columns: 40px 200px; align-items: center; height: 40px; border-bottom: 1px solid #ccc; }
+  .rond { position: relative; width: 20px; height: 20px; }
+  .rond input { position: absolute; inset: 0; width: 20px; height: 20px; margin: 0; opacity: 0; cursor: pointer; }
+  .rond span { display: block; width: 18px; height: 18px; border: 2px solid #555; border-radius: 50%; }
+  .rond input:checked + span { background: #06c; }
+  .rond input:focus-visible + span { outline: 3px solid #06c; }
+</style></head>
+<body>
+<h1>Stratégies</h1>
+<div class="ligne" role="row"><div class="rond"><input type="radio" name="s" id="r1"><span></span></div><div>My firewall policy</div></div>
+<div class="ligne" role="row"><div class="rond"><input type="radio" name="s" id="r2"><span></span></div><div>Autre politique</div></div>
+<p id="etat">aucune</p>
+<script>
+  for (const radio of document.querySelectorAll("input[type=radio]")) {
+    radio.addEventListener("change", () => { document.getElementById("etat").textContent = "choisie : " + radio.id; });
+  }
+</script>
+</body></html>
