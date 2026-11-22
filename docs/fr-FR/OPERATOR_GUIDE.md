@@ -510,13 +510,12 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   garde ses données.
 - `browser.debug_port` : le `--remote-debugging-port`, de 1 024 à 65 535 (`9222` par défaut).
 - `limits.min_action_delay_ms` : le délai minimal entre deux actions, de 0 à 60 000 (250 par défaut).
-- `limits.max_actions_per_session` : les actions permises à un processus du serveur, de 1 à 100 000 (1 000 par défaut).
+- `limits.max_actions_per_session` : les actions permises à un processus du serveur, de 1 à 100 000 (1 000 par défaut) ; `0` veut dire sans plafond, et `status` range alors `actions` sous `counters.unlimited`. Le plafond est un disjoncteur contre une boucle : gardez-le sauf si vous voulez que la session ne s'arrête jamais.
 - `limits.max_pages_per_session` : les pages ouvertes ou atteintes par navigation par un processus du serveur, de 1 à
-  100 000 (200 par défaut).
+  100 000 (200 par défaut) ; `0` veut dire sans plafond, comme ci-dessus.
 - `limits.max_unprompted_per_hour` : les gestes des catégories autres que `edit` qu'un processus du serveur laisse passer
   sans fenêtre pendant une heure glissante, de 1 à 100 000 (30 par défaut) ; au-delà, la fenêtre s'ouvre de nouveau (« Les modes de permission », ci-dessous).
-- `limits.max_text_chars` : le plafond du texte entier que `observe` rend avec `include: ["text"]`, de 1 000 à 200 000
-  caractères (20 000 par défaut) ; le modèle est prévenu quand le texte a été coupé (« Lire le texte entier d'une page », section 7).
+- `limits.max_text_chars` : le plafond du texte entier que `observe` rend avec `include: ["text"]`, de 1 000 à 2 000 000 caractères (20 000 par défaut) ; le modèle est prévenu quand le texte a été coupé (« Lire le texte entier d'une page », section 7).
 - `limits.download_max_bytes` : le plafond d'un téléchargement, de 1 048 576 (1 Mio) à 10 737 418 240 (10 Gio), 104 857 600 (100 Mio) par défaut. Le navigateur coupe un téléchargement qui le dépasse et le résultat le dit ; le plafond est aussi ramené à la place libre du disque du répertoire chiffré, moins 64 Mio, et un disque qui en a moins n'accepte aucun téléchargement.
 - `upload_dir` (facultatif) : le dépôt de fichiers que `upload_file` peut envoyer (section 9) : un chemin absolu dans le
   répertoire chiffré, liens résolus ; `<secrets_dir>/mcp-server-diwall-browser/depot` quand la clé manque. Un chemin hors du
@@ -573,7 +572,7 @@ Un refus, l'absence de réponse dans le délai `permissions.wait_s` quand vous e
 peut pas être montrée (ni `kdialog` ni `zenity`, pas d'affichage) laissent l'origine refusée, et la même origine n'est pas redemandée avant le redémarrage du serveur. Un processus montre au plus
 cinq fenêtres : ensuite, une origine qui n'a pas été demandée est refusée sans fenêtre. Une origine ajoutée ainsi ne lie aucun
 identifiant (section 6). `status` liste les origines admises pour la séance dans `session_origins`, et chaque réponse est une ligne
-`origin_decision` du journal.
+`origin_decision` du journal. Au-delà de 25 origines, `status` ne nomme que celles qui ont un régime particulier (`confirm_each_change`, `local_model_only`) et compte les autres dans `allowed_origins_count` ; un site qui n'est pas sur la liste est refusé par `origin_not_allowed`, qui le nomme.
 
 Le risque qui reste : une page, ou un texte dans une page, qui conduit le modèle vers une origine au bon moment obtient une fenêtre,
 et répondre par habitude l'admet. C'est pourquoi la réponse par défaut est `Refuser`, l'origine écrite est exacte, la fenêtre ne porte
@@ -995,7 +994,7 @@ d'essai : après `fill` elle répondait `Something is wrong and we cannot save 
 répondait `Enregistré`). Avec `typing` réglé à `keys`, `fill` envoie chaque caractère comme une touche, enfoncée puis relâchée,
 2000 caractères au plus par appel ; un saut de ligne est inséré et jamais pressé comme la touche Entrée, donc rien n'est
 envoyé, et un champ sensible le refuse comme il refuse tout texte. Un champ qui a le focus sans avoir de repère s'atteint
-par `at_focus` sur `fill`, et sur `press_key` pour Entrée : le serveur demande au navigateur ce qu'est cet élément (sa
+par `at_focus` sur `fill`, et sur `press_key` pour Entrée et Espace (Espace coche un bouton radio ou une case sans nom, et se juge comme un clic) : le serveur demande au navigateur ce qu'est cet élément (sa
 balise, son rôle et son nom) et applique le même test de champ sensible, la même porte et les mêmes permissions que pour un
 repère ; il refuse la page elle-même et tout cadre (`unsupported_element`), parce qu'un cadre porte un autre document.
 `scroll` avec `hover` pose le pointeur sur un élément repéré sans cliquer : les boutons qu'une page ne dessine qu'au survol
@@ -1014,7 +1013,7 @@ qu'une personne voit, en liste de blocs (un paragraphe, les lignes d'un bloc de 
 plus de 3 900 caractères arrive en morceaux consécutifs). La valeur d'un champ n'y figure jamais, ni un texte que la page
 cache (opacité nulle, visibilité cachée, boîte hors de la page). `region` garde un repère de page et `contains` garde les
 blocs dont le texte entier le porte : un texte très au-delà du 200e caractère se trouve. Le texte s'arrête à
-`limits.max_text_chars` du profil (20 000 caractères par défaut, de 1 000 à 200 000) ; `counters` ajoute alors `text_chars`,
+`limits.max_text_chars` du profil (20 000 caractères par défaut, de 1 000 à 2 000 000) ; `counters` ajoute alors `text_chars`,
 `text_truncated` et `frames_read`. L'italique et le gras n'y ont pas de mot à eux.
 
 Le texte d'un cadre de la même origine que la page (mêmes schéma, hôte et port), visible et sans attribut `sandbox`, vient
@@ -1670,7 +1669,7 @@ le serveur ne réessaie pas de lui-même, le modèle observe de nouveau. `server
 `seule une liste de choix native (select) se règle ainsi ; une liste personnalisée se choisit par son chemin : click sur son repère pour l'ouvrir, observer, click sur le repère de l'option ; ou au clavier : press_key ArrowDown puis Enter avec le repère de l'option`,
 `cet élément ne se remplit pas : un champ de texte ou une zone de texte est attendu`,
 `une zone éditable ne reçoit aucun identifiant : un secret n'entre que dans un champ de saisie`,
-`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus : un élément visible sans repère s'atteint au clavier : Tab jusqu'à lui (l'image montre l'anneau du focus, observe dit server.focused), puis press_key Entrée avec at_focus, ou fill avec at_focus pour une zone de texte ; ne jamais conclure « impossible » devant un élément sans repère`,
+`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus : un élément visible sans repère s'atteint au clavier : Tab jusqu'à lui (l'image montre l'anneau du focus, observe dit server.focused), puis press_key Entrée avec at_focus (Espace pour un bouton radio ou une case), ou fill avec at_focus pour une zone de texte ; ne jamais conclure « impossible » devant un élément sans repère`,
 `aucune boîte de dialogue n'est ouverte dans cet onglet`. Le modèle choisit une autre voie.
 
 `upload_file_refused` : rien n'a été envoyé ; `server.error.reason` dit pourquoi. `outside_dir` : `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé` (un nom avec un séparateur ou `..`) ; `link` : un lien, ou un fichier à plusieurs liens physiques ; `not_regular` : un répertoire, un périphérique, un tube, un socket ; `too_large` : plus de 10 485 760 octets ; `empty` ; `not_found` ; `changed` : le fichier a changé après la fenêtre. Posez le bon fichier dans le dépôt (`depot/` du répertoire chiffré, section 9), puis redemandez au modèle. Un élément qui n'est ni un champ de fichier ni un contrôle qui ouvre le sélecteur de fichiers est refusé par `unsupported_element` : `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`, et un contrôle qui n'en ouvre aucun, quand aucun champ caché de sa zone ne peut recevoir le fichier : `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`, suivi de ce que le serveur a lu (le contrôle est désactivé, la page est occupée, le nombre de champs de fichier, l'onglet est caché). Un bouton qui envoie un formulaire est refusé par `ce contrôle envoie le formulaire : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé ; pour envoyer le formulaire, le geste est un clic`, et un lien qui mène à une autre adresse par `ce lien mène à une autre adresse : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé` : aucun n'est pressé et aucune fenêtre ne s'ouvre.

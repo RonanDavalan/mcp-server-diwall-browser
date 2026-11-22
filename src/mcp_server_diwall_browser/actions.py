@@ -99,6 +99,7 @@ FILL_INPUT_TYPES = frozenset({"", "text", "search", "email", "tel", "url", "numb
 # aucun raccourci, aucun caractère tapé par ce chemin.
 KEYS: dict[str, tuple[str, int]] = {
     "Enter": ("Enter", 13),
+    "Space": ("Space", 32),
     "Tab": ("Tab", 9),
     "Escape": ("Escape", 27),
     "ArrowUp": ("ArrowUp", 38),
@@ -110,6 +111,8 @@ KEYS: dict[str, tuple[str, int]] = {
     "Home": ("Home", 36),
     "End": ("End", 35),
 }
+# Les touches qui agissent sur un élément repéré (ou au focus) : elles ne partent qu'après l'identité du contrôle et la porte.
+MARKED_KEYS = frozenset({"Enter", "Space"})
 # Un point hors de la vue : relâcher là un bouton pressé ailleurs que sur la cible ne clique aucun élément.
 OFF_VIEW = -10
 MAX_SCROLL = 5000
@@ -1223,7 +1226,7 @@ class Actions:
         context.registry.ensure_no_dialog(tab)
         profile = context.profile()
         call_fields()["key"] = key
-        if key != "Enter":
+        if key not in MARKED_KEYS:
             frame = await self._frame(tab)
             run.origin = await self._require_allowed(frame)
             await self._guarded(
@@ -1249,7 +1252,7 @@ class Actions:
 
         else:
             if snapshot_id is None or mark is None:
-                raise ToolError("unsupported_element", "la touche Entrée exige un repère (snapshot_id et mark), ou at_focus : " + KEYBOARD_ROUTE)
+                raise ToolError("unsupported_element", f"la touche {'Entrée' if key == 'Enter' else 'Espace'} exige un repère (snapshot_id et mark), ou at_focus : " + KEYBOARD_ROUTE)
             tab, snapshot, ref = self._target(tab_id, snapshot_id, mark)
             run.mark = mark
             verified = await self.verify_element(tab, snapshot, ref)
@@ -1259,11 +1262,15 @@ class Actions:
                 return await self.verify_element(tab, snapshot, ref)
 
         call_fields().update(_target_fields(verified.role, verified.name))
-        decision = classify(ref, action_kind="enter_key", intent_category=intent_category, snapshot=snapshot)
+        # Espace sur un contrôle agit comme un clic (il coche, il appuie), il ne soumet pas un formulaire par un champ : il se juge comme un clic.
+        gesture = "enter_key" if key == "Enter" else "space_key"
+        decision = classify(
+            ref, action_kind="enter_key" if key == "Enter" else "click", intent_category=intent_category, snapshot=snapshot
+        )
         run.payment_link = SIGNAL_PAYMENT_LINK in decision.signals
         if account_switch(ref.gate_texts):
             run.notices.append(ACCOUNT_SWITCH_NOTICE)
-        await self._guard(run, tab, profile, "enter_key", ref, verified, decision)
+        await self._guard(run, tab, profile, gesture, ref, verified, decision)
         if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await again()
         await self._with_gate(run, context.downloads.prepare(run.operation_id))
@@ -1295,7 +1302,7 @@ class Actions:
                 tab,
                 profile,
                 verified.frame.origin,
-                gesture="enter_key",
+                gesture=gesture,
                 role=verified.role,
                 name=verified.name,
                 intent_category=intent_category,
@@ -1421,11 +1428,12 @@ class Actions:
 
     async def _key(self, run: _Run, tab: Tab, key: str) -> None:
         code, virtual = KEYS[key]
-        down: dict[str, Any] = {"type": "keyDown", "key": key, "code": code, "windowsVirtualKeyCode": virtual}
+        event_key = " " if key == "Space" else key
+        down: dict[str, Any] = {"type": "keyDown", "key": event_key, "code": code, "windowsVirtualKeyCode": virtual}
         if key == "Enter":
             # Sans le caractère, le navigateur ne soumet pas le formulaire.
             down.update(text="\r", unmodifiedText="\r")
-        up = {"type": "keyUp", "key": key, "code": code, "windowsVirtualKeyCode": virtual}
+        up = {"type": "keyUp", "key": event_key, "code": code, "windowsVirtualKeyCode": virtual}
         await self._gesture(run, tab, [("Input.dispatchKeyEvent", down), ("Input.dispatchKeyEvent", up)])
 
     # --- défiler ------------------------------------------------------------------------------

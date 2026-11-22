@@ -524,14 +524,12 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   el perfil, no el lugar donde el navegador guarda sus datos.
 - `browser.debug_port`: el `--remote-debugging-port`, de 1024 a 65 535 (por defecto `9222`).
 - `limits.min_action_delay_ms`: el menor tiempo entre dos acciones, de 0 a 60 000 (por defecto 250).
-- `limits.max_actions_per_session`: acciones permitidas a un proceso del servidor, de 1 a 100 000
-  (por defecto 1000).
+- `limits.max_actions_per_session`: acciones permitidas a un proceso del servidor, de 1 a 100 000 (por defecto 1000); `0` significa sin tope, y `status` lista entonces `actions` en `counters.unlimited`. El tope es un cortacircuitos contra un bucle: consérvelo salvo que quiera que la sesión no se detenga nunca.
 - `limits.max_pages_per_session`: páginas abiertas o a las que navega un proceso del servidor, de 1 a
-  100 000 (por defecto 200).
+  100 000 (por defecto 200); `0` significa sin tope, como arriba.
 - `limits.max_unprompted_per_hour`: los gestos de categorías distintas de `edit` que un proceso del servidor deja pasar sin
   ventana en una hora deslizante, de 1 a 100 000 (por defecto 30); pasado ese tope, la ventana vuelve a abrirse («Los modos de permiso», más abajo).
-- `limits.max_text_chars`: el tope del texto entero que `observe` devuelve con `include: ["text"]`, de 1000 a 200 000
-  caracteres (por defecto 20 000); se avisa al modelo cuando el texto se cortó («Leer el texto entero de una página», sección 7).
+- `limits.max_text_chars`: el tope del texto entero que `observe` devuelve con `include: ["text"]`, de 1000 a 2 000 000 caracteres (por defecto 20 000); se avisa al modelo cuando el texto se cortó («Leer el texto entero de una página», sección 7).
 - `limits.download_max_bytes`: el tope de una descarga, de 1 048 576 (1 MiB) a 10 737 418 240 (10 GiB), 104 857 600 (100 MiB) por defecto. El navegador corta una descarga que lo supera y el resultado lo dice; el tope también se reduce al espacio libre del disco del directorio cifrado, menos 64 MiB, y un disco con menos no acepta ninguna descarga.
 - `upload_dir` (opcional): el depósito de archivos que `upload_file` puede enviar (sección 9): una ruta absoluta dentro del
   directorio cifrado, con los enlaces resueltos; `<secrets_dir>/mcp-server-diwall-browser/depot` cuando falta la clave. Se
@@ -586,7 +584,7 @@ modelo haya escrito, la dirección pedida incluida. Tres respuestas:
 Un rechazo, la falta de respuesta en el plazo `permissions.wait_s` cuando usted fija uno (sección 9) o una ventana que no puede
 mostrarse (ni `kdialog` ni `zenity`, sin pantalla) dejan el origen rechazado, y el mismo origen no se vuelve a preguntar hasta que el servidor se reinicie. Un proceso muestra como máximo cinco ventanas: después, un
 origen que no se preguntó se rechaza sin ventana. Un origen añadido así no liga ninguna credencial (sección 6). `status` enumera los orígenes
-admitidos para la sesión en `session_origins`, y cada respuesta es una línea `origin_decision` del diario.
+admitidos para la sesión en `session_origins`, y cada respuesta es una línea `origin_decision` del diario. Con más de 25 orígenes, `status` nombra solo los que tienen un régimen particular (`confirm_each_change`, `local_model_only`) y cuenta los demás en `allowed_origins_count`; un sitio que no está en la lista se rechaza con `origin_not_allowed`, que lo nombra.
 
 El riesgo que queda: una página, o un texto en una página, que lleve al modelo a un origen en el momento oportuno obtiene una ventana, y responder por
 costumbre lo admite. Por eso la respuesta por defecto es `Refuser`, el origen escrito es exacto, la ventana nunca lleva una palabra de una página, y las
@@ -1022,7 +1020,7 @@ prueba: tras `fill` respondía `Something is wrong and we cannot save your story
 `Enregistré`). Con `typing` en `keys`, `fill` envía cada carácter como una pulsación de tecla, pulsada y soltada, 2000 caracteres
 como máximo por llamada; un salto de línea se inserta y nunca se pulsa como la tecla Intro, así que no se envía nada, y un campo
 sensible lo rechaza como rechaza cualquier texto. Un campo que tiene el foco sin tener marca se alcanza con `at_focus` en `fill`,
-y en `press_key` para Intro: el servidor pregunta al navegador qué es ese elemento (su etiqueta, su rol y su nombre) y aplica la
+y en `press_key` para Intro y Espacio (Espacio marca un botón de opción o una casilla sin nombre y se juzga como un clic): el servidor pregunta al navegador qué es ese elemento (su etiqueta, su rol y su nombre) y aplica la
 misma prueba de campo sensible, la misma puerta y los mismos permisos que para una marca; rechaza la propia página y todo marco
 (`unsupported_element`), porque un marco contiene otro documento. `scroll` con `hover` posa el puntero sobre un elemento marcado
 sin hacer clic: los botones que una página solo dibuja al pasar el puntero tienen entonces una marca en la observación siguiente.
@@ -1041,7 +1039,7 @@ los nodos que una persona ve, como lista de bloques (un párrafo, las líneas de
 dirección; un bloque de más de 3900 caracteres llega en trozos consecutivos). El valor de un campo nunca figura en él, ni un
 texto que la página oculta (opacidad cero, visibilidad oculta, un cuadro fuera de la página). `region` conserva un punto de
 referencia de la página y `contains` conserva los bloques cuyo texto entero lo lleva: un texto muy pasado el carácter 200 se
-encuentra. El texto se detiene en `limits.max_text_chars` del perfil (20 000 caracteres por defecto, de 1000 a 200 000);
+encuentra. El texto se detiene en `limits.max_text_chars` del perfil (20 000 caracteres por defecto, de 1000 a 2 000 000);
 `counters` añade entonces `text_chars`, `text_truncated` y `frames_read`. La cursiva y la negrita no tienen palabra propia en él.
 
 El texto de un marco del mismo origen que la página (mismo esquema, mismo host y mismo puerto), visible y sin atributo
@@ -1708,7 +1706,7 @@ el servidor no lo intenta de nuevo por sí mismo, el modelo observa de nuevo. `s
 `seule une liste de choix native (select) se règle ainsi ; une liste personnalisée se choisit par son chemin : click sur son repère pour l'ouvrir, observer, click sur le repère de l'option ; ou au clavier : press_key ArrowDown puis Enter avec le repère de l'option`,
 `cet élément ne se remplit pas : un champ de texte ou une zone de texte est attendu`,
 `une zone éditable ne reçoit aucun identifiant : un secret n'entre que dans un champ de saisie`,
-`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus : un élément visible sans repère s'atteint au clavier : Tab jusqu'à lui (l'image montre l'anneau du focus, observe dit server.focused), puis press_key Entrée avec at_focus, ou fill avec at_focus pour une zone de texte ; ne jamais conclure « impossible » devant un élément sans repère`,
+`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus : un élément visible sans repère s'atteint au clavier : Tab jusqu'à lui (l'image montre l'anneau du focus, observe dit server.focused), puis press_key Entrée avec at_focus (Espace pour un bouton radio ou une case), ou fill avec at_focus pour une zone de texte ; ne jamais conclure « impossible » devant un élément sans repère`,
 `aucune boîte de dialogue n'est ouverte dans cet onglet`. El modelo elige otro camino.
 
 `upload_file_refused`: no se envió nada; `server.error.reason` dice por qué. `outside_dir`: `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé` (un nombre con un separador o `..`); `link`: un enlace, o un archivo con varios enlaces duros; `not_regular`: un directorio, un dispositivo, una tubería, un socket; `too_large`: más de 10 485 760 bytes; `empty`; `not_found`; `changed`: el archivo cambió después de la ventana. Deje el archivo correcto en el depósito (`depot/` del directorio cifrado, sección 9) y pida de nuevo al modelo. Un elemento que no es ni un campo de archivo ni un control que abre el selector de archivos se rechaza con `unsupported_element`: `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`, y un control que no abre ninguno, cuando ningún campo oculto de su zona puede recibir el archivo: `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`, seguido de lo que el servidor ha leído (el control está desactivado, la página está ocupada, el número de campos de archivo, la pestaña está oculta). Un botón que envía un formulario se rechaza con `ce contrôle envoie le formulaire : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé ; pour envoyer le formulaire, le geste est un clic`, y un enlace que lleva a otra dirección con `ce lien mène à une autre adresse : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé`: ninguno se pulsa y no se abre ninguna ventana.

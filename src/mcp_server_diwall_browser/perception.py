@@ -70,7 +70,7 @@ HREF_LIMIT = 2048
 # La voie d'un élément visible qui n'a pas de repère : dite à chaque endroit où le modèle pourrait s'arrêter.
 KEYBOARD_ROUTE = (
     "un élément visible sans repère s'atteint au clavier : Tab jusqu'à lui (l'image montre l'anneau du focus, observe dit "
-    "server.focused), puis press_key Entrée avec at_focus, ou fill avec at_focus pour une zone de texte ; "
+    "server.focused), puis press_key Entrée avec at_focus (Espace pour un bouton radio ou une case), ou fill avec at_focus pour une zone de texte ; "
     "ne jamais conclure « impossible » devant un élément sans repère"
 )
 LAYER_NOT_IN_TREE_NOTICE = (

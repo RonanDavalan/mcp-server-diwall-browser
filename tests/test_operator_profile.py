@@ -116,9 +116,10 @@ INVALID_ROWS: list[tuple[str, dict[str, Any]]] = [
     ("browser", {"browser": {"family": "chrome", "profile_dir": "/srv/p", "debug_port": "127.0.0.1:9222"}}),
     ("limits", {"limits": {"min_action_delay_ms": -1}}),
     ("limits", {"limits": {"min_action_delay_ms": 60001}}),
-    ("limits", {"limits": {"max_actions_per_session": 0}}),
+    ("limits", {"limits": {"max_actions_per_session": -1}}),
     ("limits", {"limits": {"max_actions_per_session": 100001}}),
-    ("limits", {"limits": {"max_pages_per_session": 0}}),
+    ("limits", {"limits": {"max_pages_per_session": -1}}),
+    ("limits", {"limits": {"max_unprompted_per_hour": 0}}),
     ("limits", {"limits": {"max_pages_per_session": True}}),
     ("limits", {"limits": {"max_pages_per_session": 10.0}}),
     ("upload_dir", {"upload_dir": "/srv/upload"}),
@@ -695,7 +696,7 @@ def test_the_text_ceiling_has_a_default_and_a_range() -> None:
     from mcp_server_diwall_browser.operator_profile import Limits
 
     assert Limits().max_text_chars == 20000
-    assert Limits(max_text_chars=200000).max_text_chars == 200000
-    for value in (999, 200001, True, "20000"):
+    assert Limits(max_text_chars=2000000).max_text_chars == 2000000
+    for value in (999, 2000001, True, "20000"):
         with pytest.raises(ValueError):
             Limits(max_text_chars=value)

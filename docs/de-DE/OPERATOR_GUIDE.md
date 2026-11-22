@@ -537,14 +537,12 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `browser.debug_port`: der `--remote-debugging-port`, von 1024 bis 65 535 (Standard `9222`).
 - `limits.min_action_delay_ms`: die kürzeste Zeit zwischen zwei Aktionen, von 0 bis 60 000 (Standard
   250).
-- `limits.max_actions_per_session`: die einem Serverprozess erlaubten Aktionen, von 1 bis 100 000
-  (Standard 1000).
+- `limits.max_actions_per_session`: die einem Serverprozess erlaubten Aktionen, von 1 bis 100 000 (Standard 1000); `0` heißt ohne Obergrenze, und `status` führt `actions` dann unter `counters.unlimited`. Die Obergrenze ist ein Schutzschalter gegen eine Schleife: Behalten Sie sie, wenn die Sitzung nicht endlos laufen soll.
 - `limits.max_pages_per_session`: die Seiten, die ein Serverprozess öffnet oder zu denen er navigiert,
-  von 1 bis 100 000 (Standard 200).
+  von 1 bis 100 000 (Standard 200); `0` heißt ohne Obergrenze, wie oben.
 - `limits.max_unprompted_per_hour`: die Gesten der anderen Kategorien als `edit`, die ein Serverprozess in einer gleitenden
   Stunde ohne Fenster durchlässt, von 1 bis 100 000 (Standard 30); darüber öffnet sich das Fenster wieder („Die Berechtigungsmodi“, unten).
-- `limits.max_text_chars`: die Obergrenze des gesamten Textes, den `observe` mit `include: ["text"]` liefert, von 1000 bis
-  200 000 Zeichen (Standard 20 000); das Modell erfährt, wenn der Text abgeschnitten wurde („Den ganzen Text einer Seite lesen“, Abschnitt 7).
+- `limits.max_text_chars`: die Obergrenze des gesamten Textes, den `observe` mit `include: ["text"]` liefert, von 1000 bis 2 000 000 Zeichen (Standard 20 000); das Modell erfährt, wenn der Text abgeschnitten wurde („Den ganzen Text einer Seite lesen“, Abschnitt 7).
 - `limits.download_max_bytes`: die Obergrenze eines Downloads, von 1 048 576 (1 MiB) bis 10 737 418 240 (10 GiB), standardmäßig 104 857 600 (100 MiB). Der Browser bricht einen Download ab, der sie überschreitet, und das Ergebnis sagt es; die Obergrenze wird außerdem auf den freien Platz des Datenträgers des verschlüsselten Verzeichnisses abzüglich 64 MiB gesenkt, und ein Datenträger mit weniger nimmt keinen Download an.
 - `upload_dir` (optional): das Depot der Dateien, die `upload_file` senden darf (Abschnitt 9): ein absoluter Pfad innerhalb des
   verschlüsselten Verzeichnisses, Links aufgelöst; `<secrets_dir>/mcp-server-diwall-browser/depot`, wenn der Schlüssel fehlt. Ein
@@ -602,7 +600,7 @@ Eine Ablehnung, keine Antwort innerhalb von `permissions.wait_s`, wenn Sie eine 
 das nicht gezeigt werden kann (weder `kdialog` noch `zenity`, keine Anzeige), lassen den Ursprung abgelehnt, und derselbe Ursprung wird bis zum Neustart des Servers nicht erneut gefragt. Ein Prozess zeigt
 höchstens fünf Fenster: Danach wird ein Ursprung, der nicht gefragt wurde, ohne Fenster abgelehnt. Ein so hinzugefügter Ursprung bindet keine
 Zugangsdaten (Abschnitt 6). `status` listet die für die Sitzung zugelassenen Ursprünge in `session_origins` auf, und jede Antwort ist eine
-Zeile `origin_decision` im Journal.
+Zeile `origin_decision` im Journal. Ab mehr als 25 Ursprüngen nennt `status` nur diejenigen mit besonderer Einstellung (`confirm_each_change`, `local_model_only`) und zählt die übrigen in `allowed_origins_count`; eine Website, die nicht auf der Liste steht, wird mit `origin_not_allowed` abgelehnt, das sie nennt.
 
 Das Risiko, das bleibt: Eine Seite oder ein Text in einer Seite, der das Modell im richtigen Augenblick zu einem Ursprung führt, erhält ein
 Fenster, und aus Gewohnheit zu antworten lässt ihn zu. Darum ist die Standardantwort `Refuser`, der geschriebene Ursprung genau, das Fenster
@@ -1060,7 +1058,7 @@ nach `fill` antwortete sie `Something is wrong and we cannot save your story`, n
 `Enregistré`). Mit `typing` auf `keys` sendet `fill` jedes Zeichen als Tastendruck, gedrückt und wieder losgelassen, höchstens
 2000 Zeichen pro Aufruf; ein Zeilenumbruch wird eingefügt und nie als Eingabetaste gedrückt, sodass nichts gesendet wird, und
 ein sensibles Feld lehnt ihn ab wie jeden Text. Ein Feld, das den Fokus hat, aber keine Markierung, erreicht man mit `at_focus`
-bei `fill` und bei `press_key` für die Eingabetaste: Der Server fragt den Browser, was dieses Element ist (sein Tag, seine
+bei `fill` und bei `press_key` für die Eingabetaste und die Leertaste (die Leertaste hakt einen Radiobutton oder ein Kästchen ohne Namen an und wird wie ein Klick beurteilt): Der Server fragt den Browser, was dieses Element ist (sein Tag, seine
 Rolle und sein Name), und wendet denselben Test für sensible Felder, dasselbe Tor und dieselben Berechtigungen an wie bei einer
 Markierung; er lehnt die Seite selbst und jeden Frame ab (`unsupported_element`), weil ein Frame ein anderes Dokument enthält.
 `scroll` mit `hover` setzt den Zeiger auf ein markiertes Element, ohne zu klicken: Die Schaltflächen, die eine Seite nur beim
@@ -1081,7 +1079,7 @@ Zeile einer Adresse; ein Block von mehr als 3900 Zeichen kommt in aufeinanderfol
 steht nie darin, ebenso wenig ein Text, den die Seite verbirgt (Deckkraft null, versteckte Sichtbarkeit, ein Kasten
 außerhalb der Seite). `region` behält ein Seitenmerkmal, `contains` behält die Blöcke, deren ganzer Text es enthält: Ein
 Text weit hinter dem 200. Zeichen wird gefunden. Der Text endet bei `limits.max_text_chars` des Profils (standardmäßig 20 000
-Zeichen, von 1000 bis 200 000); `counters` ergänzt dann `text_chars`, `text_truncated` und `frames_read`. Kursiv und fett haben
+Zeichen, von 1000 bis 2 000 000); `counters` ergänzt dann `text_chars`, `text_truncated` und `frames_read`. Kursiv und fett haben
 darin kein eigenes Wort.
 
 Der Text eines Frames desselben Ursprungs wie die Seite (gleiches Schema, gleicher Host und gleicher Port), sichtbar und ohne
@@ -1784,7 +1782,7 @@ Bewegung des Zeigers); der Server versucht es nicht von selbst erneut, das Model
 `seule une liste de choix native (select) se règle ainsi ; une liste personnalisée se choisit par son chemin : click sur son repère pour l'ouvrir, observer, click sur le repère de l'option ; ou au clavier : press_key ArrowDown puis Enter avec le repère de l'option`,
 `cet élément ne se remplit pas : un champ de texte ou une zone de texte est attendu`,
 `une zone éditable ne reçoit aucun identifiant : un secret n'entre que dans un champ de saisie`,
-`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus : un élément visible sans repère s'atteint au clavier : Tab jusqu'à lui (l'image montre l'anneau du focus, observe dit server.focused), puis press_key Entrée avec at_focus, ou fill avec at_focus pour une zone de texte ; ne jamais conclure « impossible » devant un élément sans repère`,
+`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus : un élément visible sans repère s'atteint au clavier : Tab jusqu'à lui (l'image montre l'anneau du focus, observe dit server.focused), puis press_key Entrée avec at_focus (Espace pour un bouton radio ou une case), ou fill avec at_focus pour une zone de texte ; ne jamais conclure « impossible » devant un élément sans repère`,
 `aucune boîte de dialogue n'est ouverte dans cet onglet`. Das Modell wählt einen anderen Weg.
 
 `upload_file_refused`: Es wurde nichts gesendet; `server.error.reason` sagt warum. `outside_dir`: `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé` (ein Name mit einem Trennzeichen oder `..`); `link`: ein Link oder eine Datei mit mehreren harten Links; `not_regular`: ein Verzeichnis, ein Gerät, eine Pipe, ein Socket; `too_large`: mehr als 10 485 760 Bytes; `empty`; `not_found`; `changed`: Die Datei hat sich nach dem Fenster geändert. Legen Sie die richtige Datei im Depot ab (`depot/` des verschlüsselten Verzeichnisses, Abschnitt 9) und bitten Sie das Modell erneut. Ein Element, das weder ein Dateifeld noch ein Steuerelement ist, das den Dateiauswahldialog öffnet, wird mit `unsupported_element` abgelehnt: `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`, und ein Steuerelement, das keinen öffnet, wenn kein verstecktes Feld seiner Zone die Datei aufnehmen kann: `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`, gefolgt von dem, was der Server gelesen hat (das Steuerelement ist deaktiviert, die Seite ist beschäftigt, die Zahl der Dateifelder, der Tab ist verdeckt). Eine Schaltfläche, die ein Formular sendet, wird mit `ce contrôle envoie le formulaire : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé ; pour envoyer le formulaire, le geste est un clic` abgelehnt, ein Link, der zu einer anderen Adresse führt, mit `ce lien mène à une autre adresse : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé`: Keines von beiden wird gedrückt, und es öffnet sich kein Fenster.

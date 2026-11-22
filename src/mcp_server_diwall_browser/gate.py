@@ -267,6 +267,29 @@ def _query_text(href: str) -> str:
     return unquote_plus(query)
 
 
+# Le chinois s'écrit sans espaces : une expression y est cherchée comme sous-chaîne du texte aux espaces retirés, jamais mot à mot.
+# Mêmes principes que ``VOCABULARY`` : la liste penche vers l'armement (caractères simplifiés et traditionnels).
+CJK_VOCABULARY: Mapping[str, tuple[str, ...]] = MappingProxyType(
+    {
+        "payment": ("支付", "付款", "付费", "付費", "结算", "結算", "下单", "下單", "购买", "購買", "转账", "轉賬", "轉帳", "汇款", "匯款", "捐款", "捐赠", "捐贈"),
+        "deletion": (
+            "删除", "刪除", "清空回收站", "注销账户", "注销账号", "注銷帳戶", "注銷帳號", "销户", "銷戶",
+            "关闭账户", "关闭账号", "關閉帳戶", "關閉帳號", "停用账户", "停用帳戶", "取消订阅", "取消訂閱",
+        ),
+        "secret_change": (
+            "修改密码", "修改密碼", "更改密码", "更改密碼", "更换密码", "更換密碼", "重置密码", "重設密碼", "重置密碼",
+            "两步验证", "兩步驟驗證", "双重验证", "雙重驗證", "api密钥", "api金鑰", "ssh密钥", "安全密钥", "安全金鑰",
+            "恢复邮箱", "復原電子郵件", "修改邮箱", "更改電子郵件", "撤销授权", "撤銷授權", "生成令牌", "產生權杖",
+        ),
+    }
+)
+_CJK_ACCOUNT_SWITCH = ("切换账号", "切换账户", "切换到", "切换用户", "切換帳號", "切換帳戶", "切換到", "切換使用者")
+
+
+def _compact(text: object) -> str:
+    return "".join(normalize(text).split())
+
+
 def normalize(text: object) -> str:
     """Texte plié (minuscules, sans accents, lettres latines), tout ce qui n'est pas lettre ni chiffre devenu une espace."""
     if not isinstance(text, str):
@@ -290,8 +313,12 @@ def vocabulary_categories(texts: Iterable[object]) -> list[str]:
     found = []
     for text in texts:
         words = normalize(text).split()
+        compact = "".join(words)
         for category, phrases in _PHRASES.items():
             if category not in found and any(phrase_in(phrase, words) for phrase in phrases):
+                found.append(category)
+        for category, phrases in CJK_VOCABULARY.items():
+            if category not in found and any(phrase in compact for phrase in phrases):
                 found.append(category)
     return found
 
@@ -328,7 +355,9 @@ ACCOUNT_SWITCH_NOTICE = (
 
 def account_switch(texts: Iterable[object]) -> bool:
     """Vrai quand un nom de contrôle dit un changement d'identité : le geste change qui agit sur le site."""
-    return any(phrase_in(phrase, normalize(text).split()) for text in texts for phrase in _IDENTITY_SWITCH)
+    return any(phrase_in(phrase, normalize(text).split()) for text in texts for phrase in _IDENTITY_SWITCH) or any(
+        phrase in _compact(text) for text in texts for phrase in _CJK_ACCOUNT_SWITCH
+    )
 
 
 # Les mots d'un champ qui règle la récupération ou l'identité du compte : un site qui enregistre seul ce que l'on y écrit le fait
@@ -347,6 +376,7 @@ ACCOUNT_FIELD_PHRASES: tuple[str, ...] = (
     "neues passwort",
 )
 _ACCOUNT_FIELD = tuple(tuple(normalize(phrase).split()) for phrase in ACCOUNT_FIELD_PHRASES)
+_CJK_ACCOUNT_FIELD = ("恢复", "恢復", "復原", "备用", "備用", "新密码", "新密碼")
 SIGNAL_ACCOUNT_FIELD = "account_field"
 
 
@@ -358,7 +388,7 @@ def field_decision(ref: GateElement | None) -> GateDecision:
     texts = (ref.name, ref.title, *getattr(ref, "field_hints", ()))
     for text in texts:
         words = normalize(text).split()
-        if any(phrase_in(phrase, words) for phrase in _ACCOUNT_FIELD):
+        if any(phrase_in(phrase, words) for phrase in _ACCOUNT_FIELD) or any(phrase in _compact(text) for phrase in _CJK_ACCOUNT_FIELD):
             return GateDecision(armed=True, categories=("secret_change",), signals=(SIGNAL_ACCOUNT_FIELD,))
     if "secret_change" in vocabulary_categories(texts):
         return GateDecision(armed=True, categories=("secret_change",), signals=("vocabulary_secret_change",))
@@ -758,9 +788,9 @@ class Pacer:
         if kind not in ACTION_KINDS:
             raise ValueError(f"not an action that counts: {kind!r}")
         limits = self._limits_provider()
-        if self._actions >= limits.max_actions_per_session:
+        if limits.max_actions_per_session and self._actions >= limits.max_actions_per_session:
             raise self._refusal(limits, "actions")
-        if kind in PAGE_KINDS and self._pages >= limits.max_pages_per_session:
+        if kind in PAGE_KINDS and limits.max_pages_per_session and self._pages >= limits.max_pages_per_session:
             raise self._refusal(limits, "pages")
         self._actions += 1
         if kind in PAGE_KINDS:
@@ -778,17 +808,21 @@ class Pacer:
             await self._sleep(wait)
         self._last = self._clock()
 
-    def counters(self) -> dict[str, int]:
+    def counters(self) -> dict[str, Any]:
         return self._counters(self._limits_provider())
 
-    def _counters(self, limits: Limits) -> dict[str, int]:
-        return {
+    def _counters(self, limits: Limits) -> dict[str, Any]:
+        counters: dict[str, Any] = {
             "actions": self._actions,
             "pages": self._pages,
             "max_actions": limits.max_actions_per_session,
             "max_pages": limits.max_pages_per_session,
             "min_action_delay_ms": limits.min_action_delay_ms,
         }
+        unlimited = [name for name, value in (("actions", limits.max_actions_per_session), ("pages", limits.max_pages_per_session)) if not value]
+        if unlimited:
+            counters["unlimited"] = unlimited
+        return counters
 
     def _refusal(self, limits: Limits, what: str) -> ToolError:
         value = limits.max_actions_per_session if what == "actions" else limits.max_pages_per_session

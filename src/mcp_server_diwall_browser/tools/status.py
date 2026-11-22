@@ -39,6 +39,13 @@ OPEN_POLICY_NOTE = (
 )
 
 
+COMPACT_ORIGINS_ABOVE = 25
+COMPACT_ORIGINS_NOTE = (
+    "The list is long: only the origins with a particular setting (confirm_each_change, local_model_only) are named here, the others "
+    "are counted in allowed_origins_count. A site that is not on the list is refused with origin_not_allowed, which names its origin."
+)
+
+
 class Arguments(ToolArguments):
     pass
 
@@ -170,7 +177,7 @@ async def run(ctx: ToolContext) -> ToolOutput:
     server["profile_encrypted"] = state.volume(profile).holds(profile.browser.profile_dir)
     server["profile_encrypted_note"] = PROFILE_ENCRYPTED_NOTE
 
-    server["allowed_origins"] = [
+    listed = [
         {
             "origin": origin.canonical,
             "confirm_each_change": entry_listed(origin, profile.confirm_each_change),
@@ -178,6 +185,13 @@ async def run(ctx: ToolContext) -> ToolOutput:
         }
         for origin in profile.allowed_origins
     ]
+    if len(listed) > COMPACT_ORIGINS_ABOVE:
+        # Une longue liste coûte du contexte à chaque appel : seules les origines à régime particulier se nomment, le reste se compte.
+        server["allowed_origins"] = [entry for entry in listed if entry["confirm_each_change"] or entry["local_model_only"]]
+        server["allowed_origins_count"] = len(listed)
+        server["allowed_origins_note"] = COMPACT_ORIGINS_NOTE
+    else:
+        server["allowed_origins"] = listed
     server["origin_policy"] = profile.origin_policy
     if profile.origin_policy == "open":
         server["origin_policy_note"] = OPEN_POLICY_NOTE

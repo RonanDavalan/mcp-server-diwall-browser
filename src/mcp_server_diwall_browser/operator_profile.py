@@ -85,11 +85,12 @@ class BrowserSettings(_Strict):
 
 
 class Limits(_Strict):
+    # 0 pour max_actions_per_session et max_pages_per_session : aucun plafond, le disjoncteur contre une boucle est retiré par l'opérateur.
     min_action_delay_ms: StrictInt = Field(default=250, ge=0, le=60000)
-    max_actions_per_session: StrictInt = Field(default=1000, ge=1, le=100000)
-    max_pages_per_session: StrictInt = Field(default=200, ge=1, le=100000)
+    max_actions_per_session: StrictInt = Field(default=1000, ge=0, le=100000)
+    max_pages_per_session: StrictInt = Field(default=200, ge=0, le=100000)
     max_unprompted_per_hour: StrictInt = Field(default=30, ge=1, le=100000)
-    max_text_chars: StrictInt = Field(default=20000, ge=1000, le=200000)
+    max_text_chars: StrictInt = Field(default=20000, ge=1000, le=2000000)
     download_max_bytes: StrictInt = Field(default=104857600, ge=1048576, le=10737418240)
 
 

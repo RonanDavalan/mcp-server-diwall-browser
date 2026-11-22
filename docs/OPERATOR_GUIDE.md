@@ -538,13 +538,13 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `browser.debug_port`: the `--remote-debugging-port`, from 1024 to 65535 (default `9222`).
 - `limits.min_action_delay_ms`: the least time between two actions, from 0 to 60000 (default 250).
 - `limits.max_actions_per_session`: actions allowed to one server process, from 1 to 100000
-  (default 1000).
+  (default 1000); `0` means no ceiling, and `status` then lists `actions` under `counters.unlimited`. The ceiling is a circuit breaker against a loop: keep it unless you want the session never to stop.
 - `limits.max_pages_per_session`: pages opened or navigated to by one server process, from 1 to
-  100000 (default 200).
+  100000 (default 200); `0` means no ceiling, as above.
 - `limits.max_unprompted_per_hour`: gestures of the categories other than `edit` that one server process lets through
   without a window in a sliding hour, from 1 to 100000 (default 30); past it, the window opens again ("The permission modes", below).
 - `limits.max_text_chars`: the ceiling of the whole text that `observe` returns with `include: ["text"]`, from 1000 to
-  200000 characters (default 20000); the model is told when the text was cut ("Reading the whole text of a page", section 7).
+  2000000 characters (default 20000); the model is told when the text was cut ("Reading the whole text of a page", section 7).
 - `limits.download_max_bytes`: the ceiling of one download, from 1048576 (1 MiB) to 10737418240 (10 GiB), 104857600 (100 MiB) by default. The browser cuts a download that passes it and the result says so; the ceiling is also brought down to the free space of the disk of the encrypted directory, less 64 MiB, and a disk with less than that accepts no download.
 - `upload_dir` (optional): the deposit of files that `upload_file` may send (section 9): an absolute
   path inside the encrypted directory, links resolved; `<secrets_dir>/mcp-server-diwall-browser/depot`
@@ -609,7 +609,7 @@ A refusal, no answer within `permissions.wait_s` when you set one (section 9), o
 shown (no `kdialog` or `zenity`, no display) leaves the origin refused, and the same origin is not asked again until the server restarts.
 A process shows at most five windows: after that, an origin that was not asked is refused without a
 window. An origin added this way binds no credential (section 6). `status` lists the origins admitted
-for the session in `session_origins`, and each answer is a line `origin_decision` in the journal.
+for the session in `session_origins`, and each answer is a line `origin_decision` in the journal. With more than 25 origins, `status` names only those with a particular setting (`confirm_each_change`, `local_model_only`) and counts the others in `allowed_origins_count`; a site that is not on the list is refused with `origin_not_allowed`, which names it.
 
 The risk that remains: a page, or a text in a page, that leads the model to an origin at the right
 moment gets a window, and answering by habit admits it. That is why the default answer is `Refuser`,
@@ -1051,7 +1051,7 @@ An editor can refuse what `fill` inserts because it saves only after real key pr
 it answered `Something is wrong and we cannot save your story`, after `typing` set to `keys` it answered `Enregistré`). With
 `typing` set to `keys`, `fill` sends each character as a key press, down then up, 2000 characters at most per call; a line break
 is inserted and never pressed as the Enter key, so nothing is sent, and a sensitive field refuses it as it refuses any text.
-A field that has the focus but no mark is reached with `at_focus` on `fill`, and on `press_key` for Enter: the server asks the
+A field that has the focus but no mark is reached with `at_focus` on `fill`, and on `press_key` for Enter and Space (Space checks a radio button or a box that has no name, and is judged as a click): the server asks the
 browser what that element is (its tag, its role and its name) and applies the same sensitive-field test, the same gate and the
 same permissions as for a mark; it refuses the page itself and every frame (`unsupported_element`), because a frame holds
 another document. `scroll` with `hover` rests the pointer on a marked element without clicking: the buttons that a page draws
@@ -1070,7 +1070,7 @@ from the nodes a person sees, as a list of blocks (a paragraph, the lines of a c
 block of more than 3900 characters comes in consecutive pieces). The value of a field is never in it, nor a text that
 the page hides (an opacity of zero, a hidden visibility, a box off the page). `region` keeps one landmark and
 `contains` keeps the blocks whose whole text carries it, so a text far past the 200th character is found. The text
-stops at `limits.max_text_chars` of the profile (20000 characters by default, from 1000 to 200000); `counters` then
+stops at `limits.max_text_chars` of the profile (20000 characters by default, from 1000 to 2000000); `counters` then
 adds `text_chars`, `text_truncated` and `frames_read`. Italic and bold have no word of their own in it.
 
 The text of a frame of the same origin as the page (the same scheme, host and port), visible and without a `sandbox`
@@ -1779,7 +1779,7 @@ the server does not try again by itself, the model observes again. `server.cause
 `seule une liste de choix native (select) se règle ainsi ; une liste personnalisée se choisit par son chemin : click sur son repère pour l'ouvrir, observer, click sur le repère de l'option ; ou au clavier : press_key ArrowDown puis Enter avec le repère de l'option`,
 `cet élément ne se remplit pas : un champ de texte ou une zone de texte est attendu`,
 `une zone éditable ne reçoit aucun identifiant : un secret n'entre que dans un champ de saisie`,
-`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus : un élément visible sans repère s'atteint au clavier : Tab jusqu'à lui (l'image montre l'anneau du focus, observe dit server.focused), puis press_key Entrée avec at_focus, ou fill avec at_focus pour une zone de texte ; ne jamais conclure « impossible » devant un élément sans repère`,
+`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus : un élément visible sans repère s'atteint au clavier : Tab jusqu'à lui (l'image montre l'anneau du focus, observe dit server.focused), puis press_key Entrée avec at_focus (Espace pour un bouton radio ou une case), ou fill avec at_focus pour une zone de texte ; ne jamais conclure « impossible » devant un élément sans repère`,
 `aucune boîte de dialogue n'est ouverte dans cet onglet`. The model chooses another way.
 
 `upload_file_refused`: nothing was sent; `server.error.reason` says why. `outside_dir`: `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé`

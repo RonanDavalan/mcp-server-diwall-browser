@@ -23,11 +23,11 @@ NAME = "press_key"
 
 class Arguments(ToolArguments):
     tab_id: str = Field(description="A tab of this server, from open_tab or list_tabs.")
-    key: str = Field(description="Enter, Tab, Escape, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, PageUp, PageDown, Home or End.")
-    snapshot_id: str | None = Field(default=None, description="With mark, required for Enter unless at_focus.")
-    mark: int | None = Field(default=None, ge=1, description="The field Enter is pressed in, required for Enter unless at_focus.")
+    key: str = Field(description="Enter, Space, Tab, Escape, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, PageUp, PageDown, Home or End.")
+    snapshot_id: str | None = Field(default=None, description="With mark, required for Enter and Space unless at_focus.")
+    mark: int | None = Field(default=None, ge=1, description="The element Enter or Space is pressed on, required for them unless at_focus.")
     at_focus: bool = Field(
-        default=False, description="Enter only: press it in the element that has the focus in the main document when no mark exists."
+        default=False, description="Enter or Space only: press it on the element that has the focus in the main document when no mark exists."
     )
     intent: str = intent_field()
     intent_category: Literal["read", "edit", "submit", "payment", "deletion", "secret_change"] | None = Field(
@@ -48,8 +48,10 @@ async def run(
     intent: str,
     intent_category: str | None,
 ) -> ToolOutput:
-    """Press one key in a tab of an allowed site: Enter, Tab, Escape, the arrows, PageUp, PageDown, Home, End.
+    """Press one key in a tab of an allowed site: Enter, Space, Tab, Escape, the arrows, PageUp, PageDown, Home, End.
 
+    Space on a button, a checkbox or a radio button, even one without a name, acts as a click and is judged as one;
+    it needs a mark or at_focus like Enter, and types nothing into a text field.
     Enter needs a mark: the field gets the focus after its identity is checked, and Enter in a payment
     form waits for the operator's confirmation, like a click; Enter that sends something to a third party is
     declared with intent_category submit, which opens the confirmation window. at_focus replaces the mark with the element

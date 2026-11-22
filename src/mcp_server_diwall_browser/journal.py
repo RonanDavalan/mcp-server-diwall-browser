@@ -45,7 +45,7 @@ DECISION_CATEGORIES = frozenset(PERMISSION_CATEGORIES)
 DECISION_MODES = frozenset(PERMISSION_MODES)
 _DECISION_RULE_RE = re.compile(r"mode|confirm_each_change|unacknowledged|ceiling|unlisted_origin|rules\[[0-9]{1,2}\]")
 # Les noms de touche que ``press_key`` connaît ; tout autre nom s'écrit ``other``.
-KEY_NAMES = frozenset({"Enter", "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"})
+KEY_NAMES = frozenset({"Enter", "Space", "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"})
 # Les rôles d'accessibilité qu'une ligne du journal peut nommer ; tout autre rôle s'écrit ``other``.
 TARGET_ROLES = frozenset(
     {

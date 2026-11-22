@@ -5,9 +5,19 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
+from types import SimpleNamespace
 
 from mcp_server_diwall_browser import gate
-from mcp_server_diwall_browser.gate import NOT_ARMED, GateDecision, Pacer, classify, normalize
+from mcp_server_diwall_browser.gate import (
+    NOT_ARMED,
+    GateDecision,
+    Pacer,
+    account_switch,
+    classify,
+    field_decision,
+    normalize,
+    vocabulary_categories,
+)
 from mcp_server_diwall_browser.operator_profile import Limits
 from mcp_server_diwall_browser.output import ToolError
 
@@ -720,3 +730,52 @@ def test_the_summary_groups_the_writes_by_method_type_destination_and_reason_and
         WriteRequest("x" + str(n), "POST", "Fetch", parse_origin("https://s%d.invalid" % n), "no_declaration") for n in range(20)
     ]
     assert len(summarize_writes(many, lambda origin: True).detail) == 8
+
+
+async def test_a_ceiling_of_zero_means_no_ceiling_for_actions_and_pages() -> None:
+    limits = Limits(max_actions_per_session=0, max_pages_per_session=0, min_action_delay_ms=0)
+    pace, _time = pacer(limits)
+    for _ in range(1100):
+        await pace.before_action("navigate")
+    counters = pace.counters()
+    assert counters["actions"] == 1100 and counters["pages"] == 1100
+    assert counters["unlimited"] == ["actions", "pages"]
+
+
+def test_the_ceiling_of_gestures_without_a_window_is_never_lifted() -> None:
+    with pytest.raises(ValueError):
+        Limits(max_unprompted_per_hour=0)
+    assert Limits(max_text_chars=2_000_000).max_text_chars == 2_000_000
+
+
+@pytest.mark.parametrize(
+    ("label", "category"),
+    [
+        ("立即支付", "payment"),
+        ("确认付款", "payment"),
+        ("提交订单 並結算", "payment"),
+        ("轉賬給好友", "payment"),
+        ("永久删除", "deletion"),
+        ("注销账号", "deletion"),
+        ("修改密码", "secret_change"),
+        ("開啟兩步驟驗證", "secret_change"),
+        ("API密钥", "secret_change"),
+    ],
+)
+def test_chinese_labels_arm_the_gate_although_the_text_has_no_spaces(label: str, category: str) -> None:
+    assert category in vocabulary_categories([label])
+    button = Ref(label, role="button")
+    decision = classify(button, action_kind="click", intent_category=None, snapshot=None)
+    assert decision.armed and category in decision.categories
+
+
+@pytest.mark.parametrize("label", ["首页", "搜索", "购物车", "我的订单列表", "下一页", "查看详情"])
+def test_ordinary_chinese_labels_do_not_arm_the_gate(label: str) -> None:
+    assert vocabulary_categories([label]) == []
+
+
+def test_chinese_identity_switch_and_recovery_field_are_noticed() -> None:
+    assert account_switch(["切换账号"]) and account_switch(["切換到另一個帳戶"])
+    assert not account_switch(["首页"])
+    field = SimpleNamespace(name="恢复邮箱", title="", field_hints=())
+    assert field_decision(field).armed

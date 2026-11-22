@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : stratégie de pare-feu, bouton radio sans nom</title>
+<style>
+  body { font-family: sans-serif; padding: 2rem; }
+  table { border-collapse: collapse; }
+  td, th { border: 1px solid #aaa; padding: 8px 16px; }
+  input[type=radio]:focus { outline: 3px solid #06c; }
+  #parametre { display: none; margin-top: 1rem; }
+</style></head>
+<body>
+<h1>Stratégies de pare-feu</h1>
+<table>
+  <tr><th></th><th>Nom</th><th>Règles</th></tr>
+  <tr><td><input type="radio" name="strategie" id="r1"></td><td>My firewall policy</td><td>4</td></tr>
+  <tr><td><input type="radio" name="strategie" id="r2"></td><td>Autre politique</td><td>1</td></tr>
+</table>
+<p id="etat">aucune stratégie choisie</p>
+<section id="parametre"><h2>Paramètre</h2><p>Règles de la stratégie choisie</p></section>
+<script>
+  for (const radio of document.querySelectorAll("input[type=radio]")) {
+    radio.addEventListener("change", () => {
+      document.getElementById("etat").textContent = "choisie : " + radio.id;
+      document.getElementById("parametre").style.display = "block";
+    });
+  }
+</script>
+</body></html>
