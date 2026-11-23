@@ -56,6 +56,15 @@ def sent_posts(rig: Rig) -> list[str]:  # noqa: F811
     return [path for path, _body in rig.pages.posts]
 
 
+async def arrived_posts(rig: Rig, count: int) -> list[str]:  # noqa: F811
+    """Les requêtes que le serveur de pages a notées, une fois les ``count`` attendues arrivées : le serveur les écrit après leur départ du navigateur, plus tard sur une machine chargée."""
+    for _ in range(100):
+        if len(rig.pages.posts) >= count:
+            break
+        await asyncio.sleep(0.05)
+    return sent_posts(rig)
+
+
 async def test_a_confirmed_submit_click_says_the_request_left_and_the_page_shows_its_answer(rig: Rig) -> None:  # noqa: F811
     tab, snapshot = await open_form(rig)
     fields = CallFields()
@@ -68,7 +77,7 @@ async def test_a_confirmed_submit_click_says_the_request_left_and_the_page_shows
     assert fields["executed"] is True and fields["effect"] == "sent"
     assert outcome.gate["writes"] == 1 and outcome.gate["write_detail"][0].endswith(" sent")
     assert any(notice.startswith("page_changed_after_click") for notice in outcome.server["notices"])
-    assert sent_posts(rig) == ["/envoi?cas=essai"]
+    assert await arrived_posts(rig, 1) == ["/envoi?cas=essai"]
     assert await page_says(rig, tab, "Envoyé") == "Envoyé"
 
 
@@ -138,7 +147,7 @@ async def test_a_click_in_a_tab_behind_another_reaches_the_page_and_its_request_
     finally:
         CALL_FIELDS.reset(token)
     assert fields["executed"] is True and fields["effect"] == "sent"
-    assert sent_posts(rig) == ["/envoi?cas=essai"]
+    assert await arrived_posts(rig, 1) == ["/envoi?cas=essai"]
 
 
 async def test_a_covered_button_in_a_tab_behind_another_is_refused_for_what_covers_it_and_nothing_is_executed(rig: Rig) -> None:  # noqa: F811
@@ -162,6 +171,10 @@ async def test_a_send_to_a_site_outside_the_list_names_it_in_the_result_the_jour
     try:
         tab, snapshot = await open_form(rig, f"&b={third.origin}")
         outcome = await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer"), intent="send", intent_category="submit")
+        for _ in range(100):
+            if third.posts:
+                break
+            await asyncio.sleep(0.05)
         delivered = [path for path, _body in third.posts]
     finally:
         third.stop()
