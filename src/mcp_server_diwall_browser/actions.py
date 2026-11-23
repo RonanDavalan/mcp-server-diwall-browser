@@ -2433,6 +2433,8 @@ class _PageDriver:
     """Ce que le parcours de `save_page` demande à l'onglet : relire le document, tourner la molette, tenir le rythme."""
 
     SETTLE_S = 0.6
+    SCROLL_POLL_S = 0.05
+    SCROLL_POLLS = 40
 
     def __init__(self, actions: Actions, run: _Run, tab: Tab) -> None:
         self._actions = actions
@@ -2471,6 +2473,17 @@ class _PageDriver:
                 self._notice(_SAVE_PAGE_WHEEL_NOTICE)
                 raise page_saver.WheelUnanswered from None
             raise
+        await self._scrolled()
+
+    async def _scrolled(self) -> None:
+        """Attendre que la vue ait fini de bouger : sur une machine chargée, la molette est répondue après la relecture du document."""
+        position = await self._actions._viewport(self._tab)
+        for _ in range(self.SCROLL_POLLS):
+            await asyncio.sleep(self.SCROLL_POLL_S)
+            moved = await self._actions._viewport(self._tab)
+            if moved == position:
+                return
+            position = moved
 
     def _notice(self, message: str) -> None:
         if message not in self._run.notices:
