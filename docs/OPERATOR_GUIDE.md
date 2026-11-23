@@ -179,7 +179,7 @@ Use `zenity` in place of `kdialog` outside KDE if you prefer.
 ## 2. Installation
 
 **From a package.** On Debian, Ubuntu, Fedora, openSUSE Leap and Arch Linux, a native package replaces the
-clone, the virtual environment and the installation below (on Debian 13 and Ubuntu 24.04 the install command is `sudo apt install ./mcp-server-diwall-browser_0.0.2-1_all.deb`, run from the folder that holds the file; the other distributions' commands are in the `README.md`).
+clone, the virtual environment and the installation below (on Debian 13 and Ubuntu 24.04 the install command is `sudo apt install ./mcp-server-diwall-browser_0.2.0-1_all.deb`, run from the folder that holds the file; the other distributions' commands are in the `README.md`).
 It installs the server under `/usr/lib/mcp-server-diwall-browser` with a virtual environment of its own,
 and puts three commands on the `PATH`: `mcp-server-diwall-browser`, the server,
 `mcp-server-diwall-browser-credential-import`, the command of section 6, and
@@ -240,7 +240,7 @@ uses; every test passes with it. The skipped test changes the owner of a file, w
 
 ```
 browser executable: google-chrome (Chrome/156.0.8078.79)
-server                        0.0.2, configured: True
+server                        0.2.0, configured: True
 browser                       Chrome/156.0.8078.79, attached: True
 encrypted directory           mounted (no code), action expected: none
 tab origin                    http://127.0.0.1:38565
@@ -1681,7 +1681,7 @@ example `profil refusé : upload_dir doit se trouver dans le volume chiffré (se
 `la variable MCP_DIWALL_BROWSER_PROFILE doit désigner un chemin absolu`. Run the command the
 message gives, or correct the key it names.
 
-A key that this version does not know is refused, never ignored: `profil refusé : permissions.clef (clé inconnue de la version 0.0.2 du serveur : elle peut venir d'une version plus récente, mettre le serveur à jour ou retirer la clé ; clés lues ici : mode, rules, wait_s, notify_command ; mcp-server-diwall-browser-setup check donne le schéma complet du profil)`. A profile written by a newer server, or copied from a newer guide, can hold a key that closes what this server would leave open, so the server does not read around it. Update the server, or remove the key; `mcp-server-diwall-browser-setup check` then prints the schema this version reads: the keys of the first level, of `declarations`, `browser`, `limits`, `permissions` and of a rule by site, and the form of the origins of each list (wildcards allowed or not).
+A key that this version does not know is refused, never ignored: `profil refusé : permissions.clef (clé inconnue de la version 0.2.0 du serveur : elle peut venir d'une version plus récente, mettre le serveur à jour ou retirer la clé ; clés lues ici : mode, rules, wait_s, notify_command ; mcp-server-diwall-browser-setup check donne le schéma complet du profil)`. A profile written by a newer server, or copied from a newer guide, can hold a key that closes what this server would leave open, so the server does not read around it. Update the server, or remove the key; `mcp-server-diwall-browser-setup check` then prints the schema this version reads: the keys of the first level, of `declarations`, `browser`, `limits`, `permissions` and of a rule by site, and the form of the origins of each list (wildcards allowed or not).
 
 `redlist_in_profile`: `le profil contient la clé « payment » : la liste rouge n'est pas configurable, retirer cette clé`.
 Remove that key from the operator profile.

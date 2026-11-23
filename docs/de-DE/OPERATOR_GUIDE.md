@@ -179,7 +179,7 @@ Verwenden Sie außerhalb von KDE `zenity` anstelle von `kdialog`, wenn Sie das v
 ## 2. Installation
 
 **Aus einem Paket.** Unter Debian, Ubuntu, Fedora, openSUSE Leap und Arch Linux ersetzt ein natives
-Paket den Klon, die virtuelle Umgebung und die Installation unten (unter Debian 13 und Ubuntu 24.04 lautet der Installationsbefehl `sudo apt install ./mcp-server-diwall-browser_0.0.2-1_all.deb`, im Ordner ausgeführt, der die Datei enthält; die Befehle der anderen Distributionen stehen in der `README.md`). Es installiert den Server unter `/usr/lib/mcp-server-diwall-browser` mit einer
+Paket den Klon, die virtuelle Umgebung und die Installation unten (unter Debian 13 und Ubuntu 24.04 lautet der Installationsbefehl `sudo apt install ./mcp-server-diwall-browser_0.2.0-1_all.deb`, im Ordner ausgeführt, der die Datei enthält; die Befehle der anderen Distributionen stehen in der `README.md`). Es installiert den Server unter `/usr/lib/mcp-server-diwall-browser` mit einer
 eigenen virtuellen Umgebung und legt drei Befehle in den `PATH`: `mcp-server-diwall-browser`, den Server, `mcp-server-diwall-browser-credential-import`, den Befehl aus Abschnitt 6, und `mcp-server-diwall-browser-setup`, den Befehl des ersten Starts. In den
 Verbindungsblöcken der `README.md` und von Abschnitt 2.1 lautet der Befehl dann
 `mcp-server-diwall-browser`, ohne Argument; in Abschnitt 6 tritt
@@ -237,7 +237,7 @@ einer Datei, wofür root nötig ist (`tests/test_credentials.py`).
 
 ```
 browser executable: google-chrome (Chrome/156.0.8078.79)
-server                        0.0.2, configured: True
+server                        0.2.0, configured: True
 browser                       Chrome/156.0.8078.79, attached: True
 encrypted directory           mounted (no code), action expected: none
 tab origin                    http://127.0.0.1:38565
@@ -1692,7 +1692,7 @@ Meldung sagt, wo. Zum Beispiel `profil refusé : upload_dir doit se trouver dans
 `la variable MCP_DIWALL_BROWSER_PROFILE doit désigner un chemin absolu`. Führen Sie den Befehl aus, den
 die Meldung nennt, oder korrigieren Sie den Schlüssel, den sie nennt.
 
-Ein Schlüssel, den diese Version nicht kennt, wird abgelehnt, nie ignoriert: `profil refusé : permissions.clef (clé inconnue de la version 0.0.2 du serveur : elle peut venir d'une version plus récente, mettre le serveur à jour ou retirer la clé ; clés lues ici : mode, rules, wait_s, notify_command ; mcp-server-diwall-browser-setup check donne le schéma complet du profil)`. Ein Profil, das ein neuerer Server geschrieben hat oder das aus einem neueren Handbuch kopiert wurde, kann einen Schlüssel enthalten, der schließt, was dieser Server offen ließe; der Server liest deshalb nicht an ihm vorbei. Aktualisieren Sie den Server oder entfernen Sie den Schlüssel; `mcp-server-diwall-browser-setup check` gibt dann das Schema aus, das diese Version liest: die Schlüssel der ersten Ebene, von `declarations`, `browser`, `limits`, `permissions` und einer Regel je Website sowie die Form der Ursprünge jeder Liste (Platzhalter erlaubt oder nicht).
+Ein Schlüssel, den diese Version nicht kennt, wird abgelehnt, nie ignoriert: `profil refusé : permissions.clef (clé inconnue de la version 0.2.0 du serveur : elle peut venir d'une version plus récente, mettre le serveur à jour ou retirer la clé ; clés lues ici : mode, rules, wait_s, notify_command ; mcp-server-diwall-browser-setup check donne le schéma complet du profil)`. Ein Profil, das ein neuerer Server geschrieben hat oder das aus einem neueren Handbuch kopiert wurde, kann einen Schlüssel enthalten, der schließt, was dieser Server offen ließe; der Server liest deshalb nicht an ihm vorbei. Aktualisieren Sie den Server oder entfernen Sie den Schlüssel; `mcp-server-diwall-browser-setup check` gibt dann das Schema aus, das diese Version liest: die Schlüssel der ersten Ebene, von `declarations`, `browser`, `limits`, `permissions` und einer Regel je Website sowie die Form der Ursprünge jeder Liste (Platzhalter erlaubt oder nicht).
 
 `redlist_in_profile`: `le profil contient la clé « payment » : la liste rouge n'est pas configurable, retirer cette clé`.
 Entfernen Sie diesen Schlüssel aus dem Bedienerprofil.

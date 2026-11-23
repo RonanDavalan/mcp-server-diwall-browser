@@ -178,7 +178,7 @@ Use `zenity` en lugar de `kdialog` fuera de KDE si lo prefiere.
 ## 2. Instalación
 
 **Desde un paquete.** En Debian, Ubuntu, Fedora, openSUSE Leap y Arch Linux, un paquete nativo sustituye
-al clon, al entorno virtual y a la instalación de más abajo (en Debian 13 y Ubuntu 24.04, el comando de instalación es `sudo apt install ./mcp-server-diwall-browser_0.0.2-1_all.deb`, ejecutado desde la carpeta que contiene el archivo; los comandos de las demás distribuciones están en el `README.md`).
+al clon, al entorno virtual y a la instalación de más abajo (en Debian 13 y Ubuntu 24.04, el comando de instalación es `sudo apt install ./mcp-server-diwall-browser_0.2.0-1_all.deb`, ejecutado desde la carpeta que contiene el archivo; los comandos de las demás distribuciones están en el `README.md`).
 Instala el servidor en `/usr/lib/mcp-server-diwall-browser` con un entorno virtual propio,
 y pone tres comandos en el `PATH`: `mcp-server-diwall-browser`, el servidor, `mcp-server-diwall-browser-credential-import`, el comando de la sección 6, y `mcp-server-diwall-browser-setup`, el comando del primer arranque. En los bloques de conexión del
 `README.md` y de la sección 2.1, el comando es entonces `mcp-server-diwall-browser`, sin argumento; en
@@ -235,7 +235,7 @@ lo que exige ser root (`tests/test_credentials.py`).
 
 ```
 browser executable: google-chrome (Chrome/156.0.8078.79)
-server                        0.0.2, configured: True
+server                        0.2.0, configured: True
 browser                       Chrome/156.0.8078.79, attached: True
 encrypted directory           mounted (no code), action expected: none
 tab origin                    http://127.0.0.1:38565
@@ -1617,7 +1617,7 @@ ejemplo `profil refusé : upload_dir doit se trouver dans le volume chiffré (se
 `la variable MCP_DIWALL_BROWSER_PROFILE doit désigner un chemin absolu`. Ejecute el comando que da el
 mensaje, o corrija la clave que nombra.
 
-Una clave que esta versión no conoce se rechaza, nunca se ignora: `profil refusé : permissions.clef (clé inconnue de la version 0.0.2 du serveur : elle peut venir d'une version plus récente, mettre le serveur à jour ou retirer la clé ; clés lues ici : mode, rules, wait_s, notify_command ; mcp-server-diwall-browser-setup check donne le schéma complet du profil)`. Un perfil escrito por un servidor más reciente, o copiado de una guía más reciente, puede llevar una clave que cierra lo que este servidor dejaría abierto, así que el servidor no lee por alrededor de ella. Actualice el servidor, o quite la clave; `mcp-server-diwall-browser-setup check` da entonces el esquema que esta versión lee: las claves del primer nivel, de `declarations`, `browser`, `limits`, `permissions` y de una regla por sitio, y la forma de los orígenes de cada lista (comodines admitidos o no).
+Una clave que esta versión no conoce se rechaza, nunca se ignora: `profil refusé : permissions.clef (clé inconnue de la version 0.2.0 du serveur : elle peut venir d'une version plus récente, mettre le serveur à jour ou retirer la clé ; clés lues ici : mode, rules, wait_s, notify_command ; mcp-server-diwall-browser-setup check donne le schéma complet du profil)`. Un perfil escrito por un servidor más reciente, o copiado de una guía más reciente, puede llevar una clave que cierra lo que este servidor dejaría abierto, así que el servidor no lee por alrededor de ella. Actualice el servidor, o quite la clave; `mcp-server-diwall-browser-setup check` da entonces el esquema que esta versión lee: las claves del primer nivel, de `declarations`, `browser`, `limits`, `permissions` y de una regla por sitio, y la forma de los orígenes de cada lista (comodines admitidos o no).
 
 `redlist_in_profile`: `le profil contient la clé « payment » : la liste rouge n'est pas configurable, retirer cette clé`.
 Quite esa clave del perfil del operador.

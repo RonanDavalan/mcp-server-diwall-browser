@@ -84,10 +84,10 @@ carpeta que lo contiene:
 
 | Sistema | Comando |
 |---|---|
-| Debian 13, Ubuntu 24.04 y 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.0.2-1_all.deb` |
-| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.0.2-1.fc44.noarch.rpm` |
-| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.2-1.leap160.noarch.rpm` |
-| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.2-1-any.pkg.tar.zst` |
+| Debian 13, Ubuntu 24.04 y 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.2.0-1_all.deb` |
+| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.2.0-1.fc44.noarch.rpm` |
+| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.2.0-1.leap160.noarch.rpm` |
+| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.2.0-1-any.pkg.tar.zst` |
 
 La instalación, el arranque del servidor por una cuenta ordinaria y la desinstalación están validados en
 contenedores en estos sistemas. Un contenedor no muestra ni la ventana de confirmación, ni el montaje del

@@ -174,7 +174,7 @@ Hors de KDE, utilisez `zenity` à la place de `kdialog` si vous préférez.
 ## 2. Installation
 
 **Depuis un paquet.** Sous Debian, Ubuntu, Fedora, openSUSE Leap et Arch Linux, un paquet natif remplace le clone,
-l'environnement virtuel et l'installation décrits plus bas (sous Debian 13 et Ubuntu 24.04, la commande d'installation est `sudo apt install ./mcp-server-diwall-browser_0.0.2-1_all.deb`, lancée depuis le dossier qui contient le fichier ; les autres distributions sont dans le `README.md`). Il
+l'environnement virtuel et l'installation décrits plus bas (sous Debian 13 et Ubuntu 24.04, la commande d'installation est `sudo apt install ./mcp-server-diwall-browser_0.2.0-1_all.deb`, lancée depuis le dossier qui contient le fichier ; les autres distributions sont dans le `README.md`). Il
 installe le serveur sous `/usr/lib/mcp-server-diwall-browser` avec un environnement virtuel à lui, et place trois commandes dans le `PATH` : `mcp-server-diwall-browser`, le serveur, `mcp-server-diwall-browser-credential-import`, la commande de la section 6, et `mcp-server-diwall-browser-setup`, la commande du premier lancement. Dans les blocs de connexion du `README.md` et de la section 2.1, la commande est alors
 `mcp-server-diwall-browser`, sans argument ; dans la section 6, `mcp-server-diwall-browser-credential-import` prend la
 place de `.venv/bin/python -m mcp_server_diwall_browser.credential_import`, et la commande du premier lancement prend la place de `.venv/bin/python -m mcp_server_diwall_browser.setup`. Le paquet termine son installation en affichant les deux chemins vers le niveau normal (l'entrée du menu et `mcp-server-diwall-browser-setup normal`) et la première commande qui essaie le serveur. Les tests et le test de fumée appartiennent
@@ -229,7 +229,7 @@ emploie ; tous les tests passent malgré lui. Le test ignoré change le propri
 
 ```
 browser executable: google-chrome (Chrome/156.0.8078.79)
-server                        0.0.2, configured: True
+server                        0.2.0, configured: True
 browser                       Chrome/156.0.8078.79, attached: True
 encrypted directory           mounted (no code), action expected: none
 tab origin                    http://127.0.0.1:38565
@@ -1583,7 +1583,7 @@ exemple `profil refusé : upload_dir doit se trouver dans le volume chiffré (se
 `la variable MCP_DIWALL_BROWSER_PROFILE doit désigner un chemin absolu`. Lancez la commande que donne le
 message, ou corrigez la clé qu'il nomme.
 
-Une clé que cette version ne connaît pas est refusée, jamais ignorée : `profil refusé : permissions.clef (clé inconnue de la version 0.0.2 du serveur : elle peut venir d'une version plus récente, mettre le serveur à jour ou retirer la clé ; clés lues ici : mode, rules, wait_s, notify_command ; mcp-server-diwall-browser-setup check donne le schéma complet du profil)`. Un profil écrit par un serveur plus récent, ou recopié d'un guide plus récent, peut porter une clé qui ferme ce que ce serveur laisserait ouvert : le serveur ne lit donc pas autour d'elle. Mettez le serveur à jour, ou retirez la clé ; `mcp-server-diwall-browser-setup check` donne alors le schéma que cette version lit : les clés du premier niveau, de `declarations`, `browser`, `limits`, `permissions` et d'une règle par site, et la forme des origines de chaque liste (jokers admis ou non).
+Une clé que cette version ne connaît pas est refusée, jamais ignorée : `profil refusé : permissions.clef (clé inconnue de la version 0.2.0 du serveur : elle peut venir d'une version plus récente, mettre le serveur à jour ou retirer la clé ; clés lues ici : mode, rules, wait_s, notify_command ; mcp-server-diwall-browser-setup check donne le schéma complet du profil)`. Un profil écrit par un serveur plus récent, ou recopié d'un guide plus récent, peut porter une clé qui ferme ce que ce serveur laisserait ouvert : le serveur ne lit donc pas autour d'elle. Mettez le serveur à jour, ou retirez la clé ; `mcp-server-diwall-browser-setup check` donne alors le schéma que cette version lit : les clés du premier niveau, de `declarations`, `browser`, `limits`, `permissions` et d'une règle par site, et la forme des origines de chaque liste (jokers admis ou non).
 
 `redlist_in_profile` : `le profil contient la clé « payment » : la liste rouge n'est pas configurable, retirer cette clé`.
 Retirez cette clé du profil de l'opérateur.
