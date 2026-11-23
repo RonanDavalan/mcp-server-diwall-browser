@@ -426,6 +426,9 @@ def _touched(node: dict[str, Any] | None) -> dict[str, str | None]:
     }
 
 
+_OWN_CONTROL_TAGS = frozenset({"a", "button", "input", "select", "textarea", "summary", "option", "label"})
+
+
 def _interactive(node: Any) -> bool:
     """Un nœud du document qui prend un clic pour lui : un lien, un bouton, un rôle de contrôle, ou un nœud que la page écoute."""
     role = node.attributes.get("role")
@@ -695,14 +698,15 @@ class Actions:
         return ref.click_backend_id
 
     async def _interactive_alias(self, tab: Tab, ref: ElementRef, x: int, y: int) -> int | None:
-        """Le contrôle qui entoure un ``span`` repéré et que le navigateur rend à sa place, ou ``None``.
+        """Le contrôle qui entoure un libellé repéré et que le navigateur rend à sa place, ou ``None``.
 
-        Il faut que la marque soit sur un ``span``, que le nœud rendu soit un vrai nœud (pas un pseudo-élément) et l'ancêtre
-        interactif le plus proche du ``span``, et qu'il porte le même nom accessible : c'est alors le contrôle que
+        Il faut que la marque soit sur un élément qui n'est pas lui-même un contrôle (``span``, ``div``, ``i``, ``strong``,
+        quel que soit son rôle), que le nœud rendu soit un vrai nœud (pas un pseudo-élément) et l'ancêtre
+        interactif le plus proche du libellé, et qu'il porte le même nom accessible : c'est alors le contrôle que
         l'opérateur voit. Un bandeau, une fenêtre modale, un pseudo-élément, un frère ou un contrôle de nom différent
         restent refusés.
         """
-        if ref.tag != "span":
+        if ref.tag in _OWN_CONTROL_TAGS:
             return None
         backend = ref.backend_node_id
         hit = (await self._read(tab, "DOM.getNodeForLocation", {"x": x, "y": y, "includeUserAgentShadowDOM": False})).get("backendNodeId")
