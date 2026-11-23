@@ -20,7 +20,7 @@
   li.holder::after { content: ""; position: absolute; inset: 0; }
   /* the label does not take the pointer: the link around it does */
   a.tab-link { display: inline-block; padding: 12px 20px; border: 1px solid #888; background: #eee; cursor: pointer; text-decoration: none; color: #000; }
-  a.tab-link span.passive { pointer-events: none; display: inline-block; padding: 0 10px; }
+  a.tab-link .passive { pointer-events: none; display: inline-block; padding: 0 10px; }
   .spacer { height: 1400px; }
   [role=tabpanel] { border: 1px solid #ccc; padding: 12px; margin-bottom: 12px; }
 </style>
@@ -34,6 +34,9 @@
     <li role="presentation"><a id="t-own" class="own-after" role="tab" href="#p-own" aria-selected="false" aria-controls="p-own" tabindex="0"><span>Own pseudo tab</span></a></li>
     <li role="presentation" class="holder"><a id="t-holder" role="tab" href="#p-holder" aria-selected="false" aria-controls="p-holder" tabindex="0"><span>Holder pseudo tab</span></a></li>
     <li role="presentation"><a id="t-passive" class="tab-link" href="#p-passive"><span id="t-passive-mark" class="passive" role="tab" aria-selected="false" aria-controls="p-passive">Passive label tab</span></a></li>
+    <li role="presentation"><a id="t-passive-div" class="tab-link" href="#p-passive-div"><div id="t-passive-div-mark" class="passive" role="tab" aria-selected="false" aria-controls="p-passive-div">Passive div tab</div></a></li>
+    <li role="presentation"><a id="t-passive-i" class="tab-link" href="#p-passive-i"><i id="t-passive-i-mark" class="passive" role="tab" aria-selected="false" aria-controls="p-passive-i">Passive i tab</i></a></li>
+    <li role="presentation"><a id="t-passive-strong" class="tab-link" href="#p-passive-strong"><strong id="t-passive-strong-mark" class="passive" role="tab" aria-selected="false" aria-controls="p-passive-strong">Passive strong tab</strong></a></li>
     <li role="presentation"><a id="t-renamed" class="tab-link" href="#p-renamed" aria-label="Autre nom"><span id="t-renamed-mark" class="passive" role="tab" aria-selected="false" aria-controls="p-renamed">Renamed label tab</span></a></li>
     <li role="presentation"><div id="t-wrap" class="tab-wrap"><button id="t-wrap-mark" role="tab" type="button" aria-selected="false" aria-controls="p-wrap" aria-label="Sibling label tab"></button><span class="label">Sibling label tab</span></div></li>
   </ul>
@@ -42,6 +45,9 @@
   <div id="p-own" role="tabpanel">Panel own</div>
   <div id="p-holder" role="tabpanel">Panel holder</div>
   <div id="p-passive" role="tabpanel">Panel passive</div>
+  <div id="p-passive-div" role="tabpanel">Panel passive div</div>
+  <div id="p-passive-i" role="tabpanel">Panel passive i</div>
+  <div id="p-passive-strong" role="tabpanel">Panel passive strong</div>
   <div id="p-renamed" role="tabpanel">Panel renamed</div>
   <div id="p-wrap" role="tabpanel">Panel wrap</div>
   <p id="selected">none</p>
@@ -58,6 +64,9 @@
   }
   // The handler is on the link, the tab role is on the label inside it.
   document.getElementById("t-passive").addEventListener("click", event => { event.preventDefault(); select(document.getElementById("t-passive-mark")); });
+  document.getElementById("t-passive-div").addEventListener("click", event => { event.preventDefault(); select(document.getElementById("t-passive-div-mark")); });
+  document.getElementById("t-passive-i").addEventListener("click", event => { event.preventDefault(); select(document.getElementById("t-passive-i-mark")); });
+  document.getElementById("t-passive-strong").addEventListener("click", event => { event.preventDefault(); select(document.getElementById("t-passive-strong-mark")); });
   document.getElementById("t-renamed").addEventListener("click", event => { event.preventDefault(); select(document.getElementById("t-renamed-mark")); });
   // The handler is on the wrapper, the tab role is on the button under the label.
   document.getElementById("t-wrap").addEventListener("click", () => select(document.getElementById("t-wrap-mark")));

@@ -35,6 +35,9 @@ async def selected(rig: Rig, tab: object) -> str:
         ("Item tab", "t-li"),
         ("Own pseudo tab", "t-own"),
         ("Passive label tab", "t-passive-mark"),
+        ("Passive div tab", "t-passive-div-mark"),
+        ("Passive i tab", "t-passive-i-mark"),
+        ("Passive strong tab", "t-passive-strong-mark"),
     ],
 )
 async def test_the_tab_the_human_sees_receives_the_click(rig: Rig, name: str, expected: str) -> None:
