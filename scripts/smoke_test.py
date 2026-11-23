@@ -97,6 +97,8 @@ def throw_away_browser(executable: str, profile_dir: Path) -> Iterator[tuple[int
         "--no-default-browser-check",
         "--disable-gpu",
         "--disable-dev-shm-usage",
+        # Sans lui, un navigateur neuf attend 25 s le service de secrets du bus de session avant sa première page, plus que l'attente de `open_tab`.
+        "--password-store=basic",
     ]
     if os.geteuid() == 0:
         # Le navigateur refuse de tourner en root avec son bac à sable.
