@@ -2,6 +2,8 @@
 
 [English](../../README.md) | **Français** | [Deutsch](../de-DE/README.md) | [Español](../es-ES/README.md)
 
+[![RonanDavalan/mcp-server-diwall-browser MCP server](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser/badges/score.svg)](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser)
+
 https://github.com/user-attachments/assets/006af488-2a79-4728-b464-663295584b5c
 
 Un serveur MCP qui donne à un modèle de langage les yeux et les mains d'un opérateur dans le navigateur
