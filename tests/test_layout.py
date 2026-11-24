@@ -123,7 +123,9 @@ OWN_ADDRESSES = ("https://github.com/RonanDavalan/mcp-server-diwall-browser", "h
                  # The README plays its clip from a video uploaded to GitHub: the forge serves it under this prefix, and nowhere else.
                  "https://github.com/user-attachments/assets/",
                  # The README and CONTRIBUTORS.md link to the sister project, LibreModular-MCP, by its site and its repository.
-                 "https://libremodular.davalan.fr", "https://github.com/RonanDavalan/LibreModular-MCP")
+                 "https://libremodular.davalan.fr", "https://github.com/RonanDavalan/LibreModular-MCP",
+                 # The README badge: the score image and the listing page of this server on Glama, the directory that lists it.
+                 "https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser")
 # The one address of a third party the guide gives in full: the browser's package on Ubuntu, which the distribution does not ship. Only this exact file is let through, never its host.
 PUBLIC_DOWNLOADS = ("https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb",)
 RESERVED_SUFFIXES = (".test", ".invalid")
