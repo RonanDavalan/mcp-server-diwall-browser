@@ -77,6 +77,14 @@ CARD_SUBSTRINGS = (
     "securitycode",
 )
 
+# Le chinois s'écrit sans espaces et ne passe pas par le découpage en lettres latines : chaque expression (caractères simplifiés
+# et traditionnels) se cherche comme sous-chaîne du texte plié, réduit à ses lettres et à ses chiffres.
+CJK_CARD_SUBSTRINGS = ("卡号", "卡號", "安全码", "安全碼", "银行账号", "銀行帳號", "银行账户", "銀行帳戶")
+CJK_SENSITIVE_SUBSTRINGS = (
+    "密码", "密碼", "口令", "验证码", "驗證碼", "动态码", "動態碼", "动态密码", "動態密碼", "密钥", "金鑰", "令牌", "权杖", "權杖",
+    "身份证", "身分證", *CJK_CARD_SUBSTRINGS,
+)
+
 _WORD_SPLIT_RE = re.compile(r"[^a-z0-9]+")
 
 # Attribut HTML -> mot-clé de is_sensitive. Un appelant qui n'a que les attributs d'un élément les passe
@@ -136,10 +144,11 @@ def is_sensitive(
         if "bic" in words and words & AMOUNT_WORDS:
             words = words - {"bic"}
         matched_words = words & SENSITIVE_WORDS
-        matched_substrings = [s for s in SENSITIVE_SUBSTRINGS if s in compact]
+        letters = "".join(char for char in fold(text) if char.isalnum())
+        matched_substrings = [s for s in SENSITIVE_SUBSTRINGS if s in compact] + [s for s in CJK_SENSITIVE_SUBSTRINGS if s in letters]
         word_hit = word_hit or bool(matched_words)
         substring_hit = substring_hit or bool(matched_substrings)
-        if matched_words & CARD_WORDS or any(s in compact for s in CARD_SUBSTRINGS):
+        if matched_words & CARD_WORDS or any(s in compact for s in CARD_SUBSTRINGS) or any(s in letters for s in CJK_CARD_SUBSTRINGS):
             card = True
     if word_hit:
         reasons.append("name_token")

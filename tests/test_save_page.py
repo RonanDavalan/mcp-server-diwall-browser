@@ -12,14 +12,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import pytest
-from fixtures.page_model import El, Page, div, field_input, text
+from fixtures.page_model import El, Page, field_input, text
 
-from mcp_server_diwall_browser import page_sites
+from mcp_server_diwall_browser import i18n, page_sites
 from mcp_server_diwall_browser.origin import Origin, parse_origin
 from mcp_server_diwall_browser.output import register_secret
 from mcp_server_diwall_browser.page_markup import (
-    FRAME_MARK,
-    MASKED_MARK,
     Unit,
     page_units,
     plain_text,
@@ -377,21 +375,21 @@ def test_the_value_of_a_field_is_never_in_the_turn_and_a_sensitive_field_leaves_
     )
     body = plain_text(unit_.blocks)
     assert "hunter2-secret" not in body and "Jean Dupont" not in body
-    assert MASKED_MARK in body and unit_.tally.masked == 1
+    assert i18n.say("mark_masked") in body and unit_.tally.masked == 1
 
 
 def test_a_text_that_repeats_a_registered_secret_is_masked_and_counted() -> None:
     register_secret("echo-secret-7Q")
     unit_ = read_turn(paragraph(text("Voici votre jeton echo-secret-7Q à garder")), paragraph(text("Autre")))
     body = plain_text(unit_.blocks)
-    assert "echo-secret-7Q" not in body and MASKED_MARK in body and "Autre" in body and unit_.tally.masked == 1
+    assert "echo-secret-7Q" not in body and i18n.say("mark_masked") in body and "Autre" in body and unit_.tally.masked == 1
 
 
 def test_a_frame_of_another_origin_is_a_mark_and_never_read() -> None:
     frame = El("IFRAME", attrs={"sandbox": "allow-scripts"}, box=(0, 40, 300, 100), children=[])
     unit_ = read_turn(paragraph(text("Avant le cadre")), frame)
     body = plain_text(unit_.blocks)
-    assert FRAME_MARK in body and unit_.tally.frames == 1
+    assert i18n.say("mark_frame") in body and unit_.tally.frames == 1
 
 
 def test_a_whole_page_without_extractor_is_read_in_blocks_in_order() -> None:
@@ -512,3 +510,19 @@ async def test_a_block_a_page_only_renders_in_part_makes_the_file_incomplete() -
     chat.build = build  # type: ignore[method-assign]
     saved = await run(chat)
     assert saved.complete is False and saved.reason == "partial_blocks" and saved.not_saved["partial_blocks"] == 1
+
+
+async def test_a_partial_block_is_counted_in_the_html_file_too() -> None:
+    chat = VirtualChat(count=2)
+    original = chat.build
+
+    def build() -> Page:
+        page = original()
+        for element in page._elements():
+            if element.attrs.get("id") == "turn-1":
+                element.children[0].children = [code_block(editor(line(0, "x"), scrollbar="visible"))]
+        return page
+
+    chat.build = build  # type: ignore[method-assign]
+    saved = await run(chat, fmt="html")
+    assert saved.reason == "partial_blocks" and saved.not_saved["partial_blocks"] == 1

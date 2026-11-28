@@ -18,7 +18,8 @@ import logging
 from collections.abc import Callable, Mapping
 from typing import Protocol
 
-from .confirm import OriginAnswer, build_origin_text
+from . import i18n
+from .confirm import OriginAnswer, build_origin_text, wait_reporting, waiting_turn
 from .mount import SETUP_COMMAND
 from .operator_profile import Profile, add_allowed_origin
 from .origin import Origin, origin_allowed
@@ -31,6 +32,8 @@ _log = logging.getLogger(__name__)
 
 
 class OriginWindow(Protocol):
+    language: str
+
     def available(self) -> bool: ...
 
     async def ask_origin(self, text: str, origin: str = "") -> OriginAnswer: ...
@@ -72,21 +75,11 @@ def navigation_refused(origin: str, *, session: bool, local: bool = False) -> To
     l'opérateur a répondu non dans la fenêtre ; ``local`` : une adresse de cette machine ou de son réseau, que la politique
     ``open`` elle-même laisse sur la liste."""
     if local:
-        message = (
-            f"{origin} est une adresse de cette machine ou de son réseau : même en politique open, le serveur n'y ouvre aucune "
-            f"page et ne lui envoie rien tant que l'opérateur ne l'a pas ajoutée à allowed_origins en tapant dans un terminal : {_admit_command(origin)}"
-        )
+        message = i18n.say("err_origin_local", origin=origin, command=_admit_command(origin))
     elif session:
-        message = (
-            f"{origin} : l'origine est refusée pour la séance, aucune page de ce site n'est ouverte et rien ne lui est envoyé. "
-            f"L'opérateur peut l'admettre pour de bon en tapant dans un terminal : {_admit_command(origin)}"
-        )
+        message = i18n.say("err_origin_refused_session", origin=origin, command=_admit_command(origin))
     else:
-        message = (
-            f"{origin} n'est pas dans les sites autorisés par l'opérateur : le serveur n'y ouvre aucune page et ne lui envoie rien. "
-            f"L'opérateur peut l'admettre en tapant dans un terminal : {_admit_command(origin)} (l'origine est ajoutée à allowed_origins) ; "
-            "il peut aussi choisir la politique d'origines (origin_policy : discovery ou open)"
-        )
+        message = i18n.say("err_origin_navigation_not_listed", origin=origin, command=_admit_command(origin))
     return ToolError("origin_not_allowed", message, extra_server={"origin": origin})
 
 
@@ -94,13 +87,9 @@ def origin_not_allowed(origin: str | None) -> ToolError:
     """Le refus d'une origine, le même pour une lecture et pour une action : il nomme l'origine et dit à l'opérateur
     ce qu'il peut faire, sans nom de fichier."""
     if origin is None:
-        message = "cette page n'a pas d'origine web lisible : le serveur n'en lit rien et n'y agit pas"
+        message = i18n.say("err_origin_unreadable")
     else:
-        message = (
-            f"{origin} n'est pas dans les sites autorisés par l'opérateur : le serveur n'en lit rien et n'y agit pas. "
-            f"L'opérateur peut l'admettre en tapant dans un terminal : {_admit_command(origin)} (l'origine est ajoutée à allowed_origins) ; "
-            "il peut aussi choisir la politique d'origines (origin_policy : discovery ou open)"
-        )
+        message = i18n.say("err_origin_not_listed", origin=origin, command=_admit_command(origin))
     return ToolError("origin_not_allowed", message, extra_server={"origin": origin})
 
 
@@ -174,7 +163,7 @@ class OriginPolicy:
             return True
         if key in self._refused:
             return False
-        async with self._lock:
+        async with waiting_turn(self._lock):
             # Un autre appel a pu répondre pendant l'attente du verrou : une origine ne reçoit qu'une fenêtre.
             if key in self._session:
                 return True
@@ -183,7 +172,7 @@ class OriginPolicy:
             window = self._window()
             if not window.available():
                 return False
-            answer = await window.ask_origin(build_origin_text(key, navigation=navigation), origin=key)
+            answer = await wait_reporting(window.ask_origin(build_origin_text(key, navigation=navigation, language=window.language), origin=key))
             if answer is OriginAnswer.UNAVAILABLE:
                 return False
             self._windows += 1

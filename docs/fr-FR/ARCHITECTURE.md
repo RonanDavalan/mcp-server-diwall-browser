@@ -32,7 +32,8 @@ du jugement du modèle.
    au journal et capturée, puis la fenêtre de confirmation interroge l'opérateur ; l'identité est vérifiée de nouveau, le
    geste est fait, le serveur attend le chargement qu'il a lancé, et capture de nouveau.
 5. Le résultat sort par le point de sortie unique, qui l'expurge et sépare ce que le serveur affirme (`server`) de ce que la
-   page contient (`page_content`). Le journal reçoit une ligne.
+   page contient (`page_content`). Il part en texte et en `structuredContent`, que le schéma de
+   l'outil décrit. Le journal reçoit une ligne.
 
 ## Modules
 
@@ -51,7 +52,6 @@ du jugement du modèle.
 | `setup` | un programme de l'opérateur, hors du serveur et importé par aucun de ses modules : lit la machine, crée ou ouvre le volume gocryptfs, écrit le profil de l'opérateur, règle ses modes de permission, ajoute un site à sa liste de sites autorisés (`allow`), lance le navigateur sur son profil, attend son port et ferme les deux ; le terminal va à gocryptfs, qui seul lit le mot de passe |
 | `isolation` | une partie du programme de l'opérateur `setup`, hors du serveur : essaie depuis le compte du modèle, en lecture seule, les dix voies vers un secret et donne le niveau atteint |
 | `normal` | une partie du programme de l'opérateur `setup`, hors du serveur : met le niveau normal en place depuis le poste de départ (compte `diwall-mcp`, son répertoire chiffré, accès à l'écran, pont, règle du port de débogage, navigateur), étape par étape, chacune lue sur l'état réel pour qu'une seconde exécution ne change rien, et le retire avec `--retirer` ; les commandes, les fichiers et l'état du poste lui sont donnés, chaque étape se teste donc sans toucher au système |
-| `normal_texts` | les phrases de `normal` en français, anglais, allemand et espagnol, le français pour toute autre langue |
 | `journal` | le journal d'audit, une ligne JSON par appel |
 | `operator_profile` | lecture du profil de l'opérateur ; avec `confirm`, les seuls modules du serveur qui lisent l'environnement |
 | `origin_policy` | l'unique endroit qui décide si une origine est lue, agie ou visitée : la liste, la politique `strict`, `discovery` ou `open`, la fenêtre d'une origine que la liste ne contient pas, ce qu'une séance a admis ou refusé |
@@ -76,8 +76,11 @@ du jugement du modèle.
 | `version` | la version du paquet installé, lue à un seul endroit : `status` la dit, et le message d'un profil qui porte une clé que cette version ne connaît pas aussi |
 | `write_guard` | retient les requêtes d'un onglet le temps d'un geste, pour que ce que le geste fait partir de la page soit décidé une fois : les écritures attendent, les lectures repartent ; et, tant qu'un identifiant est saisi dans un document, fait échouer toute écriture de ce document vers une origine que le fichier ne nomme pas |
 | `guide` | le texte que lit le modèle à l'ouverture de la session |
+| `gestures` | ce qui tient d'un appel à l'autre : un geste par onglet, et les activations qui ne se refont pas avant une observation |
+| `result_schema` | le schéma de sortie de chaque outil, court parce que des clients le montrent au modèle |
 | `server` | la fabrique du serveur, ses dépendances, la session de navigateur, le journal de chaque appel |
 | `tools/` | un fichier par outil, chacun par le point de sortie |
+| `i18n/` | les phrases que l'opérateur lit, un fichier par langue, et le choix de la langue ; il ne lit rien et ne lance rien |
 
 Chaque contrôle de sécurité n'existe que dans un seul module ; un second module qui en a besoin appelle le premier. Les
 tests vérifient cela, et qu'aucun outil ne contourne le point de sortie.
@@ -94,13 +97,14 @@ tests vérifient cela, et qu'aucun outil ne contourne le point de sortie.
   la lecture et l'action, jamais la saisie. Un identifiant n'est saisi que sur l'origine exacte que nomme son fichier, et un
   fichier qui liste un joker est refusé.
 - Actions verrouillées : le paiement, la suppression irréversible et le changement de secret sont détectés à partir d'un
-  vocabulaire écrit dans le code en quatre langues et à partir de champs de carte. Les heuristiques et l'`intent_category` du modèle ne
+  vocabulaire écrit dans le code en cinq langues, dont le chinois, et à partir de champs de carte. Les heuristiques et l'`intent_category` du modèle ne
   peuvent qu'ajouter un verrou ; rien n'en retire, et le profil de l'opérateur ne peut pas les configurer.
 - Confirmation : une action verrouillée attend la réponse de l'opérateur dans une fenêtre que le serveur ouvre.
 - Saisie : le temps d'un texte, d'un mot de passe ou d'une touche Entrée, les cadres du document sont cachés par `display: none` puis montrés comme ils étaient, et une entrée qu'aucun écouteur du document n'a vue arriver dans son champ est refusée par `element_obscured`, jamais répondue `ok`.
 - Fichiers : `upload_file` n'envoie un fichier que depuis un dépôt que l'opérateur remplit dans le répertoire chiffré, un fichier par appel, après une fenêtre qui nomme le fichier et le site ; le modèle ne lit jamais le fichier et ne reçoit jamais son chemin.
 - Échec fermé : une table des montages illisible, un masque qui ne peut pas être dessiné ou un journal qui ne peut pas être
   écrit aboutit à un refus, jamais à un contrôle plus faible.
+- Entre les appels, ce qui compte quand un client exécute du code sur les outils : un seul geste à la fois dans un onglet, une seule fenêtre ouverte à la fois, un appel que le client abandonne ne fait plus rien, et un clic ou une touche qui a pu envoyer quelque chose ne se refait pas avant que l'onglet soit observé.
 
 ## Pourquoi un client DevTools écrit à la main, avec une liste de méthodes autorisées
 
@@ -146,6 +150,7 @@ abandonne la ferme. La demande propre au client
 
 ## Décisions écartées, et ce qui les rouvrirait
 
+- Un outil du serveur qui exécute un code écrit par le modèle (le Code Mode dans le serveur) : un seul appel couvrirait des gestes que la porte juge un par un, à côté de sessions authentifiées. La rouvrirait : rien ; le client peut exécuter le code, et le serveur juge chaque appel.
 - Playwright ou une bibliothèque semblable : la liste de ce que le serveur envoie serait celle de la bibliothèque. Ce qui la
   rouvrirait : un navigateur dont le protocole de débogage n'est plus parlé par le client écrit à la main.
 - Un outil qui exécute un script : il contournerait les repères, les contrôles d'identité, le garde-fou et les masques, et

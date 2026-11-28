@@ -36,8 +36,8 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
    wird erneut geprüft, die Geste ausgeführt, der Server wartet auf den Ladevorgang, den er ausgelöst
    hat, und nimmt erneut auf.
 5. Das Ergebnis verlässt den Server über die einzige Ausgabestelle, die es schwärzt und das, was der
-   Server feststellt (`server`), von dem trennt, was die Seite enthält (`page_content`). Das Journal
-   erhält eine Zeile.
+   Server feststellt (`server`), von dem trennt, was die Seite enthält (`page_content`). Es geht als Text und als `structuredContent`
+   hinaus, das das Schema des Werkzeugs beschreibt. Das Journal erhält eine Zeile.
 
 ## Module
 
@@ -56,7 +56,6 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `setup` | ein Bedienerprogramm, außerhalb des Servers und von keinem seiner Module importiert: liest den Rechner, legt das gocryptfs-Volume an oder öffnet es, schreibt das Bedienerprofil, stellt dessen Berechtigungsmodi ein, fügt seiner Liste erlaubter Websites eine Website hinzu (`allow`), startet den Browser auf seinem Profil, wartet auf dessen Port und schließt beides; das Terminal geht an gocryptfs, das allein das Passwort liest |
 | `isolation` | ein Teil des Bedienerprogramms `setup`, außerhalb des Servers: versucht vom Konto des Modells aus, nur lesend, die zehn Wege zu einem Geheimnis und gibt die erreichte Stufe an |
 | `normal` | ein Teil des Bedienerprogramms `setup`, außerhalb des Servers: richtet die Stufe normal vom Ausgangsrechner aus ein (Konto `diwall-mcp`, dessen verschlüsseltes Verzeichnis, Bildschirmzugriff, Brücke, Regel für den Debug-Port, Browser), Schritt für Schritt, jeden am tatsächlichen Zustand gelesen, sodass ein zweiter Lauf nichts ändert, und entfernt sie mit `--retirer`; Befehle, Dateien und Rechnerzustand werden ihm gegeben, jeder Schritt wird also getestet, ohne das System anzufassen |
-| `normal_texts` | die Sätze von `normal` auf Französisch, Englisch, Deutsch und Spanisch, für jede andere Sprache Französisch |
 | `journal` | das Prüfprotokoll, eine JSON-Zeile je Aufruf |
 | `operator_profile` | Lesen des Bedienerprofils; zusammen mit `confirm` die einzigen Module des Servers, die die Umgebung lesen |
 | `origin_policy` | die eine Stelle, die entscheidet, ob ein Ursprung gelesen wird, darauf gehandelt wird oder er besucht wird: die Liste, die Richtlinie `strict`, `discovery` oder `open`, das Fenster für einen Ursprung, den die Liste nicht enthält, was eine Sitzung zugelassen oder abgelehnt hat |
@@ -81,8 +80,11 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `version` | die Version des installierten Pakets, an einer einzigen Stelle gelesen: `status` nennt sie, und ebenso die Meldung eines Profils, das einen Schlüssel enthält, den diese Version nicht kennt |
 | `write_guard` | hält die Anfragen eines Tabs für die Dauer einer Geste fest, damit entschieden wird, was die Geste die Seite abschicken lässt: Die Schreibvorgänge warten, die Lesevorgänge gehen weiter; und solange in einem Dokument Zugangsdaten getippt sind, lässt er jeden Schreibvorgang dieses Dokuments an einen Ursprung scheitern, den die Datei nicht nennt |
 | `guide` | der Text, den das Modell beim Öffnen der Sitzung liest |
+| `gestures` | was zwischen den Aufrufen gilt: eine Geste je Tab und die Auslösungen, die vor einer Beobachtung nicht wiederholt werden |
+| `result_schema` | das Ausgabeschema jedes Werkzeugs, kurz, weil manche Clients es dem Modell zeigen |
 | `server` | die Fabrik des Servers, seine Abhängigkeiten, die Browser-Sitzung, das Journal jedes Aufrufs |
 | `tools/` | eine Datei je Werkzeug, jedes über die Ausgabestelle |
+| `i18n/` | die Sätze, die der Bediener liest, eine Datei je Sprache, und die Wahl der Sprache; es liest nichts und startet nichts |
 
 Jede Sicherheitsprüfung existiert nur in einem Modul; ein zweites Modul, das sie braucht, ruft das erste
 auf. Tests prüfen das und dass kein Werkzeug die Ausgabestelle umgeht.
@@ -99,7 +101,7 @@ auf. Tests prüfen das und dass kein Werkzeug die Ausgabestelle umgeht.
   nie das Tippen. Zugangsdaten werden nur auf dem genauen Ursprung getippt, den ihre Datei nennt, und
   eine Datei, die einen Platzhalter aufführt, wird abgelehnt.
 - Gesperrte Aktionen: Zahlung, unwiderrufliche Löschung und Änderung eines Geheimnisses werden anhand
-  eines im Code in vier Sprachen geschriebenen Vokabulars und anhand von Kartenfeldern erkannt. Heuristiken und die
+  eines im Code in fünf Sprachen, darunter Chinesisch, geschriebenen Vokabulars und anhand von Kartenfeldern erkannt. Heuristiken und die
   `intent_category` des Modells können nur eine Sperre hinzufügen; nichts hebt eine auf, und das
   Bedienerprofil kann sie nicht konfigurieren.
 - Bestätigung: Eine gesperrte Aktion wartet auf die Antwort des Bedieners in einem Fenster, das der
@@ -109,6 +111,7 @@ auf. Tests prüfen das und dass kein Werkzeug die Ausgabestelle umgeht.
 - Im Zweifel abgelehnt: Eine nicht lesbare Mount-Tabelle, eine Maske, die sich nicht zeichnen lässt,
   oder ein Journal, das sich nicht schreiben lässt, endet in einer Ablehnung, nie in einer schwächeren
   Prüfung.
+- Zwischen den Aufrufen, was zählt, wenn ein Client Code über die Werkzeuge ausführt: eine Geste zur selben Zeit in einem Tab, ein offenes Fenster zur selben Zeit, ein vom Client aufgegebener Aufruf tut nichts mehr, und ein Klick oder eine Taste, die etwas gesendet haben kann, wird vor der Beobachtung des Tabs nicht wiederholt.
 
 ## Warum ein von Hand geschriebener DevTools-Client mit einer Liste erlaubter Methoden
 
@@ -161,6 +164,7 @@ beantwortet.
 
 ## Verworfene Entscheidungen und was sie wieder öffnen würde
 
+- Ein Werkzeug des Servers, das vom Modell geschriebenen Code ausführt (Code Mode im Server): Ein einziger Aufruf würde Gesten abdecken, die das Gate einzeln beurteilt, neben angemeldeten Sitzungen. Was es neu öffnen würde: nichts; der Client darf den Code ausführen, und der Server beurteilt jeden Aufruf.
 - Playwright oder eine ähnliche Bibliothek: Die Liste dessen, was der Server sendet, wäre die der
   Bibliothek. Würde sie wieder öffnen: ein Browser, dessen Debugging-Protokoll der handgeschriebene
   Client nicht mehr sprechen kann.

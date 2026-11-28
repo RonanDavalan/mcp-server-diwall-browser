@@ -32,7 +32,7 @@ from mcp_server_diwall_browser.confirm import (
     wait_reporting,
 )
 
-DISPLAY = {"DISPLAY": ":0", "PATH": "/usr/bin:/bin"}
+DISPLAY = {"DISPLAY": ":0", "PATH": "/usr/bin:/bin", "LANG": "fr_FR.UTF-8"}
 
 
 def request(**overrides: Any) -> ConfirmRequest:
@@ -139,9 +139,10 @@ def test_an_operator_setting_is_said_without_facts_it_does_not_have() -> None:
 
 
 def test_the_labels_and_the_reasons_cover_the_send() -> None:
-    from mcp_server_diwall_browser.confirm import CATEGORY_TITLES, REASONS
+    from mcp_server_diwall_browser import i18n
+    from mcp_server_diwall_browser.confirm import REASONS
 
-    assert CATEGORY_TITLES["submit"] == "Envoi de données"
+    assert i18n.text("category_submit", "fr") == "Envoi de données"
     assert REASONS == {"armed", "operator_setting", "dialog_question", "declared_submit", "upload", "write_detected"}
 
 
@@ -202,7 +203,7 @@ def test_an_upload_request_needs_its_file_fields() -> None:
 def test_the_upload_reason_and_gesture_are_known() -> None:
     from mcp_server_diwall_browser.confirm import GESTURES, REASONS
 
-    assert "upload" in REASONS and GESTURES["upload_file"]
+    assert "upload" in REASONS and "upload_file" in GESTURES
 
 
 def test_the_page_text_is_cleaned_and_bounded() -> None:
@@ -263,7 +264,7 @@ if arguments and arguments[0] in ("--help", "--help-question"):
     sys.stdout.write({help_text!r})
     sys.exit(0)
 with open({record!r}, "a") as handle:
-    handle.write(json.dumps({{"pid": os.getpid(), "args": arguments, "renderer": os.environ.get("GSK_RENDERER")}}) + "\\n")
+    handle.write(json.dumps({{"pid": os.getpid(), "args": arguments, "renderer": os.environ.get("GSK_RENDERER"), "language": os.environ.get("LANGUAGE")}}) + "\\n")
 time.sleep({sleep})
 sys.stdout.write({output!r})
 sys.exit({code})
@@ -951,7 +952,7 @@ def test_the_acknowledgement_window_says_in_the_name_of_the_site_that_a_like_and
     setting = operator_profile.Permissions.model_validate(
         {"mode": "manual", "rules": [{"origins": ["https://reseau.example.invalid"], "mode": "accept_submits"}]}
     )
-    window = acknowledgement_window(permissions.open_lines(setting, ()))
+    window = acknowledgement_window(permissions.open_lines(setting, (), "fr"))
     text = " ".join(window.lines)
     assert "Sur https://reseau.example.invalid" in text
     assert "un « j'aime » et une publication partent de la même façon" in text

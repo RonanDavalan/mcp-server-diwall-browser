@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
+from fixtures.cdp_calls import around_every_call
 from test_actions_integration import Rig, browser_home, launched, other_pages, pages, rig  # noqa: F401
 
 from mcp_server_diwall_browser.operator_profile import Limits
@@ -78,7 +79,9 @@ async def test_a_page_changing_the_name_of_the_focused_button_never_receives_the
     tab = await rig.registry.open_tab(rig.pages.url("rename-flip.html"))
     reached = transfer = refused = 0
     async with rig.raw(tab) as raw:
-        for _attempt in range(ATTEMPTS):
+        for attempt in range(MAX_ATTEMPTS):
+            if attempt >= ATTEMPTS and reached >= 10:
+                break
             await raw.evaluate("window.__reset()")
             snapshot = await rig.observe(tab)
             mark = next(e.mark for e in snapshot.elements if e.name == "Fermer")
@@ -98,11 +101,13 @@ async def test_a_page_changing_the_name_of_the_focused_button_never_receives_the
 
 async def test_a_page_changing_the_name_of_a_list_never_receives_the_choice_on_the_wrong_name(rig: Rig) -> None:  # noqa: F811
     rig.context.settle_start_s = 0.02
-    rig.profile = replace(rig.profile, limits=Limits(max_actions_per_session=ATTEMPTS + 10))
+    rig.profile = replace(rig.profile, limits=Limits(max_actions_per_session=MAX_ATTEMPTS + 10))
     tab = await rig.registry.open_tab(rig.pages.url("rename-select.html"))
     reached = transfer = refused = 0
     async with rig.raw(tab) as raw:
-        for _attempt in range(ATTEMPTS):
+        for attempt in range(MAX_ATTEMPTS):
+            if attempt >= ATTEMPTS and reached >= 10:
+                break
             await raw.evaluate("window.__reset()")
             snapshot = await rig.observe(tab)
             mark = next(e.mark for e in snapshot.elements if e.name == "Pays")
@@ -119,6 +124,28 @@ async def test_a_page_changing_the_name_of_a_list_never_receives_the_choice_on_t
     print(f"choices: right name {reached}, transfer {transfer}, refused {refused}")
     assert transfer == 0, f"{transfer} choices were made under the transfer name ({reached} under the right name, {refused} refused)"
     assert reached >= 10, f"only {reached} choices were made ({refused} refused): the check refuses everything"
+
+
+async def test_a_list_renamed_after_every_check_of_the_server_receives_no_choice(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    """Le pire instant, sans tirage au sort : la page renomme la liste quand le script du choix est déjà en route."""
+    tab = await rig.registry.open_tab(rig.pages.url("rename-select.html"))
+    async with rig.raw(tab) as raw:
+        snapshot = await rig.observe(tab)
+        mark = next(e.mark for e in snapshot.elements if e.name == "Pays")
+        renamed: list[bool] = []
+
+        async def rename(method: str, script: str | None) -> None:
+            if script == "set_select_option":
+                await raw.evaluate("window.__rename()")
+                renamed.append(True)
+
+        around_every_call(rig, monkeypatch, before=rename)
+        with pytest.raises(ToolError) as caught:
+            await rig.actions.select_option(tab.tab_id, snapshot.snapshot_id, mark, "Belgique")
+        assert renamed == [True]
+        assert caught.value.code == "element_stale" and caught.value.extra_server["cause"] == "target_changed"
+        assert await counts_of_list(raw) == (0, 0)
+        assert await raw.evaluate("document.getElementById('s').value") == "France"
 
 
 async def counts_of_list(raw: object) -> tuple[int, int]:

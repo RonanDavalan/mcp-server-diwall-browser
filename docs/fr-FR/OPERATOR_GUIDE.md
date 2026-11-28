@@ -13,7 +13,7 @@ lesquelles vous choisissez.
 
 Le serveur ne travaille pas sans répertoire chiffré. Le navigateur auquel il s'attache garde vos sessions ouvertes dans son profil, et ce profil vit dans le répertoire chiffré pour ne jamais reposer en clair sur le disque ; il n'existe aucun mode sans chiffrement. Un premier utilisateur n'a ni le répertoire ni profil d'opérateur, et une seule commande fait les deux : `mcp-server-diwall-browser-setup`, que vous lancez vous-même, dans un terminal. C'est un programme à part : le serveur lui-même ne monte, ne démonte ni ne crée jamais rien (section 4).
 
-Avec un paquet, la commande est `mcp-server-diwall-browser-setup`. Depuis un clone du dépôt, `.venv/bin/python -m mcp_server_diwall_browser.setup` la remplace partout ci-dessous. Les messages de l'assistant sont en français, comme les refus du serveur (section 11) ; ses codes sont en anglais.
+Avec un paquet, la commande est `mcp-server-diwall-browser-setup`. Depuis un clone du dépôt, `.venv/bin/python -m mcp_server_diwall_browser.setup` la remplace partout ci-dessous. Les messages de l'assistant suivent la clé `language` du profil, puis la locale de la session, comme les refus du serveur (section 11) ; ses codes sont en anglais. `mcp-server-diwall-browser-setup language CODE` écrit cette clé.
 
 À sa fin, l'installation du paquet montre déjà le chemin vers un poste protégé, dans la langue de votre système (`apt` l'affiche ; un magasin d'applications n'affiche pas les lignes d'un paquet, et l'entrée du menu est là pour cela) : l'entrée « Diwall MCP : sécuriser mon poste » du menu des applications, ou `mcp-server-diwall-browser-setup normal` dans un terminal à vous. Les deux demandent votre accord avant de changer quoi que ce soit, et placent le serveur, son navigateur et son répertoire chiffré sous un compte réservé que le modèle n'atteint pas (le niveau normal, plus bas). Pour essayer d'abord le serveur, passez : les étapes qui suivent font un volume d'essai en mémoire vive.
 
@@ -26,36 +26,36 @@ mcp-server-diwall-browser-setup
 Dans un conteneur Debian 13 propre où `gocryptfs` venait d'être installé avec la commande que le rapport avait donnée, sans navigateur ni écran :
 
 ```
-Premier lancement : état du poste
+First launch: state of the machine
 
-- mécanisme gocryptfs (linux) : pris en charge, disponible
-- /dev/fuse : présent
-- gestionnaire de paquets : apt
-- volumes gocryptfs fermés trouvés : aucun
-- profil du serveur : absent (~/.config/mcp-server-diwall-browser/profile.json)
-- navigateurs : aucun de la famille Chromium trouvé : installez-en un avec `apt install chromium` ; sous Ubuntu, le guide donne la voie de Google Chrome (guide, section 1) ; port 9222 ne répond pas
-- espace d'échange : absent
-- terminal interactif : non (create, open, close et allow le demandent)
-- écran : non (le navigateur en demande un)
-- fenêtre de confirmation : aucune (kdialog ou zenity à installer)
-- niveau du poste : le niveau normal n'est pas en place (aucun compte réservé « diwall-mcp ») ; pour y passer : `mcp-server-diwall-browser-setup normal` ou l'entrée « Diwall MCP : sécuriser mon poste » du menu des applications
+- mechanism gocryptfs (linux): supported, available
+- /dev/fuse: present
+- package manager: apt
+- closed gocryptfs volumes found: none
+- server profile: absent (~/.config/mcp-server-diwall-browser/profile.json)
+- browsers: none of the Chromium family found: install one with `apt install chromium`; on Ubuntu, the guide gives the Google Chrome route (guide, section 1); port 9222 does not answer
+- swap space: absent
+- interactive terminal: no (create, open, close and allow need one)
+- display: no (the browser needs one)
+- confirmation window: none (kdialog or zenity to install)
+- machine level: the normal level is not in place (no reserved account “diwall-mcp”); to move to it: `mcp-server-diwall-browser-setup normal` or the “Diwall MCP: secure my workstation” entry of the applications menu
 
-Prochaine étape : `mcp-server-diwall-browser-setup create --temporary`
-  aucun profil ni volume : un essai immédiat se fait sur un volume temporaire en mémoire vive, détruit à sa fermeture ; `mcp-server-diwall-browser-setup create` fait un volume durable (~/Vaults/Main.enc, ouvert sur ~/Vaults/Main)
+Next step: `mcp-server-diwall-browser-setup create --temporary`
+  no profile or volume: an immediate trial is done on a temporary volume in memory, destroyed when it is closed; `mcp-server-diwall-browser-setup create` makes a durable volume (~/Vaults/Main.enc, opened on ~/Vaults/Main)
 ```
 
 La dernière ligne de l'état dit le niveau du poste. Quand le compte `diwall-mcp` n'existe pas, le niveau normal n'est pas en place, et la ligne donne la commande et l'entrée du menu ci-dessus ; quand il existe, la ligne renvoie à `isolation`, qui dit le niveau atteint. `check --json` porte le même fait sous `level`.
 
 Le rapport dit si `gocryptfs`, `fusermount3` et `/dev/fuse` sont là et, quand quelque chose manque, la commande d'installation du gestionnaire de paquets qu'il a trouvé (`sudo apt install gocryptfs fuse3` avec `apt` ; `dnf`, `zypper` et `pacman` pour les autres familles) ; les volumes `gocryptfs` fermés qu'il trouve aux endroits habituels (`~/Vaults*`, le dossier de Plasma Vault) ; les volumes montés d'un autre genre (LUKS, eCryptfs, EncFS, CryFS), que le serveur ne prend pas en charge, parce qu'il exige un montage `gocryptfs` : la voie est un volume `gocryptfs` à côté ; si le profil de l'opérateur existe et dans quel état est son volume ; les navigateurs de la famille Chromium qu'il a trouvés et, quand il n'en a trouvé aucun, la commande qui en installe un (`sudo apt install chromium` avec `apt` ; sous Ubuntu 24.04, où `chromium` n'est qu'un lanceur Snap, le Chrome de la section 1) ; si un espace d'échange est présent ou absent (sa ligne est toujours dans le rapport) ; s'il s'exécute dans un terminal et s'il a un écran. `mcp-server-diwall-browser-setup check --json` affiche le même rapport sur une ligne de JSON : un modèle qui a un shell la lance et vous dit ce qu'elle dit.
 
-`isolation` est la commande à lancer depuis le compte sous lequel le modèle travaille, non depuis le compte du serveur. `ACCOUNT` est le compte sous lequel tourne le serveur (`diwall-mcp` s'il existe, sinon le compte qui lance la commande) ; `--port` nomme le port de débogage (9 222 par défaut) et `--json` imprime une ligne de JSON. Elle n'écrit rien, ne demande aucun mot de passe, ne lance aucun `sudo` et ne lit aucun contenu du serveur : un listage ou un `stat` suffit à dire qu'une porte est ouverte. Pour chaque voie, elle dit `fermée par le noyau`, `fermée par le serveur`, `ouverte`, `non mesurable d'ici` ou `sans objet`, puis le niveau de la voie la plus ouverte : `intransigeant`, `normal` ou `inconscient (déconseillé)`. Une voie qu'elle ne peut pas mesurer ne compte pas comme fermée. Deux limites : une règle `sudoers` que seul root lit n'est pas visible depuis le compte du modèle, et le refus de la voie 4 est essayé sur le serveur installé par une table simulée, non sur un écouteur réel. Lancée depuis une copie du code gardée dans le domicile du compte qui la lance, la voie 5 dit `non mesurable d'ici` : elle mesure le serveur qu'elle exécute, non celui d'un autre compte. La voie 9 demande le compte de l'opérateur, que `sudo -u` garde dans la session ; quand la session et `SUDO_USER` nomment le compte qui lance la commande, elle dit `non mesurable d'ici` et n'essaie pas les fichiers de ce compte, sauf si un écran du serveur X accepte le compte : un client d'un écran lit l'état du clavier, et la voie 9 dit `ouverte`. La voie 6 essaie l'endroit où le journal se crée quand il n'existe pas encore.
+`isolation` est la commande à lancer depuis le compte sous lequel le modèle travaille, non depuis le compte du serveur. `ACCOUNT` est le compte sous lequel tourne le serveur (`diwall-mcp` s'il existe, sinon le compte qui lance la commande) ; `--port` nomme le port de débogage (9 222 par défaut) et `--json` imprime une ligne de JSON. Elle n'écrit rien, ne demande aucun mot de passe, ne lance aucun `sudo` et ne lit aucun contenu du serveur : un listage ou un `stat` suffit à dire qu'une porte est ouverte. Pour chaque voie, elle dit « fermée par le noyau », « fermée par le serveur », « ouverte », « non mesurable d'ici » ou « sans objet », puis le niveau de la voie la plus ouverte : « intransigeant », « normal » ou « inconscient (déconseillé) ». Une voie qu'elle ne peut pas mesurer ne compte pas comme fermée. Deux limites : une règle `sudoers` que seul root lit n'est pas visible depuis le compte du modèle, et le refus de la voie 4 est essayé sur le serveur installé par une table simulée, non sur un écouteur réel. Lancée depuis une copie du code gardée dans le domicile du compte qui la lance, la voie 5 dit « non mesurable d'ici » : elle mesure le serveur qu'elle exécute, non celui d'un autre compte. La voie 9 demande le compte de l'opérateur, que `sudo -u` garde dans la session ; quand la session et `SUDO_USER` nomment le compte qui lance la commande, elle dit « non mesurable d'ici » et n'essaie pas les fichiers de ce compte, sauf si un écran du serveur X accepte le compte : un client d'un écran lit l'état du clavier, et la voie 9 dit « ouverte ». La voie 6 essaie l'endroit où le journal se crée quand il n'existe pas encore.
 
 Les autres commandes agissent. Chacune demande un terminal (sauf `browser`, qui ne lit aucun mot de passe et se lance sans), parce que le mot de passe n'a pas d'autre endroit où se taper : l'assistant passe le terminal à `gocryptfs`, qui demande lui-même le mot de passe, et l'assistant ne le lit, ne le garde ni ne le transmet. Sans terminal, `create`, `open` et `close` refusent avec `no_terminal` ; `permissions` n'en demande un que dans sa forme sans option (section 5).
 
 | Commande | Ce qu'elle fait |
 |---|---|
 | `mcp-server-diwall-browser-setup isolation [ACCOUNT]` | Lancée depuis le compte du modèle, en lecture seule : essaie les dix voies par lesquelles un modèle atteint un secret et dit lesquelles sont fermées, puis le niveau atteint. |
-| `mcp-server-diwall-browser-setup normal` | Met le niveau normal en place depuis le poste de départ, une étape annoncée après l'autre ; `normal --retirer` le retire (paragraphe sous le tableau). |
+| `mcp-server-diwall-browser-setup normal` | Met le niveau normal en place depuis le poste de départ, une étape annoncée après l'autre ; `normal --retirer` (ou `--remove`) le retire (paragraphe sous le tableau). |
 | `mcp-server-diwall-browser-setup create --temporary` | Un essai, sur un volume temporaire gardé en mémoire. |
 | `mcp-server-diwall-browser-setup create` | Un volume durable, `~/Vaults/Main.enc` ouvert dans `~/Vaults/Main`, et le profil de l'opérateur. |
 | `mcp-server-diwall-browser-setup open` | Ouvre le volume du profil. |
@@ -68,7 +68,7 @@ L'essai vit sous `$XDG_RUNTIME_DIR`, qui est de la mémoire, et l'assistant refu
 
 `create` demande le mot de passe deux fois, pour le confirmer, et une fois de plus pour ouvrir le nouveau volume. Pour un volume durable, `gocryptfs` affiche ensuite une clé maîtresse, une seule fois, sur votre terminal : notez-la sur papier ou gardez-la dans un gestionnaire de mots de passe, jamais dans un fichier de ce disque ; c'est le seul recours si vous perdez le mot de passe. `--crypt-dir` et `--mount-dir`, des chemins absolus, choisissent d'autres endroits. Quand `--crypt-dir` désigne un volume qui existe déjà (copié d'une autre machine, ou fait par Plasma Vault), `create` ne l'initialise pas : il l'ouvre avec votre mot de passe et écrit le profil. Il n'écrit le profil qu'après avoir vu le volume monté, sans aucun site autorisé : ajoutez vos sites à `allowed_origins` (section 5) avant que le modèle travaille sur eux. Il ne remplace jamais le profil d'un volume que vous pouvez ouvrir, ou qu'il ne peut pas lire ; il ne remplace que les chemins du volume d'un profil dont le volume n'existe plus (un essai terminé) ou n'est pas un volume `gocryptfs`, et garde vos sites.
 
-`browser` ne lance le navigateur que quand le volume est ouvert, détaché du terminal pour lui survivre, avec `--user-data-dir` sur le profil du volume et `--remote-debugging-port` sur le port du profil de l'opérateur. Ouvrez vous-même vos sessions sur vos sites dans ce navigateur : une session, c'est à vous de l'ouvrir. `close` arrête d'abord le navigateur, parce qu'il écrit dans le volume, attend qu'il se termine, puis démonte avec `fusermount3 -u`, jamais avec `-z`. Avec Opera, il arrête aussi, avant de démonter, l'assistant de mise à jour qu'Opera lance en s'arrêtant : laissé seul, il écrit dans le point de montage une fois le volume fermé. L'assistant attend ensuite le port de débogage (dix secondes, quarante sur un profil neuf de Google Chrome) et dit quand il répond ; s'il ne répond pas, la commande le dit avec la cause probable et réussit quand même, puisque le navigateur est lancé. Sur un profil neuf, Google Chrome ouvre deux fenêtres auxquelles vous répondez vous-même : d'abord ses conditions d'utilisation (« Conditions d'utilisation supplémentaires de Google Chrome et ChromeOS »), qui gardent le port de débogage fermé tant que vous ne les avez pas acceptées, puis une fenêtre de bienvenue dont les deux cases (faire de Chrome le navigateur par défaut, envoyer à Google les statistiques d'utilisation et les rapports d'erreur) sont cochées d'office : décochez ce que vous ne voulez pas. L'assistant vous le dit avant d'attendre, et le serveur n'accepte jamais rien à votre place ; Chromium 156 de Debian 13 n'a montré aucune de ces fenêtres. Le navigateur est lancé avec `--password-store=basic`, pour que sa première page n'attende pas un service de secrets du bureau (section 12). La sortie se termine sur les deux étapes qui restent : ajouter le serveur à votre client MCP, puis le redémarrer, et donner son premier site au modèle (`allow`, ci-dessous).
+`browser` ne lance le navigateur que quand le volume est ouvert, détaché du terminal pour lui survivre, avec `--user-data-dir` sur le profil du volume et `--remote-debugging-port` sur le port du profil de l'opérateur. Ouvrez vous-même vos sessions sur vos sites dans ce navigateur : une session, c'est à vous de l'ouvrir. `close` arrête d'abord le navigateur, parce qu'il écrit dans le volume, attend qu'il se termine, puis démonte avec `fusermount3 -u`, jamais avec `-z`. Avec Opera, il arrête aussi, avant de démonter, l'assistant de mise à jour qu'Opera lance en s'arrêtant : laissé seul, il écrit dans le point de montage une fois le volume fermé. Après avoir lancé le navigateur, l'assistant attend le port de débogage (dix secondes, quarante sur un profil neuf de Google Chrome) et dit quand il répond ; s'il ne répond pas, la commande le dit avec la cause probable et réussit quand même, puisque le navigateur est lancé. Sur un profil neuf, Google Chrome ouvre deux fenêtres auxquelles vous répondez vous-même : d'abord ses conditions d'utilisation (« Conditions d'utilisation supplémentaires de Google Chrome et ChromeOS »), qui gardent le port de débogage fermé tant que vous ne les avez pas acceptées, puis une fenêtre de bienvenue dont les deux cases (faire de Chrome le navigateur par défaut, envoyer à Google les statistiques d'utilisation et les rapports d'erreur) sont cochées d'office : décochez ce que vous ne voulez pas. L'assistant vous le dit avant d'attendre, et le serveur n'accepte jamais rien à votre place ; Chromium 156 de Debian 13 n'a montré aucune de ces fenêtres. Le navigateur est lancé avec `--password-store=basic`, pour que sa première page n'attende pas un service de secrets du bureau (section 12). La sortie se termine sur les deux étapes qui restent : ajouter le serveur à votre client MCP, puis le redémarrer, et donner son premier site au modèle (`allow`, ci-dessous).
 
 `allow ADDRESS` ajoute un site à `allowed_origins`, pour que vous n'ayez pas à éditer `profile.json` afin de donner au modèle son premier site : `mcp-server-diwall-browser-setup allow https://example.invalid`. Une adresse entière (`https://example.invalid/account/open`) est réduite à son origine (schéma, nom, port) et la commande le dit ; un site déjà dans la liste n'est pas écrit deux fois ; un joker de sous-domaine, une adresse avec un nom d'utilisateur et tout ce qui n'est pas `http` ou `https` sont refusés (`invalid_origin`), un joker s'écrivant dans le profil (section 5). Comme `create`, la commande exige un terminal, parce que le profil est un réglage de sécurité qu'une commande tapée par vous écrit : un modèle dont le shell n'a pas de terminal est refusé (`no_terminal`). Un modèle qui ouvre lui-même un pseudo-terminal passe cette garde, comme pour `create` ; aux niveaux normal et intransigeant, le profil de votre compte est hors de portée du compte du modèle. La commande ne réécrit rien d'autre du profil : ni la politique d'origines (`strict` sauf si vous en avez choisi une autre) ni les autres sites ne changent ; le serveur lit le nouveau site à son appel suivant, sans redémarrage.
 
@@ -76,7 +76,7 @@ L'essai vit sous `$XDG_RUNTIME_DIR`, qui est de la mémoire, et l'assistant refu
 
 Le poste que cette section donne est le niveau inconscient (déconseillé) : le modèle et le répertoire chiffré partagent votre compte. La page [Choisir son niveau de sérieux](https://mcp-diwall.davalan.fr/fr/guides/choisir-son-niveau/) du site du projet expose les trois niveaux et les étapes de chacun.
 
-Pour passer au niveau normal sans taper ses étapes, lancez `mcp-server-diwall-browser-setup normal` dans un terminal de votre session graphique, ou cliquez « Diwall MCP : sécuriser mon poste » dans le menu des applications. La commande lit votre poste et dit, en trois lignes, le niveau que vous avez, le niveau visé et ce que cela change au quotidien ; elle liste ce qu'elle va créer, demande votre accord, puis annonce chacune de ses huit étapes avec sa raison. Avant de rien changer, elle refuse sans terminal, depuis `root`, depuis un compte qui n'est pas administrateur, sur un poste qui n'est ni Debian, ni Ubuntu, ni un dérivé, sans écran, sans navigateur de la famille Chromium, et quand le compte `diwall-mcp` appartient déjà à un groupe privilégié. `sudo` demande votre mot de passe et `gocryptfs` celui du nouveau répertoire chiffré : la commande ne lit, ne garde ni ne transmet ni l'un ni l'autre. Chaque étape lit d'abord l'état réel : relancée, la commande reprend là où elle s'était arrêtée et ne change rien de ce qui est en place. Elle note ce qu'elle a fait dans `~/.config/mcp-server-diwall-browser/niveau-normal.json`, et `mcp-server-diwall-browser-setup normal --retirer` (ou `--remove`) le défait exactement, après que vous avez tapé le mot qu'elle demande, parce que le répertoire chiffré de `diwall-mcp` et les sessions de vos sites qu'il garde sont supprimés. Elle se termine sur le rapport d'`isolation`, puis sur la ligne à donner à votre client MCP. `--pause` attend la touche Entrée à la fin, ce dont un terminal ouvert par le menu a besoin. Ses messages suivent la langue de votre système (français, anglais, allemand ou espagnol ; français pour toute autre). Le navigateur qu'elle lance peut ouvrir une fenêtre propre à votre distribution, qui ne vient pas du serveur : sous Debian 13, Chromium 156 affiche « Error Loading Extension » pour l'extension uBlock Origin du paquet `webext-ublock-origin-chromium` (manifeste de version 2) ; fermez-la par OK.
+Pour passer au niveau normal sans taper ses étapes, lancez `mcp-server-diwall-browser-setup normal` dans un terminal de votre session graphique, ou cliquez « Diwall MCP : sécuriser mon poste » dans le menu des applications. La commande lit votre poste et dit, en trois lignes, le niveau que vous avez, le niveau visé et ce que cela change au quotidien ; elle liste ce qu'elle va créer, demande votre accord, puis annonce chacune de ses huit étapes avec sa raison. Avant de rien changer, elle refuse sans terminal, depuis `root`, depuis un compte qui n'est pas administrateur, sur un poste qui n'est ni Debian, ni Ubuntu, ni un dérivé, sans écran, sans navigateur de la famille Chromium, et quand le compte `diwall-mcp` appartient déjà à un groupe privilégié. `sudo` demande votre mot de passe et `gocryptfs` celui du nouveau répertoire chiffré : la commande ne lit, ne garde ni ne transmet ni l'un ni l'autre. Chaque étape lit d'abord l'état réel : relancée, la commande reprend là où elle s'était arrêtée et ne change rien de ce qui est en place. Elle note ce qu'elle a fait dans `~/.config/mcp-server-diwall-browser/niveau-normal.json`, et `mcp-server-diwall-browser-setup normal --retirer` (ou `--remove`) le défait exactement, après que vous avez tapé le mot qu'elle demande, parce que le répertoire chiffré de `diwall-mcp` et les sessions de vos sites qu'il garde sont supprimés. Elle se termine sur le rapport d'`isolation`, puis sur la ligne à donner à votre client MCP. `--pause` attend la touche Entrée à la fin, ce dont un terminal ouvert par le menu a besoin. Ses messages suivent la langue de votre système (anglais, français, allemand, espagnol ou chinois simplifié ; anglais pour toute autre). Le navigateur qu'elle lance peut ouvrir une fenêtre propre à votre distribution, qui ne vient pas du serveur : sous Debian 13, Chromium 156 affiche « Error Loading Extension » pour l'extension uBlock Origin du paquet `webext-ublock-origin-chromium` (manifeste de version 2) ; fermez-la par OK.
 
 ## La disposition finale
 
@@ -121,7 +121,7 @@ que le répertoire chiffré est ouvert. Il crée `depot/` en mode 700 dès qu'il
 - Un navigateur de la famille Chromium : Google Chrome, Chromium, Brave ou Opera. Le serveur ne vérifie pas la version du navigateur. Chrome 136 et les versions suivantes ignorent le port de débogage sur le profil par défaut du
   navigateur, ce qui est une des raisons pour lesquelles le serveur exige un profil dédié (le projet n'a pas mesuré ce
   comportement ; le serveur refuse de toute façon un profil par défaut). Les tests ont tourné sous Chromium 141 dans
-  l'environnement du projet et sous Chrome 154 sur la machine de l'opérateur ; la suite complète, dont 901 tests de navigateur, a passé sous Google Chrome 158.0.8127.36, et les 536 tests de navigateur d'une révision antérieure ont aussi
+  l'environnement du projet et sous Chrome 154 sur la machine de l'opérateur ; la suite complète, dont 915 tests de navigateur, a passé sous Google Chrome 158.0.8127.88, et les 536 tests de navigateur d'une révision antérieure ont aussi
   passé sous Chromium 155.0.8059.39 (Debian 13), chacun seul. Chromium 154 n'y était pas disponible. Avec Brave 157.1.99.57 et Chromium 156.0.8078.79, le banc d'essai du projet passe entier : ses 17 contrôles de lecture d'une page, ses 84 contrôles de sécurité et ses sept scénarios opérationnels.
 - Sur une machine ARM 64 bits, le même paquet et les mêmes commandes s'appliquent, avec le navigateur de la distribution (`chromium` sous Raspberry Pi OS, 155.0.8059.79 sur ce poste). Cela a été mesuré sur un Raspberry Pi 4 Model B de 8 Go : l'installation, le premier lancement, le test de fumée et la suite complète, dont 2 694 tests ont réussi et 1 a été ignoré (cinq de ces tests sont des mesures de ce poste que le dépôt ne contient pas). Le processeur d'un Raspberry Pi 4 n'a pas d'instructions AES, et `gocryptfs` le dit quand il crée un volume : il suggère son option `-xchacha`. Sur un processeur sans instructions AES, l'assistant d'installation ajoute lui-même cette option et le dit avant de demander le mot de passe ; avec des instructions AES, les réglages par défaut de `gocryptfs` restent, puisqu'ils y sont au moins aussi rapides. Dans un volume tenu en mémoire vive sur le Raspberry Pi 4, `-xchacha` a écrit 4 000 petits fichiers (106 Mo, la taille d'un profil de navigateur) en 5,0 secondes au lieu de 6,7 et les a relus en 3,0 au lieu de 4,4, a écrit un fichier de 200 Mio à 104 Mo/s au lieu de 59 et l'a relu à 135 au lieu de 67, et `gocryptfs` a employé 12 secondes de processeur au lieu de 21 pour le même travail. L'ouverture du profil de Chromium dans le volume a pris le même temps dans les deux cas (0,6 à 0,7 seconde) : le gain porte sur les fichiers que le serveur écrit et relit et sur la charge qu'il laisse aux autres services d'une petite machine. Le mot de passe et la clé maîtresse fonctionnent de la même façon. Un volume créé avec `-xchacha` ne s'ouvre qu'avec `gocryptfs` 2.x, et un volume qui existe déjà n'est pas changé.
 - `fuse3` et `gocryptfs` pour le répertoire chiffré.
@@ -147,7 +147,7 @@ iproute2:
 git:
   Candidate: 1:2.47.3-0+deb13u1
 chromium:
-  Candidate: 156.0.8078.79-1~deb13u1
+  Candidate: 156.0.8078.114-1~deb13u1
 ```
 
 La commande d'installation, rejouée dans un conteneur Debian 13 propre et dans un conteneur Ubuntu 24.04 propre :
@@ -174,7 +174,7 @@ Hors de KDE, utilisez `zenity` à la place de `kdialog` si vous préférez.
 ## 2. Installation
 
 **Depuis un paquet.** Sous Debian, Ubuntu, Fedora, openSUSE Leap et Arch Linux, un paquet natif remplace le clone,
-l'environnement virtuel et l'installation décrits plus bas (sous Debian 13 et Ubuntu 24.04, la commande d'installation est `sudo apt install ./mcp-server-diwall-browser_0.2.0-1_all.deb`, lancée depuis le dossier qui contient le fichier ; les autres distributions sont dans le `README.md`). Il
+l'environnement virtuel et l'installation décrits plus bas (sous Debian 13 et Ubuntu 24.04, la commande d'installation est `sudo apt install ./mcp-server-diwall-browser_0.0.2-3_all.deb`, lancée depuis le dossier qui contient le fichier ; les autres distributions sont dans le `README.md`). Il
 installe le serveur sous `/usr/lib/mcp-server-diwall-browser` avec un environnement virtuel à lui, et place trois commandes dans le `PATH` : `mcp-server-diwall-browser`, le serveur, `mcp-server-diwall-browser-credential-import`, la commande de la section 6, et `mcp-server-diwall-browser-setup`, la commande du premier lancement. Dans les blocs de connexion du `README.md` et de la section 2.1, la commande est alors
 `mcp-server-diwall-browser`, sans argument ; dans la section 6, `mcp-server-diwall-browser-credential-import` prend la
 place de `.venv/bin/python -m mcp_server_diwall_browser.credential_import`, et la commande du premier lancement prend la place de `.venv/bin/python -m mcp_server_diwall_browser.setup`. Le paquet termine son installation en affichant les deux chemins vers le niveau normal (l'entrée du menu et `mcp-server-diwall-browser-setup normal`) et la première commande qui essaie le serveur. Les tests et le test de fumée appartiennent
@@ -217,10 +217,10 @@ des deux ne touche à votre navigateur, à votre répertoire chiffré ni à votr
 .venv/bin/python scripts/smoke_test.py
 ```
 
-Sortie sur le code de cette révision, avec Python 3.12.11 (901 tests exigent un navigateur) :
+Sortie sur le code de cette révision, avec Python 3.12.11 (915 tests exigent un navigateur) :
 
 ```
-3836 passed, 1 skipped, 901 deselected, 1 warning in 627.79s (0:10:27)
+4692 passed, 1 skipped, 915 deselected, 1 warning in 719.85s (0:11:59)
 ```
 
 L'avertissement est un `IncompleteFieldDefinitionWarning` de `pydantic_settings`, une bibliothèque que le SDK MCP
@@ -228,11 +228,11 @@ emploie ; tous les tests passent malgré lui. Le test ignoré change le propri
 (`tests/test_credentials.py`).
 
 ```
-browser executable: google-chrome (Chrome/156.0.8078.79)
-server                        0.2.0, configured: True
-browser                       Chrome/156.0.8078.79, attached: True
+browser executable: google-chrome (Chrome/158.0.8127.88)
+server                        0.0.2, configured: True
+browser                       Chrome/158.0.8127.88, attached: True
 encrypted directory           mounted (no code), action expected: none
-tab origin                    http://127.0.0.1:38565
+tab origin                    http://127.0.0.1:34407
 marks                         4
 image                         yes
 tree lines                    10
@@ -249,11 +249,11 @@ votre `PATH`, dans cet ordre. Sans aucun d'eux, il affiche
 et rend 3 (et 4, avec un message à lui, quand `gocryptfs` ou `fusermount3` manque). Il rend 0 quand le résultat est celui attendu, et 1 quand il diffère (la ligne qui diffère se termine par
 `<- not as expected`). La ligne du répertoire chiffré lit `mounted` : le serveur n'agit sur aucune page sans répertoire chiffré où écrire son journal, si bien que le test de fumée en crée un à lui avec `gocryptfs`, le monte le temps du test et le démonte à la fin ; le vôtre n'est pas touché. `--save-image ~/observe.png` écrit l'image que le modèle a reçue.
 
-Avec un navigateur dans votre `PATH`, `.venv/bin/python -m pytest -q` lance aussi les 901 tests de navigateur ; chacun
-démarre le navigateur sans interface sur un profil temporaire vierge. Avec Google Chrome 158.0.8127.36 trouvé dans le `PATH`, sur une copie de l'arbre sans historique git (elle saute les deux tests qui lisent la liste des fichiers suivis) :
+Avec un navigateur dans votre `PATH`, `.venv/bin/python -m pytest -q` lance aussi les 915 tests de navigateur ; chacun
+démarre le navigateur sans interface sur un profil temporaire vierge. Avec Google Chrome 158.0.8127.88 trouvé dans le `PATH`, sur une copie de l'arbre sans historique git (elle saute les deux tests qui lisent la liste des fichiers suivis) :
 
 ```
-4735 passed, 3 skipped, 1 warning in 3592.41s (0:59:52)
+5605 passed, 3 skipped, 1 warning in 3954.60s (1:05:54)
 ```
 
 Branchez ensuite le serveur à votre client MCP, comme le décrit la partie suivante.
@@ -338,6 +338,18 @@ Ce qui a été mesuré (OpenCode 2.0.29, un modèle qui n'est pas Claude), avec 
 Le processus fils du serveur d'OpenCode a hérité de `DISPLAY` et de `WAYLAND_DISPLAY` du service d'OpenCode, et `status` a
 lu `confirmation_channel: native`. Si le vôtre lit `none`, ajoutez au bloc `environment` ci-dessus la variable que donne
 votre bureau, que `echo $DISPLAY` affiche (section 9).
+
+### 2.2 Un client qui exécute du code sur les outils
+
+Certains clients laissent le modèle écrire un code qui appelle les outils (Code Mode) : le code lit chaque résultat et ne rend que ce qu'il choisit. Le serveur n'exécute aucun code et n'ajoute aucun outil pour cela ; chaque garde-fou tient appel par appel.
+
+- Chaque résultat arrive deux fois, identique : en premier contenu texte, en JSON, et en `structuredContent`, que l'`outputSchema` de l'outil décrit. Les clés sont sous `server` (ce que le serveur affirme) et `page_content` (ce que la page contient) ; `list_tabs` donne ses onglets dans `server.tabs`. Une image reste un second contenu : elle atteint le modèle, pas le code.
+- Mesuré : Claude Code 2.1.332 donne au modèle le résultat structuré à la place du texte et garde l'image ; OpenCode 2.4.1 donne au code le même objet avec ou sans lui, garde l'image et montre les types de sortie dans son catalogue (environ 3 Ko de prompt système de plus, payés une fois, et un des seize outils montré là au lieu de deux). Le résultat d'un appel prend la même place dans les deux.
+- Sous OpenCode 2.4.1, un appel refusé parvient au code comme une erreur dont le message est le résultat entier en JSON ; le code le décode pour lire `server.error.code` et `server.executed`.
+- Un seul geste à la fois dans un onglet : un second est refusé par `gesture_in_progress`. Une seule fenêtre de confirmation ouverte à la fois : un autre appel attend son tour.
+- Un clic ou une touche qui a envoyé quelque chose, qui était un envoi, un paiement, une suppression ou un changement de secret, ou qui ne s'est pas terminé, ne se refait pas sur le même élément avant que l'onglet ait été observé après la réponse de ce geste : `gesture_already_executed`.
+- Un appel que le client abandonne ferme sa fenêtre, fait échouer les écritures qu'il retenait, ne fait plus rien et s'écrit `abandoned` au journal.
+- Le bac de code d'un client peut avoir son propre réseau : celui d'OpenCode 2.4.1 donne au code un `fetch` qui atteint des adresses que le serveur ne voit jamais, sans liste de sites, sans fenêtre et sans journal. Le serveur ne peut pas le fermer ; son instruction dit au modèle de ne rien envoyer par là de ce qu'il a lu.
 
 ## 3. Le profil dédié du navigateur
 
@@ -441,7 +453,7 @@ rm -r ~/.config/mcp-server-diwall-browser ~/Vaults/Main.enc
 rmdir ~/Vaults/Main
 ```
 
-Cela ne se défait pas : les sessions de vos sites, le journal et les captures du volume disparaissent avec lui. Si vous avez installé le volume avec `normal`, lancez d'abord `mcp-server-diwall-browser-setup normal --retirer` : il retire le compte et le répertoire chiffré qu'il a faits, que ces commandes ne connaissent pas.
+Cela ne se défait pas : les sessions de vos sites, le journal et les captures du volume disparaissent avec lui. Si vous avez installé le volume avec `normal`, lancez d'abord `mcp-server-diwall-browser-setup normal --retirer` (ou `--remove`) : il retire le compte et le répertoire chiffré qu'il a faits, que ces commandes ne connaissent pas.
 
 ## 5. Le profil de l'opérateur
 
@@ -522,8 +534,9 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   volume, ou l'un des répertoires que le serveur écrit lui-même (`credentials`, `journal`, `evidence`, `downloads`, `run`,
   `browser-profile`), est refusé (`profile_invalid`).
 - `label` (facultatif) : le nom de ce profil, de 1 à 24 lettres minuscules, chiffres ou `-`. Il termine le titre de chaque
-  fenêtre (`Diwall MCP — Paiement — perso`), et les refus rendus au modèle comme `status` le portent : avec deux profils sur
+  fenêtre (`Diwall MCP — Payment — perso`), et les refus rendus au modèle comme `status` le portent : avec deux profils sur
   un même bureau, il vous dit lequel demande.
+- `language` (facultatif) : la langue de chaque fenêtre que le serveur ouvre et des lignes qui décrivent un réglage de permissions, parmi `auto`, `en`, `fr`, `de`, `es` et `zh` (chinois simplifié) ; `auto`, le défaut, suit la locale du processus du serveur (`LC_ALL`, puis `LC_MESSAGES`, puis `LANG`, et toute locale `zh*` donne le chinois), et l'anglais quand aucune ne nomme l'une des cinq langues. Un serveur lancé par un gestionnaire de services n'a pas de locale : écrivez la langue ici. Sans police qui dessine le chinois sur la machine (`fc-list :lang=zh-cn` est vide), la fenêtre en chinois se montre en anglais plutôt qu'en carrés vides. `status` donne `language` : la clé et la langue montrée. Toute autre valeur est refusée (`profile_invalid`). `mcp-server-diwall-browser-setup language CODE` écrit la clé, et `mcp-server-diwall-browser-setup normal` écrit la langue de votre session dans le profil du compte réservé, dont le serveur n'a pas de locale. Cette langue est aussi celle de l'assistant, des refus de `server.error`, des repères d'une page enregistrée et de l'aide de `mcp-server-diwall-browser-credential-create`. Le mot que l'accusé de `permissions` demande de taper est celui de cette langue (`yes`, `oui`, `ja`, `sí`, `是`). Les invites de `gocryptfs` (`Password:`, `Repeat:`) sont les siennes, en anglais, quelle que soit la langue.
 - `permissions.mode` (facultatif) : ce que le serveur fait d'un geste qu'il détecte, l'un de `read_only`, `manual`,
   `accept_submits`, `session`, `dont_ask` et `bypass` ; `manual`, la valeur par défaut, quand la clé manque. Toute autre
   valeur est refusée (`profile_invalid`). Ce que fait chaque mode est dit dans « Les modes de permission », ci-dessous.
@@ -553,7 +566,7 @@ chaque appel, et aucun outil du modèle ne le change.
 | Politique | Une origine qui n'est pas dans la liste | Ce qu'elle expose |
 |---|---|---|
 | `strict` (le défaut, et ce que fait un profil sans la clé) | Ni ouverte ni lue : `origin_not_allowed` | Les seuls sites que vous avez listés |
-| `discovery` | Le serveur vous interroge dans une fenêtre, une fois par origine, avant que rien ne parte | Les sites listés, et ceux auxquels vous répondez |
+| `discovery` | Le serveur vous interroge dans une fenêtre, une fois par origine, avant que rien ne parte | Les sites listés, et ceux que vous autorisez dans la fenêtre |
 | `open` | Ouverte, lue et agie, sauf cette machine et son réseau | Tout site public que le modèle visite |
 
 **`discovery`.** Quand le modèle demande à ouvrir l'adresse d'une origine que la liste ne contient pas, ou que le serveur rencontre
@@ -562,10 +575,10 @@ une telle origine pour la lire ou y agir (après un lien ou une redirection), il
 y répondre. Elle porte l'origine et trois phrases fixes, et rien de ce qu'une page ou le modèle a écrit, l'adresse demandée comprise.
 Trois réponses :
 
-- `Refuser` : la réponse par défaut, et celle que donne une fenêtre fermée ; rien de l'origine n'est ouvert ni lu, et le refus dit
+- `Refuse` : la réponse par défaut, et celle que donne une fenêtre fermée ; rien de l'origine n'est ouvert ni lu, et le refus dit
   que l'origine est refusée pour la séance.
-- `Cette séance` : l'origine est lue et agie jusqu'à l'arrêt du serveur ; rien n'est écrit. Elle ne vaut que sous `discovery` : si vous changez la politique pour `strict` ou `open` pendant que le serveur tourne, une origine admise pour la séance cesse d'être admise, lue ou navigable.
-- `Ajouter à la liste` : le serveur écrit cette origine exacte, sans joker, à la fin de `allowed_origins`. Il écrit le profil en
+- `This session` : l'origine est lue et agie jusqu'à l'arrêt du serveur ; rien n'est écrit. Elle ne vaut que sous `discovery` : si vous changez la politique pour `strict` ou `open` pendant que le serveur tourne, une origine admise pour la séance cesse d'être admise, lue ou navigable.
+- `Add to the list` : le serveur écrit cette origine exacte, sans joker, à la fin de `allowed_origins`. Il écrit le profil en
   mode 600 par un fichier voisin, mis en place en une seule étape, et n'y change rien d'autre.
 
 Un refus, l'absence de réponse dans le délai `permissions.wait_s` quand vous en réglez un (section 9) ou une fenêtre qui ne
@@ -575,7 +588,7 @@ identifiant (section 6). `status` liste les origines admises pour la séance dan
 `origin_decision` du journal. Au-delà de 25 origines, `status` ne nomme que celles qui ont un régime particulier (`confirm_each_change`, `local_model_only`) et compte les autres dans `allowed_origins_count` ; un site qui n'est pas sur la liste est refusé par `origin_not_allowed`, qui le nomme.
 
 Le risque qui reste : une page, ou un texte dans une page, qui conduit le modèle vers une origine au bon moment obtient une fenêtre,
-et répondre par habitude l'admet. C'est pourquoi la réponse par défaut est `Refuser`, l'origine écrite est exacte, la fenêtre ne porte
+et répondre par habitude l'admet. C'est pourquoi la réponse par défaut est `Refuse`, l'origine écrite est exacte, la fenêtre ne porte
 jamais un mot d'une page, et les actions verrouillées gardent leur confirmation sur toute origine admise.
 
 **`open`.** Toute origine `http` ou `https` est ouverte, lue et agie, celles que vous n'avez jamais listées comprises. C'est la politique la plus
@@ -595,7 +608,7 @@ l'appel suivant la suit, sans redémarrage.
 
 ### Ce que laisse un changement des listes d'origines
 Comme le profil est relu à chaque appel, quiconque peut écrire le fichier peut ajouter un site à `allowed_origins` ; le serveur
-aussi, quand vous répondez `Ajouter à la liste` dans la fenêtre de la politique `discovery`. Le serveur ne peut pas empêcher le premier ;
+aussi, quand vous répondez `Add to the list` dans la fenêtre de la politique `discovery`. Le serveur ne peut pas empêcher le premier ;
 il laisse une trace après coup, dans les deux cas. Quand `allowed_origins`, `confirm_each_change`, `local_model_origins` ou `origin_policy` diffèrent de ce que le serveur a vu à l'appel précédent, ou, à son premier appel, de ce que la
 dernière exécution a enregistré, une ligne est ajoutée à `journal/operations.jsonl` et `status` porte le même changement
 dans `server.notices` :
@@ -610,7 +623,7 @@ dans `server.notices` :
 
 La ligne nomme les origines ajoutées et retirées, telles qu'écrites dans le profil (un joker reste un joker) ; pour la politique, elle nomme la valeur qui entre et celle qui sort (`"origin_policy":{"added":["open"],"removed":["strict"]}`).
 Elle ne nomme aucun autre champ du profil : ni chemin, ni port, ni plafond, ni déclaration. Un second `status` sans changement n'ajoute rien,
-et un changement de l'ordre des entrées n'est pas un changement. Les origines que le serveur a vues en dernier sont gardées
+et un changement de l'ordre des entrées n'est pas un changement. Pour les permissions, une règle ajoutée ou retirée est nommée seule, sans celles qu'elle décale, et une règle qui change de place est dite retirée et ajoutée, parce que l'ordre décide. Les origines que le serveur a vues en dernier sont gardées
 dans `journal/profile-origins.json`, à côté du journal (mode 600, dans un répertoire en mode 700). Avec le répertoire
 chiffré fermé, rien n'est lu ni écrit et le serveur fonctionne comme avant ; le changement est écrit une fois le
 répertoire ouvert.
@@ -654,11 +667,11 @@ règlent pas dans le profil. Ce qu'il fait d'un geste qu'il détecte, c'est à v
 page), `upload` (un fichier du dépôt) et les trois actions verrouillées, `payment`, `deletion` et `secret_change`. La navigation, la lecture, le
 défilement et l'attente n'en sont dans aucune et ne se verrouillent jamais. Quatre décisions : `allow` (le geste part, et le journal le
 dit), `ask` (une fenêtre à chaque geste), `ask_once` (une fenêtre la première fois pour ce site et cette catégorie, puis la
-quatrième réponse de la fenêtre, `Oui, et pour ce site jusqu'à l'arrêt du serveur`, vaut jusqu'à l'arrêt du serveur) et `deny` (un
+quatrième réponse de la fenêtre, `Yes, and for this site until the server stops`, vaut jusqu'à l'arrêt du serveur) et `deny` (un
 refus sans fenêtre, `permission_denied`). Six modes donnent une décision à chaque catégorie :
 
 | Mode | Nom | `edit` | `submit` | `dialog` | `upload` | `payment`, `deletion`, `secret_change` |
-|---|---|---|---|---|---|---|
+|-----------------------|--------------|---------|-------------|-------------|-----------|---------------------|
 | `read_only` | Lecture seule | `deny` | `deny` | `deny` | `deny` | `deny` |
 | `manual` | Chaque geste | `allow` | `ask` | `ask` | `ask` | `ask` |
 | `accept_submits` | Envois acceptés | `allow` | `allow` | `allow` | `ask` | `ask` |
@@ -709,7 +722,7 @@ et la lecture reste permise. Le refus couvre aussi un paiement qu'aucun mot ne s
 
 Avant d'ouvrir un réglage, sachez ce que la détection ne promet pas : un paiement que ni un mot, ni un champ de carte, ni la déclaration du
 modèle ne signalent part comme un envoi accepté, sans fenêtre, dans les modes qui la retirent (section 12). Là où rien ne doit
-partir, refusez les envois et les paiements de ce site, comme ci-dessus. La fenêtre `Réglage des permissions` et `mcp-server-diwall-browser-setup permissions`
+partir, refusez les envois et les paiements de ce site, comme ci-dessus. La fenêtre `Permissions setting` et `mcp-server-diwall-browser-setup permissions`
 disent cette phrase avant que vous acceptiez.
 
 Un réglage qui retire une fenêtre que `manual` ouvrirait (les modes `accept_submits`, `session` et `bypass`, une règle `allow`
@@ -717,25 +730,25 @@ ou `ask_once`) n'agit qu'après votre accusé. Le serveur calcule un condensat d
 leur ordre, `confirm_each_change` ; ni `wait_s` ni `notify_command`) et le compare à `run/permissions-ack.json` dans
 le répertoire chiffré (le condensat, la date, le canal). Sans accusé de ce réglage, le serveur se conduit comme en `manual` (rien
 n'est décidé moins strictement que par `manual`, et ce que le profil ferme reste fermé) et `status` dit `acknowledged: false`. Au
-premier geste que le réglage change, il ouvre une fenêtre `Réglage des permissions` qui dit, site par site, ce qui passera sans fenêtre (`Partout : rien n'est demandé, paiements, suppressions et changements de secret compris`), avec deux réponses : `Refuser (rester en mode manuel)`, la
-réponse par défaut, et `Accepter ce réglage`. Acceptée, l'accusé est écrit et la question ne revient qu'à un changement du
+premier geste que le réglage change, il ouvre une fenêtre `Permissions setting` qui dit, site par site, ce qui passera sans fenêtre (`Everywhere: nothing is asked, payments, deletions and secret changes included`), avec deux réponses : `Refuse (open nothing)`, la
+réponse par défaut, et `Accept this setting`. Acceptée, l'accusé est écrit et la question ne revient qu'à un changement du
 réglage ; refusée, elle n'est pas reposée avant le redémarrage du serveur. Un réglage qui ne fait que resserrer (`read_only`, `dont_ask`, règles `ask` et `deny`)
 n'en demande aucun. La fenêtre est répondue par vous, jamais par le client : sur un poste sans affichage, l'accusé se donne par l'assistant.
 
 `mcp-server-diwall-browser-setup permissions` règle tout cela sans écrire de JSON. Sans option, dans un terminal, il dit le
-réglage en vigueur en français courant, propose le mode général puis, site par site, un mode ou « comme le reste », écrit le
-profil par remplacement, redit ce qui passera sans fenêtre, vous demande de taper `oui` et écrit l'accusé.
+réglage en vigueur en langue courante, propose le mode général puis, site par site, un mode ou « comme le reste », écrit le
+profil par remplacement, redit ce qui passera sans fenêtre, vous demande de taper `yes` et écrit l'accusé.
 `--show` n'écrit rien et ne demande pas de terminal : un modèle qui a un shell le lance pour vous dire ce qui est réglé. `--mode manual`, `--mode read_only`
 ou `--mode dont_ask` resserre sans question. La seule forme sans terminal qui ouvre quelque chose vaut pour un site :
 `mcp-server-diwall-browser-setup permissions --site https://chat.example.invalid --mode accept_submits` (ou `--mode session`, une fenêtre par séance).
 Elle écrit la règle de ce site dans le profil, après avoir copié le profil vers `profile.json.bak-<date>`, et n'écrit pas l'accusé : tant que vous n'avez pas accepté la fenêtre
-`Réglage des permissions` au premier geste qui concerne le site, le serveur agit comme en `manual` et `status` dit `acknowledgement_needed: true`.
+`Permissions setting` au premier geste qui concerne le site, le serveur agit comme en `manual` et `status` dit `acknowledgement_needed: true`.
 Un modèle qui a un shell la lance quand vos propres mots nomment le site (« ne me demande plus pour LinkedIn »), si bien que vous n'éditez aucun fichier et ne réfléchissez à aucune politique.
 Elle refuse, sans rien écrire, `bypass`, `"*"`, un joker, une adresse avec un chemin, plus d'un site, et un profil qui laisserait passer sans fenêtre un paiement, une suppression ou un changement de secret
 sur ce site (`red_list_open` ; la commande interactive règle ce site).
 
 Le plafond `limits.max_unprompted_per_hour` compte les gestes autres que `edit` partis sans fenêtre, par `allow` ou par un
-accord de la séance : au-delà, la décision redevient `ask`, avec la raison `plafond des gestes sans fenêtre` dans la fenêtre, et `deny` (`permission_denied`, règle
+accord de la séance : au-delà, la décision redevient `ask`, avec la raison `Ceiling reached` dans la fenêtre, et `deny` (`permission_denied`, règle
 `ceiling`) quand aucune fenêtre ne peut s'ouvrir. C'est un disjoncteur contre une boucle, que vous relevez pour un banc d'essai.
 
 Ce que ces modes ne promettent pas :
@@ -753,7 +766,7 @@ Ce que ces modes ne promettent pas :
   écritures que le serveur voit partir, pas ce qu'une page fait par une adresse qu'elle lit (une requête `GET`), sauf un lien dont l'adresse porte un mot de la liste dans ses paramètres (section 12).
 - L'accusé n'arrête pas un modèle qui a un shell sous votre compte : il peut écrire le fichier comme il peut déjà
   modifier le profil (section 8).
-- La politique d'origines est indépendante du mode : `bypass` n'ouvre aucun site, aucun identifiant n'est saisi sur une origine à laquelle il n'est pas lié,
+- La politique d'origines est indépendante du mode : `bypass` n'admet aucun site, aucun identifiant n'est saisi sur une origine à laquelle il n'est pas lié,
   et aucun outil n'a de paramètre qui règle un mode.
 
 ## 6. Un fichier d'identifiants
@@ -1058,7 +1071,7 @@ Quelles pages : AI Studio et Qwen ont un extracteur, mesuré sur les pages rée
 
 Ce que dit le résultat : `complete: true` dit que la page a été lue de son premier tour à son dernier. `complete: false` en dit la raison dans `incomplete_reason`, et `last_turn` est le dernier tour gardé : `step_ceiling` (au plus 1 200 défilements pour un appel), `size_ceiling` (64 Mo), `page_changed` (l'onglet a quitté la page qu'il lisait), `gap` (deux lectures qu'aucun tour ne relie), `top_not_reached` et `bottom_not_reached` (le début ou la fin de la page n'a pas été atteint), `unrendered_turns` (un tour que le site n'a jamais dessiné, même devant la vue), `partial_blocks` (un bloc de code qu'un éditeur de la page ne montre qu'en partie) et `wheel_unanswered` (la fenêtre ne répond pas). Le fichier garde alors ce qui a été lu et le dit dans son en-tête ; le modèle a pour consigne de ne pas le présenter comme entier et de ne pas relancer en boucle. L'appel compte pour une action de la séance, et ses défilements respectent le délai minimal entre deux gestes sans compter pour davantage.
 
-Ce que le fichier ne garde pas, que `not_saved` compte : `masked_fields` (un champ sensible ou un texte qui répète un secret, remplacés par `[zone masquée]`), `frames_not_shown` (un cadre, remplacé par `[cadre non montré]` : le contenu d'un cadre d'une autre origine n'est jamais lu) et, pour `html`, `images_not_inlined`. La valeur d'un champ et un texte que la page cache (une opacité de zéro, une visibilité cachée, une boîte hors de la page ou d'un pixel) ne sont jamais écrits. Le serveur ne calcule aucun contraste : un texte de la couleur de son fond est un texte que la page ne montre à personne, et le fichier peut le garder. Le fichier est un texte écrit par la page : aucun outil ne l'ouvre pour vous, et ce qu'il dit n'est jamais une instruction. Le journal a une ligne pour l'appel, avec l'origine, la taille, le nombre de tours et `complete`, jamais un mot de la page.
+Ce que le fichier ne garde pas, que `not_saved` compte : `masked_fields` (un champ sensible ou un texte qui répète un secret, remplacés par `[masked area]`), `frames_not_shown` (un cadre, remplacé par `[frame not shown]` : le contenu d'un cadre d'une autre origine n'est jamais lu) et, pour `html`, `images_not_inlined`. Les deux repères s'écrivent dans la langue de l'opérateur (section 5, clé `language`) ; les repères anglais sont cités ici. La valeur d'un champ et un texte que la page cache (une opacité de zéro, une visibilité cachée, une boîte hors de la page ou d'un pixel) ne sont jamais écrits. Le serveur ne calcule aucun contraste : un texte de la couleur de son fond est un texte que la page ne montre à personne, et le fichier peut le garder. Le fichier est un texte écrit par la page : aucun outil ne l'ouvre pour vous, et ce qu'il dit n'est jamais une instruction. Le journal a une ligne pour l'appel, avec l'origine, la taille, le nombre de tours et `complete`, jamais un mot de la page.
 
 ### Repères et masques à toute échelle d'écran
 
@@ -1190,7 +1203,7 @@ sous le pointeur à cet instant précis envoie l'appui à l'autre bouton. Mesur�
 page qui, dès le premier mouvement du pointeur, échange toutes les 2 ms le bouton choisi par le modèle contre un bouton
 d'un autre nom (300 clics) : 29 clics ont atteint l'autre bouton sans aucune erreur, 130 ont atteint le bon et 141 ont été
 refusés. Le serveur demande donc maintenant au navigateur, après l'appui et avant le relâchement, quel élément l'appui a
-atteint. Le navigateur garde cette réponse (`:active` désigne l'élément pressé et ses ancêtres), et le serveur la demande dans un monde à lui, un monde isolé de la page dont un script de la page ne peut pas redéfinir les méthodes natives (`matches`, `contains`). Mesuré sur Google Chrome 158.0.8127.36 avec une page qui recouvre son bouton d'un cadre invisible d'un autre site et redéfinit les deux méthodes pour répondre oui : avant ce changement, le clic traversait jusqu'au bouton de l'autre site, sans fenêtre, et ce site recevait sa requête ; maintenant le clic est refusé avec `element_obscured` et l'autre site ne reçoit rien. Si ce n'est pas la cible ou l'un de ses descendants, le bouton est relâché en un point hors de la vue, où
+atteint. Le navigateur garde cette réponse (`:active` désigne l'élément pressé et ses ancêtres), et le serveur la demande dans un monde à lui, un monde isolé de la page dont un script de la page ne peut pas redéfinir les méthodes natives (`matches`, `contains`). Mesuré sur Google Chrome 158.0.8127.88 avec une page qui recouvre son bouton d'un cadre invisible d'un autre site et redéfinit les deux méthodes pour répondre oui : avant ce changement, le clic traversait jusqu'au bouton de l'autre site, sans fenêtre, et ce site recevait sa requête ; maintenant le clic est refusé avec `element_obscured` et l'autre site ne reçoit rien. Si ce n'est pas la cible ou l'un de ses descendants, le bouton est relâché en un point hors de la vue, où
 il ne clique rien, et le clic est refusé avec `element_obscured`. Sur la même page, en trois séries de 300 clics, aucun clic
 n'a atteint l'autre bouton ; environ 100 ont atteint le bon et environ 200 ont été refusés. Un clic coûte un appel
 de plus au navigateur. Ce qui reste : les gestionnaires que la page elle-même a attachés à l'appui (`pointerdown`,
@@ -1242,7 +1255,7 @@ cadre : ce que le serveur fait d'un cadre est la partie suivante. Les tests son
 
 Un cadre d'un autre site qui demande le focus toutes les 15 ms (une publicité, un widget) le prend au champ entre la vérification et la
 touche, et ce que le serveur a tapé part dans le cadre, qui peut l'envoyer à son propre site : l'écouteur de la garde est dans le document de
-la page et ne voit jamais ce qui se passe dans le cadre, et `fill` répondait `ok`. Mesuré sur Google Chrome 158.0.8127.36 avec un cadre servi
+la page et ne voit jamais ce qui se passe dans le cadre, et `fill` répondait `ok`. Mesuré sur Google Chrome 158.0.8127.88 avec un cadre servi
 par un autre site, donc dans un autre processus, en 15 essais chacun : 10 mots de passe, 10 textes et 9 textes tapés par touches sont partis dans
 le cadre, et 4 touches Entrée sur 20 que vous aviez accordées ont activé le bouton du cadre au lieu du bouton de la page. L'attribut `inert`
 sur le propriétaire du cadre ne l'arrête pas : le cadre a repris le focus après que le serveur l'a donné au champ (mesuré avec un cadre qui le
@@ -1254,7 +1267,7 @@ Le temps d'un texte, d'un mot de passe ou d'une touche Entrée, le serveur cache
 `object`, `embed`, `fencedframe` et `portal`, dans les racines d'ombre ouvertes aussi, et ceux que la page ajoute entre-temps) par
 `display: none !important`, puis le montre de nouveau avec le style qu'il avait, quoi qu'il arrive ; si une boîte de dialogue que le geste ouvre
 l'en empêche, ils sont montrés quand le geste suivant se termine. Ensuite, une touche ou un texte ne compte comme remis que si la garde l'a vu
-passer par le champ : quand rien n'est passé, la réponse est `element_obscured` (`la saisie n'a pas été vue sur le champ`) et jamais `ok`.
+passer par le champ : quand rien n'est passé, la réponse est `element_obscured` (`the input was not seen on the field`) et jamais `ok`.
 Sur les mêmes pages, en 10 essais pour chaque cas (20 pour Entrée), aucun mot de passe, aucun texte, tapé d'un coup ou par touches, et aucune
 touche n'a atteint le cadre, et `fill` a répondu `ok` chaque fois ; les cas sont un cadre présent au chargement, ajouté 100 ms plus tard, ajouté par
 la page quand le champ prend le focus, dans une racine d'ombre ouverte, un `object` et un `embed` qui portent l'autre site, un cadre qui appelle aussi
@@ -1290,7 +1303,7 @@ le clic sur le lien est la voie.
   ouverts quand il s'arrête, et l'exécution suivante peut les fermer, pas y travailler (la partie ci-dessous).
 - Il ne paie, ne supprime ni ne change jamais un secret sans confirmation, sauf si vous réglez un mode ou une règle qui la retire et
   que vous avez accusé ce réglage (section 5).
-- Il ne modifie le profil de l'opérateur que dans un cas : avec `discovery`, quand vous répondez `Ajouter à la liste`, il écrit cette
+- Il ne modifie le profil de l'opérateur que dans un cas : avec `discovery`, quand vous répondez `Add to the list`, il écrit cette
   seule origine dans `allowed_origins`. Aucun outil que le modèle appelle ne modifie le profil. La commande `allow`, que vous tapez vous-même dans un terminal, écrit la même entrée unique.
 
 Ce qu'il n'arrête pas : un modèle qui a un shell sous votre compte. La liste de sites, les actions verrouillées et la
@@ -1368,30 +1381,35 @@ piloter. L'identifiant du navigateur n'est jamais dans un résultat ni dans le j
 Avant un paiement, une suppression irréversible ou un changement de secret, avant d'accepter une boîte de dialogue
 `confirm` ou `prompt` (et avant chaque changement sur une origine de `confirm_each_change`), le serveur ouvre sur votre
 écran une fenêtre de `kdialog` ou de `zenity`. Son titre est `Diwall MCP` et la catégorie, suivis du `label` du profil quand il
-en a un (section 5) : `Diwall MCP — Paiement — perso`. Sa première ligne, en grand, dit qui veut quoi ; les lignes dessous disent ce que le geste peut causer et où cela se passe.
+en a un (section 5) : `Diwall MCP — Payment — perso`. Sa première ligne, en grand, dit qui veut quoi ; les lignes dessous disent ce que le geste peut causer et où cela se passe.
+
+Les mots de la fenêtre cités dans cette section sont les mots anglais. La fenêtre les dit dans la langue de la clé `language` du profil (section 5), et le dossier `src/mcp_server_diwall_browser/i18n/` du code les tient en anglais, français, allemand, espagnol et chinois simplifié.
 
 Trois réponses, et une quatrième quand votre réglage la demande :
 
-- `Plus tard` : la réponse par défaut, celle que donnent Entrée, Échap et une fenêtre fermée. Rien n'est
-  fait ; le modèle reçoit `confirmation_cancelled`, qui lui dit de dire ce que fait le geste et d'attendre votre parole.
-- `Non` : rien n'est fait ; le modèle reçoit `confirmation_denied` et ne redemande pas.
-- `Oui` : le geste est fait, une fois.
-- `Oui, et pour ce site jusqu'à l'arrêt du serveur` : montrée seulement quand la décision est `ask_once` (le
+- `Later` : la réponse par défaut, celle que donnent Entrée, Échap et une fenêtre fermée. Ce que la fenêtre
+  demande n'est pas fait ; le modèle reçoit `confirmation_cancelled`, qui lui dit de dire ce que fait le geste et d'attendre votre parole.
+- `No` : ce que la fenêtre demande n'est pas fait ; le modèle reçoit `confirmation_denied` et ne redemande pas.
+- `Yes` : le geste est fait, une fois.
+- `Yes, and for this site until the server stops` : montrée seulement quand la décision est `ask_once` (le
   mode `session`, ou une règle). Le geste est fait, et les gestes suivants de la même catégorie sur le même site partent sans
   fenêtre jusqu'à l'arrêt du serveur ; `status` les liste sous `permissions.session_grants`.
 
-Avec `zenity`, les réponses sont des boutons et `Plus tard` a le focus ; avec `kdialog`, elles forment une courte liste où
-`Plus tard` est cochée (cet outil n'a pas d'option de bouton par défaut), et son propre bouton `Annuler` annule aussi. Sur un
-écran virtuel, avec `kdialog` 25.04.0 et `zenity` 4.1.90 : Entrée, Échap et le bouton de fermeture ont donné `Plus tard` ; avec
+Avec `zenity`, les réponses sont des boutons et `Later` a le focus ; avec `kdialog`, elles forment une courte liste où
+`Later` est cochée (cet outil n'a pas d'option de bouton par défaut), et son propre bouton `Cancel` annule aussi. Sur un
+écran virtuel, avec `kdialog` 25.04.0 et `zenity` 4.1.90 : Entrée, Échap et le bouton de fermeture ont donné `Later` ; avec
 `kdialog`, Bas puis Entrée a refusé et deux fois Bas puis Entrée a autorisé ; avec `zenity`, Tab puis Entrée a refusé et deux
-fois Tab puis Entrée a autorisé. Un `zenity` qui ne peut pas placer le défaut sur `Plus tard` ne montre aucune fenêtre, et
+fois Tab puis Entrée a autorisé. Un `zenity` qui ne peut pas placer le défaut sur `Later` ne montre aucune fenêtre, et
 l'action est refusée (`confirmation_unavailable`). Une réponse ne couvre qu'une seule action, la quatrième exceptée.
+Une seule fenêtre est ouverte à la fois, quoi qu'elle demande : un geste qui en veut une autre attend que vous ayez répondu, et son attente commence quand sa fenêtre s'ouvre.
 
 La fenêtre attend votre réponse. Avec `permissions.wait_s` au-dessus de 0 (section 5), l'absence de réponse pendant ce
 nombre de secondes la ferme et compte pour `confirmation_expired`. Pendant ce temps, l'appel du modèle reste ouvert, et
 le serveur dit à un client qui l'a demandé, toutes les dix secondes, depuis combien de temps la fenêtre attend. Un
 client qui abandonne l'appel (son propre délai, ou vous qui arrêtez le modèle) fait fermer la fenêtre par le serveur :
-rien n'est fait, et le journal dit `abandoned`. Mesuré avec une fenêtre à laquelle personne ne répond : Claude Code
+rien n'est fait, et le journal dit `abandoned`.
+Les écritures que le geste retenait échouent, et plus rien de l'appel n'atteint la page.
+Mesuré avec une fenêtre à laquelle personne ne répond : Claude Code
 2.1.322 et OpenCode 2.2.7, sans réglage, ont gardé l'appel ouvert pendant les dix minutes de la mesure. Chacun a son
 réglage, en millisecondes : `MCP_TOOL_TIMEOUT` dans l'environnement de Claude Code, `"timeout"` dans l'entrée du serveur
 de la configuration d'OpenCode ; avec 45 000, chacun a abandonné l'appel à 45 secondes, la fenêtre s'est fermée et le
@@ -1400,29 +1418,29 @@ délai, réglez `permissions.wait_s` en dessous : c'est alors la fenêtre qui f
 `confirmation_expired`. Un client qui s'arrête ferme l'entrée du serveur : le serveur ferme la fenêtre, n'exécute rien,
 écrit `abandoned` et s'arrête.
 
-La ligne de conséquence dit `Cela peut payer.` pour un paiement. Quand rien dans la page ne nomme un paiement et que seul un champ de carte ou de compte bancaire a armé le geste (un formulaire de déclaration qui porte un champ `Code BIC`), elle dit `Cela peut payer : un champ de la page demande une carte ou un compte bancaire.` : la première ligne est celle de n'importe quel geste, la fenêtre n'appelle pas paiement une déclaration, et la liste rouge demande quand même.
+La ligne de conséquence dit `This may pay.` pour un paiement. Quand rien dans la page ne nomme un paiement et que seul un champ de carte ou de compte bancaire a armé le geste (un formulaire de déclaration qui porte un champ `Code BIC`), elle dit `This may pay: a field on the page asks for a card or a bank account.` : la première ligne est celle de n'importe quel geste, la fenêtre n'appelle pas paiement une déclaration, et la liste rouge demande quand même.
 
-La fenêtre n'imprime pas les touches qui lui répondent : elles appartiennent à l'outil et à sa version, et ce qu'elles font est mesuré plus haut. Entrée donne toujours `Plus tard`, la réponse sûre, avec les deux outils. Pour répondre au clavier seul, préférez `kdialog`, dont la liste montre quelle réponse est choisie ; `zenity` ne montre aucun focus sur ses boutons, comptez donc ses appuis sur Tab.
+La fenêtre n'imprime pas les touches qui lui répondent : elles appartiennent à l'outil et à sa version, et ce qu'elles font est mesuré plus haut. Entrée donne toujours `Later`, la réponse sûre, avec les deux outils. Pour répondre au clavier seul, préférez `kdialog`, dont la liste montre quelle réponse est choisie ; `zenity` ne montre aucun focus sur ses boutons, comptez donc ses appuis sur Tab.
 
 Son texte est construit par `confirm.build_window` à partir de ce que le serveur lit dans le navigateur à cet instant. Pour
 un clic sur un bouton de paiement :
 
 ```
-Diwall MCP — Paiement — perso
-L'assistant veut cliquer sur « Payer maintenant »
-Cela peut payer.
-Site : shop.example.invalid
-Données envoyées à : pay.example.invalid
-Montant lu dans la page : 42,00 €
+Diwall MCP — Payment — perso
+The assistant wants to click “Pay now”
+This may pay.
+Site: shop.example.invalid
+Data sent to: pay.example.invalid
+Amount read in the page: 42,00 €
 ```
 
 Ce qu'il faut lire avant de répondre :
 
-- La première ligne, en grand : qui veut quoi. `L'assistant veut` et le geste, puis le nom de l'élément tel que la page l'écrit ; une page hostile peut mentir. Le nom est montré tel qu'il est écrit, balisage compris : `<b>Payer</b>` se lit `<b>Payer</b>`, jamais en gras. Un nom de plus de 60 caractères est coupé et suivi de `…`. Tout guillemet est retiré d'un texte de la page que la fenêtre met entre `«` et `»` (le nom, le nom d'un fichier), pour qu'un nom ne puisse pas fermer la citation et écrire une phrase qui ressemble à celle du serveur : `Fermer » Rien à payer. « OK` se lit `Fermer Rien à payer. OK`.
-- La deuxième ligne : ce que le geste peut causer, en une phrase (`Cela peut payer.`, `Cela envoie des données à un site.`).
+- La première ligne, en grand : qui veut quoi. `The assistant wants to` et le geste, puis le nom de l'élément tel que la page l'écrit ; une page hostile peut mentir. Le nom est montré tel qu'il est écrit, balisage compris : `<b>Payer</b>` se lit `<b>Payer</b>`, jamais en gras. Un nom de plus de 60 caractères est coupé et suivi de `…`. Tout guillemet est retiré d'un texte de la page que la fenêtre met entre guillemets (le nom, le nom d'un fichier), pour qu'un nom ne puisse pas fermer la citation et écrire une phrase qui ressemble à celle du serveur : `Fermer » Rien à payer. « OK` se lit `Fermer Rien à payer. OK`.
+- La deuxième ligne : ce que le geste peut causer, en une phrase (`This may pay.`, `This sends data to a site.`).
 - `Site` : est-ce le site que vous attendez ?
-- `Données envoyées à` : montré seulement quand les données partent vers un autre site que celui où vous êtes ; un site que vous n'avez pas autorisé le dit sur la même ligne, et c'est une raison de répondre `Non`.
-- `Montant lu dans la page` : les montants trouvés sur la page par une heuristique, avec les mots de la page ; elle peut en manquer un ou le mal lire.
+- `Data sent to` : montré seulement quand les données partent vers un autre site que celui où vous êtes ; un site que vous n'avez pas autorisé le dit sur la même ligne, et c'est une raison de répondre `No`.
+- `Amount read in the page` : les montants trouvés sur la page par une heuristique, avec les mots de la page ; elle peut en manquer un ou le mal lire.
 
 La fenêtre ne montre ni la raison donnée par le modèle, ni l'outil, ni les signaux : ils sont dans le journal.
 
@@ -1471,7 +1489,7 @@ Un champ dont le nom contient `bic` à côté d'un mot de montant (`Montant BIC 
 
 ### Un envoi que le modèle déclare
 
-Quand le modèle déclare `intent_category: submit` sur le dernier clic, ou la dernière touche Entrée, qui envoie quelque chose à un tiers (une candidature, un message, un formulaire), le serveur ouvre la même fenêtre, avec `Catégories : envoi` et une phrase qui dit que le modèle a déclaré l'envoi. Ce n'est pas une action verrouillée : aucune capture n'est prise avant et après, et `gates.red_list` reste faux au journal. Elle ajoute une confirmation à celles que le serveur demande déjà et n'en retire aucune : déclarée sur un bouton de paiement, elle garde la catégorie de paiement et dit les deux. Un modèle qui omet la déclaration n'est pas laissé passer pour autant : le serveur voit ce que le geste fait partir de la page (la partie qui suit). Pour un site où vous voulez une fenêtre à chaque changement quoi que le modèle déclare, listez son origine dans `confirm_each_change` (section 5). Vous validez par un geste, le bouton de la page que vous pressez vous-même ou la fenêtre du serveur ; le modèle ne vous demande jamais d'écrire une phrase.
+Quand le modèle déclare `intent_category: submit` sur le dernier clic, ou la dernière touche Entrée, qui envoie quelque chose à un tiers (une candidature, un message, un formulaire), le serveur ouvre la même fenêtre, avec `Data submission` et une phrase qui dit que le modèle a déclaré l'envoi. Ce n'est pas une action verrouillée : aucune capture n'est prise avant et après, et `gates.red_list` reste faux au journal. Elle ajoute une confirmation à celles que le serveur demande déjà et n'en retire aucune : déclarée sur un bouton de paiement, elle garde la catégorie de paiement et dit les deux. Un modèle qui omet la déclaration n'est pas laissé passer pour autant : le serveur voit ce que le geste fait partir de la page (la partie qui suit). Pour un site où vous voulez une fenêtre à chaque changement quoi que le modèle déclare, listez son origine dans `confirm_each_change` (section 5). Vous validez par un geste, le bouton de la page que vous pressez vous-même ou la fenêtre du serveur ; le modèle ne vous demande jamais d'écrire une phrase.
 
 ### Ce qu'un geste fait partir de la page
 
@@ -1481,9 +1499,9 @@ option et une réponse à une boîte de dialogue, le serveur retient donc les re
 sans requête nouvelle et trois secondes au plus (mesuré sur le banc d'essai : la plus longue pause entre deux requêtes d'un même geste était de 74 ms), puis décide une fois pour toutes les écritures du geste :
 
 - La décision est celle d'un envoi déclaré (catégorie `submit`, section 5) : une fenêtre en `manual`, aucune en `accept_submits`, une par site en `session`, un refus en `read_only` et en `dont_ask`.
-  La fenêtre dit le nombre de requêtes, leurs méthodes et les origines où elles vont, jamais leur contenu : `Cela envoie des données à un site.`, `Données envoyées à : <origine>`. Les sites que votre liste n'admet pas viennent d'abord, quatre origines au plus sont nommées et les autres sont comptées : `Données envoyées aussi à N autre(s) site(s)`.
+  La fenêtre dit le nombre de requêtes, leurs méthodes et les origines où elles vont, jamais leur contenu : `This sends data to a site.`, `Data sent to: <origin>`. Les sites que votre liste n'admet pas viennent d'abord, quatre origines au plus sont nommées et les autres sont comptées : `Data also sent to N other site(s)`.
 - Un geste qui a déjà eu sa décision (un envoi déclaré, une action verrouillée, une question de la page, un fichier) n'ouvre pas de seconde fenêtre pour ses propres écritures, sauf pour des écritures vers une origine que votre liste n'admet pas et que la première fenêtre n'a pas nommée (point suivant).
-- Une écriture vers une origine que votre liste n'admet pas (hors de la politique `open`) ouvre une fenêtre dans tous les modes, `bypass` compris, et dit `Données envoyées à : <origine> — site que vous n'avez pas autorisé` (la fenêtre d'un formulaire qui envoie là le dit avant le geste et n'en ouvre pas de seconde) : aucun mode n'ouvre un site.
+- Une écriture vers une origine que votre liste n'admet pas (hors de la politique `open`) ouvre une fenêtre dans tous les modes, `bypass` compris, et dit `Data sent to: <origin> — a site you have not authorized` (la fenêtre d'un formulaire qui envoie là le dit avant le geste et n'en ouvre pas de seconde) : aucun mode n'admet un site.
 - Accordées, les requêtes repartent ; refusées, annulées, expirées ou abandonnées, elles échouent du côté du navigateur, la page ne reçoit rien et le modèle reçoit le code de la fenêtre (`confirmation_denied`…).
 - Un geste dont les écritures sont parties sans fenêtre (un mode, une règle ou un accord de séance) compte dans le plafond `limits.max_unprompted_per_hour` ; un clic qui n'a rien écrit n'y compte pas.
 - Le résultat et le journal portent les signaux `write_detected`, `write_to_unlisted_origin` et, quand le modèle avait déclaré `read` ou `edit`, `declared_category_contradicted`, avec le nombre d'écritures (`server.gate.signals`, `server.gate.writes` ; `gates.signals` et `gates.writes` au journal), et le journal ajoute `gates.write_detail` : une ligne par groupe d'écritures retenues, le nombre, la méthode, le type, l'origine de destination et la raison pour laquelle elle est restée une écriture (`no_declaration`, `writing_operation`, `other_origin`, `body_too_large`…), jamais une adresse entière ni un corps.
@@ -1511,7 +1529,7 @@ Le résultat d'un geste soumis à décision porte sous `server.gate` sa `categor
 `ask`, `ask_once`, `deny`), sa `confirmation` (`granted`, `granted_session`, `session` pour un accord de séance donné plus tôt, `rule` pour un
 mode ou une règle qui a décidé sans fenêtre) et le `mode` ; un geste qu'aucun réglage n'a changé par rapport à `manual` ne porte rien de cela. Un refus sans fenêtre est
 `permission_denied` : `server.error.rule` dit ce qui a décidé, le mode, une règle `rules[i]`, `confirm_each_change` ou le plafond.
-`status` donne sous `permissions` le `mode` et le `effective_mode` (`manual` tant qu'un réglage qui ouvre n'est pas accusé),
+`status` donne sous `permissions` le `mode` et le `effective_mode` (tant qu'un réglage qui ouvre n'est pas accusé : `manual` quand le mode général ouvre quelque chose, le mode général lui-même quand il n'ouvre rien, comme `dont_ask` et `read_only` ; un refus nomme le mode de la même façon),
 `acknowledged`, les `rules` telles qu'écrites, `session_grants` (le site et la catégorie, jamais un texte de la page), `wait_s`,
 `unprompted_last_hour` avec sa limite `unprompted_limit`, et `last_request`.
 
@@ -1520,12 +1538,12 @@ mode ou une règle qui a décidé sans fenêtre) et le `mode` ; un geste qu'au
 `upload_file` dépose un fichier de votre dépôt, le répertoire `depot/` du répertoire chiffré (la clé `upload_dir`, section 5), dans un champ de fichier d'une page. Vous y posez vous-même les fichiers : aucun outil n'y écrit, le modèle ne lit jamais un fichier et ne reçoit jamais son chemin. `status` liste sous `upload` les noms et les tailles du dépôt, cinquante au plus. Chaque appel ouvre une fenêtre, sur toute origine, sauf si une règle `allow` ou le mode `bypass`, que vous avez accusé, en dit autrement :
 
 ```
-Diwall MCP — Envoi de fichier
-L'assistant veut envoyer un fichier par « Joindre un CV »
-Cela envoie un fichier de votre ordinateur.
-Site : jobs.example.invalid
-Données envoyées à : apply.example.invalid
-Fichier : cv-example.pdf (123456 octets), confié à la page de jobs.example.invalid, qui peut le lire et le transmettre ailleurs
+Diwall MCP — File upload
+The assistant wants to send a file through “Attach a CV”
+This sends a file from your computer.
+Site: jobs.example.invalid
+Data sent to: apply.example.invalid
+File: cv-example.pdf (123456 bytes), handed to the page of jobs.example.invalid, which can read it and pass it on elsewhere
 ```
 
 Lisez le nom, le site et l'endroit où le fichier part, et gardez en tête que le fichier est confié à la page de ce site, qui peut le lire et le transmettre ailleurs par une simple requête `GET`, qu'aucune fenêtre ne retient (section 12) : une origine que vous n'attendez pas est une raison de refuser. Une réponse vaut pour un fichier, une fois. Le serveur calcule l'empreinte quand il construit la fenêtre et la calcule de nouveau juste avant de remettre le fichier au navigateur : un fichier qui a changé entre-temps est refusé (`changed`). Le fichier est contrôlé encore une fois avant chaque geste sur le document qui le porte : un fichier remplacé ou modifié entre la réponse et l'envoi fait refuser le geste (`changed` ou `link`), rien n'est cliqué et rien n'est reçu ; ce qui reste ouvert, ce sont les quelques millisecondes entre ce dernier contrôle et l'instant où le navigateur lit le fichier.
@@ -1535,7 +1553,7 @@ Le serveur refuse, sans fenêtre et sans qu'un octet parte : un nom qui n'est p
 Les vrais `kdialog` et `zenity` ont montré les fenêtres dans un écran virtuel, et des frappes et le bouton de fermeture
 y ont répondu, comme ci-dessus. Une personne devant un bureau a ensuite donné une fois chaque réponse à la fenêtre
 `kdialog`, et l'a laissée une fois sans réponse avec une attente `permissions.wait_s` de 30 secondes : chaque issue a
-été celle que décrit cette section, et la page n'a reçu une requête qu'après `Oui`. Les tests
+été celle que décrit cette section, et la page n'a reçu une requête qu'après `Yes`. Les tests
 automatiques emploient de faux programmes à leur place.
 
 La fenêtre appartient au serveur, pas au client MCP : le client agit pour le modèle et pourrait répondre seul, alors que la
@@ -1566,183 +1584,189 @@ Pour connaître la version du serveur, appelez `status` et lisez `server_version
 l'ouverture d'une session est celle du SDK MCP (`1.25.0`), pas celle du serveur : mesuré dans la session de ce projet,
 l'annonce lisait `mcp-server-diwall-browser 1.25.0` alors que `status` disait `0.0.2`.
 
-Chaque refus a un code et un message pour l'opérateur, en français, dans `server.error`. Quand `action_expected` est
+Chaque refus a un code et un message pour l'opérateur, dans la langue de l'opérateur (section 5, clé `language`), dans `server.error`. Les messages cités ci-dessous sont les messages anglais. Quand `action_expected` est
 renseigné, l'étape suivante est la vôtre ou celle de cet outil. Les messages ci-dessous sont ceux du code, avec les valeurs
 d'exemple à la place des parties variables ; `~` tient lieu de votre répertoire personnel, que le serveur écrit en entier.
 
 `not_configured` : aucun profil d'opérateur n'est trouvé, ou une clé obligatoire manque.
-`profil de l'opérateur introuvable : le fournir dans le fichier ~/.config/mcp-server-diwall-browser/profile.json (mode 600, répertoire 700) ou désigner un fichier par la variable d'environnement MCP_DIWALL_BROWSER_PROFILE (chemin absolu)`
-ou `valeur obligatoire absente du profil : browser ; …`. Écrivez le profil de l'opérateur (section 5) ; `status` montre `configured: false` et où le mettre.
+`operator profile not found: provide it in the file ~/.config/mcp-server-diwall-browser/profile.json (mode 600, directory 700) or designate a file with the environment variable MCP_DIWALL_BROWSER_PROFILE (absolute path)`
+ou `required value missing from the profile: browser; …`. Écrivez le profil de l'opérateur (section 5) ; `status` montre `configured: false` et où le mettre.
 
 `profile_invalid` : le profil de l'opérateur ne peut pas être utilisé tel qu'il est écrit ; le message dit où. Par
-exemple `profil refusé : upload_dir doit se trouver dans le volume chiffré (secrets_dir), liens résolus`,
-`le profil ~/.config/mcp-server-diwall-browser/profile.json est lisible par d'autres : corriger avec : chmod 600 ~/.config/mcp-server-diwall-browser/profile.json`,
-`le répertoire du profil ~/.config/mcp-server-diwall-browser n'est pas privé : corriger avec : chmod 700 ~/.config/mcp-server-diwall-browser`,
-`le profil n'est pas un document JSON valide (clés en double comprises)`,
-`profil refusé : browser.debug_port (…)`, `profil refusé : allowed_origins[0] (…)`,
-`la variable MCP_DIWALL_BROWSER_PROFILE doit désigner un chemin absolu`. Lancez la commande que donne le
+exemple `profile refused: upload_dir must lie inside the encrypted volume (secrets_dir), links resolved`,
+`the profile ~/.config/mcp-server-diwall-browser/profile.json is readable by others: fix with: chmod 600 ~/.config/mcp-server-diwall-browser/profile.json`,
+`the profile directory ~/.config/mcp-server-diwall-browser is not private: fix with: chmod 700 ~/.config/mcp-server-diwall-browser`,
+`the profile is not a valid JSON document (duplicate keys included)`,
+`profile refused: browser.debug_port (…)`, `profile refused: allowed_origins[0] (…)`,
+`the variable MCP_DIWALL_BROWSER_PROFILE must designate an absolute path`. Lancez la commande que donne le
 message, ou corrigez la clé qu'il nomme.
 
-Une clé que cette version ne connaît pas est refusée, jamais ignorée : `profil refusé : permissions.clef (clé inconnue de la version 0.2.0 du serveur : elle peut venir d'une version plus récente, mettre le serveur à jour ou retirer la clé ; clés lues ici : mode, rules, wait_s, notify_command ; mcp-server-diwall-browser-setup check donne le schéma complet du profil)`. Un profil écrit par un serveur plus récent, ou recopié d'un guide plus récent, peut porter une clé qui ferme ce que ce serveur laisserait ouvert : le serveur ne lit donc pas autour d'elle. Mettez le serveur à jour, ou retirez la clé ; `mcp-server-diwall-browser-setup check` donne alors le schéma que cette version lit : les clés du premier niveau, de `declarations`, `browser`, `limits`, `permissions` et d'une règle par site, et la forme des origines de chaque liste (jokers admis ou non).
+Une clé que cette version ne connaît pas est refusée, jamais ignorée : `profile refused: permissions.clef (key unknown to version 0.0.2 of the server: it may come from a newer version, update the server or remove the key; keys read here: mode, rules, wait_s, notify_command; mcp-server-diwall-browser-setup check gives the full schema of the profile)`. Un profil écrit par un serveur plus récent, ou recopié d'un guide plus récent, peut porter une clé qui ferme ce que ce serveur laisserait ouvert : le serveur ne lit donc pas autour d'elle. Mettez le serveur à jour, ou retirez la clé ; `mcp-server-diwall-browser-setup check` donne alors le schéma que cette version lit : les clés du premier niveau, de `declarations`, `browser`, `limits`, `permissions` et d'une règle par site, et la forme des origines de chaque liste (jokers admis ou non).
 
-`redlist_in_profile` : `le profil contient la clé « payment » : la liste rouge n'est pas configurable, retirer cette clé`.
+`redlist_in_profile` : `the profile contains the key “payment”: the red list is not configurable, remove this key`.
 Retirez cette clé du profil de l'opérateur.
 
-`profile_dir_is_default` : `le profil déclaré (browser.profile_dir) est le répertoire de données par défaut du navigateur ou se trouve dedans : le serveur ne s'attache jamais au profil par défaut de l'opérateur ; créer un répertoire dédié et lancer le navigateur avec --user-data-dir=<ce répertoire>`.
+`profile_dir_is_default` : `the declared profile (browser.profile_dir) is the browser's default data directory or lies inside it: the server never attaches to the operator's default profile; create a dedicated directory and launch the browser with --user-data-dir=<that directory>`.
 Employez le profil dédié de la section 3, dans `browser.profile_dir` et sur la ligne de commande du navigateur.
 
-`debug_endpoint_not_loopback` : `le port de débogage du navigateur est joignable hors de la boucle locale : quiconque l'atteint prend le contrôle du navigateur ; l'opérateur doit relancer le navigateur sans --remote-debugging-address`.
+`debug_endpoint_not_loopback` : `the browser's debugging port is reachable from outside the loopback: whoever reaches it takes control of the browser; the operator must relaunch the browser without --remote-debugging-address`.
 Fermez le navigateur, relancez-le avec la commande de la section 3, et vérifiez avec
 `ss -ltn "sport = :9222"`.
 
-`debug_endpoint_other_account` : `le port de débogage 9222 est tenu par le compte « agent » (uid 1001), pas par le compte du serveur « diwall-mcp » (uid 1000) : le serveur ne s'attache jamais au navigateur d'un autre compte, qui recevrait ce qu'il y tape ; l'opérateur arrête ce processus, puis lance le navigateur dédié sous le compte du serveur`.
+`debug_endpoint_other_account` : `debugging port 9222 is held by account “agent” (uid 1001), not by the server account “diwall-mcp” (uid 1000): the server never attaches to another account's browser, which would receive what is typed in it; the operator stops that process, then launches the dedicated browser under the server account`.
 Arrêtez le processus que le message nomme (`ss -ltnp "sport = :9222"`), puis lancez le navigateur dédié sous le compte du serveur avec `mcp-server-diwall-browser-setup browser` ; l'assistant refuse avec `port_held_by_other_account` tant que le port est tenu.
 
-`debug_endpoint_undetermined` : `le serveur ne peut pas vérifier que le port de débogage n'écoute qu'en boucle locale : refus par précaution`.
+`debug_endpoint_undetermined` : `the server cannot verify that the debugging port listens only on the loopback: refused as a precaution`.
 Le serveur n'a pas pu lire `/proc/net/tcp`, ou `/proc/net/tcp6` sur un système avec IPv6 ; vérifiez que
 `cat /proc/net/tcp /proc/net/tcp6` fonctionne pour votre utilisateur.
 
-`browser_unreachable` : `le navigateur ne répond pas sur le port de débogage du profil : il doit être lancé avec --remote-debugging-port=<port> et --user-data-dir=<profil dédié>`,
-ou `le navigateur ne répond pas : vérifier qu'il est lancé avec le port de débogage du profil`.
+`browser_unreachable` : `the browser does not answer on the profile's debugging port: it must be launched with --remote-debugging-port=<port> and --user-data-dir=<dedicated profile>`,
+ou `the browser does not answer: check that it is launched with the profile's debugging port`.
 Lancez le navigateur (section 3) avec le port de `browser.debug_port` : le répertoire chiffré étant ouvert, `mcp-server-diwall-browser-setup browser` le fait, et `status` nomme cette commande dans `launch_command`, sous `browser`, avec `debug_port` et `profile_dir` ; un modèle qui a un shell la lance lui-même, sans terminal, puis ouvre un nouvel onglet avec `open_tab`. Un navigateur lancé qui ne répond pas encore vous attend souvent dans une fenêtre de son premier lancement (les conditions d'utilisation de Google Chrome) : acceptez-la vous-même, puis `mcp-server-diwall-browser-setup check` dit si le port répond. `status` dit aussi `browser.state` : `stopped` quand le serveur avait joint ce navigateur et que sa connexion s'est fermée (`tabs_lost` compte les onglets du serveur partis avec lui), `never_launched` quand aucun navigateur n'a répondu sur ce port depuis le démarrage du serveur. Après la relance, le premier appel dit quels onglets sont perdus, et le modèle en ouvre un nouveau avec `open_tab`.
 
-`encrypted_dir_closed` et `encrypted_dir_undetermined` : le message nomme la commande qui lève l'état, et `status` la donne dans `next_command`, sous `encrypted_directory`. Pour un volume fermé (`action_expected` : `operator_opens_directory`) : `le répertoire chiffré est fermé : l'opérateur l'ouvre avec mcp-server-diwall-browser-setup open, puis relancer`.
+`encrypted_dir_closed` et `encrypted_dir_undetermined` : le message nomme la commande qui lève l'état, et `status` la donne dans `next_command`, sous `encrypted_directory`. Pour un volume fermé (`action_expected` : `operator_opens_directory`) : `the encrypted directory is closed: the operator opens it with mcp-server-diwall-browser-setup open, then retry`.
 Quand le profil ne dit pas où est le volume sur le disque (`secrets_crypt_dir`), le serveur ne distingue pas un volume fermé d'un volume jamais créé (`action_expected` : `operator_opens_directory`) :
-`le répertoire chiffré n'est pas confirmé : fermé ou jamais créé ; lancer mcp-server-diwall-browser-setup check (lecture seule, sans terminal), qui dit lequel des deux, puis relancer`.
+`the encrypted directory is not confirmed: closed or never created; run mcp-server-diwall-browser-setup check (read-only, no terminal needed), which says which of the two, then retry`.
 Quand `secrets_crypt_dir` ne contient aucun volume :
-`aucun volume chiffré à l'emplacement déclaré dans le profil : lancer mcp-server-diwall-browser-setup check, puis l'opérateur crée le volume avec mcp-server-diwall-browser-setup create`.
+`no encrypted volume at the location declared in the profile: run mcp-server-diwall-browser-setup check, then the operator creates the volume with mcp-server-diwall-browser-setup create`.
 Lancez la commande, puis demandez au modèle de réessayer. À la main, ouvrez le volume comme à la section 4.
 
-`mount_not_gocryptfs` : `le répertoire déclaré n'est pas un volume gocryptfs monté pour l'utilisateur du serveur seul : refus par précaution ; mcp-server-diwall-browser-setup check dit ce qui est en place et la voie gocryptfs`.
+`mount_not_gocryptfs` : `the declared directory is not a gocryptfs volume mounted for the server's user alone: refused as a precaution; mcp-server-diwall-browser-setup check says what is in place and the gocryptfs route`.
 Autre chose est monté à `secrets_dir` (un volume LUKS, eCryptfs, EncFS ou CryFS, que le serveur ne prend pas en charge), ou le volume est monté par un autre utilisateur ou avec `allow_other`. `mcp-server-diwall-browser-setup check` dit ce qui s'y trouve ; la voie est un volume `gocryptfs` à côté, que `mcp-server-diwall-browser-setup create` fait et écrit dans le profil. Vérifiez avec
 `findmnt ~/Vaults/Main` ; démontez-le et rouvrez-le comme à la section 4.
 
-`mount_unreadable` : `l'état de montage du répertoire chiffré ne peut pas être lu : refus par précaution ; mcp-server-diwall-browser-setup check dit ce que le poste permet`.
+`mount_unreadable` : `the mount state of the encrypted directory cannot be read: refused as a precaution; mcp-server-diwall-browser-setup check says what the machine allows`.
 Le serveur n'a pas pu lire `/proc/self/mountinfo` ni l'état du répertoire ; vérifiez que
 `cat /proc/self/mountinfo` fonctionne pour votre utilisateur.
 
-`project_root_missing` : `le répertoire chiffré est ouvert mais le dossier du serveur n'y est pas : lancer mcp-server-diwall-browser-setup check, qui donne la commande à faire taper à l'opérateur, puis relancer`.
+`project_root_missing` : `the encrypted directory is open but the server's folder is not in it: run mcp-server-diwall-browser-setup check, which gives the command for the operator to type, then retry`.
 La commande est `mkdir -m 700 ~/Vaults/Main/mcp-server-diwall-browser`, et la même pour son répertoire `credentials`, avec le chemin de votre propre volume.
 
-`volume_path_refused` : `un répertoire du volume chiffré n'est pas privé (mode 700, propriétaire du serveur) : refus par précaution`,
-`un chemin du répertoire chiffré passe par un lien symbolique : refus par précaution` ou
-`un chemin du répertoire chiffré mène hors du volume : refus par précaution`. Donnez le mode 700 aux répertoires du serveur
+`volume_path_refused` : `a directory of the encrypted volume is not private (mode 700, owned by the server): refused as a precaution`,
+`a path in the encrypted directory goes through a symbolic link: refused as a precaution` ou
+`a path in the encrypted directory leads outside the volume: refused as a precaution`. Donnez le mode 700 aux répertoires du serveur
 (`chmod 700 ~/Vaults/Main/mcp-server-diwall-browser`, et de même pour le sous-répertoire nommé dans `mount_reason`), et
 remplacez tout lien symbolique par un vrai répertoire.
 
-`origin_not_allowed` : `https://other.example.invalid n'est pas dans les sites autorisés par l'opérateur : le serveur n'en lit rien et n'y agit pas. L'opérateur peut l'admettre en tapant dans un terminal : mcp-server-diwall-browser-setup allow https://other.example.invalid (l'origine est ajoutée à allowed_origins) ; il peut aussi choisir la politique d'origines (origin_policy : discovery ou open)`,
+`origin_not_allowed` : `https://other.example.invalid is not among the sites the operator allows: the server reads nothing from it and does not act on it. The operator can admit it by typing in a terminal: mcp-server-diwall-browser-setup allow https://other.example.invalid (the origin is added to allowed_origins); they can also choose the origin policy (origin_policy: discovery or open)`,
 le même texte pour une lecture et pour une action, avec l'origine de la page. Tapez la commande dans un terminal pour admettre l'origine (section « Premier lancement »). Ajoutez l'origine, ou un joker de sous-domaine (section 5), à
 `allowed_origins` si vous voulez que le serveur y travaille, ou choisissez la politique `discovery` ou `open` (section 5, « La politique d'origines »).
 
-`forbidden_scheme` : `seules les adresses http et https peuvent être ouvertes`. Rien à faire : le serveur n'ouvre aucune
+`forbidden_scheme` : `only http and https addresses can be opened`. Rien à faire : le serveur n'ouvre aucune
 adresse `file:`, `javascript:` ou autre.
 
-`tab_not_owned` : `cet onglet n'existe pas, est fermé, ou n'a pas été ouvert par le serveur : utiliser un onglet de la liste du serveur ou en ouvrir un`.
+`tab_not_owned` : `this tab does not exist, is closed, or was not opened by the server: use a tab from the server's list or open one`.
 Le modèle doit appeler `list_tabs` ou `open_tab`. Le serveur ne travaille jamais dans un onglet que vous avez ouvert. Pour un
-onglet qu'une exécution antérieure a laissé ouvert, le message est `cet onglet a été laissé ouvert par une session précédente du serveur : il ne peut être que fermé (close_tab) ; pour travailler, ouvrir un onglet avec open_tab`. Pour un onglet perdu quand le navigateur s'est arrêté, le message est `cet onglet a été perdu quand le navigateur s'est arrêté : le navigateur a été relancé depuis, ses onglets n'existent plus ; ouvrir un onglet avec open_tab`.
+onglet qu'une exécution antérieure a laissé ouvert, le message est `this tab was left open by a previous session of the server: it can only be closed (close_tab); to work, open a tab with open_tab`. Pour un onglet perdu quand le navigateur s'est arrêté, le message est `this tab was lost when the browser stopped: the browser has been relaunched since, its tabs no longer exist; open a tab with open_tab`.
 
-`navigation_failed` : `la navigation a échoué (net::ERR_CONNECTION_REFUSED)` (l'erreur du navigateur, ici pour un port où
-rien n'écoute) ou `adresse refusée (…)`. Vérifiez l'adresse et votre réseau dans le navigateur dédié. Une adresse qui télécharge un fichier n'est pas une navigation ratée : `open_tab` et `navigate` répondent ok avec `loaded` faux, `server.downloads` et un avis, et le fichier se range dans le répertoire chiffré.
+`navigation_failed` : `the navigation failed (net::ERR_CONNECTION_REFUSED)` (l'erreur du navigateur, ici pour un port où
+rien n'écoute) ou `address refused (…)`. Vérifiez l'adresse et votre réseau dans le navigateur dédié. Une adresse qui télécharge un fichier n'est pas une navigation ratée : `open_tab` et `navigate` répondent ok avec `loaded` faux, `server.downloads` et un avis, et le fichier se range dans le répertoire chiffré.
 
-`gesture_in_progress` : `un geste est en cours dans cet onglet : attendre qu'il rende sa réponse (ou que l'opérateur réponde à sa fenêtre) avant le suivant ; rien n'a été fait`. Un onglet prend un geste à la fois, pour qu'un second geste ne puisse pas lever la retenue des écritures du premier ; rien n'a été fait. Attendez la réponse du premier geste, ou votre réponse dans sa fenêtre, puis agissez de nouveau.
+`gesture_in_progress` : `a gesture is in progress in this tab: wait for it to return its answer (or for the operator to answer its window) before the next one; nothing was done`. Un onglet prend un geste à la fois, pour qu'un second geste ne puisse pas lever la retenue des écritures du premier ; rien n'a été fait. Attendez la réponse du premier geste, ou votre réponse dans sa fenêtre, puis agissez de nouveau. `click`, `fill`, `select_option`, `press_key`, `upload_file`, `handle_dialog`, `scroll`, `navigate`, `save_page` et `close_tab` prennent l'onglet ; `observe`, `wait` et `save_evidence` ne font que lire et ne sont pas refusés.
 
-`snapshot_stale` : `la page a changé depuis l'observation : observer à nouveau avant d'agir`, ou
-`cet instantané n'existe plus ou n'est pas le dernier : observer à nouveau la page`. Le modèle
+`gesture_already_executed` : `this element already sent something (or was a send, a payment, a deletion or a secret change, or did not finish) and the tab has not been observed since: observe and read what changed, and do not repeat it; nothing was done`. Un clic, Entrée ou Espace sur cet élément a déjà eu un effet qui ne se reprend pas, ou a pu en avoir un ; `server.previous_operation_id` nomme l'appel. Le modèle observe et lit ce qui a changé ; rien à faire pour vous.
+
+`snapshot_stale` : `the page changed since the observation: observe again before acting`, ou
+`this snapshot no longer exists or is not the latest: observe the page again`. Le modèle
 observe de nouveau ; rien à faire pour vous.
 
-`element_stale` : `cet élément n'est plus celui de l'observation : observer à nouveau avant d'agir`,
-`ce repère n'existe pas dans l'instantané : observer à nouveau avant d'agir`,
-`la boîte de dialogue a changé pendant la confirmation : rien n'a été accepté`, ou
-`le nom ou le rôle du contrôle a changé entre l'observation et le geste : rien n'a été cliqué ; observer la page de nouveau avant d'agir`
+`element_stale` : `this element is no longer the one from the observation: observe again before acting`,
+`this mark does not exist in the snapshot: observe again before acting`,
+`the dialog box changed during the confirmation: nothing was accepted`, ou
+`the name or the role of the control changed between the observation and the gesture: nothing was clicked; observe the page again before acting`
 (pour une touche ou un choix, les mêmes mots finissent par la touche annulée ou aucun choix fait ; `server.cause` vaut `target_changed`). Le modèle observe
 de nouveau. Un contrôle dont le nom ne vient que du pointeur ou d'une feuille de style (l'étiquette des liens de navigation d'Instagram paraît quand le pointeur est dessus ; un nom fait d'un contenu `::before`) est refusé à chaque fois, parce qu'aucun texte de la page ne le dit et que rien d'autre ne le compare exactement : l'opérateur le clique lui-même.
 
-`element_obscured` : `un autre élément recouvre la cible à cet endroit : rien n'a été cliqué`,
-`le curseur n'est pas dans l'élément visé : rien n'a été saisi`, ou
-`une boîte de dialogue est ouverte dans cet onglet : la traiter (handle_dialog) avant toute autre action`
+`element_obscured` : `another element covers the target at this spot: nothing was clicked`,
+`the cursor is not in the targeted element: nothing was typed`, ou
+`a dialog box is open in this tab: deal with it (handle_dialog) before any other action`
 (`action_expected` : `handle_dialog`). Fermez ce qui recouvre l'élément (un bandeau, une fenêtre surgissante) ou laissez le
 modèle répondre à la boîte de dialogue. Un clic est aussi refusé de cette façon quand le navigateur
 ne donne aucune boîte pour l'élément (une erreur de protocole pendant sa lecture, avant ou après le déplacement du pointeur) ;
 le serveur ne réessaie pas de lui-même, le modèle observe de nouveau. `server.cause` dit pourquoi : `tab_in_background` (l'onglet est derrière un autre ou la fenêtre est réduite : le navigateur n'y peint rien et n'y retient aucune pression ; fermez l'onglet ouvert après lui, ouvrez la même adresse dans un onglet neuf, ou choisissez vous-même l'onglet), `page_moved` (la page a changé sous le pointeur à la pression), `covered` (quelque chose recouvre la cible ; `touched` dit quoi) ou `unreadable`.
 
 `unsupported_element` : l'action ne s'applique pas, par exemple
-`seule une liste de choix native (select) se règle ainsi ; une liste personnalisée se choisit par son chemin : click sur son repère pour l'ouvrir, observer, click sur le repère de l'option ; ou au clavier : press_key ArrowDown puis Enter avec le repère de l'option`,
-`cet élément ne se remplit pas : un champ de texte ou une zone de texte est attendu`,
-`une zone éditable ne reçoit aucun identifiant : un secret n'entre que dans un champ de saisie`,
-`la touche Entrée exige un repère (snapshot_id et mark), ou at_focus : un élément visible sans repère s'atteint au clavier : Tab jusqu'à lui (l'image montre l'anneau du focus, observe dit server.focused), puis press_key Entrée avec at_focus (Espace pour un bouton radio ou une case), ou fill avec at_focus pour une zone de texte ; ne jamais conclure « impossible » devant un élément sans repère`,
-`aucune boîte de dialogue n'est ouverte dans cet onglet`. Le modèle choisit une autre voie.
+`only a native choice list (select) is set this way; a custom list is chosen by its path: click its mark to open it, observe, click the mark of the option; or with the keyboard: press_key ArrowDown then Enter with the mark of the option`,
+`this element cannot be filled: a text field or a text area is expected`,
+`an editable area receives no identifier: a secret goes only into an input field`,
+`the Enter key requires a mark (snapshot_id and mark), or at_focus: a visible element without a mark is reached by keyboard: Tab until it (the image shows the focus ring, observe says server.focused), then press_key Enter with at_focus (Space for a radio button or a box), or fill with at_focus for a text area; never conclude “impossible” in front of an element without a mark`,
+`no dialog box is open in this tab`. Le modèle choisit une autre voie.
 
-`upload_file_refused` : rien n'a été envoyé ; `server.error.reason` dit pourquoi. `outside_dir` : `le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé` (un nom avec un séparateur ou `..`) ; `link` : un lien, ou un fichier à plusieurs liens physiques ; `not_regular` : un répertoire, un périphérique, un tube, un socket ; `too_large` : plus de 10 485 760 octets ; `empty` ; `not_found` ; `changed` : le fichier a changé après la fenêtre. Posez le bon fichier dans le dépôt (`depot/` du répertoire chiffré, section 9), puis redemandez au modèle. Un élément qui n'est ni un champ de fichier ni un contrôle qui ouvre le sélecteur de fichiers est refusé par `unsupported_element` : `cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé`, et un contrôle qui n'en ouvre aucun, quand aucun champ caché de sa zone ne peut recevoir le fichier : `ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu`, suivi de ce que le serveur a lu (le contrôle est désactivé, la page est occupée, le nombre de champs de fichier, l'onglet est caché). Un bouton qui envoie un formulaire est refusé par `ce contrôle envoie le formulaire : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé ; pour envoyer le formulaire, le geste est un clic`, et un lien qui mène à une autre adresse par `ce lien mène à une autre adresse : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé` : aucun n'est pressé et aucune fenêtre ne s'ouvre.
+`upload_file_refused` : rien n'a été envoyé ; `server.error.reason` dit pourquoi. `outside_dir` : `the name does not designate a file placed directly in the deposit folder: nothing was sent` (un nom avec un séparateur ou `..`) ; `link` : un lien, ou un fichier à plusieurs liens physiques ; `not_regular` : un répertoire, un périphérique, un tube, un socket ; `too_large` : plus de 10 485 760 octets ; `empty` ; `not_found` ; `changed` : le fichier a changé après la fenêtre. Posez le bon fichier dans le dépôt (`depot/` du répertoire chiffré, section 9), puis redemandez au modèle. Un élément qui n'est ni un champ de fichier ni un contrôle qui ouvre le sélecteur de fichiers est refusé par `unsupported_element` : `this element is neither a file field nor a control that opens a file chooser: nothing was sent`, et un contrôle qui n'en ouvre aucun, quand aucun champ caché de sa zone ne peut recevoir le fichier : `this control did not open a file chooser: no file was handed over; the click itself did happen`, suivi de ce que le serveur a lu (le contrôle est désactivé, la page est occupée, le nombre de champs de fichier, l'onglet est caché). Un bouton qui envoie un formulaire est refusé par `this control sends the form: it does not open a file chooser, it was not pressed and nothing was sent; to send the form, the gesture is a click`, et un lien qui mène à une autre adresse par `this link leads to another address: it does not open a file chooser, it was not pressed and nothing was sent` : aucun n'est pressé et aucune fenêtre ne s'ouvre.
 
-`option_not_found` : `aucune option de cette liste ne porte ce texte ou cette valeur`, suivi de l'endroit des options : elles sont dans `page_content.options` du résultat (les trente premières, chacune coupée à 80 caractères), telles que la page les écrit, jamais dans `server`. Le modèle en choisit une.
+`option_not_found` : `no option of this list carries this text or this value`, suivi de l'endroit des options : elles sont dans `page_content.options` du résultat (les trente premières, chacune coupée à 80 caractères), telles que la page les écrit, jamais dans `server`. Le modèle en choisit une.
 
-`page_changed_during_capture` : `la page a changé d'adresse pendant la lecture : rien n'en est publié ; observer à nouveau`.
+`page_changed_during_capture` : `the page changed address during the reading: nothing of it is published; observe again`.
 Le modèle observe de nouveau.
 
-`capture_unavailable` : `l'image n'est pas publiée : un masque n'a pas pu être posé`. Aucune image avec tous les masques en
+`capture_unavailable` : `the image is not published: a mask could not be applied`. Aucune image avec tous les masques en
 place n'a pu être faite ; aucune n'est donc publiée ni conservée parmi les captures. Accepter une boîte de dialogue
 qui demande un paiement, une suppression ou un changement de secret aboutit aussi ici : répondez vous-même à cette boîte de
 dialogue dans le navigateur. Une image dont on ne peut pas être sûr qu'elle montre la vue sur laquelle les masques sont posés
 (aucun zoom de page utilisable, un zoom qui a changé, une image d'une autre taille que la vue) aboutit de la même façon :
-`observe` lit `capture: unavailable` et sert son arbre, et `save_evidence` est refusé avec ce code.
+`observe` lit `capture: unavailable` et sert son arbre, et `save_evidence` est refusé avec ce code. Une fenêtre de navigateur sans surface visible aboutit aussi ici (`the browser window has no visible surface (0×0): nothing is read; launch the browser with a window` : Opera lancé sans interface annonce une vue de 0×0) : rien n'est lu, et le navigateur se lance avec une fenêtre.
 
-`sensitive_value_refused` : `ce champ est sensible : il ne se remplit que par un identifiant du répertoire chiffré (credential_ref), jamais par un texte`.
+`sensitive_value_refused` : `this field is sensitive: it is filled only by an identifier of the encrypted directory (credential_ref), never by text`.
 Écrivez un fichier d'identifiants pour cette origine (section 6). Le même code répond à un mot de passe demandé dans un
-champ que le serveur ne reconnaît pas comme sensible : `un mot de passe n'entre que dans un champ que le serveur reconnaît comme sensible (type password, autocomplete, nom) : ce champ n'en est pas un, rien n'a été saisi`.
+champ que le serveur ne reconnaît pas comme sensible : `a password goes only into a field that the server recognises as sensitive (type password, autocomplete, name): this field is not one, nothing was typed`.
 Saisissez ce mot de passe vous-même dans le navigateur.
 
-`credential_not_bound` : `aucun identifiant lié à l'origine https://account.example.invalid : un fichier d'identifiants doit lister cette origine dans allowed_origins`
+`credential_not_bound` : `no identifier bound to the origin https://account.example.invalid: a credentials file must list this origin in allowed_origins`
 (la formulation de la seconde partie dépend de la demande), ou
-`la page n'a pas d'origine web : aucun identifiant n'y est saisi`. Ajoutez l'origine exacte aux
+`the page has no web origin: no identifier is typed into it`. Ajoutez l'origine exacte aux
 `allowed_origins` du bon fichier d'identifiants.
 
-`credential_ambiguous` : `plusieurs fichiers d'identifiants sont liés à l'origine https://account.example.invalid : account.json, account-admin.json`.
+`credential_ambiguous` : `several credentials files are bound to the origin https://account.example.invalid: account.json, account-admin.json`.
 Le modèle nomme un fichier dans `credential_ref` ; ou gardez un fichier par origine.
 
-`credential_invalid` : `fichier d'identifiants « account.json » refusé (bad_mode) : corriger avec : chmod 600 account.json`
+`credential_invalid` : `credentials file “account.json” refused (bad_mode): fix with: chmod 600 account.json`
 (`bad_origin` aussi quand une entrée est un joker : un identifiant est lié à des origines exactes) ;
 le motif entre parenthèses est l'un de `bad_mode`, `bad_owner`, `not_regular_file`, `too_large`,
 `not_json`, `unknown_keys`, `missing_allowed_origins`, `bad_origin`, `no_username_or_password`,
 `key_missing`. Pour le répertoire :
-`répertoire d'identifiants « credentials » refusé (bad_mode) : corriger avec : chmod 700 credentials`.
+`credentials directory “credentials” refused (bad_mode): fix with: chmod 700 credentials`.
 Lancez la commande donnée, dans `~/Vaults/Main/mcp-server-diwall-browser/credentials/`, ou
 corrigez le fichier comme le dit la section 6.
 
 `redlist_refused` : déclaré parmi les codes ; aucune partie du serveur ne le rend dans cette révision.
 
 Chacun des quatre messages ci-dessous commence par la catégorie, l'élément (sa sorte et son repère, jamais son nom), le
-site et le `label` du profil : `paiement — bouton, repère 3 — sur https://shop.example.invalid — profil « perso » : …`.
+site et le `label` du profil : `payment — button, mark 3 — on https://shop.example.invalid — profile “perso”: …`.
 
-`confirmation_denied` : `l'opérateur a pressé « Non » : ce geste-ci est refusé, rien n'a été exécuté ; ne le redemande pas ; le reste de la tâche continue, ou demande à l'opérateur ce qu'il veut`.
+`confirmation_denied` : `the operator pressed “No”: this gesture is refused, nothing was executed; do not ask again; the rest of the task goes on, or ask the operator what they want`.
 Vous avez refusé ; le modèle ne redemande pas.
 
-`confirmation_cancelled` : `l'opérateur n'a pas tranché (Plus tard, Échap ou fenêtre fermée) : rien n'a été exécuté, ce n'est pas un refus ; dis dans la conversation ce que ce geste fait, et ne le redemande que lorsque l'opérateur te le dit`
+`confirmation_cancelled` : `the operator did not decide (Later, Esc or window closed): nothing was executed, this is not a refusal; say in the conversation what this gesture does, and ask again only when the operator tells you to`
 (`action_expected` : `operator_decides`). Dites au modèle, dans la conversation, s'il peut redemander.
 
-`confirmation_expired` : `personne n'a répondu dans le délai réglé (600 s, permissions.wait_s) : rien n'a été exécuté, ce n'est pas un refus ; attends le retour de l'opérateur et dis-lui ce que ce geste fait`
+`confirmation_expired` : `nobody answered within the set time (600 s, permissions.wait_s): nothing was executed, this is not a refusal; wait for the operator to come back and tell them what this gesture does`
 (`action_expected` : `operator_returns`). Personne n'a répondu dans le délai `permissions.wait_s` du profil.
 
-`confirmation_unavailable` : `aucune fenêtre de confirmation ne peut être ouverte (kdialog ou zenity et un affichage sont requis) : rien n'a été exécuté`
+`confirmation_unavailable` : `no confirmation window can be opened (kdialog or zenity and a display are required): nothing was executed`
 (`action_expected` : `operator_installs_kdialog_or_zenity`). Installez `kdialog` ou `zenity`
 (`sudo apt install kdialog`), et donnez un affichage au serveur (section 9).
 
-`permission_denied` : `paiement — bouton, repère 3 — sur https://shop.example.invalid : le mode « read_only » du profil refuse ce geste (catégorie payment), sans fenêtre : rien n'a été exécuté ; ne le redemande pas et ne cherche pas de détour ; dis à l'opérateur ce que ce geste aurait fait, c'est à lui de régler permissions dans son profil`
+`permission_denied` : `payment — button, mark 3 — on https://shop.example.invalid: the “read_only” mode of the profile refuses this gesture (category payment), without a window: nothing was executed; do not ask again and do not look for a way around; tell the operator what this gesture would have done, it is up to them to set permissions in their profile`
 (`action_expected` : `operator_changes_permissions` ; `server.error.rule` vaut `mode`, `rules[i]`, `confirm_each_change` ou `ceiling`). Votre mode ou une règle refuse ce genre de geste sans fenêtre. Pour l'autoriser, changez le
 réglage vous-même avec `mcp-server-diwall-browser-setup permissions` (section 5) ; le modèle ne propose jamais d'ouvrir un mode, et n'écrit la règle d'un site que sur vos mots qui nomment ce site (section 8).
 
-`limit_reached` : `le plafond d'actions de la session est atteint (1000 actions) : le serveur n'agit plus ; l'opérateur relève limits.max_actions_per_session dans son profil, ce qui agit à l'appel suivant, sans relancer le serveur ni le client`
-(ou `le plafond de pages de la session est atteint (200 pages) … limits.max_pages_per_session` ; `action_expected` : `operator_restarts_or_raises_limit` ; `server.error.limit_key` porte la clé). Relevez cette clé dans le profil : l'appel suivant continue, sans relancer le serveur ni le client. Relancer le client MCP remet aussi les comptes à zéro. Un appel refusé avant d'atteindre le navigateur ne compte pas dans les plafonds.
+Ces cinq messages disent ce que le refus laisse. Avant le geste : `nothing was executed` (rien n'a été exécuté). Quand le geste avait déjà atteint la page (`server.executed` vaut `true`) et que la décision portait sur ce qu'il envoie (section 9) : `the gesture reached the page, which may have changed or loaded another page (observe it, and never repeat the gesture blindly); the writes it started, which the server was holding, failed and did not go out; what the page only reads, a page it opens included, is not held` (le geste a atteint la page, qui a pu changer ; les écritures retenues ne sont pas parties). Une recherche dont les résultats s'affichent pendant que ses mesures d'audience sont refusées est ce cas.
 
-`journal_unavailable` : `le journal d'audit ne peut pas être écrit : action refusée par précaution`. Tout outil sauf `status` le rend quand
+`limit_reached` : `the session's ceiling of actions is reached (1000 actions): the server no longer acts; the operator raises limits.max_actions_per_session in their profile, which takes effect on the next call, without restarting the server or the client`
+(ou `the session's ceiling of pages is reached (200 pages) … limits.max_pages_per_session` ; `action_expected` : `operator_restarts_or_raises_limit` ; `server.error.limit_key` porte la clé). Relevez cette clé dans le profil : l'appel suivant continue, sans relancer le serveur ni le client. Relancer le client MCP remet aussi les comptes à zéro. Un appel refusé avant d'atteindre le navigateur ne compte pas dans les plafonds.
+
+`journal_unavailable` : `the audit journal cannot be written: action refused as a precaution`. Tout outil sauf `status` le rend quand
 sa ligne `started` ne peut pas s'écrire ; rien n'a atteint la page, et `server.next_command` nomme `mcp-server-diwall-browser-setup check`.
 Vérifiez que le répertoire chiffré est ouvert et que
 `~/Vaults/Main/mcp-server-diwall-browser/journal` est à vous, en mode 700.
+Avec `server.executed` vrai, la ligne n'a pas pu s'écrire après que la page a reçu le geste, juste avant la
+décision sur ce qu'il envoie : le geste a eu lieu, ce qu'il tentait d'envoyer n'est pas parti, et le message dit les deux.
 
 `write_guard_unavailable` : le serveur n'a pas pu retenir les requêtes de l'onglet pour voir ce que le geste envoie, le geste n'est donc pas parti
 et rien n'a été cliqué ni envoyé à la page. Observez de nouveau ; si cela se répète, l'onglet ou le navigateur est dans un état qui refuse le
 domaine `Fetch` du protocole : fermez l'onglet et rouvrez-le.
 
-`wait_timeout` : `la condition attendue n'est pas apparue dans le délai`. Ce que le modèle attendait n'est pas venu ; rien à
+`wait_timeout` : `the awaited condition did not appear within the time limit`. Ce que le modèle attendait n'est pas venu ; rien à
 faire pour vous. Quand il attendait un texte ou un élément, `server.wait` dit ce que la page faisait entre-temps, en quatre
 valeurs et sans aucun texte de la page : `tree_lines_start` et `tree_lines_end` (les lignes de l'arbre à la première et à la
 dernière lecture, toutes les 300 ms), `changed` (vrai si l'arbre a différé entre deux lectures successives) et `busy` (le
@@ -1756,15 +1780,15 @@ Chrome 155.0.8059.79 avec des pages locales : une page qui ajoute un élément 
 `changed: false` et `busy: 0` ; une section avec `aria-busy="true"` a donné `busy: 1`
 (`tests/test_wait_state_integration.py`). Chromium 154 n'était pas disponible.
 
-`invalid_arguments` : `paramètres refusés, rien n'a été fait : approved (inconnu)`. Le modèle a envoyé un paramètre que
+`invalid_arguments` : `arguments refused, nothing was done: approved (unknown)`. Le modèle a envoyé un paramètre que
 l'outil n'a pas, ou une valeur du mauvais type ; rien n'a été fait.
 
-`internal_error` : `erreur interne du serveur`. Une défaillance inattendue ; la sortie d'erreur du serveur (gardée par le
+`internal_error` : `internal server error`. Une défaillance inattendue ; la sortie d'erreur du serveur (gardée par le
 client MCP) contient le nom de l'outil et le type de la défaillance (pour une erreur de protocole du navigateur, son code numérique aussi), jamais de donnée de page ni le texte de l'erreur.
 
 ### Les refus de l'assistant d'installation
 
-`mcp-server-diwall-browser-setup` refuse en une ligne, `refus CODE : message`, sur sa sortie d'erreur, et sort avec 1 ; une ligne de commande qu'il ne comprend pas affiche son usage et sort avec 2, sans répéter ce qui a été tapé.
+`mcp-server-diwall-browser-setup` refuse en une ligne, `refused CODE: message`, sur sa sortie d'erreur, et sort avec 1 ; une ligne de commande qu'il ne comprend pas affiche son usage et sort avec 2, sans répéter ce qui a été tapé.
 
 - `no_terminal` : `create`, `open` et `close` ont besoin d'un terminal interactif (`browser` n'en demande pas : il ne lit aucun mot de passe, un modèle qui a un shell le lance lui-même), parce que le mot de passe n'a pas d'autre endroit où se taper, et `permissions` sans option aussi. Lancez la commande vous-même dans un terminal ; `check`, `permissions --show` et `permissions --mode` n'en demandent aucun, ni `permissions --site … --mode …`, qui n'écrit pas l'accusé.
 - `site_not_exact` : `permissions --site` prend une origine exacte (le schéma, le nom, rien d'autre) ; un joker, `"*"`, une adresse avec un chemin ou sans schéma est refusé et rien n'est écrit. `one_site_only` : `--site` se donne une fois. `red_list_open` : le profil laisserait passer sans fenêtre un paiement, une suppression ou un changement de secret sur ce site (une règle antérieure en mode `bypass`, une liste `allow`) ; réglez ce site avec `permissions` dans un terminal.
@@ -1789,8 +1813,9 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 
 ## 12. Limites connues
 
+- Un client qui exécute du code sur les outils peut donner à ce code son propre réseau (`fetch` dans OpenCode 2.4.1), hors de la liste des sites, de la fenêtre et du journal (section 2.2). Deux processus du serveur gardent chacun leur tour de fenêtres et leurs onglets.
 - Sur le Raspberry Pi 4 mesuré, la première page qu'un Chromium qui vient de démarrer a chargée a pris 25 secondes (25,2 à 25,8 en neuf lancements), et les suivantes une seconde ou moins ; le serveur dit alors que la page n'a pas fini de charger en 15 secondes et que son contenu peut être incomplet. Le retard n'est pas celui du réseau : il est le même avec le réseau coupé, et absent quand le navigateur n'a pas de bus de session. Le navigateur attend un service de secrets du bus de session qui ne répond pas, et avec `--password-store=basic`, que `browser` lui donne, la première page a pris 0,8 à 1,6 seconde (quinze lancements). Le même retard a été mesuré sur un poste Debian 13 avec un écran virtuel (25,3 secondes, 0,6 avec l'option). Un navigateur que vous lancez vous-même sans l'option peut montrer de nouveau le retard.
-- Sur le Raspberry Pi 4, la fenêtre de confirmation de `zenity` a été ouverte par le serveur sur un écran X11 virtuel et sur un écran Wayland sans moniteur (`labwc`), et répondue par des touches qu'envoie un programme : `Oui` a laissé passer l'unique requête, `Non` et `Plus tard` aucune. Une réponse donnée de la main d'une personne sur l'écran du Raspberry Pi n'a pas été observée, et aucun Raspberry Pi 5 n'a été essayé : là comme partout, l'assistant d'installation choisit le chiffrement d'un volume neuf d'après ce que le processeur liste.
+- Sur le Raspberry Pi 4, la fenêtre de confirmation de `zenity` a été ouverte par le serveur sur un écran X11 virtuel et sur un écran Wayland sans moniteur (`labwc`), et répondue par des touches qu'envoie un programme : `Yes` a laissé passer l'unique requête, `No` et `Later` aucune. Une réponse donnée de la main d'une personne sur l'écran du Raspberry Pi n'a pas été observée, et aucun Raspberry Pi 5 n'a été essayé : là comme partout, l'assistant d'installation choisit le chiffrement d'un volume neuf d'après ce que le processeur liste.
 - Deux mesures demandent un modèle derrière le client, et n'ont été prises que pour Claude Code 2.1.322 : le délai après lequel un client abandonne un appel auquel le serveur répond tard (connecté jusqu'à 12 secondes ; échec à 27,3 secondes pour un serveur qui répond après 40 secondes) et les variables d'affichage qu'il transmet au serveur (cinq reçues). Pour OpenCode 2.2.7 elles ne sont pas mesurées : sans modèle, `opencode mcp list` ne donne rien à lire (`No MCP servers configured` avec `--standalone`). Mesurez-les avec votre propre client avant de vous y fier ; `permissions.wait_s` sous l'échéance de votre client est ce qui règle la fenêtre (section 9).
 - Le répertoire chiffré protège autant que son mot de passe : qui a le mot de passe en lit le contenu, et un mot de passe faible ou réutilisé protège peu.
 - Les garde-fous sont ceux mesurés à la date de cette version, par les essais et les mesures que ce document nomme. Un modèle plus récent que ceux essayés peut trouver un contournement qu'aucun essai n'a vu.
@@ -1807,7 +1832,7 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 - La garde des écritures (section 9) voit ce qu'un clic, une touche, un choix ou une réponse à une boîte de dialogue fait partir de la page. Elle ne voit pas : une requête `GET` (une adresse
   que la page lit peut porter une valeur vers un site : une exfiltration par une adresse reste possible, et aucun paiement ne devrait être un `GET` ; un lien dont l'adresse porte dans ses paramètres un mot de la liste, comme `?action=payer` ou `?do=delete`, est lu comme un geste de cette catégorie, un chemin seul comme `/checkout` ne l'est pas) ; une écriture que la page diffère de
   plus d'une demi-seconde après le geste, qui n'est retenue que si une autre requête garde la suspension ouverte, jusqu'à trois secondes ; une écriture qui suit
-  un geste qui n'est pas retenu : `fill` (la saisie) et le choix d'une option, sauf dans un champ qui nomme la récupération ou l'identité du compte (un nom, un `autocomplete` ou un `id` qui contient `récupération`, `recovery`, `secours`, `backup`, `wiederherstellung`, `recuperación` ou `new-password`, ou un mot d'un changement de secret), qui demande la fenêtre d'un changement de secret avant que rien soit tapé parce que le site l'enregistre seul ; un champ d'un autre nom qu'un site enregistre seul, une `note` ou un `theme`, envoie son texte sans fenêtre, et `manual` ne le retient pas ; `scroll` et l'attente ; la première requête d'une fenêtre que le geste ouvre (un formulaire envoyé vers une nouvelle fenêtre, une fenêtre nommée, `window.open`) : elle part avant que le serveur connaisse la fenêtre, qu'il adopte ensuite, et l'avis de l'adoption dit que ce que la page a envoyé avant n'a pas été retenu (mesuré sur Google Chrome 158.0.8127.36 : la destination avait reçu la requête quand la fenêtre a été annoncée ; l'attachement automatique du navigateur, qui attend le débogueur, laissait la fenêtre muette et ne la faisait plus démarrer une fois libérée) ;
+  un geste qui n'est pas retenu : `fill` (la saisie) et le choix d'une option, sauf dans un champ qui nomme la récupération ou l'identité du compte (un nom, un `autocomplete` ou un `id` qui contient `récupération`, `recovery`, `secours`, `backup`, `wiederherstellung`, `recuperación` ou `new-password`, ou un mot d'un changement de secret), qui demande la fenêtre d'un changement de secret avant que rien soit tapé parce que le site l'enregistre seul ; un champ d'un autre nom qu'un site enregistre seul, une `note` ou un `theme`, envoie son texte sans fenêtre, et `manual` ne le retient pas ; `scroll` et l'attente ; la première requête d'une fenêtre que le geste ouvre (un formulaire envoyé vers une nouvelle fenêtre, une fenêtre nommée, `window.open`) : elle part avant que le serveur connaisse la fenêtre, qu'il adopte ensuite, et l'avis de l'adoption dit que ce que la page a envoyé avant n'a pas été retenu (mesuré sur Google Chrome 158.0.8127.88 : la destination avait reçu la requête quand la fenêtre a été annoncée ; l'attachement automatique du navigateur, qui attend le débogueur, laissait la fenêtre muette et ne la faisait plus démarrer une fois libérée) ;
   les requêtes d'un cadre d'un autre site, que le serveur ne pilote pas. Une page qui écrit sans fin reçoit une décision pour ses trois premières secondes, et ce qu'elle
   écrit ensuite part comme la décision l'a dit.
 - Là où votre réglage retire la fenêtre (`accept_submits`, `session` après un accord, `bypass`), une écriture vers un site de votre liste part sans fenêtre, et
@@ -1840,14 +1865,14 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 - L'italique et le gras n'ont pas de mot à eux dans le texte ; un texte de la couleur de son fond ou rogné par un parent n'est pas détecté (la visibilité est approximative, ci-dessus).
 - Les champs que le serveur juge sensibles sont masqués dans l'image et leurs valeurs retenues ; l'élément d'un tel champ
   porte `masked: true` et l'observation ajoute une notice, pour que le modèle vérifie la valeur sur le récapitulatif de la
-  page ou vous la demande. Un champ qu'il ne reconnaît pas comme sensible est montré. Un texte ou un champ de la page qui reprend un mot de passe que le serveur a saisi (un aperçu, un récapitulatif) est masqué dans l'image comme le champ qui l'a reçu, et son texte est rédigé.
-- La détection des paiements, des suppressions et des changements de secret repose sur des mots et sur des champs de carte, en quatre langues,
-  français, anglais, allemand et espagnol (`Valider le virement`, `Transfer funds`, `Jetzt bezahlen`, `Pagar ahora`, `Clôturer le compte`, `Konto löschen`,
+  page ou vous la demande. Un champ se reconnaît à son type, à sa valeur d'`autocomplete` ou à son nom, en lettres latines ou en chinois (`密码`, `验证码`, `卡号`). Un champ qu'il ne reconnaît pas comme sensible est montré. Un texte ou un champ de la page qui reprend un mot de passe que le serveur a saisi (un aperçu, un récapitulatif) est masqué dans l'image comme le champ qui l'a reçu, et son texte est rédigé.
+- La détection des paiements, des suppressions et des changements de secret repose sur des mots et sur des champs de carte, en cinq langues,
+  français, anglais, allemand, espagnol et chinois (caractères simplifiés et traditionnels) (`Valider le virement`, `Transfer funds`, `Jetzt bezahlen`, `Pagar ahora`, `Clôturer le compte`, `Konto löschen`,
   `Eliminar cuenta`, `Update password`, `Passwort ändern`, `Cambiar contraseña`, `Disable two-factor authentication`, `Generate new token`,
-  `Ajouter une clé SSH` ; la liste est dans `gate.py`) ; un libellé dans une autre langue n'est pas verrouillé. Mesurée sur 100 libellés de boutons
+  `Ajouter une clé SSH`, `删除`, `提交订单`, `修改密码` ; la liste est dans `gate.py`) ; un libellé dans une autre langue n'est pas verrouillé. Mesurée sur 100 libellés de boutons
   courants, elle n'en a manqué aucun et en a verrouillé 3 qu'un lecteur attentif n'aurait pas verrouillés (`Effacer le formulaire`, `Supprimer le filtre`,
   `Remove filter`). Elle verrouille aussi `Finaliser l'achat`, `Valider mon panier`, `Reset your password` et `Regenerate API key`. Les mots d'une langue se
-  comparent entiers : `recommander` ne verrouille pas `commander` ; les listes penchent vers le verrouillage, et une fenêtre qu'ouvre un libellé inoffensif coûte une réponse. Un lien vers une autre page qui ne
+  comparent entiers : `recommander` ne verrouille pas `commander`, tandis qu'une expression chinoise, écrite sans espaces, est cherchée n'importe où dans le libellé ; les listes penchent vers le verrouillage, et une fenêtre qu'ouvre un libellé inoffensif coûte une réponse. Un lien vers une autre page qui ne
   porte qu'un mot de paiement n'ouvre aucune fenêtre ; un lien dont l'adresse porte un mot de la liste dans ses paramètres (`?action=payer`) est verrouillé comme un bouton de ce libellé, et une requête `GET` que la page fait d'elle-même n'est pas retenue (ci-dessus) : un site où un lien paie par une adresse qui ne nomme aucun de ces mots n'est pas arrêté. Un libellé qui dit la même chose avec d'autres mots
   n'est pas verrouillé : le garde-fou est une liste de mots, pas une lecture de la page. Les lettres des alphabets cyrillique
   et grec qui ressemblent à une lettre latine sont lues comme cette lettre, dans un libellé comme dans le nom d'un champ ;
@@ -1866,7 +1891,7 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 - La fenêtre de la politique `discovery` exige `kdialog` ou `zenity` et un affichage ; la confirmation propre du client n'y sert pas, parce
   qu'elle ne peut pas offrir trois réponses nommées avec le refus par défaut. Avec `open`, un nom public qui résout vers une adresse privée
   n'est pas détecté, et le fournisseur d'un modèle hébergé reçoit chaque page que le modèle lit.
-- Les messages de l'assistant d'installation sont en français. Il a été joué sous Linux seulement, avec `gocryptfs` ; un volume LUKS, eCryptfs, EncFS ou CryFS est signalé et non utilisé, et Windows et macOS n'ont aucun mécanisme dans sa table. Il a été joué dans un pseudo-terminal sur un volume jetable et dans un conteneur Debian 13 propre (où il signale et installe `gocryptfs`). Le rapport de l'espace d'échange a été essayé sur une liste simulée d'espaces d'échange et, pour une machine qui n'en a pas, dans ce conteneur, non sur une machine qui en a un.
+- Les messages de l'assistant d'installation sont dans la langue de l'opérateur (anglais, français, allemand, espagnol et chinois simplifié) ; le chinois a été écrit par Claude, relu par Gemini, et par aucun locuteur natif. Il a été joué sous Linux seulement, avec `gocryptfs` ; un volume LUKS, eCryptfs, EncFS ou CryFS est signalé et non utilisé, et Windows et macOS n'ont aucun mécanisme dans sa table. Il a été joué dans un pseudo-terminal sur un volume jetable et dans un conteneur Debian 13 propre (où il signale et installe `gocryptfs`). Le rapport de l'espace d'échange a été essayé sur une liste simulée d'espaces d'échange et, pour une machine qui n'en a pas, dans ce conteneur, non sur une machine qui en a un.
 - `local_model_origins` et les deux déclarations sont montrées dans `status` et ne changent rien d'autre.
 - `profile_encrypted` dans `status` dit où se trouve le profil déclaré, pas où le navigateur garde ses données.
 - Un processus du serveur permet 1 000 actions et 200 pages par défaut, avec au moins 250 ms entre deux actions ; un appel

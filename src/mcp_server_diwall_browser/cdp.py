@@ -11,6 +11,7 @@ Pourquoi ce module existe :
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import inspect
 import itertools
 import json
@@ -23,8 +24,9 @@ from typing import Any, Literal
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, WebSocketException
 
+from . import i18n
 from .origin import OriginError, is_blank, origin_of_url
-from .output import ToolError
+from .output import CURRENT_CALL, ToolError, refuse_if_abandoned
 
 MAX_MESSAGE_BYTES = 64 * 1024 * 1024
 DEFAULT_TIMEOUT_S = 30.0
@@ -105,8 +107,19 @@ _SCRIPT_METHODS: dict[str, tuple[str, str, frozenset[str]]] = {
 # Méthodes qui chargent une adresse : une adresse javascript: est aussi un script.
 _ADDRESS_METHODS = frozenset({"Page.navigate", "Target.createTarget"})
 
-_UNREACHABLE_MESSAGE = "le navigateur ne répond pas : vérifier qu'il est lancé avec le port de débogage du profil"
-_TIMEOUT_MESSAGE = "le navigateur n'a pas répondu dans le délai"
+# Ce qui agit sur la page ou sur le navigateur : rien de cela ne part pour un appel que le client a abandonné.
+ACTING_METHODS = frozenset(
+    {
+        "Input.dispatchMouseEvent",
+        "Input.dispatchKeyEvent",
+        "Input.insertText",
+        "Page.navigate",
+        "Page.handleJavaScriptDialog",
+        "DOM.setFileInputFiles",
+        "Target.createTarget",
+    }
+)
+
 
 _log = logging.getLogger(__name__)
 
@@ -334,8 +347,8 @@ EventHandler = Callable[[str, dict[str, Any], str | None], Awaitable[None] | Non
 EventPredicate = Callable[[str, dict[str, Any], str | None], bool]
 
 
-def _unreachable(message: str = _UNREACHABLE_MESSAGE) -> ToolError:
-    return ToolError("browser_unreachable", message)
+def _unreachable(message: str | None = None) -> ToolError:
+    return ToolError("browser_unreachable", message or i18n.say("err_cdp_unreachable"))
 
 
 class EventWaiter:
@@ -427,7 +440,10 @@ class CdpConnection:
         except (OSError, TimeoutError, WebSocketException) as exc:
             _log.debug("cdp connection failed with %s", type(exc).__name__)
             raise _unreachable() from None
-        self._reader = asyncio.create_task(self._read_loop())
+        # Le lecteur vit autant que la connexion : il n'appartient à aucun appel, pas même à celui qui l'a ouverte.
+        context = contextvars.copy_context()
+        context.run(CURRENT_CALL.set, None)
+        self._reader = asyncio.create_task(self._read_loop(), context=context)
 
     async def close(self) -> None:
         """Fermer cette connexion ; le navigateur lui-même reste en marche."""
@@ -437,10 +453,7 @@ class CdpConnection:
             await ws.close()
         if self._reader is not None:
             self._reader.cancel()
-            try:
-                await self._reader
-            except asyncio.CancelledError:
-                pass
+            await asyncio.wait({self._reader})
         for task in list(self._tasks):
             task.cancel()
         self._fail_all()
@@ -480,6 +493,8 @@ class CdpConnection:
         """
         payload = dict(params) if params is not None else {}
         self._check_call(method, payload, _script)
+        if method in ACTING_METHODS:
+            refuse_if_abandoned()
         return await self._exchange(method, payload, session_id, timeout)
 
     async def attach(self, target_id: str) -> str:
@@ -572,7 +587,7 @@ class CdpConnection:
             response = await asyncio.wait_for(future, timeout)
         except TimeoutError:
             _log.debug("cdp call %s #%d timed out", method, message_id)
-            raise _unreachable(_TIMEOUT_MESSAGE) from None
+            raise _unreachable(i18n.say("err_cdp_timeout")) from None
         except (ConnectionClosed, OSError) as exc:
             _log.debug("cdp call %s #%d lost the connection (%s)", method, message_id, type(exc).__name__)
             raise _unreachable() from None

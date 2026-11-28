@@ -17,11 +17,11 @@ import hashlib
 import math
 import re
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from . import credentials
+from . import credentials, i18n
 from .browser import DialogBlocking, FrameInfo, Tab, TabRegistry, dialog_refusal, origin_label
 from .cdp import CdpError
 from .confirm import (
@@ -36,12 +36,12 @@ from .confirm import (
     primary_category,
     refusal,
     request_acknowledgement,
+    waiting_turn,
     request_confirmation,
 )
 from .evidence import (
     DOWNLOAD_FINISH_WAIT_S,
     IN_PROGRESS,
-    IN_PROGRESS_NOTICE,
     DownloadManager,
     EvidenceWriter,
     page_downloads,
@@ -49,7 +49,6 @@ from .evidence import (
 )
 from .gate import (
     SIGNAL_PAYMENT_LINK,
-    ACCOUNT_SWITCH_NOTICE,
     GESTURE_TOOLS,
     NOT_ARMED,
     SIGNAL_CREDENTIAL_WRITE_REFUSED,
@@ -74,10 +73,10 @@ from .output import ToolError, bounded_text, current_operation_id, new_operation
 from . import page_saver
 from .permissions import Choice, PermissionGuard
 from .focus import NO_FOCUS_TAGS
+from .gestures import Activations, one_gesture
 from .perception import (
     EDITABLE_VALUES,
     FRAME_TAGS,
-    KEYBOARD_ROUTE,
     LIGHT_SNAPSHOT_PARAMS,
     NAME_LIMIT,
     Box,
@@ -119,6 +118,8 @@ MAX_SCROLL = 5000
 HIDDEN = "hidden"
 # La levée de la garde de saisie dit ce qu'elle a refusé : rien, une entrée avant que la cible ait rien reçu, ou une
 # entrée après une touche que la cible a reçue.
+# Le temps laissé à la page pour répondre à un script d'après le geste avant de regarder si une écriture retenue l'en empêche.
+PAGE_ANSWER_S = 1.0
 GUARD_NOTHING, GUARD_EARLY, GUARD_LATE, GUARD_DELIVERED, GUARD_UNSEEN = 0, 1, 2, 3, 4
 SCROLL_TO_ATTEMPTS = 20
 # Ce que la garde des envois ajoute à la décision d'un geste quand elle a disposé de ses écritures.
@@ -144,107 +145,6 @@ INTERACTIVE_ROLES = frozenset({"button", "link", "tab", "menuitem", "option", "c
 UPLOAD_CONTROL_ROLES = frozenset({"button", "link", "menuitem", "option"})
 # Les gestes après lesquels l'onglet peut se trouver chez un autre site : le serveur dit alors où il est arrivé.
 ARRIVAL_TOOLS = frozenset({"click", "press_key"})
-
-_STALE_SNAPSHOT = "la page a changé depuis l'observation : observer à nouveau avant d'agir"
-_STALE_ELEMENT = "cet élément n'est plus celui de l'observation : observer à nouveau avant d'agir"
-_UNKNOWN_MARK = "ce repère n'existe pas dans l'instantané : observer à nouveau avant d'agir"
-_OBSCURED = "un autre élément recouvre la cible à cet endroit : rien n'a été cliqué"
-_BACKGROUND = (
-    "l'onglet n'est pas au premier plan du navigateur (derrière un autre onglet, ou fenêtre réduite) : la page ne s'y peint pas "
-    "et le navigateur n'y retient aucun clic, rien n'a été cliqué ; ramener l'onglet devant : fermer l'onglet ouvert après "
-    "lui (close_tab), ouvrir la même adresse dans un onglet neuf (open_tab), ou demander à l'opérateur de choisir cet onglet"
-)
-_SAVE_PAGE_BACKGROUND_NOTICE = (
-    "tab_in_background : l'onglet est derrière un autre ou la fenêtre est réduite : le navigateur ne répond pas à la molette, la page n'a "
-    "pas pu être parcourue et le fichier ne garde que ce qu'elle montrait ; ramener l'onglet devant (close_tab de l'onglet ouvert "
-    "après lui, ou open_tab de la même adresse), puis enregistrer de nouveau"
-)
-_SAVE_PAGE_WHEEL_NOTICE = (
-    "wheel_unanswered : le navigateur n'a pas répondu à la molette dans le délai (fenêtre derrière une autre, ou réduite) : le "
-    "fichier ne garde que ce qui avait été lu ; ramener la fenêtre devant, puis enregistrer de nouveau"
-)
-_BACKGROUND_SCROLL_NOTICE = (
-    "tab_in_background : l'onglet est derrière un autre ou la fenêtre est réduite ; la vue a été déplacée sans la molette, la page "
-    "n'a reçu aucun évènement de défilement de la molette ; ce qu'elle charge au défilement viendra quand l'onglet reviendra devant "
-    "(close_tab de l'onglet ouvert après lui, ou open_tab)"
-)
-_PAGE_CHANGED_AFTER_KEY = (
-    "page_changed_after_key : la touche est arrivée sur la cible, puis le focus l'a quittée : la page a réagi à la touche ; "
-    "la fin de la touche (son relâchement) a été annulée, l'effet n'est pas constaté par le serveur, observer pour le lire"
-)
-_NO_OFFSET = "la position de la page n'a pas pu être lue : ce qui recouvre la cible n'est pas connu, rien n'a été cliqué"
-_PAGE_CHANGED_AFTER_CLICK = (
-    "page_changed_after_click : le clic est arrivé sur le contrôle, puis son nom a changé : la page a réagi au clic (un bouton d'envoi "
-    "devient « Stop ») ; l'effet n'est pas constaté par le serveur, observer pour le lire ; ne pas rejouer le clic"
-)
-_TARGET_CHANGED = (
-    "le nom ou le rôle du contrôle a changé entre l'observation et le geste : rien n'a été cliqué ; observer la page de nouveau avant d'agir"
-)
-_KEY_TARGET_CHANGED = (
-    "le nom ou le rôle du contrôle a changé entre l'observation et la touche : la touche a été annulée avant d'atteindre le contrôle ; "
-    "observer la page de nouveau avant d'agir"
-)
-_LIST_TARGET_CHANGED = (
-    "le nom de la liste a changé entre l'observation et le choix : aucun choix n'a été fait ; observer la page de nouveau avant d'agir"
-)
-_PRESS_MISSED = (
-    "la page a changé sous le pointeur au moment de la pression : le bouton pressé n'est pas la cible, aucun clic n'a été "
-    "achevé ; la page a pu réagir à la pression elle-même, observer à nouveau"
-)
-_INPUT_MISSED = (
-    "le focus a quitté la cible au moment de la saisie : la touche ou le texte a été annulé avant d'atteindre un autre "
-    "élément, observer à nouveau"
-)
-_INPUT_UNSEEN = (
-    "la saisie n'a pas été vue sur le champ : elle a pu partir ailleurs (un cadre d'un autre site a pu prendre le focus) ; "
-    "ne pas la croire arrivée, observer la page"
-)
-_FOCUS_MOVED = "le curseur n'est pas dans l'élément visé : rien n'a été saisi"
-_SENSITIVE = (
-    "ce champ est sensible : il ne se remplit que par un identifiant du répertoire chiffré (credential_ref), "
-    "jamais par un texte"
-)
-_PASSWORD_ONLY_IN_SENSITIVE = (
-    "un mot de passe n'entre que dans un champ que le serveur reconnaît comme sensible (type password, autocomplete, nom) : "
-    "ce champ n'en est pas un, rien n'a été saisi"
-)
-_EDITABLE_NO_SECRET = "une zone éditable ne reçoit aucun identifiant : un secret n'entre que dans un champ de saisie"
-_NOT_UPLOAD_CONTROL = "cet élément n'est ni un champ de fichier ni un contrôle qui ouvre un sélecteur de fichiers : rien n'a été envoyé"
-_SENDS_THE_FORM = (
-    "ce contrôle envoie le formulaire : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé ; "
-    "pour envoyer le formulaire, le geste est un clic"
-)
-_LEAVES_THE_PAGE = (
-    "ce lien mène à une autre adresse : il n'ouvre pas de sélecteur de fichiers, il n'a pas été pressé et rien n'a été envoyé"
-)
-_NO_FILE_CHOOSER = (
-    "ce contrôle n'a pas ouvert de sélecteur de fichiers : aucun fichier n'a été déposé ; le clic, lui, a eu lieu"
-)
-_HIDDEN_FIELD = (
-    "le contrôle n'a ouvert aucun sélecteur de fichiers : le fichier est passé par le champ de fichier caché que ce contrôle sert, "
-    "le seul de sa zone ; le serveur ne voit pas si la page l'a joint : observer la zone de saisie ; si aucune pièce jointe n'y paraît, "
-    "le contrôle ouvre sans doute un menu : click dessus, observer, puis upload_file sur l'entrée du menu (rôle menuitem)"
-)
-_NOT_A_NATIVE_LIST = "seule une liste de choix native (select) se règle ainsi"
-_CUSTOM_LIST_PATH = (
-    " ; une liste personnalisée se choisit par son chemin : click sur son repère pour l'ouvrir, observer, click sur le repère de "
-    "l'option ; ou au clavier : press_key ArrowDown puis Enter avec le repère de l'option"
-)
-_HOVERED = (
-    "survolé : le pointeur est sur le repère, rien n'a été cliqué ; observer pour repérer ce que la page a dessiné au survol"
-)
-_NO_FOCUS = (
-    "aucun élément du document principal n'a le focus : rien n'a été fait ; donner le focus à un champ (click, Tab) ou viser un repère"
-)
-_FOCUS_IN_FRAME = (
-    "le focus est dans un cadre ou sur un objet intégré : un cadre porte un autre document, dont le serveur ne lit ni n'écrit rien ; "
-    "rien n'a été fait"
-)
-_UNIDENTIFIED = "le navigateur ne dit ni rôle ni nature pour l'élément qui a le focus : rien n'a été fait"
-_FOCUS_CHANGED = "l'élément qui a le focus n'est plus celui qui avait été identifié : rien n'a été fait"
-_KEYS_TOO_LONG = (
-    "la saisie par touches est limitée à 2000 caractères par appel : rien n'a été saisi, découper le texte en plusieurs appels"
-)
 
 
 # Les états de ``gate["confirmation"]`` après lesquels le geste a lieu : une fenêtre l'a autorisé, ou un réglage l'a laissé passer.
@@ -300,6 +200,9 @@ class ActionContext:
     gesturing: set[str] = field(default_factory=set)
     # Les cadres cachés par une saisie qu'une boîte de dialogue a empêché de montrer, par onglet : ils sont montrés dès que le geste suivant finit.
     pending_shows: dict[str, list[str]] = field(default_factory=dict)
+    # Les éléments déjà activés depuis la dernière observation, que le serveur fournit : le rejeu est le fait d'une suite d'appels
+    # d'un client, le refus se tient donc à la frontière du serveur. Sans cette mémoire, le moteur des gestes agit à chaque demande.
+    memory: Activations | None = None
 
     def __post_init__(self) -> None:
         if self.guards is None:
@@ -372,6 +275,8 @@ class _Run:
     fates: tuple[tuple[Any, str], ...] = ()
     # L'instant où le geste a fini d'agir : l'attente d'un chargement qu'il a lancé court depuis là, non depuis la fin de la garde.
     gesture_ended: float | None = None
+    # Quand le geste active un élément : où le noter, dans quel onglet et pour quel nœud.
+    activation: tuple[Activations, str, int] | None = None
 
     def destinations(self) -> dict[str, Any] | None:
         return destinations_of(self.places)
@@ -393,10 +298,25 @@ class _Run:
         """Ce que le résultat et le journal disent de la porte : l'état de la confirmation, la décision, les écritures vues."""
         return {**self.gate, **self.permission, **self.write_report()}
 
+    def release_harmless(self) -> None:
+        """Un geste mené au bout qui n'a rien fait partir et que rien n'a classé comme un envoi, un paiement, une suppression
+        ou un changement de secret se refait librement : seul le rejeu d'un geste qui peut avoir un effet ailleurs est retenu.
+        Un geste interrompu, lui, reste noté : ce qu'il a fait partir n'est pas connu."""
+        if self.activation is None or self.fates or self.red_listed() or self.covered_categories - {"edit"}:
+            return
+        memory, tab_id, node = self.activation
+        memory.unreached(tab_id, node, self.operation_id)
+
+    def red_listed(self) -> bool:
+        return self.gate.get("red_list") is True
+
     def gesture_sent(self, requests: RequestLog) -> None:
         """Un évènement du geste a atteint la page : le résultat et le journal le disent (``executed``) ; après une fenêtre ou un
         réglage qui l'a laissé passer, ``status`` aussi."""
         self.dispatched = True
+        if self.activation is not None:
+            memory, tab_id, node = self.activation
+            memory.executed(tab_id, node, self.operation_id)
         if self.tool in GESTURE_TOOLS:
             call_fields()["executed"] = True
         if (self.asked or self.unprompted) and self.request_entry is not None:
@@ -405,6 +325,9 @@ class _Run:
     def unreached(self, requests: RequestLog) -> None:
         """Les évènements du geste ont été annulés avant d'atteindre la page : rien n'a été exécuté, et il n'y a rien à dire de ce qui part."""
         self.dispatched = False
+        if self.activation is not None:
+            memory, tab_id, node = self.activation
+            memory.unreached(tab_id, node, self.operation_id)
         if self.tool in GESTURE_TOOLS:
             fields = call_fields()
             fields["executed"] = False
@@ -438,6 +361,19 @@ def _interactive(node: Any) -> bool:
         or (node.tag == "a" and "href" in node.attributes)
         or role in INTERACTIVE_ROLES
     )
+
+
+@contextlib.contextmanager
+def _telling_what_reached(run: _Run) -> Iterator[None]:
+    """La ligne du journal qui précède une décision peut manquer après que la page a reçu le geste : le refus dit alors ce
+    qui l'a atteinte, au lieu de laisser croire que rien n'est parti."""
+    try:
+        yield
+    except ToolError as exc:
+        if run.dispatched:
+            reason = i18n.say("err_journal_unwritable") if exc.code == "journal_unavailable" else exc.message
+            exc.message = i18n.say("err_unrecorded_after_gesture", reason=reason, outcome=i18n.say("outcome_reached"))
+        raise
 
 
 def _target_of_the_call() -> dict[str, str]:
@@ -507,25 +443,13 @@ def _target_changed(message: str) -> ToolError:
     return ToolError("element_stale", message, extra_server={"cause": "target_changed"})
 
 
-_GESTURE_IN_PROGRESS = (
-    "un geste est en cours dans cet onglet : attendre qu'il rende sa réponse (ou que l'opérateur réponde à sa fenêtre) avant le suivant ; "
-    "rien n'a été fait"
-)
-
-
 def one_gesture_per_tab(method: Callable[..., Awaitable[ActionOutcome]]) -> Callable[..., Awaitable[ActionOutcome]]:
     """Refuser sur-le-champ un geste dans un onglet où un autre geste est en cours, sans rien exécuter."""
 
     @functools.wraps(method)
     async def wrapper(self: Actions, tab_id: str, *args: Any, **kwargs: Any) -> ActionOutcome:
-        busy = self._context.gesturing
-        if tab_id in busy:
-            raise ToolError("gesture_in_progress", _GESTURE_IN_PROGRESS)
-        busy.add(tab_id)
-        try:
+        with one_gesture(self._context.gesturing, tab_id):
             return await method(self, tab_id, *args, **kwargs)
-        finally:
-            busy.discard(tab_id)
 
     return wrapper
 
@@ -533,6 +457,8 @@ def one_gesture_per_tab(method: Callable[..., Awaitable[ActionOutcome]]) -> Call
 class Actions:
     def __init__(self, context: ActionContext) -> None:
         self._context = context
+        # La garde des envois du geste en cours.
+        self._watch: WriteWatch | None = None
 
     # --- cliquer ------------------------------------------------------------------------------
 
@@ -547,12 +473,13 @@ class Actions:
         run.mark = mark
         profile = context.profile()
         verified = await self.verify_element(tab, snapshot, ref)
+        self._refuse_replay(run, tab, ref)
         call_fields().update(_target_fields(verified.role, verified.name))
         run.origin = await self._require_allowed(verified.frame)
         decision = classify(ref, action_kind="click", intent_category=intent_category, snapshot=snapshot)
         run.payment_link = SIGNAL_PAYMENT_LINK in decision.signals
         if account_switch(ref.gate_texts):
-            run.notices.append(ACCOUNT_SWITCH_NOTICE)
+            run.notices.append(i18n.say("notice_account_switch"))
         await self._guard(run, tab, profile, "click", ref, verified, decision)
         if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await self.verify_element(tab, snapshot, ref)
@@ -589,15 +516,15 @@ class Actions:
         message = refusal.message
         hidden = run.hidden_during_gesture if run.hidden_during_gesture is not None else await self._in_background(tab)
         if hidden:
-            extra["cause"], message = "tab_in_background", _BACKGROUND
-        elif message == _PRESS_MISSED:
+            extra["cause"], message = "tab_in_background", i18n.say("err_background")
+        elif message == i18n.say("err_press_missed"):
             extra["cause"] = "page_moved"
-        elif message == _NO_OFFSET:
+        elif message == i18n.say("err_no_offset"):
             extra["cause"] = "unreadable"
         else:
             extra["cause"] = "covered"
             if snapshot.counters.get("layers_not_in_tree"):
-                message = f"{message} ; la couche qui recouvre n'a pas de ligne dans l'arbre : {KEYBOARD_ROUTE}"
+                message = i18n.say("err_layer_not_in_tree", message=message, route=i18n.say("notice_keyboard_route"))
         return ToolError("element_obscured", message, extra_server=extra)
 
     async def _in_background(self, tab: Tab) -> bool:
@@ -646,9 +573,9 @@ class Actions:
         if run.dialog_opened:
             return
         if identity is not None and identity.state == GUARD_DELIVERED:
-            run.notices.append(_PAGE_CHANGED_AFTER_CLICK)
+            run.notices.append(i18n.say("notice_page_changed_after_click"))
         elif identity is not None and identity.state != GUARD_NOTHING:
-            raise _target_changed(_TARGET_CHANGED)
+            raise _target_changed(i18n.say("err_target_changed"))
 
     async def _press_and_release(self, run: _Run, tab: Tab, ref: ElementRef, backend: int, x: int, y: int, identity: _Identity) -> None:
         """La pression puis le relâchement d'un clic, sous la garde d'identité du contrôle visé."""
@@ -678,9 +605,9 @@ class Actions:
                 started=True,
             )
         if changed:
-            raise _target_changed(_TARGET_CHANGED)
+            raise _target_changed(i18n.say("err_target_changed"))
         if not reached:
-            raise ToolError("element_obscured", _PRESS_MISSED)
+            raise ToolError("element_obscured", i18n.say("err_press_missed"))
 
     async def _pressed_node(self, tab: Tab, ref: ElementRef, x: int, y: int) -> int:
         """Le nœud que la pression doit atteindre : la cible, ou, pour un libellé intérieur, le contrôle qui l'entoure.
@@ -758,9 +685,9 @@ class Actions:
             quads = (await self._read(tab, "DOM.getContentQuads", {"backendNodeId": backend})).get("quads") or []
         except CdpError:
             # Le navigateur ne donne pas de boîte (nœud détaché, emporté par le mouvement du pointeur) : rien à presser.
-            raise ToolError("element_obscured", _OBSCURED) from None
+            raise ToolError("element_obscured", i18n.say("err_obscured")) from None
         if not quads or len(quads[0]) != 8:
-            raise ToolError("element_obscured", _OBSCURED)
+            raise ToolError("element_obscured", i18n.say("err_obscured"))
         return sum(quads[0][0::2]) / 4, sum(quads[0][1::2]) / 4
 
     async def _require_target_at(self, tab: Tab, backend: int, x: int, y: int) -> None:
@@ -770,13 +697,13 @@ class Actions:
         if hit_id != backend:
             # Le clic tombe sur ce que l'humain voit à cet endroit, jamais sur ce qui se trouve dessous.
             if not isinstance(hit_id, int):
-                raise ToolError("element_obscured", _OBSCURED)
+                raise ToolError("element_obscured", i18n.say("err_obscured"))
             if await self._contains(tab, backend, hit_id):
                 return
             node = await self._describe(tab, hit_id)
             if node is not None and await self._is_pseudo_element_within(tab, backend, hit_id):
                 return
-            raise ToolError("element_obscured", _OBSCURED, extra_server={"touched": _touched(node)})
+            raise ToolError("element_obscured", i18n.say("err_obscured"), extra_server={"touched": _touched(node)})
 
     async def _describe(self, tab: Tab, backend: int, *, depth: int = 0) -> dict[str, Any] | None:
         try:
@@ -826,7 +753,7 @@ class Actions:
         if typing == "keys":
             call_fields()["typing"] = "keys"
             if len(text or "") > KEYS_LIMIT:
-                raise ToolError("unsupported_element", _KEYS_TOO_LONG)
+                raise ToolError("unsupported_element", i18n.say("err_keys_too_long"))
         profile = context.profile()
         again: Callable[[], Awaitable[Verified]]
         if at_focus:
@@ -847,17 +774,17 @@ class Actions:
 
         if ref.editable:
             if credential_ref is not None:
-                raise ToolError("unsupported_element", _EDITABLE_NO_SECRET)
+                raise ToolError("unsupported_element", i18n.say("err_editable_no_secret"))
         elif ref.tag not in ("input", "textarea") or (ref.tag == "input" and (ref.input_type or "") not in FILL_INPUT_TYPES):
-            raise ToolError("unsupported_element", "cet élément ne se remplit pas : un champ de texte ou une zone de texte est attendu")
+            raise ToolError("unsupported_element", i18n.say("err_not_fillable"))
         if ref.sensitive and text is not None:
-            raise ToolError("sensitive_value_refused", _SENSITIVE)
+            raise ToolError("sensitive_value_refused", i18n.say("err_sensitive_field"))
         key = name = None
         if credential_ref is not None:
             key, name = _credential_reference(credential_ref)
             # Dans un champ ordinaire la valeur resterait lisible, dans la page et dans l'image publiée.
             if key == "password" and not ref.sensitive:
-                raise ToolError("sensitive_value_refused", _PASSWORD_ONLY_IN_SENSITIVE)
+                raise ToolError("sensitive_value_refused", i18n.say("err_password_only_in_sensitive"))
             # Refusé avant toute confirmation : le consentement ne rend pas bon un mauvais site.
             await self._require_destination(tab, verified.frame, ref, self._resolve(await self._frame(tab), key, name))
         await self._guard(run, tab, profile, "fill", ref, verified, field_decision(ref) if credential_ref is None else NOT_ARMED)
@@ -950,26 +877,26 @@ class Actions:
         frame = await self._frame(tab)
         object_id, backend, _tag, _attributes = await self._active_node(tab)
         if backend != ref.backend_node_id:
-            raise ToolError("element_stale", _FOCUS_CHANGED)
+            raise ToolError("element_stale", i18n.say("err_focus_changed"))
         return Verified(frame=frame, role=ref.role, name=ref.name, object_id=object_id)
 
     async def _active_node(self, tab: Tab) -> tuple[str, int, str, dict[str, str]]:
         active = await self._script(tab, "active_element")
         object_id = (active.get("result") or {}).get("objectId")
         if not isinstance(object_id, str):
-            raise ToolError("unsupported_element", _NO_FOCUS)
+            raise ToolError("unsupported_element", i18n.say("err_no_focus"))
         try:
             node = (await self._read(tab, "DOM.describeNode", {"objectId": object_id})).get("node") or {}
         except CdpError:
-            raise ToolError("element_stale", _STALE_ELEMENT) from None
+            raise ToolError("element_stale", i18n.say("err_stale_element")) from None
         tag = str(node.get("nodeName", "")).lower()
         if tag in FRAME_TAGS:
-            raise ToolError("unsupported_element", _FOCUS_IN_FRAME)
+            raise ToolError("unsupported_element", i18n.say("err_focus_in_frame"))
         backend = node.get("backendNodeId")
         if tag in NO_FOCUS_TAGS or not tag:
-            raise ToolError("unsupported_element", _NO_FOCUS)
+            raise ToolError("unsupported_element", i18n.say("err_no_focus"))
         if not isinstance(backend, int) or isinstance(backend, bool):
-            raise ToolError("element_stale", _STALE_ELEMENT)
+            raise ToolError("element_stale", i18n.say("err_stale_element"))
         flat = node.get("attributes") or []
         attributes = {str(flat[i]): str(flat[i + 1]) for i in range(0, len(flat) - 1, 2)}
         return object_id, backend, tag, attributes
@@ -994,7 +921,7 @@ class Actions:
         if not role and (tag in ("input", "textarea") or editable):
             role = "textbox"
         if not role:
-            raise ToolError("unsupported_element", _UNIDENTIFIED)
+            raise ToolError("unsupported_element", i18n.say("err_unidentified"))
         arguments = {keyword: attributes.get(attribute) for attribute, keyword in ATTRIBUTE_ARGUMENTS.items()}
         sensitive = is_sensitive(tag=tag, role=role, **arguments).sensitive or (
             bool(name) and is_sensitive(tag=tag, role=role, aria_label=name).sensitive
@@ -1032,7 +959,7 @@ class Actions:
         run.origin = await self._require_allowed(verified.frame)
         if ref.tag != "select":
             custom = ref.role in CUSTOM_LIST_ROLES
-            raise ToolError("unsupported_element", _NOT_A_NATIVE_LIST + (_CUSTOM_LIST_PATH if custom else ""))
+            raise ToolError("unsupported_element", i18n.say("err_not_a_native_list") + (i18n.say("err_custom_list_path") if custom else ""))
         await self._guard(run, tab, profile, "select_option", ref, verified, field_decision(ref))
         if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await self.verify_element(tab, snapshot, ref)
@@ -1050,7 +977,7 @@ class Actions:
         )
         if _script_value(result) == "changed":
             run.unreached(context.requests)
-            raise _target_changed(_LIST_TARGET_CHANGED)
+            raise _target_changed(i18n.say("err_list_target_changed"))
         value = _script_value(result)
         if value is not True:
             run.unreached(context.requests)
@@ -1058,8 +985,8 @@ class Actions:
             options = [] if ref.sensitive else [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
             raise ToolError(
                 "option_not_found",
-                "aucune option de cette liste ne porte ce texte ou cette valeur"
-                + ("; les options de la liste sont sous page_content.options" if options else ""),
+                i18n.say("err_option_not_found")
+                + (i18n.say("err_option_not_found_hint") if options else ""),
                 page_content={"options": options} if options else None,
             )
         return await self._finish(run, tab, mark=mark)
@@ -1084,14 +1011,14 @@ class Actions:
         run.origin = await self._require_allowed(verified.frame)
         direct = ref.tag == "input" and ref.input_type == "file"
         if not direct and ref.role not in UPLOAD_CONTROL_ROLES:
-            raise ToolError("unsupported_element", _NOT_UPLOAD_CONTROL)
+            raise ToolError("unsupported_element", i18n.say("err_not_upload_control"))
         found = inspect_deposit_file(context.volume, profile.deposit_dir, file)
         # Presser un bouton d'envoi ou un lien fait partir le formulaire ou la page, et la page figée par la retenue de ses
         # requêtes ne répond plus : ces contrôles sont refusés avant la fenêtre, sans être pressés.
         if not direct and ref.is_submit_like:
-            raise ToolError("unsupported_element", _SENDS_THE_FORM)
+            raise ToolError("unsupported_element", i18n.say("err_sends_the_form"))
         if not direct and _leaves_the_page(ref):
-            raise ToolError("unsupported_element", _LEAVES_THE_PAGE)
+            raise ToolError("unsupported_element", i18n.say("err_leaves_the_page"))
         # Un nouvel accord pour ce fichier remplace le précédent.
         context.deposited[tab.tab_id] = [(loader, held) for loader, held in context.deposited.get(tab.tab_id, []) if held.name != found.name]
         decision = classify(ref, action_kind="click", intent_category=None, snapshot=snapshot)
@@ -1162,7 +1089,7 @@ class Actions:
                 node = await self._hidden_file_field(tab, ref)
                 if node is None:
                     raise ToolError("unsupported_element", await self._no_chooser_message(tab, ref))
-                run.notices.append(_HIDDEN_FIELD)
+                run.notices.append(i18n.say("notice_hidden_file_field"))
             await registry.set_input_files(tab, node, str(found.path))
             run.gesture_sent(self._context.requests)
         finally:
@@ -1189,22 +1116,22 @@ class Actions:
             facts = _script_value(await self._script(tab, "upload_diagnosis", object_id=await self._object(tab, ref.backend_node_id))) or {}
         reasons: list[str] = []
         if facts.get("disabled") is True:
-            reasons.append("le contrôle est désactivé")
+            reasons.append(i18n.say("reason_control_disabled"))
         if facts.get("busy") is True:
-            reasons.append("la page se dit occupée (chargement en cours)")
+            reasons.append(i18n.say("reason_page_busy"))
         fields = facts.get("fields")
         if fields == 0:
-            reasons.append("la page n'a aucun champ de fichier")
+            reasons.append(i18n.say("reason_no_file_field"))
         elif isinstance(fields, int) and fields > 1:
-            reasons.append(f"la page a {fields} champs de fichier et aucun n'est le seul de la zone de ce contrôle")
+            reasons.append(i18n.say("reason_many_file_fields", count=fields))
         with contextlib.suppress(CdpError, ToolError):
             if await self._in_background(tab):
-                reasons.append("l'onglet est derrière un autre ou la fenêtre est réduite")
+                reasons.append(i18n.say("reason_tab_in_background"))
         detail = " ; ".join(reasons)
         return (
-            _NO_FILE_CHOOSER
+            i18n.say("err_no_file_chooser")
             + (f" ({detail})" if detail else "")
-            + " ; le site ou le navigateur peut refuser d'ouvrir le sélecteur, sans que le serveur en soit cause"
+            + i18n.say("notice_chooser_refused_hint")
         )
 
     # --- touches ------------------------------------------------------------------------------
@@ -1225,7 +1152,7 @@ class Actions:
         run = self._start("press_key", intent)
         await context.pacer.before_action("press_key")
         if key not in KEYS:
-            raise ToolError("unsupported_element", "touche refusée ; touches permises : " + ", ".join(KEYS))
+            raise ToolError("unsupported_element", i18n.say("err_key_refused") + ", ".join(KEYS))
         tab = context.registry.get(tab_id)
         context.registry.ensure_no_dialog(tab)
         profile = context.profile()
@@ -1248,7 +1175,7 @@ class Actions:
         again: Callable[[], Awaitable[Verified]]
         if at_focus:
             if snapshot_id is not None or mark is not None:
-                raise ToolError("unsupported_element", "at_focus vise l'élément qui a le focus : ni snapshot_id ni mark")
+                raise ToolError("unsupported_element", i18n.say("err_at_focus_takes_no_mark"))
             tab, snapshot, ref, verified = await self._focus_target(tab_id, run)
 
             async def again() -> Verified:
@@ -1256,7 +1183,7 @@ class Actions:
 
         else:
             if snapshot_id is None or mark is None:
-                raise ToolError("unsupported_element", f"la touche {'Entrée' if key == 'Enter' else 'Espace'} exige un repère (snapshot_id et mark), ou at_focus : " + KEYBOARD_ROUTE)
+                raise ToolError("unsupported_element", i18n.say("err_key_needs_mark", key=i18n.say("key_name_enter" if key == "Enter" else "key_name_space")) + i18n.say("notice_keyboard_route"))
             tab, snapshot, ref = self._target(tab_id, snapshot_id, mark)
             run.mark = mark
             verified = await self.verify_element(tab, snapshot, ref)
@@ -1265,6 +1192,7 @@ class Actions:
             async def again() -> Verified:
                 return await self.verify_element(tab, snapshot, ref)
 
+        self._refuse_replay(run, tab, ref)
         call_fields().update(_target_fields(verified.role, verified.name))
         # Espace sur un contrôle agit comme un clic (il coche, il appuie), il ne soumet pas un formulaire par un champ : il se juge comme un clic.
         gesture = "enter_key" if key == "Enter" else "space_key"
@@ -1273,7 +1201,7 @@ class Actions:
         )
         run.payment_link = SIGNAL_PAYMENT_LINK in decision.signals
         if account_switch(ref.gate_texts):
-            run.notices.append(ACCOUNT_SWITCH_NOTICE)
+            run.notices.append(i18n.say("notice_account_switch"))
         await self._guard(run, tab, profile, gesture, ref, verified, decision)
         if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await again()
@@ -1290,16 +1218,16 @@ class Actions:
                             await self._with_gate(run, self._key(run, tab, key))
                     except ToolError as error:
                         # Une touche que la garde d'identité a annulée ne passe pas par la garde de saisie : le contrôle changé le dit d'abord.
-                        if error.message != _INPUT_UNSEEN:
+                        if error.message != i18n.say("err_input_unseen"):
                             raise
                         unseen = error
                 if identity.state == GUARD_EARLY:
                     run.unreached(context.requests)
-                    raise _target_changed(_KEY_TARGET_CHANGED)
+                    raise _target_changed(i18n.say("err_key_target_changed"))
                 if unseen is not None:
                     raise unseen
                 if identity.state in (GUARD_LATE, GUARD_DELIVERED):
-                    run.notices.append(_PAGE_CHANGED_AFTER_KEY)
+                    run.notices.append(i18n.say("notice_page_changed_after_key"))
 
             await self._guarded(
                 run,
@@ -1341,15 +1269,15 @@ class Actions:
         try:
             installed = await self._script(tab, "hide_frames", object_id=object_id)
         except CdpError:
-            raise ToolError("element_stale", _STALE_ELEMENT) from None
+            raise ToolError("element_stale", i18n.say("err_stale_element")) from None
         release = (installed.get("result") or {}).get("objectId")
         if not isinstance(release, str):
-            raise ToolError("element_obscured", _FOCUS_MOVED)
+            raise ToolError("element_obscured", i18n.say("err_focus_moved"))
         try:
             yield
         finally:
             try:
-                await self._script(tab, "show_frames", object_id=release)
+                await self._after_input(tab, "show_frames", release)
             except (CdpError, ToolError):
                 # Une boîte de dialogue ouverte par la saisie fige la page : les cadres sont montrés quand le geste suivant finit.
                 self._context.pending_shows.setdefault(tab.tab_id, []).append(release)
@@ -1380,29 +1308,49 @@ class Actions:
         installed = await self._script(tab, "guard_input", object_id=object_id, arguments=[{"value": int(expects_input)}])
         guard = (installed.get("result") or {}).get("objectId")
         if not isinstance(guard, str):
-            raise ToolError("element_obscured", _FOCUS_MOVED)
+            raise ToolError("element_obscured", i18n.say("err_focus_moved"))
         refused = GUARD_NOTHING
         try:
             yield
         finally:
             refused = await self._release_input_guard(tab, guard)
         if refused == GUARD_UNSEEN:
-            raise ToolError("element_obscured", _INPUT_UNSEEN)
+            raise ToolError("element_obscured", i18n.say("err_input_unseen"))
         if refused == GUARD_LATE and run is not None:
-            run.notices.append(_PAGE_CHANGED_AFTER_KEY)
+            run.notices.append(i18n.say("notice_page_changed_after_key"))
         elif refused != GUARD_NOTHING:
             if refused == GUARD_EARLY and track is not None and not delivered_before:
                 track.unreached(self._context.requests)
-            raise ToolError("element_obscured", _INPUT_MISSED)
+            raise ToolError("element_obscured", i18n.say("err_input_missed"))
 
     async def _release_input_guard(self, tab: Tab, guard: str) -> int:
         """Lever la garde et dire ce qu'elle a annulé ; une page qu'on ne joint plus la laisse s'éteindre seule."""
         try:
-            result = await self._script(tab, "release_input_guard", object_id=guard)
+            result = await self._after_input(tab, "release_input_guard", guard)
         except (CdpError, ToolError):
+            return GUARD_NOTHING
+        if result is None:
             return GUARD_NOTHING
         value = _script_value(result)
         return value if isinstance(value, int) and not isinstance(value, bool) else GUARD_NOTHING
+
+    async def _after_input(self, tab: Tab, name: str, object_id: str) -> dict[str, Any] | None:
+        """Un script qui défait ce qu'une saisie ou un clic a posé dans la page, ou ``None`` quand la page ne peut pas répondre
+        avant la décision : la navigation d'un formulaire que le serveur retient fige les scripts de la page jusqu'à cette décision,
+        et la décision attendrait la réponse. Le script reste envoyé ; la page le joue quand elle reprend, ou il part avec elle.
+        Une écriture retenue prouve que l'entrée est arrivée : rien de ce que la garde aurait annulé ne l'a produite."""
+        asking = asyncio.ensure_future(self._script(tab, name, object_id=object_id))
+        try:
+            while True:
+                done, _ = await asyncio.wait({asking}, timeout=PAGE_ANSWER_S)
+                if done:
+                    return asking.result()
+                if self._watch is not None and self._watch.holding:
+                    return None
+        finally:
+            if not asking.done():
+                asking.cancel()
+                await asyncio.wait({asking})
 
     @contextlib.asynccontextmanager
     async def _identity_guard(self, tab: Tab, object_id: str, wanted: str) -> AsyncIterator[_Identity]:
@@ -1414,10 +1362,10 @@ class Actions:
         try:
             installed = await self._script(tab, "guard_identity", object_id=object_id, arguments=[{"value": wanted}])
         except CdpError:
-            raise ToolError("element_stale", _STALE_ELEMENT) from None
+            raise ToolError("element_stale", i18n.say("err_stale_element")) from None
         guard = (installed.get("result") or {}).get("objectId")
         if not isinstance(guard, str):
-            raise ToolError("element_stale", _STALE_ELEMENT)
+            raise ToolError("element_stale", i18n.say("err_stale_element"))
         identity = _Identity(self, tab, guard)
         try:
             yield identity
@@ -1428,7 +1376,7 @@ class Actions:
         try:
             return await self._object(tab, backend)
         except CdpError:
-            raise ToolError("element_stale", _STALE_ELEMENT) from None
+            raise ToolError("element_stale", i18n.say("err_stale_element")) from None
 
     async def _key(self, run: _Run, tab: Tab, key: str) -> None:
         code, virtual = KEYS[key]
@@ -1442,6 +1390,7 @@ class Actions:
 
     # --- défiler ------------------------------------------------------------------------------
 
+    @one_gesture_per_tab
     async def scroll(
         self,
         tab_id: str,
@@ -1482,7 +1431,7 @@ class Actions:
                     tab,
                     [("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": round(centre_x), "y": round(centre_y), "button": "none", "clickCount": 0})],
                 )
-                run.notices.append(_HOVERED)
+                run.notices.append(i18n.say("notice_hovered"))
         elif dy is not None:
             await self._wheel(run, tab, dy)
         else:
@@ -1524,12 +1473,12 @@ class Actions:
         """
         window = (await self._script(tab, "window_object")).get("result", {}).get("objectId")
         if not isinstance(window, str):
-            raise ToolError("element_obscured", _NO_OFFSET)
+            raise ToolError("element_obscured", i18n.say("err_no_offset"))
         await self._script(tab, "scroll_window_by", object_id=window, arguments=[{"value": dy}])
         if not run.dispatched:
             run.gesture_sent(self._context.requests)
-        if _BACKGROUND_SCROLL_NOTICE not in run.notices:
-            run.notices.append(_BACKGROUND_SCROLL_NOTICE)
+        if i18n.say("notice_background_scroll") not in run.notices:
+            run.notices.append(i18n.say("notice_background_scroll"))
 
     async def _viewport(self, tab: Tab, *, strict: bool = False) -> tuple[float, float]:
         """Où la vue commence dans le document, en pixels CSS.
@@ -1540,7 +1489,7 @@ class Actions:
         """
         visual = (await self._read(tab, "Page.getLayoutMetrics")).get("cssVisualViewport", {})
         if strict and not (isinstance(visual, dict) and all(_is_finite_number(visual.get(key)) for key in ("pageX", "pageY"))):
-            raise ToolError("element_obscured", _NO_OFFSET)
+            raise ToolError("element_obscured", i18n.say("err_no_offset"))
         return float(visual.get("pageX", 0)), float(visual.get("pageY", 0))
 
     # --- boîtes de dialogue -------------------------------------------------------------------
@@ -1560,7 +1509,7 @@ class Actions:
         tab = context.registry.get(tab_id)
         dialog = tab.dialog
         if dialog is None:
-            raise ToolError("unsupported_element", "aucune boîte de dialogue n'est ouverte dans cet onglet")
+            raise ToolError("unsupported_element", i18n.say("err_no_dialog_open"))
         profile = context.profile()
         try:
             origin: Origin | None = origin_of_url(tab.dialog_url or "")
@@ -1599,7 +1548,7 @@ class Actions:
         )
         await self._guard_dialog(run, tab, profile, origin, dialog, decision)
         if tab.dialog != dialog:
-            raise ToolError("element_stale", "la boîte de dialogue a changé pendant la confirmation : rien n'a été accepté")
+            raise ToolError("element_stale", i18n.say("err_dialog_changed"))
 
         async def accept_it() -> None:
             await context.registry.handle_dialog(tab, True)
@@ -1636,6 +1585,7 @@ class Actions:
 
     # --- le contenu d'une page, gardé sans passer par le modèle ----------------------------------------
 
+    @one_gesture_per_tab
     async def save_page(self, tab_id: str, label: str, fmt: page_saver.Format = "markdown") -> ActionOutcome:
         context = self._context
         run = self._start("save_page", "")
@@ -1665,7 +1615,7 @@ class Actions:
         """
         frame = await self._frame(tab)
         if frame.loader_id != snapshot.loader_id:
-            raise ToolError("snapshot_stale", _STALE_SNAPSHOT)
+            raise ToolError("snapshot_stale", i18n.say("err_stale_snapshot"))
         backend = ref.backend_node_id
         try:
             await self._read(tab, "DOM.describeNode", {"backendNodeId": backend})
@@ -1673,21 +1623,21 @@ class Actions:
             connected = await self._script(tab, "is_connected", object_id=object_id)
             tree = await self._read(tab, "Accessibility.getPartialAXTree", {"backendNodeId": backend, "fetchRelatives": False})
         except CdpError:
-            raise ToolError("element_stale", _STALE_ELEMENT) from None
+            raise ToolError("element_stale", i18n.say("err_stale_element")) from None
         if _script_value(connected) is not True:
-            raise ToolError("element_stale", _STALE_ELEMENT)
+            raise ToolError("element_stale", i18n.say("err_stale_element"))
         node = next(
             (item for item in tree.get("nodes", ()) if item.get("backendDOMNodeId") == backend and not item.get("ignored")),
             None,
         )
         if node is None:
-            raise ToolError("element_stale", _STALE_ELEMENT)
+            raise ToolError("element_stale", i18n.say("err_stale_element"))
         role = str((node.get("role") or {}).get("value") or "")
         name = bounded_text((node.get("name") or {}).get("value"), NAME_LIMIT)
         if role != ref.role or name_hash(name) != ref.name_hash:
-            raise ToolError("element_stale", _STALE_ELEMENT)
+            raise ToolError("element_stale", i18n.say("err_stale_element"))
         if frame.origin != snapshot.origin:
-            raise ToolError("snapshot_stale", _STALE_SNAPSHOT)
+            raise ToolError("snapshot_stale", i18n.say("err_stale_snapshot"))
         # Un conteneur d'image que le navigateur ne nomme pas garde le nom que l'observation a montré (``ref.name``).
         return Verified(frame=frame, role=role, name=name or ref.name, object_id=object_id)
 
@@ -1705,8 +1655,17 @@ class Actions:
         snapshot = self._context.perception.snapshot(tab_id, snapshot_id)
         ref = snapshot.element(mark) if isinstance(mark, int) and not isinstance(mark, bool) else None
         if ref is None:
-            raise ToolError("element_stale", _UNKNOWN_MARK)
+            raise ToolError("element_stale", i18n.say("err_unknown_mark"))
         return tab, snapshot, ref
+
+    def _refuse_replay(self, run: _Run, tab: Tab, ref: ElementRef) -> None:
+        """Après le contrôle d'identité et avant toute fenêtre : refuser d'activer à nouveau un élément retenu par la mémoire,
+        et noter où ce geste s'inscrira s'il part."""
+        memory = self._context.memory
+        if memory is None:
+            return
+        memory.refuse_replay(tab.tab_id, ref.backend_node_id)
+        run.activation = (memory, tab.tab_id, ref.backend_node_id)
 
     async def _require_allowed(self, frame: FrameInfo) -> str:
         if frame.origin is None or not await self._context.origin_policy.admit(frame.origin):
@@ -1815,11 +1774,40 @@ class Actions:
         s'il est de la liste rouge, ses deux captures. Rien ne passe sans que le journal ait pu l'écrire.
         """
         context = self._context
+        setting, confirm = profile.permissions, profile.confirm_each_change
+        # Un accord pour la séance couvre les gestes qui attendaient pendant qu'il se donnait : ceux qui peuvent en demander un
+        # passent un à la fois, et chacun relit la décision à son tour.
+        asks_once = any(
+            permissions.decide(setting, confirm, origin, category, acknowledged=True).decision == "ask_once"
+            and not context.guard.has_session_grant(origin, category)
+            for category in categories
+        )
+        async with waiting_turn(context.guard.session_turn) if asks_once else contextlib.nullcontext():
+            await self._apply_decision(
+                run, tab, profile, origin, categories, red_list=red_list, held=held, make_request=make_request, floor_window=floor_window
+            )
+
+    async def _apply_decision(
+        self,
+        run: _Run,
+        tab: Tab,
+        profile: Profile,
+        origin: Origin | None,
+        categories: Sequence[str],
+        *,
+        red_list: bool,
+        held: Choice | None,
+        make_request: Callable[[int | None, bool], Awaitable[ConfirmRequest]],
+        floor_window: bool,
+    ) -> None:
+        context = self._context
         guard = context.guard
         setting, confirm = profile.permissions, profile.confirm_each_change
         if not categories:
             assert held is not None
-            final = held
+            # La liste retient le geste quel que soit le réglage ; le mode que le refus nomme, lui, dépend de l'accusé.
+            acknowledged = await self._acknowledged(run, profile, origin, ())
+            final = permissions.uncategorised(setting, confirm, origin, acknowledged=acknowledged) or held
             effective = [final]
         else:
             acknowledged = await self._acknowledged(run, profile, origin, categories)
@@ -1860,6 +1848,7 @@ class Actions:
                 rule=final.rule,
                 mark=run.mark,
                 extra_server={"gate": run.gate_report()},
+                reached=run.dispatched,
             )
         if final.decision == "allow":
             if not removed and not by_session:
@@ -1925,6 +1914,7 @@ class Actions:
             document=origin,
         )
         await watch.start()
+        self._watch = watch
         try:
             result = await perform()
             run.gesture_ended = time.monotonic()
@@ -2021,7 +2011,7 @@ class Actions:
         if alone:
             raise credentials.mismatch(destinations, typing=False)
         run.notices.append(
-            f"{len(refused)} envoi(s) vers {destinations} n'est pas parti : l'identifiant saisi dans ce document n'est lié qu'à ses propres origines"
+            i18n.say("notice_credential_sends_refused", count=len(refused), destinations=destinations)
         )
         run.signals = (*run.signals, SIGNAL_CREDENTIAL_WRITE_REFUSED)
 
@@ -2106,12 +2096,13 @@ class Actions:
         digest = permissions.digest(setting, confirm)
         if not matters or context.guard.acknowledgement_refused(digest):
             return False
-        async with context.guard.acknowledgement_lock:
+        async with waiting_turn(context.guard.acknowledgement_lock):
             if permissions.is_acknowledged(context.volume, setting, confirm):
                 return True
             if context.guard.acknowledgement_refused(digest):
                 return False
-            window = acknowledgement_window(permissions.open_lines(setting, confirm), profile.label)
+            language = context.channel.language
+            window = acknowledgement_window(permissions.open_lines(setting, confirm, language), profile.label, language)
             answer = await request_acknowledgement(context.channel, window)
             if answer is AcknowledgementAnswer.REFUSED:
                 context.guard.refuse_acknowledgement(digest)
@@ -2121,7 +2112,7 @@ class Actions:
             try:
                 permissions.acknowledge(context.volume, setting, confirm, channel="window")
             except ToolError:
-                run.notices.append("le réglage des permissions n'a pas pu être accusé (le volume chiffré refuse l'écriture) : le serveur reste en mode manual")
+                run.notices.append(i18n.say("notice_acknowledgement_not_written"))
                 return False
         context.journal.write_event("permissions_acknowledged", {"channel": "window"})
         return True
@@ -2132,33 +2123,34 @@ class Actions:
         """Écrit avant d'agir ; une action qui ne peut pas être journalisée ne part pas. Une action de la liste rouge garde
         sa preuve avant : pas de preuve, pas d'action."""
         context = self._context
-        context.journal.write_required(
-            JournalEntry(
-                operation_id=run.operation_id,
-                tool=run.tool,
-                result=result,
-                mutating=True,
-                origin=origin_text,
-                intent=run.intent,
-                red_list=red_list,
-                confirmation=confirmation,
-                origin_policy=context.profile().origin_policy,
-                file_name=(run.upload or {}).get("file_name"),
-                file_size=(run.upload or {}).get("file_size"),
-                file_digest=(run.upload or {}).get("file_digest"),
-                target_origin=(run.upload or {}).get("target_origin"),
-                signals=run.signals,
-                writes=run.writes,
-                write_detail=run.write_detail,
-                destinations=run.destinations(),
-                # La ligne « requested » garde sa forme : la décision est dite par la ligne finale, qui suit la réponse.
-                category=run.permission.get("category") if result == "decided" else None,
-                decision=run.permission.get("decision") if result == "decided" else None,
-                mode=run.permission.get("mode") if result == "decided" else None,
-                rule=run.permission.get("rule") if result == "decided" else None,
-                **_target_of_the_call(),
+        with _telling_what_reached(run):
+            context.journal.write_required(
+                JournalEntry(
+                    operation_id=run.operation_id,
+                    tool=run.tool,
+                    result=result,
+                    mutating=True,
+                    origin=origin_text,
+                    intent=run.intent,
+                    red_list=red_list,
+                    confirmation=confirmation,
+                    origin_policy=context.profile().origin_policy,
+                    file_name=(run.upload or {}).get("file_name"),
+                    file_size=(run.upload or {}).get("file_size"),
+                    file_digest=(run.upload or {}).get("file_digest"),
+                    target_origin=(run.upload or {}).get("target_origin"),
+                    signals=run.signals,
+                    writes=run.writes,
+                    write_detail=run.write_detail,
+                    destinations=run.destinations(),
+                    # La ligne « requested » garde sa forme : la décision est dite par la ligne finale, qui suit la réponse.
+                    category=run.permission.get("category") if result == "decided" else None,
+                    decision=run.permission.get("decision") if result == "decided" else None,
+                    mode=run.permission.get("mode") if result == "decided" else None,
+                    rule=run.permission.get("rule") if result == "decided" else None,
+                    **_target_of_the_call(),
+                )
             )
-        )
         if red_list:
             png = await self._with_gate(run, context.perception.capture_masked_png(tab))
             await self._with_gate(run, _sync(lambda: context.evidence.before(run.operation_id, png)))
@@ -2190,6 +2182,7 @@ class Actions:
             # Le client a annulé l'appel ou fermé la connexion : la fenêtre est fermée, rien n'est exécuté, le journal le dit.
             waited = _elapsed_ms(started)
             context.requests.decided(entry, "abandoned")
+            fields["abandoned_journaled"] = True
             context.journal.write(
                 JournalEntry(
                     operation_id=run.operation_id,
@@ -2211,7 +2204,9 @@ class Actions:
         context.requests.decided(entry, decision)
         if decision not in (ConfirmationDecision.GRANTED, ConfirmationDecision.GRANTED_SESSION):
             run.gate = {"red_list": red_list, "confirmation": decision.value}
-            raise refusal(decision, request=request, mark=run.mark, wait_s=context.wait_s, extra_server={"gate": run.gate_report()})
+            raise refusal(
+                decision, request=request, mark=run.mark, wait_s=context.wait_s, extra_server={"gate": run.gate_report()}, reached=run.dispatched
+            )
         run.gate = {"red_list": red_list, "confirmation": decision.value}
         if final is not None:
             run.permission = _decided(category, final.decision, decision.value, final)
@@ -2279,12 +2274,12 @@ class Actions:
                 png = await context.perception.capture_masked_png(tab)
                 context.evidence.after(run.operation_id, png)
             except ToolError:
-                run.notices.append("la capture « après » n'a pas pu être enregistrée")
+                run.notices.append(i18n.say("notice_after_capture_failed"))
         run.notices.extend(context.registry.drain_notices())
         run.notices.extend(context.downloads.drain_notices())
         downloads = context.downloads.drain_report()
         if any(item["state"] == IN_PROGRESS for item in downloads):
-            run.notices.append(IN_PROGRESS_NOTICE)
+            run.notices.append(i18n.say("notice_download_in_progress"))
         server: dict[str, Any] = {
             "tab_id": tab.tab_id,
             "action": run.tool,
@@ -2303,6 +2298,7 @@ class Actions:
         if origin_after is not None:
             server["origin_before"] = run.origin
             server["origin_after"] = origin_after
+        run.release_harmless()
         gate = {**run.gate, **run.write_report()}
         return ActionOutcome(server=server, typed_marker=typed_marker, gate=gate, permission=dict(run.permission), page_content=page_downloads(downloads))
 
@@ -2325,7 +2321,7 @@ class Actions:
         started = tab.loading
         if started and tab.dialog is None and not tab.closed:
             if not await context.registry.wait_loaded(tab, timeout_s=context.settle_load_s):
-                run.notices.append("la page chargée par l'action n'avait pas fini de charger à l'échéance")
+                run.notices.append(i18n.say("notice_page_still_loading"))
         return started
 
     async def _with_gate(self, run: _Run, awaitable: Any) -> Any:
@@ -2398,9 +2394,9 @@ class Actions:
                     self._script(tab, "focus_inside", object_id=object_id),
                 )
         except CdpError:
-            raise ToolError("element_stale", _STALE_ELEMENT) from None
+            raise ToolError("element_stale", i18n.say("err_stale_element")) from None
         if _script_value(inside) is not True:
-            raise ToolError("element_obscured", _FOCUS_MOVED)
+            raise ToolError("element_obscured", i18n.say("err_focus_moved"))
 
     async def _gesture(
         self, run: _Run, tab: Tab, calls: list[tuple[str, dict[str, Any]]], *, started: bool = False, hover: bool = False
@@ -2420,12 +2416,12 @@ class Actions:
                 if number == 0 and not started and not run.dialog_opened:
                     raise dialog_refusal() from None
                 run.dialog_opened = True
-                run.notices.append("une boîte de dialogue s'est ouverte : la traiter (handle_dialog)")
+                run.notices.append(i18n.say("notice_dialog_opened"))
                 return
 
     def _resolve(self, frame: FrameInfo, key: str, name: str | None) -> credentials.Secret:
         if frame.origin is None:
-            raise ToolError("credential_not_bound", "la page n'a pas d'origine web : aucun identifiant n'y est saisi")
+            raise ToolError("credential_not_bound", i18n.say("err_page_without_origin"))
         return credentials.resolve(self._context.volume, frame.origin, key, name)
 
 
@@ -2464,13 +2460,13 @@ class _PageDriver:
         actions = self._actions
         # Une fenêtre derrière une autre ne répond pas à la molette, et défiler la fenêtre sans elle ne bouge pas un conteneur interne.
         if await actions._in_background(self._tab):
-            self._notice(_SAVE_PAGE_BACKGROUND_NOTICE)
+            self._notice(i18n.say("notice_save_page_background"))
             raise page_saver.WheelUnanswered
         try:
             await actions._wheel(self._run, self._tab, dy)
         except ToolError as exc:
             if exc.code == "browser_unreachable":
-                self._notice(_SAVE_PAGE_WHEEL_NOTICE)
+                self._notice(i18n.say("notice_save_page_wheel"))
                 raise page_saver.WheelUnanswered from None
             raise
         await self._scrolled()
@@ -2518,13 +2514,13 @@ def _character_events(character: str) -> list[tuple[str, dict[str, Any]]]:
 
 def _credential_reference(reference: dict[str, Any]) -> tuple[str, str | None]:
     if not isinstance(reference, dict) or set(reference) - {"key", "name"} or "key" not in reference:
-        raise ToolError("credential_invalid", "credential_ref est {\"key\": \"username\" | \"password\", \"name\": facultatif}")
+        raise ToolError("credential_invalid", i18n.say("err_credential_ref_shape"))
     key = reference["key"]
     name = reference.get("name")
     if key not in credentials.KEYS:
-        raise ToolError("credential_invalid", "la clé demandée doit être username ou password")
+        raise ToolError("credential_invalid", i18n.say("err_credential_key"))
     if name is not None and not isinstance(name, str):
-        raise ToolError("credential_invalid", "le nom d'identifiant demandé n'est pas un nom valide")
+        raise ToolError("credential_invalid", i18n.say("err_credential_name"))
     return key, name
 
 

@@ -29,7 +29,7 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageFile, ImageFont
 
-from . import observation_filter
+from . import i18n, observation_filter
 from . import reading as reading_module
 from .browser import DialogBlocking, FrameInfo, Tab, TabRegistry, origin_label
 from .cdp import CdpError
@@ -68,38 +68,17 @@ VALUE_LIMIT = 120
 HREF_LIMIT = 2048
 # Dit au modèle qu'un champ est masqué, pour qu'il ne prenne pas une valeur absente pour un champ vide.
 # La voie d'un élément visible qui n'a pas de repère : dite à chaque endroit où le modèle pourrait s'arrêter.
-KEYBOARD_ROUTE = (
-    "un élément visible sans repère s'atteint au clavier : Tab jusqu'à lui (l'image montre l'anneau du focus, observe dit "
-    "server.focused), puis press_key Entrée avec at_focus (Espace pour un bouton radio ou une case), ou fill avec at_focus pour une zone de texte ; "
-    "ne jamais conclure « impossible » devant un élément sans repère"
-)
-LAYER_NOT_IN_TREE_NOTICE = (
-    "layer_not_in_tree : une couche dessinée au-dessus de la page n'a aucune ligne dans l'arbre et recouvre des éléments "
-    "(covered) : un clic sur eux est refusé ; l'image montre ce qu'elle porte ; les choix d'un menu ou d'une liste que votre clic vient "
-    "d'ouvrir ne sont pas cette couche : ils sont dans l'arbre avec leur repère, observer à nouveau après l'ouverture ; " + KEYBOARD_ROUTE
-)
-TEXT_AREA_UNMARKED_NOTICE = (
-    "text_area_unmarked : {count} zone(s) de texte visible(s) sans repère (retirée de l'arbre par la page, bloc inerte "
-    "ou plafond de repères) : l'image la montre ; " + KEYBOARD_ROUTE
-)
-PAGE_NOT_PAINTED_NOTICE = (
-    "page_not_painted : l'arbre de la page est vide : elle se construit encore, son onglet n'est pas peint "
-    "(fenêtre du navigateur derrière une autre) ou elle ne porte aucun texte (image, canevas) ; attendre un texte "
-    "avec wait puis observer de nouveau, sinon ouvrir la page dans un onglet neuf"
-)
+
+
+def layer_not_in_tree_notice() -> str:
+    return i18n.say("notice_layer_not_in_tree") + i18n.say("notice_keyboard_route")
+
+
+def text_area_unmarked_notice(count: int) -> str:
+    return i18n.say("notice_text_area_unmarked", count=count) + i18n.say("notice_keyboard_route")
+
+
 PDF_MIME_TYPE = "application/pdf"
-PDF_IN_TAB_NOTICE = (
-    "pdf_in_tab : le document est un PDF affiché par le visionneur du navigateur, qui n'expose aucun texte : observe ne le lit pas ici ; "
-    "le télécharger (le bouton de la page, ou son adresse avec open_tab, répertoire chiffré ouvert) le dépose dans le répertoire chiffré, "
-    "où l'opérateur ou son agent le lit"
-)
-TAB_IN_BACKGROUND_NOTICE = (
-    "tab_in_background : l'onglet est derrière un autre ou la fenêtre est réduite : le navigateur ne peint pas la page, "
-    "l'image et l'arbre peuvent être vides ou en retard et la molette n'y répond pas ; un clic y passe, le serveur tenant la page "
-    "pour visible le temps du geste ; ramener l'onglet devant (close_tab de l'onglet ouvert après lui, ou open_tab de la même "
-    "adresse) pour lire l'image ou faire défiler"
-)
-MASKED_FIELD_NOTICE = "champ masqué au modèle : valeur non lisible ; vérifie par le récapitulatif de la page ou demande à l'opérateur"
 # Un texte long (zone de texte, zone éditable) se lit en entier jusqu'à la limite de chaîne d'une page (output.PAGE_STRING_LIMIT).
 LONG_VALUE_LIMIT = 4000
 EDITABLE_VALUES = ("", "true", "plaintext-only")
@@ -163,15 +142,9 @@ MASK_COLOUR = (40, 40, 40)
 MASK_TEXT_COLOUR = (255, 255, 255)
 MARK_COLOUR = (220, 0, 120, 255)
 BADGE_TEXT_COLOUR = (255, 255, 255, 255)
-FRAME_NOTICE = "cadre non montré au modèle"
-# Écrit quand aucune police avec des lettres accentuées n'est installée.
-FRAME_NOTICE_PLAIN = "cadre non montre au modele"
+# Le mot écrit dans l'image pour le modèle : de l'anglais sans accent, que toute police dessine, quelle que soit la langue de l'opérateur.
+FRAME_NOTICE = "frame not shown to the model"
 NOTICE_FONTS = ("DejaVuSans.ttf", "LiberationSans-Regular.ttf")
-
-_CHANGED_MESSAGE = "la page a changé d'adresse pendant la lecture : rien n'en est publié ; observer à nouveau"
-_STALE_MESSAGE = "cet instantané n'existe plus ou n'est pas le dernier : observer à nouveau la page"
-_CAPTURE_MESSAGE = "l'image n'est pas publiée : un masque n'a pas pu être posé"
-_WAIT_MESSAGE = "la condition attendue n'est pas apparue dans le délai"
 
 
 # --- Données remises au reste du serveur --------------------------------------------------
@@ -1103,29 +1076,29 @@ def build(
         if item.covered:
             element.public["covered"] = True
     counters["marks"] = len(elements)
-    masked_notices = [f"masked_field : {MASKED_FIELD_NOTICE}"] if any(element.sensitive for element in elements) else []
+    masked_notices = [f"masked_field : {i18n.say("notice_masked_field")}"] if any(element.sensitive for element in elements) else []
     page_has_card_field = any(
         fields[item.dom.index].card for item in full_walk.shown if item.dom.index in fields
     )
 
     notices: list[str] = masked_notices
     if hidden_layers:
-        notices.append(LAYER_NOT_IN_TREE_NOTICE)
+        notices.append(layer_not_in_tree_notice())
         counters["layers_not_in_tree"] = hidden_layers
     try:
         tree_lines = (tree_builder or _tree)(walk.shown, walk.depths, counters)
     except Exception:  # noqa: BLE001 - un arbre en échec est retenu, jamais publié à moitié nettoyé
         tree_lines = []
         counters["tree_truncated"] = False
-        notices.append("tree_unavailable : l'arbre de la page n'est pas publié, sa rédaction a échoué")
+        notices.append(i18n.say("notice_tree_unavailable"))
     counters["tree_lines"] = len(tree_lines)
     if selection is None:
         unmarked = _unmarked_text_areas(dom, {element.backend_node_id for element in elements})
         if unmarked:
             counters["text_areas_unmarked"] = unmarked
-            notices.append(TEXT_AREA_UNMARKED_NOTICE.format(count=unmarked))
+            notices.append(text_area_unmarked_notice(unmarked))
         if counters["tree_lines"] <= 1 and not elements and not walk.omitted:
-            notices.append(PAGE_NOT_PAINTED_NOTICE)
+            notices.append(i18n.say("notice_page_not_painted"))
 
     sensitive_boxes, frame_boxes = mask_boxes(dom, viewport, fields, drawings=drawings)
     counters["frames_masked"] = len(frame_boxes)
@@ -1474,7 +1447,7 @@ def _notice_font() -> tuple[ImageFont.FreeTypeFont | ImageFont.ImageFont, str]:
             return ImageFont.truetype(name, 14), FRAME_NOTICE
         except OSError:
             continue
-    return ImageFont.load_default(size=14), FRAME_NOTICE_PLAIN
+    return ImageFont.load_default(size=14), FRAME_NOTICE
 
 
 def _decode_png(png: bytes) -> Image.Image:
@@ -1685,7 +1658,7 @@ class Perception:
             except _PageChanged:
                 changed += 1
                 if changed >= 2:
-                    raise ToolError("page_changed_during_capture", _CHANGED_MESSAGE) from None
+                    raise ToolError("page_changed_during_capture", i18n.say("err_page_changed_during_read")) from None
                 continue
             except ToolError as exc:
                 # Une lecture qui n'a pas abouti alors que la connexion tient : un seul nouvel essai ; un navigateur
@@ -1696,7 +1669,7 @@ class Perception:
                 raise
             observation = self._observation(tab, reading, image=image, region=region, contains=contains, text_limit=text_limit)
             if await self._in_background(tab):
-                observation.server.setdefault("notices", []).append(TAB_IN_BACKGROUND_NOTICE)
+                observation.server.setdefault("notices", []).append(i18n.say("notice_tab_in_background"))
             if focus:
                 await self._add_focus(tab, observation)
             return observation
@@ -1737,7 +1710,7 @@ class Perception:
         for snapshot in self._snapshots.get(tab_id, ()):
             if snapshot.snapshot_id == snapshot_id:
                 return snapshot
-        raise ToolError("snapshot_stale", _STALE_MESSAGE)
+        raise ToolError("snapshot_stale", i18n.say("err_snapshot_gone"))
 
     async def capture_masked_png(self, tab: Tab) -> bytes:
         """La fenêtre d'affichage avec les mêmes masques et sans repères, pour la preuve ; rien d'autre n'en fait une."""
@@ -1745,12 +1718,12 @@ class Perception:
             try:
                 reading = await self._read(tab, image=True, full=True)
             except DialogBlocking:
-                raise ToolError("capture_unavailable", _CAPTURE_MESSAGE) from None
+                raise ToolError("capture_unavailable", i18n.say("err_image_not_published")) from None
             except _PageChanged:
                 continue
             built = build(reading.ax, reading.dom, reading.viewport, reading.origin, drawings=reading.drawings)
             if built.unmaskable or reading.png is None or not reading.masks_stable:
-                raise ToolError("capture_unavailable", _CAPTURE_MESSAGE)
+                raise ToolError("capture_unavailable", i18n.say("err_image_not_published"))
             try:
                 rendered = render(
                     reading.png,
@@ -1763,9 +1736,9 @@ class Perception:
                     device_view=reading.device_view,
                 )
             except CaptureFailed:
-                raise ToolError("capture_unavailable", _CAPTURE_MESSAGE) from None
+                raise ToolError("capture_unavailable", i18n.say("err_image_not_published")) from None
             return rendered.png
-        raise ToolError("page_changed_during_capture", _CHANGED_MESSAGE)
+        raise ToolError("page_changed_during_capture", i18n.say("err_page_changed_during_read"))
 
     async def wait_for(
         self, tab: Tab, *, kind: str, value: Any = None, timeout_s: float = DEFAULT_WAIT_S
@@ -1785,7 +1758,7 @@ class Perception:
                 return WaitResult(met=False, dialog_open=True)
             if loaded:
                 return WaitResult(met=True)
-            raise ToolError("wait_timeout", _WAIT_MESSAGE)
+            raise ToolError("wait_timeout", i18n.say("err_wait_timeout"))
         if kind == "text":
             if not isinstance(value, str) or not value:
                 raise ValueError("a text wait needs a non-empty text")
@@ -1826,7 +1799,7 @@ class Perception:
                     return WaitResult(met=True)
             if time.monotonic() + POLL_INTERVAL_S > deadline:
                 raise ToolError(
-                    "wait_timeout", _WAIT_MESSAGE, extra_server={"wait": _wait_report(first, last, changed)}
+                    "wait_timeout", i18n.say("err_wait_timeout"), extra_server={"wait": _wait_report(first, last, changed)}
                 )
             await asyncio.sleep(POLL_INTERVAL_S)
 
@@ -1853,7 +1826,7 @@ class Perception:
             return DocumentReading(
                 frame=reading.frame, origin=reading.origin, viewport=reading.viewport, dom=reading.dom
             )
-        raise ToolError("page_changed_during_capture", _CHANGED_MESSAGE)
+        raise ToolError("page_changed_during_capture", i18n.say("err_page_changed_during_read"))
 
     async def _read(self, tab: Tab, *, image: bool, full: bool, with_ax: bool = True) -> _Reading:
         frame, origin = await self._gate(tab)
@@ -1931,7 +1904,7 @@ class Perception:
         )
         notices = list(built.notices)
         if reading.frame.mime_type == PDF_MIME_TYPE:
-            notices = [notice for notice in notices if not notice.startswith("page_not_painted")] + [PDF_IN_TAB_NOTICE]
+            notices = [notice for notice in notices if not notice.startswith("page_not_painted")] + [i18n.say("notice_pdf_in_tab")]
         text_read: reading_module.TextRead | None = None
         if text_limit is not None:
             text_read = reading_module.read_text(
@@ -1969,7 +1942,7 @@ class Perception:
                 published = rendered.png
                 server_image = {"width": rendered.width, "height": rendered.height, "scale": rendered.scale}
         if capture == "unavailable":
-            notices.append(f"capture_unavailable : {_CAPTURE_MESSAGE}")
+            notices.append(f"capture_unavailable : {i18n.say("err_image_not_published")}")
         snapshot = Snapshot(
             snapshot_id=os.urandom(16).hex(),
             tab_id=tab.tab_id,
@@ -2027,7 +2000,7 @@ class Perception:
             "tab_id": tab.tab_id,
             "capture": "unavailable",
             "dialog_open": True,
-            "notices": ["dialog_open : une boîte de dialogue bloque la page ; la traiter avant d'observer"],
+            "notices": [i18n.say("notice_dialog_open")],
         }
         page_content = None
         if allowed:
@@ -2064,8 +2037,10 @@ def _viewport(metrics: dict[str, Any]) -> Box:
         box = Box(float(css["pageX"]), float(css["pageY"]), float(css["clientWidth"]), float(css["clientHeight"]))
     except (KeyError, TypeError, ValueError) as exc:
         raise SnapshotFormatError(type(exc).__name__) from None
-    if not box.finite() or box.width <= 0 or box.height <= 0:
+    if not box.finite():
         raise SnapshotFormatError("viewport")
+    if box.width <= 0 or box.height <= 0:
+        raise ToolError("capture_unavailable", i18n.say("err_no_surface", size=f"{box.width:g}×{box.height:g}"))
     return box
 
 

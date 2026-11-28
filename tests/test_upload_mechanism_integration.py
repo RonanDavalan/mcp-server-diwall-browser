@@ -111,9 +111,15 @@ async def test_a_script_that_reads_a_file_changed_in_size_after_the_post_is_refu
     raw = await open_page(launched, pages, "upload-multiple.html")
     try:
         await raw.call("DOM.setFileInputFiles", {"files": [str(file)], "backendNodeId": await raw.backend_id("#file")})
+        # The browser takes its view of the file a few instants after the post: a change written at once is read as it
+        # is (2 times in 40 on Chrome 158), so the size is read first to have the view taken before the change.
+        assert await raw.evaluate("document.getElementById('file').files[0].size") == len(CONTENT)
         file.write_bytes(b"C" * 3000)
         await raw.evaluate("document.getElementById('read').click()", gesture=True)
-        await asyncio.sleep(0.5)
+        for _ in range(60):
+            if await raw.evaluate("document.getElementById('content').textContent") != "not read":
+                break
+            await asyncio.sleep(0.05)
         assert await raw.evaluate("document.getElementById('content').textContent") == "error NotReadableError"
     finally:
         await raw.__aexit__(None, None, None)

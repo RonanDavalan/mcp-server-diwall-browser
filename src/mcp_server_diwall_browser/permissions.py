@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any
 
+from . import i18n
 from .mount import Volume, VolumeFileError
 from .gate import CATEGORIES as GATE_CATEGORIES
 from .operator_profile import ALL_ORIGINS, PERMISSION_CATEGORIES, PermissionRule, Permissions
@@ -62,13 +63,16 @@ SOURCE_FLOOR = "confirm_each_change"
 SOURCE_UNACKNOWLEDGED = "unacknowledged"
 SOURCE_CEILING = "ceiling"
 SOURCE_UNLISTED = "unlisted_origin"
-# Ce que la détection ne promet pas, dit à l'opérateur avant qu'il ouvre un réglage : la même phrase dans la fenêtre de réglage et
-# dans l'assistant, sans un mot venu d'une page ou du modèle.
-LIMIT_SENTENCE = (
-    "Limite : un paiement que ni un mot, ni un champ de carte, ni la déclaration du modèle ne signalent part comme un envoi "
-    "accepté, sans fenêtre. Sur un site où rien ne doit partir, refusez les envois et les paiements de ce site "
-    "(règle « deny » sur payment et submit)."
-)
+
+
+def limit_lines(language: str) -> tuple[str, str]:
+    """Ce que la détection ne promet pas, dit à l'opérateur avant qu'il ouvre un réglage : les mêmes phrases dans la fenêtre de
+    réglage et dans l'assistant, sans un mot venu d'une page ou du modèle."""
+    return i18n.text("limit_1", language), i18n.text("limit_2", language)
+
+
+def limit_sentence(language: str) -> str:
+    return " ".join(limit_lines(language))
 
 
 @dataclass(frozen=True)
@@ -130,8 +134,15 @@ def decide(
     if not acknowledged and opens_up(setting, ()):
         if RANK[decision] < RANK[MANUAL[category]]:
             decision, source = MANUAL[category], SOURCE_UNACKNOWLEDGED
-        mode = "manual"
+        mode = unacknowledged_mode(mode)
     return Choice(decision, mode, source, category)
+
+
+def unacknowledged_mode(mode: str) -> str:
+    """Le mode qui décide quand le réglage n'a pas son accusé : un mode qui n'ouvre rien reste lui-même (``dont_ask`` et
+    ``read_only`` refusent toujours), un mode qui ouvre décide comme ``manual``."""
+    opens = any(RANK[MODE_TABLE[mode][category]] < RANK[MANUAL[category]] for category in CATEGORIES)
+    return "manual" if opens else mode
 
 
 def require_window(choice: Choice) -> Choice:
@@ -148,12 +159,14 @@ def primary(categories: Iterable[str]) -> str:
     return next(category for category in PRIMARY_ORDER if category in present)
 
 
-def uncategorised(setting: Permissions, confirm_each_change: Iterable[OriginEntry], origin: Origin | None) -> Choice | None:
+def uncategorised(
+    setting: Permissions, confirm_each_change: Iterable[OriginEntry], origin: Origin | None, *, acknowledged: bool = True
+) -> Choice | None:
     """Un geste que rien ne catégorise n'est soumis à aucune décision, sauf si la liste ``confirm_each_change`` retient son
     origine : une fenêtre, dans tous les modes. ``None`` quand il n'est pas retenu."""
     if not origin_allowed(origin, confirm_each_change):
         return None
-    return Choice("ask", decide(setting, (), origin, "edit").mode, SOURCE_FLOOR, "edit")
+    return Choice("ask", decide(setting, (), origin, "edit", acknowledged=acknowledged).mode, SOURCE_FLOOR, "edit")
 
 
 def combine(choices: Sequence[Choice]) -> Choice:
@@ -235,23 +248,14 @@ def acknowledge(volume: Volume, setting: Permissions, confirm_each_change: Itera
     volume.replace_file(ACK_DIR, ACK_FILE, data=(json.dumps(record, ensure_ascii=True, indent=2) + "\n").encode("ascii"))
 
 
-# --- le réglage dit en français courant -----------------------------------------------------------
-
-_NOUNS = {
-    "edit": "les modifications de champs",
-    "submit": "les envois à un tiers",
-    "dialog": "les réponses aux questions de la page",
-    "upload": "les envois de fichier",
-    "payment": "les paiements",
-    "deletion": "les suppressions",
-    "secret_change": "les changements de secret",
-}
-_EVERYTHING_ASKED = "une fenêtre pour chaque envoi déclaré, question de la page, fichier, paiement, suppression et changement de secret (mode « chaque geste »)"
+# --- le réglage dit en langue courante -----------------------------------------------------------
 
 
-def _list_nouns(categories: Sequence[str]) -> str:
-    nouns = [_NOUNS[category] for category in categories]
-    return nouns[0] if len(nouns) == 1 else ", ".join(nouns[:-1]) + " et " + nouns[-1]
+def _list_nouns(categories: Sequence[str], language: str) -> str:
+    nouns = [i18n.text(f"perm_noun_{category}", language) for category in categories]
+    if len(nouns) == 1:
+        return nouns[0]
+    return i18n.text("perm_list_sep", language).join(nouns[:-1]) + i18n.text("perm_list_and", language) + nouns[-1]
 
 
 def _decisions_of(setting: Permissions, rule: PermissionRule | None) -> dict[str, str]:
@@ -265,67 +269,68 @@ def _decisions_of(setting: Permissions, rule: PermissionRule | None) -> dict[str
     return decisions
 
 
-def _tell(decisions: Mapping[str, str]) -> str:
+def _tell(decisions: Mapping[str, str], language: str) -> str:
     """Les gestes dont la décision diffère de ``manual``, dits par décision ; ``manual`` lui-même se dit en une phrase."""
     if all(decision == "allow" for decision in decisions.values()):
-        return "rien n'est demandé, paiements, suppressions et changements de secret compris."
+        return i18n.text("perm_tell_allow_all", language)
     if all(decision == "deny" for decision in decisions.values()):
-        return "tout geste qui modifie ou envoie est refusé, sans fenêtre."
+        return i18n.text("perm_tell_deny_all", language)
     parts = []
-    for name, wording in (
-        ("allow", "partent sans fenêtre"),
-        ("ask_once", "demandent une fenêtre la première fois, puis plus rien sur ce site jusqu'à l'arrêt du serveur"),
-        ("ask", "demandent une fenêtre à chaque fois"),
-        ("deny", "sont refusés sans fenêtre"),
-    ):
+    for name in ("allow", "ask_once", "ask", "deny"):
         moved = [category for category in CATEGORIES if decisions[category] == name and decisions[category] != MANUAL[category]]
         if moved:
-            parts.append(f"{_list_nouns(moved)} {wording}")
-    return ("; ".join(parts) + ".") if parts else _EVERYTHING_ASKED + "."
+            parts.append(i18n.text("perm_part", language, nouns=_list_nouns(moved, language), way=i18n.text(f"perm_way_{name}", language)))
+    ending = i18n.text("perm_end", language)
+    if parts:
+        return i18n.text("perm_parts_sep", language).join(parts) + ending
+    return i18n.text("perm_everything_asked", language) + ending
 
 
 def _looser(decisions: Mapping[str, str]) -> bool:
     return any(RANK[decisions[category]] < RANK[MANUAL[category]] for category in CATEGORIES)
 
 
-def describe(setting: Permissions, confirm_each_change: Iterable[OriginEntry]) -> list[str]:
-    """Le réglage en français courant : une ligne pour le mode général, une par règle, une par site de ``confirm_each_change``."""
-    lines = [f"Partout : {_tell(_decisions_of(setting, None))}"]
+def _where(origins: Iterable[str], language: str) -> str:
+    """Les origines d'une règle, dites : « tous les sites » pour le joker, jointes par le mot « et » de la langue."""
+    names = [i18n.text("perm_all_sites", language) if text == ALL_ORIGINS else text for text in origins]
+    return i18n.text("perm_list_and", language).join(names)
+
+
+def describe(setting: Permissions, confirm_each_change: Iterable[OriginEntry], language: str) -> list[str]:
+    """Le réglage en langue courante : une ligne pour le mode général, une par règle, une par site de ``confirm_each_change``."""
+    everywhere = i18n.text("perm_everywhere", language)
+    lines = [i18n.text("perm_line", language, where=everywhere, tell=_tell(_decisions_of(setting, None), language))]
     for rule in setting.rules:
-        where = " et ".join("tous les sites" if text == ALL_ORIGINS else text for text in rule.origins)
-        lines.append(f"Sur {where} : {_tell(_decisions_of(setting, rule))}")
+        where = i18n.text("perm_on", language, where=_where(rule.origins, language))
+        lines.append(i18n.text("perm_line", language, where=where, tell=_tell(_decisions_of(setting, rule), language)))
     entries = [entry.canonical for entry in confirm_each_change]
     if entries:
-        lines.append(
-            f"Sur {' et '.join(entries)} : chaque modification, envoi et question de la page demande toujours une fenêtre (confirm_each_change)."
-        )
+        lines.append(i18n.text("perm_confirm_each", language, where=i18n.text("perm_list_and", language).join(entries)))
     return lines
 
 
-def _same_write(lead: str) -> str:
-    return (
-        f"{lead}, un « j'aime » et une publication partent de la même façon : le serveur ne les distingue pas, "
-        "et ouvrir les envois ouvre les deux ; le mode « Une fois par séance » garde une fenêtre."
-    )
+def _same_write(lead: str, language: str) -> str:
+    return i18n.text("perm_same_write", language, lead=lead)
 
 
-def open_lines(setting: Permissions, confirm_each_change: Iterable[OriginEntry]) -> list[str]:
+def open_lines(setting: Permissions, confirm_each_change: Iterable[OriginEntry], language: str) -> list[str]:
     """Seulement ce qui passe sans fenêtre alors que ``manual`` en ouvrirait une : ce que l'accusé de l'opérateur couvre.
 
     Là où les envois partent sans fenêtre, une ligne dit au nom du site qu'un « j'aime » et une publication sont la même écriture.
     """
     lines = []
     if _looser(_decisions_of(setting, None)):
-        lines.append(f"Partout : {_tell(_decisions_of(setting, None))}")
+        everywhere = i18n.text("perm_everywhere", language)
+        lines.append(i18n.text("perm_line", language, where=everywhere, tell=_tell(_decisions_of(setting, None), language)))
         if _decisions_of(setting, None)["submit"] == "allow":
-            lines.append(_same_write("Partout"))
+            lines.append(_same_write(everywhere, language))
     for rule in setting.rules:
         decisions = _decisions_of(setting, rule)
         if _looser(decisions):
-            where = " et ".join("tous les sites" if text == ALL_ORIGINS else text for text in rule.origins)
-            lines.append(f"Sur {where} : {_tell(decisions)}")
+            where = i18n.text("perm_on", language, where=_where(rule.origins, language))
+            lines.append(i18n.text("perm_line", language, where=where, tell=_tell(decisions, language)))
             if decisions["submit"] == "allow":
-                lines.append(_same_write(f"Sur {where}"))
+                lines.append(_same_write(where, language))
     return lines
 
 
@@ -343,6 +348,8 @@ class PermissionGuard:
         self._refused: set[str] = set()
         # Une seule fenêtre de réglage à la fois : deux gestes en vol ne la posent pas deux fois.
         self.acknowledgement_lock = asyncio.Lock()
+        # Les gestes qui peuvent demander un accord pour la séance passent un à la fois.
+        self.session_turn = asyncio.Lock()
 
     def has_session_grant(self, origin: Origin | None, category: str) -> bool:
         return origin is not None and (origin.canonical, category) in self._grants

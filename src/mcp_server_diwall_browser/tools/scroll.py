@@ -56,7 +56,7 @@ async def run(
     view moves without the wheel and the notice tab_in_background says so. hover with a mark rests the pointer on the
     element after bringing it into view (nothing is clicked): observe afterwards to get marks for
     what the page draws only on hover. Refused at once while a dialog is open
-    (element_obscured, action_expected handle_dialog). Errors: origin_not_allowed, element_stale, snapshot_stale, limit_reached, tab_not_owned.
+    (element_obscured, action_expected handle_dialog), and while another gesture of the tab runs. Errors: gesture_in_progress, origin_not_allowed, element_stale, snapshot_stale, limit_reached, tab_not_owned.
     """
     actions = await ctx.actions()
     outcome = await actions.scroll(tab_id, dy=dy, to=to, mark=mark, snapshot_id=snapshot_id, intent=intent, hover=hover)

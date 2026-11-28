@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from test_normal import Poste
 
-from mcp_server_diwall_browser import normal, normal_texts, setup
+from mcp_server_diwall_browser import i18n, normal, setup
 
 
 def _environment(poste: Poste) -> setup.Environment:
@@ -49,8 +49,8 @@ def _run(poste: Poste, *argv: str) -> tuple[int, str, str]:
 
 
 def test_the_command_is_listed_in_the_usage_of_the_assistant() -> None:
-    assert "normal [--retirer] [--pause]" in setup.USAGE
-    assert "{check,isolation,normal," in setup.USAGE
+    assert "normal [--retirer] [--pause]" in setup._usage()
+    assert "{check,isolation,normal," in setup._usage()
 
 
 def test_normal_runs_through_the_assistant_and_ends_on_the_level() -> None:
@@ -149,17 +149,19 @@ def _serve(path: str, status: dict[str, Any] | None, *, style: str = "text") -> 
 
 
 @pytest.mark.parametrize("style", ["text", "structured"])
-def test_the_probe_reads_the_status_the_server_gives_through_the_bridge(tmp_path: Path, style: str) -> None:
+def test_the_probe_reads_the_status_the_server_gives_through_the_bridge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, style: str) -> None:
     status = {"ok": True, "server": {"encrypted_directory": {"state": "mounted"}, "browser": {"attached": True}}}
-    path = str(tmp_path / "mcp.sock")
+    monkeypatch.chdir(tmp_path)
+    path = "mcp.sock"
     thread = _serve(path, status, style=style)
     assert normal._bridge_status(path, timeout=5.0) == status
     thread.join(2)
 
 
-def test_the_probe_gives_none_when_the_socket_is_absent_or_the_server_stays_silent(tmp_path: Path) -> None:
-    assert normal._bridge_status(str(tmp_path / "absent.sock"), timeout=1.0) is None
-    path = str(tmp_path / "mute.sock")
+def test_the_probe_gives_none_when_the_socket_is_absent_or_the_server_stays_silent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    assert normal._bridge_status("absent.sock", timeout=1.0) is None
+    path = "mute.sock"
     thread = _serve(path, None)
     assert normal._bridge_status(path, timeout=2.0) is None
     thread.join(3)
@@ -209,7 +211,7 @@ def test_the_real_system_is_built_with_the_operator_and_the_chromium_preference(
     assert system.euid == os.geteuid() and system.operator
     assert system.which("sh")
     assert normal.BROWSER_PREFERENCE[0] == "chromium"
-    assert set(normal_texts.TEXTS) == {"fr", "en", "de", "es"}
+    assert set(i18n.LANGUAGES) == {"fr", "en", "de", "es", "zh"}
 
 
 def test_a_program_stopped_by_the_interrupt_key_is_an_interruption_not_a_failed_step() -> None:

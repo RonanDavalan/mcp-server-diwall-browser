@@ -21,6 +21,7 @@ from typing import Annotated, Any, Literal, NoReturn, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, StringConstraints, ValidationError, field_validator, model_validator
 
+from . import i18n
 from .mount import SETUP_COMMAND
 from .origin import Origin, OriginEntry, OriginError, parse_origin, parse_origin_pattern
 from .output import ToolError, bounded_text
@@ -196,6 +197,7 @@ class _ProfileModel(_Strict):
     upload_dir: StrictStr | None = None
     label: Label | None = None
     permissions: Permissions = Field(default_factory=Permissions)
+    language: Literal["auto", "en", "fr", "de", "es", "zh"] = "auto"
 
     @field_validator("label", mode="before")
     @classmethod
@@ -233,6 +235,7 @@ class Profile:
     upload_dir: Path | None = None
     label: str | None = None
     permissions: Permissions = Permissions()
+    language: str = "auto"
 
     @property
     def deposit_dir(self) -> Path:
@@ -279,7 +282,7 @@ def load_profile(environ: Mapping[str, str] | None = None, *, euid: int | None =
     designated = env.get(ENV_VAR, "")
     if designated:
         if not os.path.isabs(designated):
-            _invalid(f"la variable {ENV_VAR} doit désigner un chemin absolu", "env_path_not_absolute")
+            _invalid(i18n.say("err_profile_env_not_absolute", name=ENV_VAR), "env_path_not_absolute")
         path = Path(designated)
     else:
         path = standard
@@ -301,10 +304,32 @@ def add_allowed_origin(profile: Profile, origin: Origin, *, euid: int | None = N
     data = _read_json(profile.source, standard, os.geteuid() if euid is None else euid)
     _reject_redlist_keys(data)
     if not isinstance(data, dict) or not isinstance(data.get("allowed_origins"), list):
-        _invalid("le profil doit porter une liste allowed_origins", "schema")
+        _invalid(i18n.say("err_profile_needs_allowed_origins"), "schema")
     if origin.canonical in data["allowed_origins"]:
         return False
-    updated = {**data, "allowed_origins": [*data["allowed_origins"], origin.canonical]}
+    _write_updated(profile, {**data, "allowed_origins": [*data["allowed_origins"], origin.canonical]}, standard)
+    return True
+
+
+def set_language(profile: Profile, language: str, *, euid: int | None = None) -> bool:
+    """Écrire la clé ``language`` dans le fichier d'où ce profil a été lu ; faux quand elle y valait déjà ``language``.
+
+    Mêmes contrôles et même écriture que ``add_allowed_origin`` : le fichier est relu avec les contrôles de droits, le résultat
+    passe le schéma, le remplacement est atomique.
+    """
+    standard = standard_profile_path()
+    data = _read_json(profile.source, standard, os.geteuid() if euid is None else euid)
+    _reject_redlist_keys(data)
+    if not isinstance(data, dict):
+        _invalid(i18n.say("err_profile_not_object"), "not_object")
+    if data.get("language", "auto") == language:
+        return False
+    _write_updated(profile, {**data, "language": language}, standard)
+    return True
+
+
+def _write_updated(profile: Profile, updated: dict[str, Any], standard: Path) -> None:
+    """Valider ``updated`` puis le mettre à la place du fichier du profil, en mode 600, par un remplacement atomique."""
     _validate(updated, profile.source, standard)
     real = Path(os.path.realpath(profile.source))
     fd, temporary = tempfile.mkstemp(prefix=".profile-", suffix=".tmp", dir=real.parent)
@@ -321,7 +346,6 @@ def add_allowed_origin(profile: Profile, origin: Origin, *, euid: int | None = N
             pass
         raise
     _sync_directory(real.parent)
-    return True
 
 
 def _sync_directory(directory: Path) -> None:
@@ -333,10 +357,7 @@ def _sync_directory(directory: Path) -> None:
 
 
 def _how_to_provide(standard: Path) -> str:
-    return (
-        f"le fournir dans le fichier {standard} (mode 600, répertoire 700) "
-        f"ou désigner un fichier par la variable d'environnement {ENV_VAR} (chemin absolu)"
-    )
+    return i18n.say("how_to_provide_profile", standard=standard, name=ENV_VAR)
 
 
 def _read_json(path: Path, standard: Path, euid: int) -> Any:
@@ -346,38 +367,41 @@ def _read_json(path: Path, standard: Path, euid: int) -> Any:
     except FileNotFoundError:
         raise ToolError(
             "not_configured",
-            f"profil de l'opérateur introuvable{'' if path == standard else f' ({path})'} : "
-            f"{_how_to_provide(standard)}",
+            i18n.say(
+                "err_profile_not_found",
+                where="" if path == standard else i18n.say("profile_not_found_where", path=path),
+                how=_how_to_provide(standard),
+            ),
             extra_server={"missing": "profile"},
         ) from None
     except OSError as exc:
         if exc.errno == errno.ELOOP:
-            _invalid(f"le profil {path} n'est pas un fichier ordinaire", "permissions")
+            _invalid(i18n.say("err_profile_not_regular", path=path), "permissions")
         raise
     try:
         info = os.fstat(fd)
         if not stat.S_ISREG(info.st_mode):
-            _invalid(f"le profil {real} n'est pas un fichier ordinaire", "permissions")
+            _invalid(i18n.say("err_profile_not_regular", path=real), "permissions")
         if info.st_uid != euid:
-            _invalid(f"le profil {real} doit appartenir à l'utilisateur du serveur", "permissions")
+            _invalid(i18n.say("err_profile_wrong_owner", path=real), "permissions")
         if info.st_mode & 0o077:
-            _invalid(f"le profil {real} est lisible par d'autres : corriger avec : chmod 600 {real}", "permissions")
+            _invalid(i18n.say("err_profile_group_readable", path=real), "permissions")
         parent = real.parent
         parent_info = os.stat(parent)
         if parent_info.st_uid != euid or parent_info.st_mode & 0o077:
             _invalid(
-                f"le répertoire du profil {parent} n'est pas privé : corriger avec : chmod 700 {parent}",
+                i18n.say("err_profile_dir_not_private", path=parent),
                 "permissions",
             )
         raw = os.read(fd, MAX_PROFILE_BYTES + 1)
     finally:
         os.close(fd)
     if len(raw) > MAX_PROFILE_BYTES:
-        _invalid("le profil est trop volumineux", "too_large")
+        _invalid(i18n.say("err_profile_too_large"), "too_large")
     try:
         return json.loads(raw.decode("utf-8"), object_pairs_hook=_no_duplicates)
     except (UnicodeDecodeError, ValueError):
-        _invalid("le profil n'est pas un document JSON valide (clés en double comprises)", "not_json")
+        _invalid(i18n.say("err_profile_not_json"), "not_json")
 
 
 def _no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -403,8 +427,7 @@ def _reject_redlist_keys(data: Any) -> None:
                 if isinstance(key, str) and key.lower() in REDLIST_KEYS:
                     raise ToolError(
                         "redlist_in_profile",
-                        f"le profil contient la clé « {key} » : la liste rouge n'est pas configurable, "
-                        "retirer cette clé",
+                        i18n.say("err_profile_redlist_key", key=key),
                     )
                 stack.append(value)
         elif isinstance(item, list):
@@ -413,7 +436,7 @@ def _reject_redlist_keys(data: Any) -> None:
 
 def _validate(data: Any, path: Path, standard: Path, euid: int | None = None) -> Profile:
     if not isinstance(data, dict):
-        _invalid("le profil doit être un objet JSON", "not_object")
+        _invalid(i18n.say("err_profile_not_object"), "not_object")
     try:
         model = _ProfileModel.model_validate(data)
     except ValidationError as exc:
@@ -422,8 +445,7 @@ def _validate(data: Any, path: Path, standard: Path, euid: int | None = None) ->
         problem = _safe_program(Path(model.permissions.notify_command[0]), os.geteuid() if euid is None else euid)
         if problem is not None:
             _invalid(
-                "profil refusé : permissions.notify_command[0] doit être un programme existant, à vous ou au système, "
-                "que ni le groupe ni les autres ne peuvent modifier, dans un répertoire qu'eux non plus ne peuvent modifier",
+                i18n.say("err_profile_notify_command"),
                 problem,
             )
     return Profile(
@@ -441,6 +463,7 @@ def _validate(data: Any, path: Path, standard: Path, euid: int | None = None) ->
         upload_dir=_deposit(Path(model.secrets_dir), model.upload_dir),
         label=model.label,
         permissions=model.permissions,
+        language=model.language,
     )
 
 
@@ -478,11 +501,11 @@ def _deposit(secrets_dir: Path, value: str | None) -> Path:
     root = Path(os.path.realpath(secrets_dir))
     real = root / PROFILE_DIR_NAME / DEPOSIT_DIR_NAME if value is None else Path(os.path.realpath(value))
     if real != root and root not in real.parents:
-        _invalid("profil refusé : upload_dir doit se trouver dans le volume chiffré (secrets_dir), liens résolus", "upload_dir_outside_volume")
+        _invalid(i18n.say("err_profile_upload_dir_outside"), "upload_dir_outside_volume")
     for name in SERVER_DIR_NAMES:
         reserved = root / PROFILE_DIR_NAME / name
         if real == reserved or reserved in real.parents:
-            _invalid(f"profil refusé : upload_dir ne peut pas être le répertoire « {name} » du serveur ni l'un de ses sous-répertoires", "upload_dir_reserved")
+            _invalid(i18n.say("err_profile_upload_dir_reserved", name=name), "upload_dir_reserved")
     return real
 
 
@@ -494,7 +517,7 @@ def _origins[T](texts: list[str], key: str, parse: Callable[[str], T]) -> tuple[
         try:
             parsed.append(parse(text))
         except OriginError as error:
-            _invalid(f"profil refusé : {key}[{index}] ({error.reason})", "bad_origin")
+            _invalid(i18n.say("err_profile_bad_origin", key=key, index=index, reason=error.reason), "bad_origin")
     return tuple(parsed)
 
 
@@ -506,7 +529,7 @@ def _raise_from_validation(exc: ValidationError, standard: Path) -> NoReturn:
     if missing:
         raise ToolError(
             "not_configured",
-            f"valeur obligatoire absente du profil : {', '.join(missing)} ; {_how_to_provide(standard)}",
+            i18n.say("err_profile_missing_value", names=", ".join(missing), how=_how_to_provide(standard)),
             extra_server={"missing": missing},
         )
     first = errors[0]
@@ -516,7 +539,7 @@ def _raise_from_validation(exc: ValidationError, standard: Path) -> NoReturn:
         detail = str(first["ctx"]["error"])
     else:
         detail = first["type"]
-    _invalid(f"profil refusé : {_location(first['loc'])} ({detail})", "schema")
+    _invalid(i18n.say("err_profile_schema", place=_location(first["loc"]), detail=detail), "schema")
 
 
 def _unknown_key_message(loc: tuple[int | str, ...]) -> str:
@@ -524,11 +547,8 @@ def _unknown_key_message(loc: tuple[int | str, ...]) -> str:
     plus récente du serveur l'a écrite), les clés lues à cet endroit et la commande qui dit le schéma entier. Jamais une valeur."""
     place = bounded_text(_location(loc), 120)
     known = _keys_at(tuple(part for part in loc[:-1] if isinstance(part, str)))
-    reads = f" ; clés lues ici : {', '.join(known)}" if known else ""
-    return (
-        f"profil refusé : {place} (clé inconnue de la version {server_version()} du serveur : elle peut venir d'une version plus récente, "
-        f"mettre le serveur à jour ou retirer la clé{reads} ; {SETUP_COMMAND} check donne le schéma complet du profil)"
-    )
+    reads = i18n.say("profile_keys_read_here", keys=", ".join(known)) if known else ""
+    return i18n.say("err_profile_unknown_key", place=place, version=server_version(), reads=reads, command=SETUP_COMMAND)
 
 
 def _model_class(annotation: Any) -> type[BaseModel] | None:
@@ -552,10 +572,10 @@ def _keys_at(path: tuple[str, ...]) -> list[str]:
 
 
 _ORIGIN_FORMS = {
-    "allowed_origins": "origines exactes https://hôte[:port], ou joker de sous-domaine https://*.hôte[:port] ; 200 au plus",
-    "confirm_each_change": "mêmes formes que allowed_origins",
-    "local_model_origins": "origines exactes http(s)://hôte[:port], sans joker",
-    "permissions.rules[].origins": "mêmes formes que allowed_origins, ou * pour tous les sites",
+    "allowed_origins": "form_allowed_origins",
+    "confirm_each_change": "form_confirm_each_change",
+    "local_model_origins": "form_local_model_origins",
+    "permissions.rules[].origins": "form_rules_origins",
 }
 
 
@@ -569,7 +589,7 @@ def profile_schema() -> dict[str, Any]:
         "limits": _keys_at(("limits",)),
         "permissions": _keys_at(("permissions",)),
         "permissions.rules[]": _keys_at(("permissions", "rules")),
-        "origins": dict(_ORIGIN_FORMS),
+        "origins": {key: i18n.say(phrase) for key, phrase in _ORIGIN_FORMS.items()},
     }
 
 

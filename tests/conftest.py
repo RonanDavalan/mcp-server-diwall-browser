@@ -207,6 +207,17 @@ def short_write_waits(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def operator_language_is_french(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Les essais qui lisent une phrase de la fenêtre ou du réglage la lisent en français ; ceux des autres langues la nomment.
+    for name in ("LC_ALL", "LC_MESSAGES"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("LANG", "fr_FR.UTF-8")
+    from mcp_server_diwall_browser import i18n
+
+    i18n.use("fr")
+
+
+@pytest.fixture(autouse=True)
 def fresh_secret_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     # Each test starts with an empty registry so that a one-character secret
     # registered by one test does not redact the expectations of the next.
@@ -225,3 +236,28 @@ def git_tracked_files(root: Path) -> list[str]:
     except (OSError, subprocess.CalledProcessError):
         pytest.skip("ce dossier n'est pas un dépôt git (ou git est absent) : la liste des fichiers suivis n'existe pas ; essai sauté")
     return listed.stdout.splitlines()
+
+
+@pytest.fixture(autouse=True)
+def every_result_is_declared(monkeypatch: pytest.MonkeyPatch):
+    """Every envelope the server hands out during a test answers its tool's output schema, with no key the schema leaves out:
+    a program that chains calls reads them without guessing."""
+    from fixtures.result_shape import undeclared
+    from jsonschema import Draft202012Validator
+
+    from mcp_server_diwall_browser import result_schema, server
+
+    wrong: list[str] = []
+    produce = server.call_result
+
+    def checked(envelope, image):
+        name = (envelope.get("server") or {}).get("tool")
+        if name in dict(server.TOOLS):
+            schema = result_schema.of_tool(name)
+            wrong.extend(f"{name}: {error.message}" for error in Draft202012Validator(schema).iter_errors(envelope))
+            wrong.extend(f"{name}: undeclared {path}" for path in undeclared(schema, envelope))
+        return produce(envelope, image)
+
+    monkeypatch.setattr(server, "call_result", checked)
+    yield
+    assert wrong == [], "results that their output schema does not describe"

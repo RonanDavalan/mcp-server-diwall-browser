@@ -22,6 +22,7 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from . import i18n
 from .origin import Origin
 from .output import INVALID_URL, needs_redaction, redact_text, sanitize_url
 from .page_sites import Marker, SiteExtractor
@@ -41,8 +42,6 @@ from .reading import (
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
-MASKED_MARK = "[zone masquée]"
-FRAME_MARK = "[cadre non montré]"
 MAX_DEPTH = 300
 # Les balises dont le contenu n'est pas du texte à lire, hors celles que `reading` écarte déjà.
 NON_TEXT_TAGS = frozenset({"svg", "canvas", "video", "audio", "object", "embed", "map", "math", "picture"})
@@ -224,7 +223,7 @@ class Reader:
             return
         if tag in FIELD_TAGS:
             if node.index in self.sensitive:
-                flow.inline(("mark", MASKED_MARK), node.box.y if node.box else None)
+                flow.inline(("mark", i18n.say("mark_masked")), node.box.y if node.box else None)
                 self.tally.masked += 1
             return
         if tag in FRAME_TAGS:
@@ -290,7 +289,7 @@ class Reader:
             return
         raw = node.text
         if needs_redaction(raw):
-            flow.inline(("mark", MASKED_MARK), node.box.y if node.box else None)
+            flow.inline(("mark", i18n.say("mark_masked")), node.box.y if node.box else None)
             self.tally.masked += 1
             return
         flow.text(_normalise(raw, ctx.keep_newlines, ctx.keep_spaces), node.box.y if node.box else None, keep_spaces=ctx.keep_spaces)
@@ -308,7 +307,7 @@ class Reader:
                     text = current.text
                     if needs_redaction(text):
                         self.tally.masked += 1
-                        text = MASKED_MARK
+                        text = i18n.say("mark_masked")
                     pieces.append(clean_text(text))
                 continue
             if current.node_type == ELEMENT_NODE:
@@ -466,7 +465,7 @@ class Reader:
         child = self.dom.content_document(node)
         if child is None or not same_origin(node, child, self.origin):
             flow.flush()
-            flow.emit(("p", [("mark", FRAME_MARK)]), node.box.y)
+            flow.emit(("p", [("mark", i18n.say("mark_frame"))]), node.box.y)
             self.tally.frames += 1
             return
         inner = Reader(child, self.origin, skipped=self.skipped, language_after=self.language_after)

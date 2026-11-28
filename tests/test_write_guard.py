@@ -10,7 +10,6 @@ from test_actions import ORIGIN, URL, Bench, bench, mark_of, refused  # noqa: F4
 
 from mcp_server_diwall_browser.confirm import ConfirmationDecision
 from mcp_server_diwall_browser.journal import CALL_FIELDS, CallFields
-from mcp_server_diwall_browser.output import ToolError
 
 
 @pytest.fixture(autouse=True)
@@ -253,3 +252,33 @@ async def test_a_late_write_fails_when_no_decision_was_ever_fixed() -> None:
 async def test_a_late_write_to_an_unlisted_site_still_fails_after_a_decision_that_held_one() -> None:
     log = await _late_write(held_one=True, decide=True, listed=False)
     assert "fail:late" in log and "continue:late" not in log
+
+
+async def test_a_gesture_slower_than_the_maximum_still_waits_one_silence_after_it_ends() -> None:
+    from types import SimpleNamespace
+
+    from mcp_server_diwall_browser.origin import parse_origin
+    from mcp_server_diwall_browser.write_guard import WriteWatch
+
+    now = [0.0]
+    slept: list[float] = []
+
+    async def fake_sleep(delay: float) -> None:
+        slept.append(delay)
+        now[0] += delay
+
+    registry = _Registry()
+    watch = WriteWatch(
+        registry, SimpleNamespace(dialog=None), silence_s=0.5, max_s=3.0, document=parse_origin("https://ici.example.invalid"),  # type: ignore[arg-type]
+        clock=lambda: now[0],
+    )
+    await watch.start()
+    now[0] = 3.2
+    original = asyncio.sleep
+    asyncio.sleep = fake_sleep  # type: ignore[assignment]
+    try:
+        await watch.settle()
+    finally:
+        asyncio.sleep = original  # type: ignore[assignment]
+    assert slept and sum(slept) >= 0.5
+    await watch.stop()

@@ -35,6 +35,7 @@ async def run(ctx: ToolContext, *, tab_id: str, snapshot_id: str, mark: int, opt
     Only a native list (select). Refused at once while a dialog is open (element_obscured,
     action_expected handle_dialog). Errors: option_not_found, unsupported_element, element_stale,
     snapshot_stale, origin_not_allowed.
+    Code that chains calls reads server.executed before its next gesture and never repeats one in a loop; a refusal may reach it as an error whose message is the whole result in JSON.
     The answer says executed: false when nothing of the gesture reached the page (observe again, then retry) and executed: true when it did (never repeat it blindly: observe to read what changed).
     """
     actions = await ctx.actions()

@@ -33,7 +33,7 @@ from mcp_server_diwall_browser.journal import FIELDS, Journal
 from mcp_server_diwall_browser.operator_profile import load_profile
 from mcp_server_diwall_browser.output import EXIT_POINT_ATTRIBUTE, ToolOutput
 from mcp_server_diwall_browser.perception import draw_mask
-from mcp_server_diwall_browser.server import TOOLS, Dependencies, ToolArguments, create_server, registered_tool
+from mcp_server_diwall_browser.server import Dependencies, ToolArguments, create_server, registered_tool
 
 ORIGIN = "https://shop.example.test"
 URL = ORIGIN + "/page"
@@ -94,7 +94,7 @@ class Rig:
             http_get=default_http_get,
             proc_net=read_proc_net_tcp,
             which=self.window.which,
-            environ={"DISPLAY": ":0"},
+            environ={"DISPLAY": ":0", "LANG": "fr_FR.UTF-8"},
             clock=self.clock,
             sleep=self.clock.sleep,
             mask_drawer=draw_mask,
@@ -456,7 +456,7 @@ async def test_a_foreign_tab_never_shows_its_title_nor_its_address(rig: Rig) -> 
         tab, _observed = await open_and_observe(client, URL)
         await rig.browser.announce("Banque — relevé", "https://bank.example.test/account?token=abc")
         listed = await client.call("list_tabs")
-        status = await client.call("status")
+        await client.call("status")
     assert [entry["tab_id"] for entry in listed["server"]["tabs"]] == [tab]
     assert listed["server"]["tabs"] == [{"tab_id": tab, "origin": ORIGIN, "adopted": False}]
     everything = json.dumps([result.model_dump() for result in client.results])

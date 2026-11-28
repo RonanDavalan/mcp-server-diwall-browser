@@ -14,7 +14,10 @@ import pytest
 from conftest import write_profile
 from fixtures.action_support import FakeOriginWindow
 
-from mcp_server_diwall_browser.confirm import ADD_LABEL, ORIGIN_DENY_LABEL, SESSION_LABEL, OriginAnswer, build_origin_text
+from mcp_server_diwall_browser import i18n
+from mcp_server_diwall_browser.confirm import OriginAnswer, build_origin_text
+
+SESSION_LABEL = i18n.text("button_session", "fr")
 from mcp_server_diwall_browser.operator_profile import Profile, load_profile
 from mcp_server_diwall_browser.origin import origin_of_url
 from mcp_server_diwall_browser.origin_policy import MAX_WINDOWS, OriginPolicy, is_local_origin, origin_not_allowed
@@ -100,6 +103,7 @@ def test_the_key_is_added_and_no_key_is_renamed() -> None:
         "upload_dir",
         "label",
         "permissions",
+        "language",
     }
 
 

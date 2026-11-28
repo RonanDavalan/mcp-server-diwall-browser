@@ -17,7 +17,6 @@ from typing import Any
 
 import pytest
 from conftest import ROOT_LINE
-from fixtures.page_server import PageServer
 from test_actions_integration import Rig, browser_home, launched, mark_of, other_pages, pages, rig  # noqa: F401 - fixtures
 
 from mcp_server_diwall_browser.confirm import ConfirmationDecision

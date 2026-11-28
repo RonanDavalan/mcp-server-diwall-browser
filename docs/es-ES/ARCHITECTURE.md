@@ -34,7 +34,8 @@ rechazos que no dependen del criterio del modelo.
    pregunta al operador; la identidad se comprueba de nuevo, se hace el gesto, el servidor espera la
    carga que él inició y vuelve a capturar.
 5. El resultado sale por el único punto de salida, que lo censura y separa lo que declara el servidor
-   (`server`) de lo que contiene la página (`page_content`). El diario recibe una línea.
+   (`server`) de lo que contiene la página (`page_content`). Sale como texto y como `structuredContent`, que el esquema
+   de la herramienta describe. El diario recibe una línea.
 
 ## Módulos
 
@@ -53,7 +54,6 @@ rechazos que no dependen del criterio del modelo.
 | `setup` | un programa del operador, fuera del servidor e importado por ninguno de sus módulos: lee la máquina, crea o abre el volumen gocryptfs, escribe el perfil del operador, ajusta sus modos de permiso, añade un sitio a su lista de sitios permitidos (`allow`), inicia el navegador sobre su perfil, espera su puerto y cierra ambos; la terminal pasa a gocryptfs, que es el único que lee la contraseña |
 | `isolation` | una parte del programa del operador `setup`, fuera del servidor: prueba desde la cuenta del modelo, de solo lectura, las diez vías hacia un secreto y da el nivel alcanzado |
 | `normal` | una parte del programa del operador `setup`, fuera del servidor: pone el nivel normal desde el equipo de partida (cuenta `diwall-mcp`, su directorio cifrado, acceso a la pantalla, puente, regla del puerto de depuración, navegador), paso a paso, cada uno leído del estado real para que una segunda ejecución no cambie nada, y lo retira con `--retirer`; se le dan los comandos, los archivos y el estado del equipo, así que cada paso se prueba sin tocar el sistema |
-| `normal_texts` | las frases de `normal` en francés, inglés, alemán y español, francés para cualquier otro idioma |
 | `journal` | el diario de auditoría, una línea JSON por llamada |
 | `operator_profile` | lectura del perfil del operador; junto con `confirm`, los únicos módulos del servidor que leen el entorno |
 | `origin_policy` | el único lugar que decide si un origen se lee, se actúa en él o se visita: la lista, la política `strict`, `discovery` u `open`, la ventana de un origen que la lista no contiene, lo que una sesión admitió o rechazó |
@@ -78,8 +78,11 @@ rechazos que no dependen del criterio del modelo.
 | `version` | la versión del paquete instalado, leída en un solo lugar: `status` la dice, y también el mensaje de un perfil que lleva una clave que esta versión no conoce |
 | `write_guard` | retiene las peticiones de una pestaña durante un gesto, para que lo que el gesto hace salir de la página se decida una vez: las escrituras esperan, las lecturas siguen; y, mientras se escribe una credencial en un documento, hace fallar toda escritura de ese documento hacia un origen que el archivo no nombra |
 | `guide` | el texto que lee el modelo cuando se abre la sesión |
+| `gestures` | lo que se mantiene entre llamadas: un gesto por pestaña, y las activaciones que no se repiten antes de una observación |
+| `result_schema` | el esquema de salida de cada herramienta, corto porque algunos clientes lo muestran al modelo |
 | `server` | la fábrica del servidor, sus dependencias, la sesión del navegador, el diario de cada llamada |
 | `tools/` | un archivo por herramienta, cada una por el punto de salida |
+| `i18n/` | las frases que lee el operador, un archivo por idioma, y la elección del idioma; no lee nada y no lanza nada |
 
 Cada comprobación de seguridad existe en un solo módulo; un segundo módulo que la necesita llama al primero.
 Las pruebas lo comprueban, y también que ninguna herramienta evita el punto de salida.
@@ -95,13 +98,14 @@ Las pruebas lo comprueban, y también que ninguna herramienta evita el punto de 
   operador; un comodín amplía la lectura y la acción, nunca la escritura. Una credencial se escribe solo en el
   origen exacto que nombra su archivo, y un archivo que enumera un comodín se rechaza.
 - Acciones bloqueadas: el pago, la eliminación irreversible y el cambio de secreto se detectan a partir de un vocabulario
-  escrito en el código en cuatro idiomas y de campos de tarjeta. Las heurísticas y la `intent_category` del modelo solo pueden
+  escrito en el código en cinco idiomas, entre ellos el chino, y de campos de tarjeta. Las heurísticas y la `intent_category` del modelo solo pueden
   añadir un bloqueo; nada quita uno, y el perfil del operador no puede configurarlos.
 - Confirmación: una acción bloqueada espera la respuesta del operador en una ventana que abre el servidor.
 - Escritura: mientras dura un texto, una contraseña o una tecla Enter, los marcos del documento se ocultan con `display: none` y se muestran de nuevo como estaban, y una entrada que ningún escuchador del documento vio llegar a su campo se rechaza con `element_obscured`, nunca se responde `ok`.
 - Archivos: `upload_file` solo envía un archivo desde un depósito que el operador llena dentro del directorio cifrado, un archivo por llamada, tras una ventana que nombra el archivo y el sitio; el modelo nunca lee el archivo y nunca recibe su ruta.
 - Fallo cerrado: una tabla de montajes ilegible, una máscara que no se puede dibujar o un diario que no se puede
   escribir acaban en un rechazo, nunca en una comprobación más débil.
+- Entre las llamadas, lo que cuenta cuando un cliente ejecuta código sobre las herramientas: un solo gesto a la vez en una pestaña, una sola ventana abierta a la vez, una llamada que el cliente abandona no hace nada más, y un clic o una tecla que puede haber enviado algo no se repite antes de observar la pestaña.
 
 ## Por qué un cliente de DevTools escrito a mano, con una lista de métodos permitidos
 
@@ -148,6 +152,7 @@ que el cliente nunca la responde por sí mismo.
 
 ## Decisiones descartadas y qué las reabriría
 
+- Una herramienta del servidor que ejecute código escrito por el modelo (el Code Mode dentro del servidor): una sola llamada cubriría gestos que la puerta juzga uno por uno, junto a sesiones autenticadas. Lo reabriría: nada; el cliente puede ejecutar el código, y el servidor juzga cada llamada.
 - Playwright o una biblioteca similar: la lista de lo que envía el servidor sería la de la biblioteca.
   Lo reabriría: un navegador cuyo protocolo de depuración el cliente escrito a mano ya no pueda hablar.
 - Una herramienta que ejecute un script: evitaría las marcas, las comprobaciones de identidad, la compuerta y las máscaras, y

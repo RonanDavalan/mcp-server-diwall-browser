@@ -8,7 +8,6 @@ from collections.abc import Iterator
 from dataclasses import replace
 
 import pytest
-from fixtures.action_support import FakeChannel
 from fixtures.page_server import PageServer
 from test_actions_integration import Rig, browser_home, launched, mark_of, other_pages, pages, rig  # noqa: F401
 

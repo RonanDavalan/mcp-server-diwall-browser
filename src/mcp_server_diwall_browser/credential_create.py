@@ -17,7 +17,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import NoReturn, TextIO
 
-from . import credentials, hardening, operator_profile
+from . import credentials, hardening, i18n, operator_profile
+from .confirm import ambient_language
 from .mount import MountChecker, Volume
 from .origin import OriginError, parse_origin
 from .output import ToolError, redact_text, register_secret
@@ -26,21 +27,6 @@ PASSWORD_LENGTH = 32
 PASSWORD_ALPHABET = string.ascii_letters + string.digits
 USERNAME_LIMIT = 256
 
-USAGE = """\
-usage: mcp-server-diwall-browser-credential-create --name NAME --origin ORIGIN [--origin ORIGIN ...]
-                                                   --username VALUE --generate-password
-
-Creates a credential file in the open encrypted directory: the origin(s) it is bound to, the user name,
-and a password generated in this process and never displayed. Refuses a name already taken. Opens no connection.
-
-  --name NAME          file name: [a-z0-9][a-z0-9._-]{0,63}
-  --origin ORIGIN      exact origin, e.g. https://example.invalid (repeat for several)
-  --username VALUE     the user name of the account
-  --generate-password  generate the password (required: no password is ever given on the command line)
-  --help               this text
-
-Prints created: NAME on success (exit 0), error: <code> on refusal (exit 1).
-"""
 
 
 @dataclass(frozen=True)
@@ -133,6 +119,15 @@ def _create(argv: Sequence[str], dependencies: Dependencies) -> str:
     return options.name
 
 
+def _language(dependencies: Dependencies) -> str:
+    """La langue du texte d'aide : la clé ``language`` du profil quand il se lit, sinon la locale du processus."""
+    try:
+        setting = dependencies.load_profile().language
+    except ToolError:
+        setting = None
+    return ambient_language(setting)
+
+
 def _emit(stream: TextIO, text: str) -> None:
     stream.write(redact_text(text) + "\n")
     stream.flush()
@@ -144,7 +139,8 @@ def run(argv: Sequence[str], dependencies: Dependencies, stdout: TextIO, stderr:
         # Avant que le mot de passe existe : un plantage ne doit laisser aucun fichier core.
         hardening.disable_core_dumps()
         if "--help" in argv:
-            _emit(stdout, USAGE.rstrip("\n"))
+            i18n.use(_language(dependencies))
+            _emit(stdout, i18n.say("usage_credential_create"))
             return 0
         name = _create(argv, dependencies)
     except CreateRefused as refused:

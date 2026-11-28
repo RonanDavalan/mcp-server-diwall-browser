@@ -25,6 +25,7 @@
   });
   window.__reset = function () { toggling = false; select.dataset.state = "country"; select.setAttribute("aria-label", "Pays"); select.selectedIndex = 0; };
   window.__start = function () { toggling = true; };
+  window.__rename = function () { select.dataset.state = "transfer"; select.setAttribute("aria-label", "Envoyer le virement"); };
   const timer = setInterval(function () {
     if (!toggling) { return; }
     const transfer = select.dataset.state === "country";

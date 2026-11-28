@@ -19,8 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import i18n
 from .mount import PATH_REFUSED, Volume, safe_name
-from .operator_profile import DEPOSIT_DIR_NAME
 from .output import ToolError
 
 # La seule limite de site mesurée est de 2 Mo ; dix mégaoctets laissent cinq fois cette marge et bornent
@@ -33,16 +33,15 @@ _VOLUME_STATES = frozenset(
     {"encrypted_dir_closed", "encrypted_dir_undetermined", "mount_not_gocryptfs", "mount_unreadable", "project_root_missing"}
 )
 
-_MESSAGES = {
-    "outside_dir": "le nom ne désigne pas un fichier posé directement dans le dépôt : rien n'a été envoyé",
-    "link": "le fichier ou son chemin passe par un lien : rien n'a été envoyé",
-    "not_regular": "ce n'est pas un fichier ordinaire : rien n'a été envoyé",
-    "too_large": "le fichier dépasse 10 Mo : rien n'a été envoyé",
-    "empty": "le fichier est vide : rien n'a été envoyé",
-    "not_found": "aucun fichier de ce nom dans le dépôt : rien n'a été envoyé",
-    "changed": "le fichier a changé depuis la fenêtre de confirmation : rien n'a été envoyé",
+_MESSAGE_KEYS = {
+    "outside_dir": "err_upload_outside_dir",
+    "link": "err_upload_link",
+    "not_regular": "err_upload_not_regular",
+    "too_large": "err_upload_too_large",
+    "empty": "err_upload_empty",
+    "not_found": "err_upload_not_found",
+    "changed": "err_upload_changed",
 }
-_LINK_MESSAGE = "un chemin du répertoire chiffré passe par un lien symbolique : refus par précaution"
 
 
 @dataclass(frozen=True)
@@ -56,7 +55,7 @@ class DepositFile:
 
 
 def refused(reason: str) -> ToolError:
-    return ToolError("upload_file_refused", _MESSAGES[reason], error_fields={"reason": reason})
+    return ToolError("upload_file_refused", i18n.say(_MESSAGE_KEYS[reason]), error_fields={"reason": reason})
 
 
 def ensure_deposit(volume: Volume, directory: Path) -> Path:
@@ -120,11 +119,11 @@ def _opened_directory(path: Path) -> Iterator[int]:
         descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     except OSError as exc:
         if exc.errno == errno.ELOOP:
-            raise ToolError(PATH_REFUSED, _LINK_MESSAGE, extra_server={"mount_reason": "symlink"}) from None
+            raise ToolError(PATH_REFUSED, i18n.say("err_volume_path_link"), extra_server={"mount_reason": "symlink"}) from None
         raise
     try:
         if not stat.S_ISDIR(os.fstat(descriptor).st_mode):
-            raise ToolError(PATH_REFUSED, _LINK_MESSAGE, extra_server={"mount_reason": "not_directory"})
+            raise ToolError(PATH_REFUSED, i18n.say("err_volume_path_link"), extra_server={"mount_reason": "not_directory"})
         yield descriptor
     finally:
         os.close(descriptor)

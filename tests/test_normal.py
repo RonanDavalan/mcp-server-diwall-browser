@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from mcp_server_diwall_browser import isolation, normal, normal_texts
+from mcp_server_diwall_browser import i18n, isolation, normal
 from mcp_server_diwall_browser.isolation import CLOSED_BY_KERNEL, CLOSED_BY_SERVER, OPEN, Finding, Report
 
 ACCOUNT = "diwall-mcp"
@@ -36,6 +36,7 @@ class Poste:
 
     def __init__(self, *, environ: dict[str, str] | None = None) -> None:
         self.environ = {"LANG": "fr_FR.UTF-8", "DISPLAY": ":0", **(environ or {})}
+        self.profile_language: str | None = None
         self.operator = "alice"
         self.groups = ("alice", "sudo")
         self.terminal = True
@@ -209,6 +210,8 @@ class Poste:
             self.dirs[VOLUME_DIR] = ACCOUNT
         elif verb == "open":
             self.mounted = True
+        elif verb == "language":
+            self.profile_language = argv[2]
         elif verb == "browser":
             self.browser_up = True
         elif verb == "close":
@@ -332,7 +335,7 @@ class Poste:
 
 def departure_lines(out: str, language: str) -> list[str]:
     """Les trois lignes de l'état de départ, reconnues par le début de leur phrase dans la langue."""
-    table = normal_texts.TEXTS[language]
+    table = i18n.subset(language, "normal_")
     starts = [table[key].split("{")[0] for key in ("now", "target", "change")]
     return [next(line for line in out.splitlines() if line.startswith(start)) for start in starts]
 
@@ -425,11 +428,12 @@ def test_an_existing_account_with_a_privileged_group_is_refused(group: str) -> N
 # --- les langues -----------------------------------------------------------------------------------
 
 
-def test_every_message_exists_in_the_four_languages_with_the_same_fields() -> None:
+def test_every_message_exists_in_the_five_languages_with_the_same_fields() -> None:
     fields = lambda text: sorted(re.findall(r"\{[a-z_0-9]*\}", text))  # noqa: E731
-    base = normal_texts.TEXTS["fr"]
-    assert set(normal_texts.TEXTS) == {"fr", "en", "de", "es"}
-    for language, table in normal_texts.TEXTS.items():
+    base = i18n.subset("fr", "normal_")
+    assert set(i18n.LANGUAGES) == {"fr", "en", "de", "es", "zh"}
+    for language in i18n.LANGUAGES:
+        table = i18n.subset(language, "normal_")
         assert set(table) == set(base), language
         for key, text in table.items():
             assert fields(text) == fields(base[key]), (language, key)
@@ -443,20 +447,22 @@ def test_every_message_exists_in_the_four_languages_with_the_same_fields() -> No
         ({"LANG": "en_GB.UTF-8"}, "en"),
         ({"LANG": "de_DE.UTF-8"}, "de"),
         ({"LANG": "es_ES.UTF-8"}, "es"),
-        ({"LANG": "ja_JP.UTF-8"}, "fr"),
-        ({"LANG": "C"}, "fr"),
-        ({"LANG": "POSIX"}, "fr"),
-        ({}, "fr"),
+        ({"LANG": "zh_CN.UTF-8"}, "zh"),
+        ({"LANG": "zh_TW.UTF-8"}, "zh"),
+        ({"LANG": "ja_JP.UTF-8"}, "en"),
+        ({"LANG": "C"}, "en"),
+        ({"LANG": "POSIX"}, "en"),
+        ({}, "en"),
         ({"LANG": "fr_FR.UTF-8", "LC_MESSAGES": "de_DE.UTF-8"}, "de"),
         ({"LANG": "fr_FR.UTF-8", "LC_MESSAGES": "de_DE.UTF-8", "LC_ALL": "es_ES.UTF-8"}, "es"),
-        ({"LANG": "en_US", "LC_ALL": "C"}, "fr"),
+        ({"LANG": "en_US", "LC_ALL": "C"}, "en"),
     ],
 )
-def test_the_language_is_the_one_of_the_system_or_french(environ: dict[str, str], language: str) -> None:
-    assert normal_texts.language_of(environ) == language
+def test_the_language_is_the_one_of_the_system_or_english(environ: dict[str, str], language: str) -> None:
+    assert i18n.language_of_locale(environ) == language
 
 
-@pytest.mark.parametrize("language", ["fr", "en", "de", "es"])
+@pytest.mark.parametrize("language", ["fr", "en", "de", "es", "zh"])
 def test_the_three_lines_of_the_departure_use_no_jargon(language: str) -> None:
     poste = Poste(environ={"LANG": f"{language}_XX.UTF-8"})
     poste.answers = ["nope"]
@@ -466,10 +472,10 @@ def test_the_three_lines_of_the_departure_use_no_jargon(language: str) -> None:
         assert not re.search(r"socket|uid|unit|unité|einheit|unidad|systemd|nftables", line, re.IGNORECASE), line
 
 
-@pytest.mark.parametrize(("language", "marker"), [("fr", "Étape 1 sur 8"), ("en", "Step 1 of 8"), ("de", "Schritt 1 von 8"), ("es", "Paso 1 de 8")])
+@pytest.mark.parametrize(("language", "marker"), [("fr", "Étape 1 sur 8"), ("en", "Step 1 of 8"), ("de", "Schritt 1 von 8"), ("es", "Paso 1 de 8"), ("zh", "第 1 步，共 8 步")])
 def test_the_steps_are_announced_in_the_language_of_the_system(language: str, marker: str) -> None:
     poste = Poste(environ={"LANG": f"{language}_XX.UTF-8"})
-    poste.answers = ["yes" if language == "en" else {"fr": "oui", "de": "ja", "es": "sí"}[language]]
+    poste.answers = ["yes" if language == "en" else {"fr": "oui", "de": "ja", "es": "sí", "zh": "是"}[language]]
     assert marker in poste.play()
 
 
@@ -571,7 +577,7 @@ def test_the_volume_is_created_and_opened_by_the_account_in_the_terminal_of_the_
     created = [c for c in poste.commands if c[0][:3] == ["sudo", "-iu", ACCOUNT] and "create" in c[0]]
     assert len(created) == 1
     argv, stdin, interactive = created[0]
-    assert argv[3:] == [SETUP, "create", "--crypt-dir", CRYPT, "--mount-dir", MOUNT, "--browser", "chromium"]
+    assert argv[3:] == ["env", "LC_MESSAGES=fr", SETUP, "create", "--crypt-dir", CRYPT, "--mount-dir", MOUNT, "--browser", "chromium"]
     assert interactive and stdin is None
 
 
@@ -706,7 +712,7 @@ def test_run_twice_the_second_time_changes_nothing() -> None:
 def test_a_partial_poste_like_the_one_of_the_page_is_resumed_not_duplicated() -> None:
     poste = Poste()
     poste.play()
-    # L'état de `neo` : le compte, le pont et la règle écrite, mais ni répertoire chiffré, ni règle chargée, ni navigateur.
+    # L'état du poste de développement : le compte, le pont et la règle écrite, mais ni répertoire chiffré, ni règle chargée, ni navigateur.
     poste.crypt = False
     poste.mounted = False
     poste.browser_up = False
@@ -736,7 +742,7 @@ def test_an_existing_volume_that_is_closed_is_opened_not_created() -> None:
     poste.commands.clear()
     poste.answers = ["oui"]
     poste.play()
-    verbs = [c[0][4] for c in poste.commands if c[0][:3] == ["sudo", "-iu", ACCOUNT] and len(c[0]) > 4]
+    verbs = [c[0][c[0].index(SETUP) + 1] for c in poste.commands if c[0][:3] == ["sudo", "-iu", ACCOUNT] and SETUP in c[0]]
     assert "open" in verbs and "create" not in verbs
 
 
@@ -766,7 +772,7 @@ def test_a_session_with_another_display_rewrites_the_unit_and_gives_the_access_a
 
 def test_an_interruption_says_how_to_go_on_and_the_rerun_resumes() -> None:
     poste = Poste()
-    poste.interrupt_on = ("sudo", "-iu", ACCOUNT, SETUP, "create")
+    poste.interrupt_on = ("sudo", "-iu", ACCOUNT, "env", "LC_MESSAGES=fr", SETUP, "create")
     with pytest.raises(normal.Interrupted) as caught:
         poste.play()
     assert "relancez" in caught.value.message.lower()
@@ -869,10 +875,10 @@ def test_the_removal_asks_to_type_the_word_and_a_wrong_word_removes_nothing() ->
     assert "supprimer" in poste.prompts[-1]
 
 
-@pytest.mark.parametrize(("language", "word"), [("fr", "supprimer"), ("en", "delete"), ("de", "löschen"), ("es", "borrar")])
+@pytest.mark.parametrize(("language", "word"), [("fr", "supprimer"), ("en", "delete"), ("de", "löschen"), ("es", "borrar"), ("zh", "删除")])
 def test_the_word_to_type_follows_the_language(language: str, word: str) -> None:
     first = Poste(environ={"LANG": f"{language}_XX.UTF-8"})
-    first.answers = [{"fr": "oui", "en": "yes", "de": "ja", "es": "sí"}[language]]
+    first.answers = [{"fr": "oui", "en": "yes", "de": "ja", "es": "sí", "zh": "是"}[language]]
     first.play()
     first.answers = [word]
     first.commands.clear()
@@ -1000,7 +1006,7 @@ def test_long_lines_are_wrapped_between_words_at_the_width_of_the_terminal() -> 
             assert len(line) <= 60, line
     flat = " ".join(out.split())
     for key in ("change", "why_3", "limits"):
-        assert " ".join(normal_texts.TEXTS["fr"][key].split()) in flat, key
+        assert " ".join(i18n.subset("fr", "normal_")[key].split()) in flat, key
 
 
 def test_a_wrapped_item_keeps_its_indentation_and_continuation_is_indented() -> None:
@@ -1016,7 +1022,7 @@ def test_the_lines_to_copy_into_the_client_are_never_wrapped() -> None:
     poste = Poste()
     poste.columns = 40
     out = poste.play()
-    assert "  " + normal_texts.TEXTS["fr"]["client_claude"] + "\n" in out
+    assert "  " + i18n.subset("fr", "normal_")["client_claude"] + "\n" in out
 
 
 def test_a_very_narrow_terminal_gets_the_minimal_width_not_one_word_per_line() -> None:
@@ -1043,3 +1049,14 @@ def test_the_removal_takes_away_the_config_folder_it_made_when_it_is_empty() -> 
     flat = [argv for argv, _stdin, _inherits in poste.commands]
     assert ["rm", "-f", str(RECORD)] in flat
     assert ["rmdir", "--ignore-fail-on-non-empty", str(RECORD.parent)] in flat
+
+
+@pytest.mark.parametrize("language", ["fr", "en", "de", "es", "zh"])
+def test_the_language_of_the_operator_is_written_into_the_profile_of_the_server_account(language: str) -> None:
+    poste = Poste(environ={"LANG": f"{language}_XX.UTF-8"})
+    poste.answers = [{"fr": "oui", "en": "yes", "de": "ja", "es": "sí", "zh": "是"}[language]]
+    poste.play()
+    assert poste.profile_language == language
+    created = [c[0] for c in poste.commands if c[0][:3] == ["sudo", "-iu", ACCOUNT] and "create" in c[0]]
+    assert created[0][3:5] == ["env", f"LC_MESSAGES={language}"]
+    assert any(c[0][3:] == [SETUP, "language", language] for c in poste.commands)

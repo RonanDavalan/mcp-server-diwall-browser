@@ -9,7 +9,8 @@ import pytest
 from conftest import git_tracked_files
 
 
-def test_outside_a_repository_the_list_of_tracked_files_skips_the_test_with_a_message(tmp_path: Path) -> None:
+def test_outside_a_repository_the_list_of_tracked_files_skips_the_test_with_a_message(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
     (tmp_path / "a.txt").write_text("x")
     with pytest.raises(pytest.skip.Exception) as caught:
         git_tracked_files(tmp_path)

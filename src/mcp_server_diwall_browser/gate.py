@@ -19,6 +19,7 @@ from types import MappingProxyType
 from urllib.parse import unquote_plus
 from typing import Any, Protocol
 
+from . import i18n
 from .confusables import fold
 from .operator_profile import Limits
 from .origin import Origin
@@ -271,15 +272,25 @@ def _query_text(href: str) -> str:
 # Mêmes principes que ``VOCABULARY`` : la liste penche vers l'armement (caractères simplifiés et traditionnels).
 CJK_VOCABULARY: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
-        "payment": ("支付", "付款", "付费", "付費", "结算", "結算", "下单", "下單", "购买", "購買", "转账", "轉賬", "轉帳", "汇款", "匯款", "捐款", "捐赠", "捐贈"),
+        "payment": (
+            "支付", "付款", "付费", "付費", "结算", "結算", "结账", "結帳", "結賬", "下单", "下單", "提交订单", "提交訂單", "确认订单", "確認訂單",
+            "购买", "購買", "立即订购", "立即訂購", "确认订购", "確認訂購", "续费", "續費", "充值", "儲值", "缴费", "繳費",
+            "转账", "轉賬", "轉帳", "汇款", "匯款", "打赏", "打賞", "捐款", "捐赠", "捐贈",
+        ),
         "deletion": (
-            "删除", "刪除", "清空回收站", "注销账户", "注销账号", "注銷帳戶", "注銷帳號", "销户", "銷戶",
-            "关闭账户", "关闭账号", "關閉帳戶", "關閉帳號", "停用账户", "停用帳戶", "取消订阅", "取消訂閱",
+            "删除", "刪除", "移除", "抹掉", "清空回收站", "清空垃圾箱", "清空垃圾桶", "清空废纸篓", "清空廢紙簍",
+            "注销账户", "注销账号", "注銷帳戶", "注銷帳號", "销户", "銷戶", "关闭账户", "关闭账号", "關閉帳戶", "關閉帳號",
+            "停用账户", "停用账号", "停用帳戶", "停用帳號", "取消订阅", "取消訂閱", "退订", "退訂", "终止", "終止",
         ),
         "secret_change": (
-            "修改密码", "修改密碼", "更改密码", "更改密碼", "更换密码", "更換密碼", "重置密码", "重設密碼", "重置密碼",
-            "两步验证", "兩步驟驗證", "双重验证", "雙重驗證", "api密钥", "api金鑰", "ssh密钥", "安全密钥", "安全金鑰",
-            "恢复邮箱", "復原電子郵件", "修改邮箱", "更改電子郵件", "撤销授权", "撤銷授權", "生成令牌", "產生權杖",
+            "修改密码", "修改密碼", "更改密码", "更改密碼", "更换密码", "更換密碼", "更新密码", "更新密碼", "新密码", "新密碼",
+            "重置密码", "重設密碼", "重置密碼",
+            "两步验证", "兩步驟驗證", "两步认证", "兩步驟認證", "双重验证", "雙重驗證", "双重认证", "雙重認證", "二次验证", "二次驗證", "双因素", "雙因素",
+            "api密钥", "api金鑰", "ssh密钥", "ssh金鑰", "安全密钥", "安全金鑰",
+            "生成密钥", "產生金鑰", "轮换密钥", "輪替金鑰", "生成令牌", "產生權杖", "新令牌", "新權杖", "重新生成令牌", "重新產生權杖",
+            "恢复邮箱", "復原電子郵件", "备用邮箱", "備用電子郵件", "恢复手机", "备用手机", "備用手機", "备用电话", "恢复代码", "恢复码", "復原碼",
+            "修改邮箱", "更改邮箱", "更换邮箱", "修改电子邮件", "更改电子邮件", "修改電子郵件", "更改電子郵件",
+            "授权", "授權", "吊销", "撤销访问", "撤銷存取", "允许访问", "允許存取",
         ),
     }
 )
@@ -344,13 +355,6 @@ IDENTITY_SWITCH_PHRASES: tuple[str, ...] = (
     "cambiar de cuenta",
 )
 _IDENTITY_SWITCH = tuple(tuple(normalize(phrase).split()) for phrase in IDENTITY_SWITCH_PHRASES)
-
-
-ACCOUNT_SWITCH_NOTICE = (
-    "account_switch : le nom de ce contrôle dit un changement d'identité (profil, page ou compte) : si c'est le cas, le geste "
-    "change qui agit sur le site, c'est un changement d'état du compte et non une navigation ; observer ensuite pour savoir "
-    "quelle identité agit, et revenir par le même chemin si ce n'était pas voulu"
-)
 
 
 def account_switch(texts: Iterable[object]) -> bool:
@@ -553,7 +557,8 @@ def _document_reads(document: object) -> bool:
     if not isinstance(document, str):
         return False
     text = _COMMENT_RE.sub("", document).strip()
-    return bool(_QUERY_DOCUMENT_RE.match(text)) and not _WRITING_OPERATION_RE.search(text)
+    # Le mot d'écriture se cherche aussi dans le texte brut : un ``#`` dans une chaîne ne doit pas couper la ligne et cacher une mutation.
+    return bool(_QUERY_DOCUMENT_RE.match(text)) and not _WRITING_OPERATION_RE.search(document)
 
 
 def _json_declarations(body: str) -> list[bool] | None:
@@ -753,12 +758,9 @@ ACTION_KINDS = frozenset(
 )
 PAGE_KINDS = frozenset({"open_tab", "navigate"})
 
-_LIMIT_MESSAGE = (
-    "le plafond {what} de la session est atteint ({value}) : le serveur n'agit plus ; "
-    "l'opérateur relève {key} dans son profil, ce qui agit à l'appel suivant, sans relancer le serveur ni le client"
-)
+
 _LIMIT_KEYS = {"actions": "limits.max_actions_per_session", "pages": "limits.max_pages_per_session"}
-_LIMIT_NAMES = {"actions": "d'actions", "pages": "de pages"}
+_LIMIT_MESSAGES = {"actions": "err_limit_actions", "pages": "err_limit_pages"}
 
 
 class Pacer:
@@ -829,7 +831,7 @@ class Pacer:
         key = _LIMIT_KEYS[what]
         return ToolError(
             "limit_reached",
-            _LIMIT_MESSAGE.format(what=_LIMIT_NAMES[what], value=f"{value} {what}", key=key),
+            i18n.say(_LIMIT_MESSAGES[what], value=f"{value} {what}", key=key),
             action_expected="operator_restarts_or_raises_limit",
             extra_server={"counters": self._counters(limits)},
             error_fields={"limit_key": key},

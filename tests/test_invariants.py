@@ -184,9 +184,11 @@ VOLUME_MODULE = "mount.py"
 # servir de passage. C'est un programme que l'humain lance ; aucun module du serveur ne l'importe (test plus bas).
 SETUP_MODULE = "setup.py"
 # Le profil de l'opérateur n'est pas sous le volume : l'ajout d'une origine, sur la réponse de l'opérateur à la fenêtre
-# de la politique ``discovery``, est la seule écriture que le serveur y fait, et elle vit dans une fonction nommée.
+# de la politique ``discovery``, est la seule écriture que le serveur y fait ; la langue ne s'écrit que par la commande
+# que l'opérateur tape. Les deux passent par une fonction nommée.
 PROFILE_MODULE = "operator_profile.py"
-PROFILE_WRITERS = {"add_allowed_origin", "_sync_directory"}
+# Une seule fonction écrit le profil (``_write_updated``, que ``add_allowed_origin`` et ``set_language`` appellent) ; ``_sync_directory`` ne fait que vider le disque.
+PROFILE_WRITERS = {"_write_updated", "_sync_directory"}
 
 
 def _names_in(node: ast.AST) -> set[str]:
@@ -262,7 +264,7 @@ def functions_that_write(source: str) -> set[str]:
     }
 
 
-def test_the_profile_is_written_by_the_one_function_that_adds_an_origin_and_nothing_else_in_its_module() -> None:
+def test_the_profile_is_written_by_one_function_and_nothing_else_in_its_module() -> None:
     source = (PACKAGE_DIR / PROFILE_MODULE).read_text()
     assert functions_that_write(source) == PROFILE_WRITERS
 
@@ -1019,7 +1021,7 @@ REPOSITORY = PACKAGE_DIR.parent.parent
 FRENCH_LETTERS = re.compile(r"[éèêëàâçùûîïôœæÉÈÊËÀÂÇÙÛÎÏÔŒÆ«»]")
 FRENCH_WORDS = frozenset({"le", "la", "les", "des", "une", "est", "pour", "dans", "avec", "pas", "qui", "sur", "aux", "du", "cette", "sont"})
 _CODE_SPAN_RE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
-TRANSLATION_DIRECTORIES = ("fr-FR", "de-DE", "es-ES")
+TRANSLATION_DIRECTORIES = ("fr-FR", "de-DE", "es-ES", "zh-CN")
 
 
 def _looks_french(text: str) -> bool:
@@ -1424,7 +1426,7 @@ _DOCUMENTED_ILLUSTRATION = "docs/images/scene-diwall-mcp.png"
 
 def _is_demonstration_poster(name: str) -> bool:
     """L'image d'aperçu de la démonstration du README, une par langue : ``docs/media/demonstration-diwall-mcp-<langue>-apercu.png``."""
-    return re.fullmatch(r"docs/media/demonstration-diwall-mcp-(en|fr|de|es)-apercu\.png", name) is not None
+    return re.fullmatch(r"docs/media/demonstration-diwall-mcp-(en|fr|de|es|zh-cn)-apercu\.png", name) is not None
 
 
 def forbidden_files(tracked: list[str]) -> list[str]:
@@ -1462,7 +1464,9 @@ def test_forbidden_file_check_catches_each_kind() -> None:
         "vault/browser-profile/chrome/Preferences",
         "docs/images/screenshot.png",
         "tests/fixtures/capture.JPG",
+        "docs/media/demonstration-diwall-mcp-it-apercu.png",
     ]
     kept = ["README.md", "LICENSE", "SECURITY.md", "CHANGELOG.md", "tests/fixtures/pages/basic.html", "docs/images/observe-demo.png",
-            "docs/images/scene-diwall-mcp.png", "docs/media/demonstration-diwall-mcp-fr-apercu.png"]
+            "docs/images/scene-diwall-mcp.png", "docs/media/demonstration-diwall-mcp-fr-apercu.png",
+            "docs/media/demonstration-diwall-mcp-zh-cn-apercu.png"]
     assert forbidden_files(planted + kept) == planted

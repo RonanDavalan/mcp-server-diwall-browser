@@ -17,6 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
+from . import i18n
 from .origin import Origin
 from .output import bounded_text, redact_text, sanitize_url
 from .page_markup import (
@@ -25,7 +26,6 @@ from .page_markup import (
     Tally,
     Unit,
     page_units,
-    plain_text,
     render_html_blocks,
     render_markdown_blocks,
     turn_units,
@@ -443,7 +443,7 @@ def _markdown_document(header: list[tuple[str, str]], units: list[Unit], turns: 
     parts = ["---\n" + "\n".join(f"{key}: {value}" for key, value in header) + "\n---"]
     if turns:
         for rank, unit in enumerate(units, start=1):
-            body = render_markdown_blocks(unit.blocks, heading_shift=2) or "(tour sans texte rendu)"
+            body = render_markdown_blocks(unit.blocks, heading_shift=2) or i18n.say("mark_turn_without_text")
             parts.append(f"## {_turn_title(rank, unit)}\n\n{body}")
     else:
         body = render_markdown_blocks([block for unit in units for block in unit.blocks])
@@ -454,7 +454,7 @@ def _markdown_document(header: list[tuple[str, str]], units: list[Unit], turns: 
 
 def _html_body(units: list[Unit], turns: bool, tally: Tally) -> tuple[str, Tally]:
     budget = MAX_HTML_IMAGE_CHARS
-    dropped = Tally(masked=tally.masked, frames=tally.frames, images=tally.images)
+    dropped = Tally(masked=tally.masked, frames=tally.frames, images=tally.images, partial=tally.partial)
     sections = []
     for rank, unit in enumerate(units, start=1):
         blocks, budget, extra = _limit_images(unit.blocks, budget)

@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from . import i18n
 from .cdp import CdpConnection, CdpError
 from .mount import Volume, safe_name
 from .origin import Origin, OriginError, origin_of_url
@@ -41,10 +42,6 @@ TOO_LARGE = "too_large"
 DOWNLOAD_CEILING_BYTES = 100 * 1024 * 1024
 FREE_SPACE_RESERVE_BYTES = 64 * 1024 * 1024
 
-IN_PROGRESS_NOTICE = (
-    "un téléchargement est encore en cours : le fichier arrivera dans le répertoire chiffré sous son nom final quand il sera fini, "
-    "il ne se lit pas avant ; status donne son état"
-)
 
 if TYPE_CHECKING:
     from .browser import Tab, TabRegistry
@@ -141,7 +138,7 @@ class DownloadManager:
         self._limit = min(self._ceiling(), self._free_space(directory) - FREE_SPACE_RESERVE_BYTES)
         if self._limit <= 0:
             self._directory = None
-            self._notices.append("le disque du répertoire chiffré n'a pas assez de place libre : aucun téléchargement n'est accepté")
+            self._notices.append(i18n.say("notice_disk_full"))
             await self._connection.send("Browser.setDownloadBehavior", {"behavior": "deny", "eventsEnabled": True})
             return "deny"
         self._directory = parts
@@ -255,7 +252,7 @@ class DownloadManager:
                 if self._reports[guid]["state"] == TOO_LARGE:
                     return
                 self._reports[guid]["state"] = CANCELED
-                self._notices.append("un téléchargement a été annulé")
+                self._notices.append(i18n.say("notice_download_cancelled"))
                 return
             self._settle(directory, guid, suggested)
 
@@ -270,8 +267,7 @@ class DownloadManager:
             return
         self._reports[guid]["state"] = TOO_LARGE
         self._notices.append(
-            f"le téléchargement {self._reports[guid]['number']} dépasse le plafond du profil "
-            f"(limits.download_max_bytes : {self._limit} octets) : il a été annulé"
+            i18n.say("notice_download_too_large", number=self._reports[guid]["number"], limit=self._limit)
         )
         task = asyncio.ensure_future(self._cancel(guid))
         self._tasks.add(task)
@@ -290,17 +286,16 @@ class DownloadManager:
         except (ToolError, OSError, ValueError) as exc:
             _log.warning("a downloaded file could not be settled (%s)", type(exc).__name__)
             self._reports[guid]["state"] = CANCELED
-            self._notices.append("un fichier téléchargé n'a pas pu être rangé dans le répertoire chiffré")
+            self._notices.append(i18n.say("notice_download_not_settled"))
             return
         self._reports[guid].update(state=COMPLETED, file=final.name)
         # Le nom est un texte de la page : il ne se dit jamais dans ``server`` (``page_content`` le porte, étiqueté).
         number = self._reports[guid]["number"]
         if self._reports[guid]["listed"] == "yes":
-            self._notices.append(f"un fichier a été téléchargé dans le répertoire chiffré (téléchargement {number})")
+            self._notices.append(i18n.say("notice_download_saved", number=number))
         else:
             self._notices.append(
-                f"un fichier a été téléchargé dans le répertoire chiffré (téléchargement {number}) : le site qui l'a servi n'est pas "
-                "admis par la liste, son nom n'est pas montré ; l'origine est dans page_content"
+                i18n.say("notice_download_saved_unlisted", number=number)
             )
 
 
@@ -330,12 +325,6 @@ def page_downloads(report: list[dict[str, str]]) -> dict[str, Any] | None:
     return {"downloads": names} if names else None
 
 
-_DOWNLOAD_ADDRESS = (
-    "l'adresse a lancé un téléchargement et non une page : le fichier est dans le répertoire chiffré (downloads/{operation_id}/), "
-    "l'onglet n'a pas changé de page"
-)
-
-
 @dataclass(frozen=True)
 class NavigationOutcome:
     """Ce qu'une navigation a donné : une page chargée ou non, les téléchargements qu'elle a lancés, ce que le serveur en dit."""
@@ -362,9 +351,9 @@ async def navigate_or_download(
                 raise
             await downloads.wait_finished(DOWNLOAD_FINISH_WAIT_S)
             report = downloads.drain_report()
-            notices = [_DOWNLOAD_ADDRESS.format(operation_id=safe_name(operation_id))]
+            notices = [i18n.say("notice_address_downloaded", operation_id=safe_name(operation_id))]
             if any(item["state"] == IN_PROGRESS for item in report):
-                notices.append(IN_PROGRESS_NOTICE)
+                notices.append(i18n.say("notice_download_in_progress"))
             return NavigationOutcome(loaded=False, downloads=report, notices=notices)
         return NavigationOutcome(loaded=result.loaded)
     finally:

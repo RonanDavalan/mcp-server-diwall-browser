@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import Field
 
+from ..gestures import one_gesture
 from ..output import ToolOutput, tool
 from ..server import ToolArguments
 
@@ -29,8 +30,10 @@ async def run(ctx: ToolContext, *, tab_id: str) -> ToolOutput:
     """Close a tab this server opened, or one that an earlier run of it left open (previous_session in list_tabs).
 
     Never closes another tab of the browser, nor the browser.
-    Errors: tab_not_owned.
+    Errors: tab_not_owned, gesture_in_progress (a gesture of the tab is still running).
     """
     session = await ctx.browser()
-    await session.registry.close_tab(tab_id)
+    with one_gesture(session.gesturing, tab_id):
+        await session.registry.close_tab(tab_id)
+        session.memory.forget(tab_id)
     return ToolOutput(server={"tab_id": tab_id, "closed": True, "notices": session.registry.drain_notices()})

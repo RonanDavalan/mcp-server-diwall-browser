@@ -653,3 +653,27 @@ def test_the_name_bound_written_in_the_page_scripts_is_the_one_perception_reads(
     for name in ("guard_identity", "set_select_option"):
         text = INTERNAL_SCRIPTS[name].text
         assert f"chars.length > {NAME_LIMIT} ? chars.slice(0, {NAME_LIMIT - 1})" in text, name
+
+
+async def test_what_the_reader_runs_belongs_to_no_call_even_when_the_connection_was_opened_by_one(fake: FakeCdp) -> None:
+    """La connexion s'ouvre pendant un appel ; l'abandon de cet appel ne suit pas les gestionnaires d'évènements ensuite."""
+    from mcp_server_diwall_browser.output import CURRENT_CALL, Abandonment
+
+    call = Abandonment()
+    token = CURRENT_CALL.set(call)
+    connection = CdpConnection()
+    try:
+        await connection.connect(fake.ws_url)
+    finally:
+        CURRENT_CALL.reset(token)
+    call.abandoned = True
+    seen: list[object] = []
+
+    async def handle(method: str, params: dict[str, Any], session_id: str | None) -> None:
+        seen.append(CURRENT_CALL.get())
+
+    connection.add_event_handler(lambda *event: handle(*event))
+    await fake.emit("Page.loadEventFired")
+    await until(lambda: seen)
+    await connection.close()
+    assert seen == [None]

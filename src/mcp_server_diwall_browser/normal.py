@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import socket
 import textwrap
 import time
@@ -22,10 +21,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TextIO
 
-from . import isolation
+from . import i18n, isolation
 from .browser import ProcNetError, parse_proc_net_tcp, read_proc_net_tcp
 from .mount import GOCRYPTFS_TYPE, SETUP_COMMAND, MountInfoError, parse_mountinfo
-from .normal_texts import DEFAULT_LANGUAGE, TEXTS, YES_WORDS, language_of
 
 ACCOUNT = isolation.DEFAULT_SERVER_ACCOUNT
 PORT = isolation.DEFAULT_DEBUG_PORT
@@ -156,6 +154,19 @@ def rule_text() -> str:
     )
 
 
+YES_WORDS = frozenset({"oui", "o", "yes", "y", "ja", "j", "sí", "si", "s", "是", "好", "对", "确认"})
+DEFAULT_LANGUAGE = i18n.DEFAULT_LANGUAGE
+
+
+def _texts(language: str) -> dict[str, str]:
+    """Les phrases de ``normal`` dans cette langue, par leur nom court ; les noms de niveau et « niveau atteint » sont ceux du catalogue commun."""
+    shared = i18n.catalogue(language)
+    texts = i18n.subset(language, "normal_")
+    texts.update({f"lvl_{level}": shared[f"level_{level}"] for level in ("reckless", "normal", "uncompromising")})
+    texts["level_reached"] = shared["level_reached"]
+    return texts
+
+
 # --- le contexte d'une exécution -------------------------------------------------------------------
 
 
@@ -164,6 +175,7 @@ class Context:
     system: System
     out: TextIO
     texts: dict[str, str]
+    language: str = i18n.DEFAULT_LANGUAGE
     family: str = ""
     display: str = ""
     uid: int | None = None
@@ -375,9 +387,12 @@ def _step_3(ctx: Context) -> None:
         verb = ["open"]
     else:
         verb = ["create", "--crypt-dir", CRYPT_DIR, "--mount-dir", MOUNT_DIR, "--browser", ctx.family]
-    outcome = ctx.run(["sudo", "-iu", ACCOUNT, SETUP_COMMAND, *verb])
+    outcome = ctx.run(["sudo", "-iu", ACCOUNT, "env", f"LC_MESSAGES={ctx.language}", SETUP_COMMAND, *verb])
     if outcome.returncode != 0 or not ctx.system.is_mounted(MOUNT_DIR):
         raise ctx.refuse("step_failed", n=3, what=f"{SETUP_COMMAND} {verb[0]}")
+    # Le serveur du compte réservé tourne sans la locale de l'opérateur : la langue de l'opérateur se garde dans le profil de ce compte.
+    if ctx.run(["sudo", "-iu", ACCOUNT, SETUP_COMMAND, "language", ctx.language], capture=True).returncode != 0:
+        raise ctx.refuse("step_failed", n=3, what=f"{SETUP_COMMAND} language")
 
 
 def _step_4(ctx: Context) -> None:
@@ -689,10 +704,14 @@ def _remove(ctx: Context) -> None:
 # --- le point d'entrée -----------------------------------------------------------------------------
 
 
-def run(system: System, out: TextIO, *, remove: bool = False, pause: bool = False) -> None:
-    """Jouer ``normal`` (ou ``normal --retirer``) ; lève ``NormalRefused`` sur un refus, ``Interrupted`` sur Ctrl-C."""
-    texts = TEXTS[language_of(system.environ)]
-    ctx = Context(system=system, out=out, texts=texts)
+def run(system: System, out: TextIO, *, remove: bool = False, pause: bool = False, language: str | None = None) -> None:
+    """Jouer ``normal`` (ou ``normal --retirer``) ; lève ``NormalRefused`` sur un refus, ``Interrupted`` sur Ctrl-C.
+
+    ``language`` est celle de l'opérateur (la clé de son profil, sinon la locale de sa session) ; sans elle, la locale de ``system.environ``.
+    """
+    language = language or i18n.resolve_language(None, system.environ)
+    texts = _texts(language)
+    ctx = Context(system=system, out=out, texts=texts, language=language)
     try:
         try:
             (_remove if remove else _setup)(ctx)
@@ -701,7 +720,7 @@ def run(system: System, out: TextIO, *, remove: bool = False, pause: bool = Fals
             raise Interrupted(texts["interrupted"]) from None
     except NormalRefused as refused:
         if pause and system.is_terminal():
-            out.write(f"refus {refused.code} : {refused.message}\n")
+            out.write(i18n.text("line_refused", language, code=refused.code, message=refused.message) + "\n")
             refused.shown = True
             system.prompt(texts["pause"])
         raise
@@ -836,4 +855,4 @@ def production_system(
     )
 
 
-__all__ = ["DEFAULT_LANGUAGE", "Interrupted", "NormalRefused", "Outcome", "System", "production_system", "run"]
+__all__ = ["DEFAULT_LANGUAGE", "Interrupted", "NormalRefused", "Outcome", "System", "YES_WORDS", "production_system", "run"]

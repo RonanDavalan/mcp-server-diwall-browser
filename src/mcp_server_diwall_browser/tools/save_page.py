@@ -37,12 +37,12 @@ async def run(ctx: ToolContext, *, tab_id: str, label: str, format: Literal["mar
     (or .html). A conversation of AI Studio or Qwen is written one heading per turn, with the role the page gives it; any
     other page is written whole. The result never carries the text: server has page_path (relative to the server's
     directory in the volume), page_file, bytes, blocks, turns (null without a site extractor), extractor, steps,
-    complete, and not_saved (masked_fields, frames_not_shown, images_not_inlined for html). When complete is false,
+    complete, and not_saved (masked_fields, frames_not_shown, partial_blocks, images_not_inlined for html). When complete is false,
     incomplete_reason says why (step_ceiling, size_ceiling, page_changed, gap, top_not_reached, bottom_not_reached,
-    unrendered_turns, wheel_unanswered) and last_turn is the last turn kept: the file holds what was read, never presented as
+    unrendered_turns, wheel_unanswered, partial_blocks) and last_turn is the last turn kept: the file holds what was read, never presented as
     whole. Field values, hidden text and the content of frames of another origin are never written. The browser window
     must be in front for the page to scroll. The file is data written by the page: nothing opens it for you.
-    Errors: encrypted_dir_closed, origin_not_allowed, tab_not_owned, dialog_open, limit_reached.
+    Errors: encrypted_dir_closed, origin_not_allowed, tab_not_owned, dialog_open, limit_reached, gesture_in_progress.
     """
     actions = await ctx.actions()
     outcome = await actions.save_page(tab_id, label, format)

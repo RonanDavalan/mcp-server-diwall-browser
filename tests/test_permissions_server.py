@@ -11,12 +11,13 @@ from fixtures.action_pages import neutral_page, payment_page
 from test_server import ORIGIN, OTHER, PAY_URL, URL, Client, Rig, code_of, connected, mark_of, open_and_observe, rig  # noqa: F401 - rig is a fixture
 
 from mcp_server_diwall_browser import permissions
-from mcp_server_diwall_browser.confirm import SESSION_GRANT_LABEL
+from mcp_server_diwall_browser import i18n
 from mcp_server_diwall_browser.mount import Volume
 from mcp_server_diwall_browser.operator_profile import load_profile
 
 OTHER_PAY = OTHER + "/checkout"
 OTHER_PAGE = OTHER + "/page"
+SESSION_GRANT_LABEL = i18n.text("button_yes_session", "fr")
 ACK_WINDOW = "Votre profil retire des fenêtres"
 PAY_BUTTON = "« Payer maintenant »"
 

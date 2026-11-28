@@ -59,7 +59,8 @@ async def run(
     apply as for a mark. Other keys need no mark. No shortcut, no
     character typing. If the page moves the focus to another element at the last instant, the key is
     cancelled (element_obscured). Refused at once while a dialog is open (element_obscured, action_expected
-    handle_dialog). Errors: unsupported_element (with the allowed keys), element_stale, snapshot_stale,
+    handle_dialog), and while another gesture of the tab runs (gesture_in_progress). Enter or Space on an element whose click or key
+    sent something, or was a send, payment or deletion, waits for an observation (gesture_already_executed). Code that chains calls reads server.executed before its next gesture and never repeats one in a loop; a refusal may reach it as an error whose message is the whole result in JSON. Errors: unsupported_element (with the allowed keys), element_stale, snapshot_stale,
     origin_not_allowed, confirmation_denied, confirmation_cancelled, confirmation_expired, confirmation_unavailable, limit_reached.
     The answer says executed: false when nothing of the gesture reached the page (observe again, then retry) and executed: true when it did (never repeat it blindly: observe to read what changed). effect says what a gesture that reached the page made leave the browser: sent, not_sent, partial, unknown (a request was cut off) or none_seen; server.gate.write_detail gives each group of requests its state (sent, failed, interrupted) and server.gate.destinations the origins they went to.
     """

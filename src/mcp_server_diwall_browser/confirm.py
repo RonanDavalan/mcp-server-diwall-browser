@@ -11,108 +11,62 @@ Pourquoi ce module existe :
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import contextvars
 import datetime
 import enum
 import os
 import re
-import textwrap
+import subprocess
 import stat
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from . import i18n
 from .gate import WriteSummary, destinations_of, places_of
-from .output import ToolError, bounded_text
-from .permissions import LIMIT_SENTENCE, RED_LIST
+from .output import ToolError, bounded_text, refuse_if_abandoned
+from .permissions import RED_LIST, limit_lines
 
 TITLE_PREFIX = "Diwall MCP"
-CANCEL_LABEL = "Plus tard"
-DENY_LABEL = "Non"
-GRANT_LABEL = "Oui"
-SESSION_GRANT_LABEL = "Oui, et pour ce site jusqu'à l'arrêt du serveur"
-ORIGIN_DENY_LABEL = "Refuser"
-SESSION_LABEL = "Cette séance"
-ADD_LABEL = "Ajouter à la liste"
-ORIGIN_TITLE = "Site hors de votre liste"
-ACK_TITLE = "Réglage des permissions"
-ACK_REFUSE_LABEL = "Refuser (rester en mode manuel)"
-ACK_ACCEPT_LABEL = "Accepter ce réglage"
 HELP_TIMEOUT_S = 5.0
 ALERT_TIMEOUT_S = 5.0
 PROGRESS_INTERVAL_S = 10.0
 NAME_LIMIT = 120
 # Le nom que la page donne à la cible n'occupe que ce qu'il faut pour la reconnaître dans la première ligne de la fenêtre.
 HEADLINE_NAME_LIMIT = 60
-# Les guillemets qu'un texte de la page ne doit pas pouvoir écrire : ceux du serveur (« ») qui ferment la citation, et les droits.
-_QUOTE_MARKS = str.maketrans("", "", '«»"“”„‟‹›')
+# Les guillemets qu'un texte de la page ne doit pas pouvoir écrire : ceux dont le serveur borne sa citation, dans chaque langue, et ceux que
+# les langues d'Asie de l'Est et la pleine chasse font lire comme des guillemets.
+_QUOTE_MARKS = str.maketrans("", "", "".join(i18n.QUOTE_MARKS))
 REASON_LIMIT = 200
 DIGEST_SHOWN = 12
 MAX_AMOUNTS = 3
 
-GESTURES = {
-    "click": "clic",
-    "key": "touche",
-    "enter_key": "touche Entrée",
-    "space_key": "touche Espace",
-    "dialog_accept": "acceptation de la boîte de dialogue",
-    "fill": "saisie dans un champ",
-    "select_option": "choix d'une option",
-    "upload_file": "envoi d'un fichier",
-}
+GESTURES = frozenset({"click", "key", "enter_key", "space_key", "dialog_accept", "fill", "select_option", "upload_file"})
 # Les catégories d'une fenêtre, dans l'ordre où la première ligne les choisit : la plus lourde d'abord.
-CATEGORY_TITLES = {
-    "payment": "Paiement",
-    "deletion": "Suppression",
-    "secret_change": "Changement de secret",
-    "submit": "Envoi de données",
-    "dialog": "Question de la page",
-    "upload": "Envoi de fichier",
-    "edit": "Modification",
-}
-# Ce que le geste peut avoir pour conséquence, dit en une phrase, la plus lourde catégorie d'abord.
-CONSEQUENCES = {
-    "payment": "Cela peut payer.",
-    "deletion": "Cela peut supprimer, sans retour possible.",
-    "secret_change": "Cela change un mot de passe ou une clé.",
-    "submit": "Cela envoie des données à un site.",
-    "dialog": "Cela répond Oui à une question de la page.",
-    "upload": "Cela envoie un fichier de votre ordinateur.",
-    "edit": "Cela modifie ce site.",
-}
+CATEGORIES = ("payment", "deletion", "secret_change", "submit", "dialog", "upload", "edit")
 # Un paiement que rien dans la page ne nomme et qu'un champ de carte ou de compte bancaire arme seul : la fenêtre le dit, pour qu'un
 # formulaire de déclaration ne se lise pas comme un règlement.
-PAYMENT_BY_FIELD = "Cela peut payer : un champ de la page demande une carte ou un compte bancaire."
 FIELD_SIGNALS = frozenset({"card_field_on_page", "card_field_in_form"})
 # Ce qui arme un paiement par les mots de la page ou par la déclaration du modèle : un seul d'eux et la phrase du champ ne dit plus la cause.
 PAYMENT_BY_WORDS_SIGNALS = frozenset({"vocabulary_payment", "address_payment", "declared_payment"})
-VERBS = {
-    "click": "cliquer sur",
-    "key": "appuyer sur la touche",
-    "enter_key": "valider avec Entrée dans",
-    "space_key": "appuyer sur Espace sur",
-    "dialog_accept": "répondre Oui à",
-    "fill": "écrire dans",
-    "select_option": "choisir dans",
-    "upload_file": "envoyer un fichier par",
-}
-ROLE_LABELS = {
-    "button": "bouton",
-    "link": "lien",
-    "menuitem": "élément de menu",
-    "menuitemcheckbox": "élément de menu",
-    "menuitemradio": "élément de menu",
-    "tab": "onglet",
-    "checkbox": "case à cocher",
-    "radio": "bouton radio",
-    "switch": "interrupteur",
-    "textbox": "champ",
-    "searchbox": "champ de recherche",
-    "combobox": "liste",
-    "listbox": "liste",
+ROLE_KEYS = {
+    "button": "button",
+    "link": "link",
+    "menuitem": "menuitem",
+    "menuitemcheckbox": "menuitem",
+    "menuitemradio": "menuitem",
+    "tab": "tab",
+    "checkbox": "checkbox",
+    "radio": "radio",
+    "switch": "switch",
+    "textbox": "textbox",
+    "searchbox": "searchbox",
+    "combobox": "list",
+    "listbox": "list",
     "option": "option",
-    "slider": "curseur",
-    "spinbutton": "champ numérique",
+    "slider": "slider",
+    "spinbutton": "spinbutton",
 }
 REASONS = frozenset({"armed", "operator_setting", "dialog_question", "declared_submit", "upload", "write_detected"})
 
@@ -170,16 +124,57 @@ class Choices:
         return tuple(entry for entry in self.entries[1:] if entry[0] != self.ok)
 
 
-def confirm_choices(*, offer_session: bool = False) -> Choices:
+def ambient_language(setting: str | None = None, environ: Mapping[str, str] | None = None) -> str:
+    """La langue du processus quand l'appelant n'en nomme pas : la clé ``language`` du profil, sinon la locale de son environnement
+    (``environ``, à défaut celui du processus), l'anglais sans locale."""
+    return i18n.resolve_language(setting, os.environ if environ is None else environ)
+
+
+_chinese_font: bool | None = None
+
+
+def chinese_font_available(*, run: Callable[..., Any] = subprocess.run) -> bool:
+    """La machine a-t-elle une police qui dessine le chinois simplifié ? Sans elle, une fenêtre en chinois montre des carrés vides."""
+    program = trusted_which("fc-list")
+    if program is None:
+        return False
+    try:
+        done = run([program, ":lang=zh-cn", "family"], capture_output=True, text=True, timeout=HELP_TIMEOUT_S, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0 and bool(done.stdout.strip())
+
+
+def _font_known() -> bool:
+    global _chinese_font
+    if _chinese_font is None:
+        _chinese_font = chinese_font_available()
+    return _chinese_font
+
+
+def confirm_choices(*, offer_session: bool = False, language: str | None = None) -> Choices:
     """Plus tard par défaut, puis non, puis autoriser ; l'accord de séance seulement quand le réglage l'offre."""
-    entries = [("cancel", CANCEL_LABEL), ("deny", DENY_LABEL), ("grant", GRANT_LABEL)]
+    language = language or ambient_language()
+    entries = [
+        ("cancel", i18n.text("button_later", language)),
+        ("deny", i18n.text("button_no", language)),
+        ("grant", i18n.text("button_yes", language)),
+    ]
     if offer_session:
-        entries.append(("grant_session", SESSION_GRANT_LABEL))
+        entries.append(("grant_session", i18n.text("button_yes_session", language)))
     return Choices(tuple(entries), ok="deny")
 
 
-ORIGIN_CHOICES = Choices((("refuse", ORIGIN_DENY_LABEL), ("session", SESSION_LABEL), ("add", ADD_LABEL)), ok="session")
-ACK_CHOICES = Choices((("refuse", ACK_REFUSE_LABEL), ("accept", ACK_ACCEPT_LABEL)), ok="accept")
+def origin_choices(language: str | None = None) -> Choices:
+    language = language or ambient_language()
+    entries = (("refuse", "button_refuse"), ("session", "button_session"), ("add", "button_add"))
+    return Choices(tuple((tag, i18n.text(key, language)) for tag, key in entries), ok="session")
+
+
+def acknowledgement_choices(language: str | None = None) -> Choices:
+    language = language or ambient_language()
+    entries = (("refuse", "button_ack_refuse"), ("accept", "button_ack_accept"))
+    return Choices(tuple((tag, i18n.text(key, language)) for tag, key in entries), ok="accept")
 
 
 @dataclass(frozen=True)
@@ -277,8 +272,8 @@ def primary_category(request: ConfirmRequest) -> str:
 
 def _role_label(role: str) -> str:
     if role.startswith("dialog"):
-        return "boîte de dialogue"
-    return ROLE_LABELS.get(role, "élément")
+        return i18n.say("role_dialog")
+    return i18n.say(f"role_{ROLE_KEYS[role]}") if role in ROLE_KEYS else i18n.say("role_element")
 
 
 def _title(category_title: str, label: str | None) -> str:
@@ -286,18 +281,22 @@ def _title(category_title: str, label: str | None) -> str:
     return f"{title} — {label}" if label else title
 
 
+def _words(category: str, language: str) -> str:
+    return i18n.text(f"category_{category}", language)
+
+
 def page_text(text: object, limit: int) -> str:
     """Un texte de la page rendu montrable dans la fenêtre : nettoyé et borné comme ``bounded_text``, sans aucun guillemet.
 
     Le guillemet est le seul moyen de fermer le texte cité : sans lui, un nom ne peut pas passer pour la phrase du serveur.
+    ``limit`` compte la largeur affichée : un caractère large en prend deux, et la fenêtre ne s'élargit pas pour lui.
     """
-    return " ".join(bounded_text(text, limit).translate(_QUOTE_MARKS).split())
+    return i18n.cut_to_width(" ".join(bounded_text(text, limit).translate(_QUOTE_MARKS).split()), limit)
 
 
 def _headline_name(name: object) -> str:
-    """Le nom de la cible, nettoyé, et coupé à ``HEADLINE_NAME_LIMIT`` caractères suivis de « … » quand il est plus long."""
-    cleaned = page_text(name, 10 * NAME_LIMIT)
-    return cleaned[:HEADLINE_NAME_LIMIT] + "…" if len(cleaned) > HEADLINE_NAME_LIMIT else cleaned
+    """Le nom de la cible, nettoyé, et coupé à ``HEADLINE_NAME_LIMIT`` colonnes suivies de « … » quand il est plus long."""
+    return i18n.cut_to_width(page_text(name, 10 * NAME_LIMIT), HEADLINE_NAME_LIMIT)
 
 
 def _host(origin: str) -> str:
@@ -305,40 +304,38 @@ def _host(origin: str) -> str:
     return origin.split("://", 1)[-1].rstrip("/")
 
 
-def _consequence(category: str, request: ConfirmRequest) -> str:
+def _consequence(category: str, request: ConfirmRequest, language: str) -> str:
     signals = set(request.signals)
     if category == "payment" and signals & FIELD_SIGNALS and not signals & PAYMENT_BY_WORDS_SIGNALS:
-        return PAYMENT_BY_FIELD
-    return CONSEQUENCES[category]
+        return i18n.text("consequence_payment_by_field", language)
+    return i18n.text(f"consequence_{category}", language)
 
 
-def build_window(request: ConfirmRequest) -> WindowText:
+def build_window(request: ConfirmRequest, language: str | None = None) -> WindowText:
     """La fenêtre construite d'après l'état lu dans le navigateur à cet instant : qui veut faire quoi, avec quelle conséquence."""
+    language = language or ambient_language()
     category = primary_category(request)
-    name = _headline_name(request.element_name)
-    verb = VERBS[request.gesture]
-    headline = f"L'assistant veut {verb} « {name} »"
+    headline = i18n.text(f"headline_{request.gesture}", language, name=_headline_name(request.element_name))
     site = _host(request.origin)
-    lines = [_consequence(category, request), f"Site : {site}"]
+    lines = [_consequence(category, request, language), i18n.text("line_site", language, site=site)]
     named = destinations_of(places_of(request.writes, request.form_target_origin, request.form_target_unlisted))
     if named is not None:
         for destination, unlisted in [*((origin, True) for origin in named["unlisted"]), *((origin, False) for origin in named["listed"])]:
             if destination == request.origin and not unlisted:
                 continue
-            lines.append(f"Données envoyées à : {_host(destination)}" + (" — site que vous n'avez pas autorisé" if unlisted else ""))
+            key = "line_sent_to_unlisted" if unlisted else "line_sent_to"
+            lines.append(i18n.text(key, language, host=_host(destination)))
         if named["more"]:
-            lines.append(f"Données envoyées aussi à {named['more']} autre(s) site(s)")
+            lines.append(i18n.text("line_sent_more", language, count=named["more"]))
     if request.gesture == "upload_file":
-        lines.append(
-            f"Fichier : {page_text(request.file_name, NAME_LIMIT)} ({request.file_size} octets), "
-            f"confié à la page de {site}, qui peut le lire et le transmettre ailleurs"
-        )
+        lines.append(i18n.text("line_file", language, name=page_text(request.file_name, NAME_LIMIT), size=request.file_size, site=site))
     if request.amounts:
-        lines.append("Montant lu dans la page : " + ", ".join(page_text(amount, 32) for amount in request.amounts[:MAX_AMOUNTS]))
+        amounts = ", ".join(page_text(amount, 32) for amount in request.amounts[:MAX_AMOUNTS])
+        lines.append(i18n.text("line_amounts", language, amounts=amounts))
     if request.ceiling is not None:
-        lines.append(f"Plafond atteint : {request.ceiling} gestes sans fenêtre par heure ; celui-ci en demande une.")
+        lines.append(i18n.text("line_ceiling", language, count=request.ceiling))
     return WindowText(
-        title=_title(CATEGORY_TITLES[category], request.label),
+        title=_title(_words(category, language), request.label),
         headline=headline,
         lines=tuple(lines),
         technical=None,
@@ -348,51 +345,61 @@ def build_window(request: ConfirmRequest) -> WindowText:
     )
 
 
-def build_text(request: ConfirmRequest) -> str:
+def build_text(request: ConfirmRequest, language: str | None = None) -> str:
     """Le texte de la fenêtre, ligne par ligne, sans balisage : pour la confirmation du client et pour les essais."""
-    return build_window(request).plain()
+    return build_window(request, language).plain()
 
 
-def build_origin_text(origin: str, *, navigation: bool = False) -> str:
+def build_origin_text(origin: str, *, navigation: bool = False, language: str | None = None) -> str:
     """Le texte de la fenêtre d'une origine hors liste : qui veut quoi, puis ce que chaque réponse garde.
 
     ``navigation`` : le modèle veut ouvrir une page de ce site, pas la lire ; l'adresse demandée n'est jamais montrée.
     """
-    verb = "ouvrir" if navigation else "lire"
+    language = language or ambient_language()
+    headline = "origin_headline_open" if navigation else "origin_headline_read"
     return "\n".join(
         [
-            f"L'assistant veut {verb} un site : {_host(origin)}",
-            "Ce site n'est pas dans votre liste.",
-            f"{SESSION_LABEL} : jusqu'à l'arrêt du serveur. Ajouter : pour toujours.",
+            i18n.text(headline, language, host=_host(origin)),
+            i18n.text("origin_not_listed", language),
+            i18n.text("origin_answers", language),
         ]
     )
 
 
-def build_acknowledgement_text(lines: Sequence[str]) -> str:
+ACKNOWLEDGEMENT_WIDTH = 72
+ACKNOWLEDGEMENT_WINDOW_WIDTH = 680
+
+
+def build_acknowledgement_text(lines: Sequence[str], language: str | None = None) -> str:
     """Le texte de la fenêtre de réglage : ce qui passera sans fenêtre, site par site, lu dans le profil par le serveur, puis la limite."""
-    wrapped = [part for line in (*lines, *LIMIT_SENTENCE.split(". ")) for part in textwrap.wrap(line.rstrip(".") + ("." if line.endswith(".") or line in LIMIT_SENTENCE else ""), width=72)]
-    return "\n".join(["Votre profil laisse passer sans fenêtre :", *wrapped])
+    language = language or ambient_language()
+    wrapped = [part for line in (*lines, *limit_lines(language)) for part in i18n.wrap_text(line, ACKNOWLEDGEMENT_WIDTH, language)]
+    return "\n".join([i18n.text("acknowledgement_intro", language), *wrapped])
 
 
-def acknowledgement_window(lines: Sequence[str], label: str | None = None) -> WindowText:
+def acknowledgement_window(lines: Sequence[str], label: str | None = None, language: str | None = None) -> WindowText:
+    language = language or ambient_language()
     return WindowText(
-        title=_title(ACK_TITLE, label),
-        headline="Votre profil retire des fenêtres. Confirmez-vous ?",
-        lines=tuple(build_acknowledgement_text(lines).split("\n")),
+        title=_title(i18n.text("title_acknowledgement", language), label),
+        headline=i18n.text("acknowledgement_headline", language),
+        lines=tuple(build_acknowledgement_text(lines, language).split("\n")),
         category="permissions",
         label=label,
     )
 
 
-def origin_window(text: str, origin: str, label: str | None = None) -> WindowText:
+def origin_window(text: str, origin: str, label: str | None = None, language: str | None = None) -> WindowText:
+    language = language or ambient_language()
     headline, *lines = text.split("\n")
-    return WindowText(title=_title(ORIGIN_TITLE, label), headline=headline, lines=tuple(lines), category="origin", origin=origin, label=label)
+    return WindowText(
+        title=_title(i18n.text("title_origin", language), label), headline=headline, lines=tuple(lines), category="origin", origin=origin, label=label
+    )
 
 
-def _as_window(text: WindowText | str, title: str) -> WindowText:
+def _as_window(text: WindowText | str, language: str) -> WindowText:
     if isinstance(text, WindowText):
         return text
-    return WindowText(title=f"{TITLE_PREFIX} — {title}", headline=None, lines=tuple(text.split("\n")))
+    return WindowText(title=f"{TITLE_PREFIX} — {i18n.text('title_confirmation', language)}", headline=None, lines=tuple(text.split("\n")))
 
 
 # --- l'attente : la progression rendue au client, la trace des demandes ------------------------------------------
@@ -426,10 +433,23 @@ async def wait_reporting[T](awaitable: Awaitable[T]) -> T:
     finally:
         if not task.done():
             task.cancel()
-            try:
-                await asyncio.shield(task)
-            except BaseException:  # noqa: BLE001 - l'attente est abandonnée, sa fin ne compte plus
-                pass
+            await asyncio.wait({task})
+
+
+@contextlib.asynccontextmanager
+async def waiting_turn(turn: asyncio.Lock) -> AsyncIterator[None]:
+    """Attendre son tour avant une décision, en disant au client que l'appel attend ; l'appel annulé rend le tour."""
+    acquiring = asyncio.ensure_future(turn.acquire())
+    try:
+        await wait_reporting(acquiring)
+    except BaseException:
+        if acquiring.done() and not acquiring.cancelled():
+            turn.release()
+        raise
+    try:
+        yield
+    finally:
+        turn.release()
 
 
 class RequestLog:
@@ -466,6 +486,8 @@ def _now() -> str:
 
 
 class Channel(Protocol):
+    language: str
+
     def available(self) -> bool: ...
 
     async def ask(self, text: WindowText | str, *, offer_session: bool = False) -> ConfirmationDecision: ...
@@ -533,7 +555,14 @@ class NativeDialogChannel:
         label: str | None = None,
         notify_command: tuple[str, ...] = (),
         on_alert_failure: AlertFailure | None = None,
+        language: str | None = None,
+        language_setting: str | None = None,
+        font_check: Callable[[], bool] | None = None,
+        turn: asyncio.Lock | None = None,
     ) -> None:
+        # Le tour des fenêtres : le serveur en donne un seul à tous ses canaux, d'où une seule fenêtre ouverte à la fois.
+        self._turn = turn
+        self.language = i18n.usable_language(language or i18n.resolve_language(language_setting, environ), font_check=font_check or _font_known)
         self._which = which
         self._spawn = spawn
         self._environ = environ
@@ -558,8 +587,8 @@ class NativeDialogChannel:
         return has_display and self._tool() is not None
 
     async def ask(self, text: WindowText | str, *, offer_session: bool = False) -> ConfirmationDecision:
-        choices = confirm_choices(offer_session=offer_session)
-        ended = await self._show(_as_window(text, "Confirmation"), choices)
+        choices = confirm_choices(offer_session=offer_session, language=self.language)
+        ended = await self._show(_as_window(text, self.language), choices)
         if ended.kind == "unavailable":
             return ConfirmationDecision.UNAVAILABLE
         if ended.kind == "expired":
@@ -571,7 +600,7 @@ class NativeDialogChannel:
         }.get(ended.tag or "", ConfirmationDecision.CANCELLED)
 
     async def ask_acknowledgement(self, window: WindowText) -> AcknowledgementAnswer:
-        ended = await self._show(window, ACK_CHOICES)
+        ended = await self._show(window, acknowledgement_choices(self.language))
         if ended.kind == "unavailable":
             return AcknowledgementAnswer.UNAVAILABLE
         if ended.kind == "expired":
@@ -579,7 +608,7 @@ class NativeDialogChannel:
         return AcknowledgementAnswer.ACCEPTED if ended.tag == "accept" else AcknowledgementAnswer.REFUSED
 
     async def ask_origin(self, text: str, origin: str = "") -> OriginAnswer:
-        ended = await self._show(origin_window(text, origin, self._label), ORIGIN_CHOICES)
+        ended = await self._show(origin_window(text, origin, self._label, self.language), origin_choices(self.language))
         if ended.kind == "unavailable":
             return OriginAnswer.UNAVAILABLE
         if ended.kind == "expired":
@@ -596,6 +625,12 @@ class NativeDialogChannel:
         arguments = await self._command(name, path, window, choices)
         if arguments is None:
             return _Ended("unavailable")
+        # L'attente réglée court depuis l'ouverture : le temps passé derrière une autre fenêtre ne la consomme pas.
+        async with self._turn or contextlib.nullcontext():
+            return await self._open(name, arguments, window, choices)
+
+    async def _open(self, name: str, arguments: list[str], window: WindowText, choices: Choices) -> _Ended:
+        refuse_if_abandoned()
         try:
             process = await self._spawn(
                 *arguments,
@@ -666,7 +701,9 @@ class NativeDialogChannel:
         le serveur tourne sous un autre compte que celui de la session : la fenêtre existe pour l'écran et reste invisible."""
         if name == "zenity":
             return {"GSK_RENDERER": "cairo", **self._environ}
-        return dict(self._environ)
+        # Les deux boutons de la liste de kdialog sont les siens, et il les écrit dans la langue de ses variables : celle de la fenêtre, pas
+        # celle de la session.
+        return {**self._environ, "LANGUAGE": i18n.TOOLKIT_LANGUAGES[self.language]}
 
     async def _command(
         self, name: str, path: str, text: WindowText | str, choices: Choices | None = None
@@ -679,8 +716,8 @@ class NativeDialogChannel:
         ligne soit la seule en grand et en gras ; ce que la page ou le modèle a écrit est échappé d'abord, montré et
         jamais lu comme balisage.
         """
-        choices = choices or confirm_choices()
-        window = _as_window(text, "Confirmation")
+        choices = choices or confirm_choices(language=self.language)
+        window = _as_window(text, self.language)
         if name == "kdialog":
             command = [path, "--title", window.title, "--radiolist", _markup(window, "<br>")]
             for index, (tag, label) in enumerate(choices.entries):
@@ -699,6 +736,9 @@ class NativeDialogChannel:
         command += [f"--extra-button={label}" for _, label in choices.extras]
         if self._timeout_s is not None:
             command.append(f"--timeout={int(self._timeout_s)}")
+        if window.category == "permissions":
+            # Les lignes du réglage sont déjà à 72 colonnes : une fenêtre étroite les coupe une seconde fois et dépasse l'écran en hauteur.
+            command.append(f"--width={ACKNOWLEDGEMENT_WINDOW_WIDTH}")
         return [*command, "--default-cancel"]
 
     async def _help_mentions(self, path: str, arguments: list[str], option: str) -> bool:
@@ -752,10 +792,8 @@ async def _kill(process: Any) -> None:
         process.kill()
     except ProcessLookupError:
         pass
-    try:
-        await asyncio.shield(process.wait())
-    except BaseException:  # noqa: BLE001 - le signal est parti ; l'attente de la fin peut être elle-même annulée
-        pass
+    # ``asyncio.wait`` ne lève pas ce que lève l'attente : l'annulation de l'appelant, elle, traverse.
+    await asyncio.wait({asyncio.ensure_future(process.wait())})
 
 
 async def _settle(alert: asyncio.Future[None] | None) -> None:
@@ -791,7 +829,19 @@ Elicit = Callable[[str], Awaitable[Any]]
 class ElicitationChannel:
     """La confirmation propre du client, employée seulement quand l'opérateur a déclaré qu'il n'approuve pas automatiquement."""
 
-    def __init__(self, elicit: Elicit, *, announced: bool, timeout_s: float | None = None) -> None:
+    def __init__(
+        self,
+        elicit: Elicit,
+        *,
+        announced: bool,
+        timeout_s: float | None = None,
+        language: str | None = None,
+        language_setting: str | None = None,
+        environ: Mapping[str, str] = os.environ,
+        turn: asyncio.Lock | None = None,
+    ) -> None:
+        self._turn = turn
+        self.language = language or i18n.resolve_language(language_setting, environ)
         self._elicit = elicit
         self._announced = announced
         self._timeout_s = timeout_s if timeout_s else None
@@ -803,8 +853,10 @@ class ElicitationChannel:
         if not self._announced:
             return ConfirmationDecision.UNAVAILABLE
         try:
-            asking = self._elicit(str(text))
-            answer = await (asking if self._timeout_s is None else asyncio.wait_for(asking, self._timeout_s))
+            async with self._turn or contextlib.nullcontext():
+                refuse_if_abandoned()
+                asking = self._elicit(str(text))
+                answer = await (asking if self._timeout_s is None else asyncio.wait_for(asking, self._timeout_s))
         except TimeoutError:
             return ConfirmationDecision.EXPIRED
         except Exception:  # noqa: BLE001 - une demande échouée n'est pas un consentement
@@ -824,6 +876,8 @@ class ElicitationChannel:
 
 
 class UnavailableChannel:
+    language = i18n.DEFAULT_LANGUAGE
+
     def available(self) -> bool:
         return False
 
@@ -859,7 +913,7 @@ async def request_confirmation(channel: Channel, request: ConfirmRequest, *, off
     l'appelant retient. Rien de la réponse n'est gardé ici."""
     if not channel.available():
         return ConfirmationDecision.UNAVAILABLE
-    return await wait_reporting(channel.ask(build_window(request), offer_session=offer_session))
+    return await wait_reporting(channel.ask(build_window(request, channel.language), offer_session=offer_session))
 
 
 async def request_acknowledgement(channel: Channel, window: WindowText) -> AcknowledgementAnswer:
@@ -871,49 +925,39 @@ async def request_acknowledgement(channel: Channel, window: WindowText) -> Ackno
 
 # --- ce que le modèle reçoit ---------------------------------------------------------------------------------------
 
-_LOWER_TITLES = {key: value[0].lower() + value[1:] for key, value in CATEGORY_TITLES.items()}
 _REFUSALS = {
-    ConfirmationDecision.DENIED: (
-        "confirmation_denied",
-        "l'opérateur a pressé « Non » : ce geste-ci est refusé, rien n'a été exécuté ; ne le redemande pas ; "
-        "le reste de la tâche continue, ou demande à l'opérateur ce qu'il veut",
-        None,
-    ),
-    ConfirmationDecision.CANCELLED: (
-        "confirmation_cancelled",
-        "l'opérateur n'a pas tranché (Plus tard, Échap ou fenêtre fermée) : rien n'a été exécuté, ce n'est pas un refus ; "
-        "dis dans la conversation ce que ce geste fait, et ne le redemande que lorsque l'opérateur te le dit",
-        "operator_decides",
-    ),
-    ConfirmationDecision.EXPIRED: (
-        "confirmation_expired",
-        "personne n'a répondu dans le délai réglé{} : rien n'a été exécuté, ce n'est pas un refus ; "
-        "attends le retour de l'opérateur et dis-lui ce que ce geste fait",
-        "operator_returns",
-    ),
-    ConfirmationDecision.UNAVAILABLE: (
-        "confirmation_unavailable",
-        "aucune fenêtre de confirmation ne peut être ouverte (kdialog ou zenity et un affichage sont requis) : "
-        "rien n'a été exécuté",
-        "operator_installs_kdialog_or_zenity",
-    ),
+    ConfirmationDecision.DENIED: ("confirmation_denied", "refusal_denied", None),
+    ConfirmationDecision.CANCELLED: ("confirmation_cancelled", "refusal_cancelled", "operator_decides"),
+    ConfirmationDecision.EXPIRED: ("confirmation_expired", "refusal_expired", "operator_returns"),
+    ConfirmationDecision.UNAVAILABLE: ("confirmation_unavailable", "refusal_unavailable", "operator_installs_kdialog_or_zenity"),
 }
 
 
 def _target(request: ConfirmRequest, mark: int | None) -> str:
     """La cible dite par le serveur : son rôle et son repère, jamais son nom, qui est un texte de la page."""
     if request.gesture == "upload_file":
-        return f"fichier « {page_text(request.file_name, NAME_LIMIT)} »"
+        return i18n.say("target_file", name=page_text(request.file_name, NAME_LIMIT))
     role = _role_label(bounded_text(request.element_role, 40))
-    return f"{role}, repère {mark}" if mark is not None else role
+    return i18n.say("target_role_mark", role=role, mark=mark) if mark is not None else role
 
 
-_SOURCES = {
-    "mode": "le mode « {mode} » du profil",
-    "confirm_each_change": "la liste confirm_each_change du profil",
-    "ceiling": "le plafond des gestes sans fenêtre (limits.max_unprompted_per_hour), atteint, sans fenêtre à montrer pour demander",
-    "unacknowledged": "le réglage des permissions, que l'opérateur n'a pas accusé",
+_SOURCE_KEYS = {
+    "mode": "source_mode",
+    "confirm_each_change": "source_confirm_each_change",
+    "ceiling": "source_ceiling",
+    "unacknowledged": "source_unacknowledged",
 }
+
+
+def _outcome(reached: bool) -> str:
+    """Ce que le refus laisse : rien, ou un geste déjà reçu par la page dont les seules écritures retenues ont échoué."""
+    return i18n.say("outcome_reached" if reached else "outcome_nothing")
+
+
+def _who(request: ConfirmRequest, category: str, mark: int | None) -> str:
+    """Qui veut quoi, dit en tête d'un refus : la catégorie, la cible, le site et le profil."""
+    who = i18n.say("refusal_who", kind=i18n.say(f"kind_{category}"), target=_target(request, mark), site=request.origin)
+    return i18n.say("refusal_who_label", who=who, label=request.label) if request.label else who
 
 
 def permission_denied(
@@ -924,19 +968,15 @@ def permission_denied(
     rule: str,
     mark: int | None = None,
     extra_server: Mapping[str, Any] | None = None,
+    reached: bool = False,
 ) -> ToolError:
-    """Le refus sans fenêtre d'un mode ou d'une règle : ce qui a refusé, la catégorie, la cible et le site."""
+    """Le refus sans fenêtre d'un mode ou d'une règle : ce qui a refusé, la catégorie, la cible et le site. ``reached`` : le
+    geste a atteint la page avant ce refus, qui ne porte que sur ce qu'il envoie."""
     if rule.startswith("rules["):
-        source = f"la règle {rule} du profil (permissions.rules)"
+        source = i18n.say("source_rule", rule=rule)
     else:
-        source = _SOURCES.get(rule, "le réglage des permissions").format(mode=mode)
-    who = f"{_LOWER_TITLES[category]} — {_target(request, mark)} — sur {request.origin}"
-    if request.label:
-        who += f" — profil « {request.label} »"
-    message = (
-        f"{who} : {source} refuse ce geste (catégorie {category}), sans fenêtre : rien n'a été exécuté ; ne le redemande pas et "
-        "ne cherche pas de détour ; dis à l'opérateur ce que ce geste aurait fait, c'est à lui de régler permissions dans son profil"
-    )
+        source = i18n.say(_SOURCE_KEYS.get(rule, "source_permissions"), mode=mode)
+    message = i18n.say("permission_denied", who=_who(request, category, mark), source=source, category=category, outcome=_outcome(reached))
     return ToolError(
         "permission_denied",
         message,
@@ -953,14 +993,13 @@ def refusal(
     mark: int | None = None,
     wait_s: int = 0,
     extra_server: Mapping[str, Any] | None = None,
+    reached: bool = False,
 ) -> ToolError:
-    """Le refus qui correspond à une décision autre qu'accordée : la catégorie, la cible, le site et le profil, puis le sens."""
-    code, message, action = _REFUSALS[decision]
-    if code == "confirmation_expired":
-        message = message.format(f" ({wait_s} s, permissions.wait_s)" if wait_s else "")
+    """Le refus qui correspond à une décision autre qu'accordée : la catégorie, la cible, le site et le profil, puis le sens.
+    ``reached`` : le geste a atteint la page avant la décision, qui ne porte que sur ce qu'il envoie."""
+    code, key, action = _REFUSALS[decision]
+    wait = i18n.say("refusal_wait_detail", seconds=wait_s) if wait_s else ""
+    message = i18n.say(key, wait=wait, outcome=_outcome(reached))
     if request is not None:
-        who = f"{_LOWER_TITLES[primary_category(request)]} — {_target(request, mark)} — sur {request.origin}"
-        if request.label:
-            who += f" — profil « {request.label} »"
-        message = f"{who} : {message}"
+        message = i18n.say("refusal_with_who", who=_who(request, primary_category(request), mark), message=message)
     return ToolError(code, message, action_expected=action, extra_server=dict(extra_server or {}))

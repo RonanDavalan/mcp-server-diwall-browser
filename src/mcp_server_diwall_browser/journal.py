@@ -21,6 +21,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from . import i18n
 from .credentials import Secret
 from .gate import EFFECTS, MAX_DESTINATIONS, MAX_WRITE_DETAIL, WRITE_SIGNALS
 from .mount import SETUP_COMMAND, Volume
@@ -202,7 +203,7 @@ class Journal:
             self._record_failure(exc)
             raise ToolError(
                 "journal_unavailable",
-                "le journal d'audit ne peut pas être écrit : action refusée par précaution",
+                i18n.say("err_journal_refused"),
                 extra_server={"next_command": f"{SETUP_COMMAND} check"},
             ) from None
 
@@ -214,7 +215,7 @@ class Journal:
         except ToolError:
             raise
         except Exception:  # noqa: BLE001
-            raise ToolError("journal_unavailable", "le journal d'audit ne peut pas être écrit") from None
+            raise ToolError("journal_unavailable", i18n.say("err_journal_unwritable")) from None
 
     def _record_failure(self, exc: BaseException) -> None:
         self._not_journaled += 1

@@ -139,6 +139,7 @@ async def running(tmp_path: Path, launched: LaunchedBrowser, pages: PageServer, 
         "HOME": str(home),
         "PATH": f"{window.path.parent}:/usr/bin:/bin",
         "DISPLAY": ":0",
+        "LANG": "fr_FR.UTF-8",
         "PYTHONDONTWRITEBYTECODE": "1",
     }
     with open(tmp_path / "stderr.log", "w") as errlog:

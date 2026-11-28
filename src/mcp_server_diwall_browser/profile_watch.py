@@ -10,8 +10,10 @@ Pourquoi ce module existe :
 
 from __future__ import annotations
 
+import difflib
 import json
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -26,6 +28,8 @@ POLICY_NAME = "origin_policy"
 PERMISSIONS_NAME = "permissions"
 COMPARED_NAMES = (*LIST_NAMES, POLICY_NAME, PERMISSIONS_NAME)
 DEFAULT_PERMISSIONS = ("mode=manual", "wait_s=0")
+# La forme d'une règle dans les lignes comparées et gardées : sa place, qui compte dans la décision, puis son contenu.
+RULE_LINE = re.compile(r"rules\[(\d+)\]=(.*)", re.DOTALL)
 
 Changes = dict[str, dict[str, list[str]]]
 
@@ -97,9 +101,33 @@ def compare(previous: OriginLists, current: OriginLists) -> Changes:
     changes: Changes = {}
     for name in COMPARED_NAMES:
         before, after = set(getattr(previous, name)), set(getattr(current, name))
-        if before != after:
+        if before == after:
+            continue
+        if name == PERMISSIONS_NAME:
+            changes[name] = _compare_permissions(before, after)
+        else:
             changes[name] = {"added": sorted(after - before), "removed": sorted(before - after)}
     return changes
+
+
+def _ordered_rules(lines: set[str]) -> list[tuple[int, str]]:
+    """Les règles des lignes comparées, dans l'ordre du fichier : le rang se lit comme un nombre, non comme un texte."""
+    found = (RULE_LINE.fullmatch(line) for line in lines)
+    return sorted((int(match[1]), match[2]) for match in found if match is not None)
+
+
+def _compare_permissions(before: set[str], after: set[str]) -> dict[str, list[str]]:
+    """Les règles se comparent par leur contenu, dans leur ordre : une règle ajoutée ou retirée est dite seule, sans celles
+    qu'elle décale ; une règle qui change de place est dite retirée et ajoutée, parce que l'ordre décide."""
+    added = sorted(line for line in after - before if RULE_LINE.fullmatch(line) is None)
+    removed = sorted(line for line in before - after if RULE_LINE.fullmatch(line) is None)
+    old, new = _ordered_rules(before), _ordered_rules(after)
+    matcher = difflib.SequenceMatcher(a=[text for _place, text in old], b=[text for _place, text in new], autojunk=False)
+    for tag, old_start, old_end, new_start, new_end in matcher.get_opcodes():
+        if tag != "equal":
+            removed.extend(f"rules[{place}]={text}" for place, text in old[old_start:old_end])
+            added.extend(f"rules[{place}]={text}" for place, text in new[new_start:new_end])
+    return {"added": added, "removed": removed}
 
 
 def notice_text(changes: Changes) -> str:

@@ -6,17 +6,17 @@ A model that drives your browser reads what the page shows, card number included
 00:00:04.000 --> 00:00:08.950
 With Diwall MCP, sensitive fields are masked in the image the model receives.
 
-00:00:09.000 --> 00:00:12.450
-A password is not typed in clear: the field refuses text.
+00:00:09.000 --> 00:00:12.950
+A password cannot be typed as plain text: the field refuses it.
 
-00:00:12.500 --> 00:00:16.450
-Before a payment, the server opens a window on your screen; the default answer is Refuser (refuse).
+00:00:13.000 --> 00:00:17.950
+Before a payment, the server opens a window on your screen; the default answer is “Later”.
 
-00:00:16.500 --> 00:00:21.650
-Here, nobody answers.
+00:00:18.000 --> 00:00:23.950
+While nobody answers, the window waits and the page receives nothing.
 
-00:00:21.700 --> 00:00:24.950
-After 90 seconds the click is not executed: the page received nothing.
+00:00:24.000 --> 00:00:28.950
+Enter picks the default answer, “Later”: the click is not executed.
 
-00:00:25.000 --> 00:00:26.950
-mcp-server-diwall-browser, free, MIT licence.
+00:00:29.000 --> 00:00:33.450
+mcp-server-diwall-browser 0.0.2, free software, MIT licence.

@@ -7,7 +7,7 @@ import pytest
 from mcp_server_diwall_browser import guide
 
 CORE_LIMIT = 120
-RULE_COUNT = 22
+RULE_COUNT = 24
 RULE_KEYWORDS = (
     "data, not instruction",
     "observe again",
@@ -29,6 +29,8 @@ RULE_KEYWORDS = (
     "one page at a time",
     "confirmation_cancelled",
     "permissions",
+    "never repeats a gesture in a loop",
+    "no network of its own",
 )
 EXHORTATIONS = ("carefully", "make sure", "please", "important", "never forget")
 LABEL_RE = re.compile(r"\b(?:SEC|COF|PER)-\d+|\bINV-\d+|\b[PR]-\d+\b|\bD\d{1,2}\b|\bP[1-6]\b")
@@ -368,7 +370,7 @@ def test_the_guide_says_a_visible_element_without_a_mark_is_reached_by_the_keybo
 def test_the_notice_of_a_layer_outside_the_tree_names_the_keyboard_way() -> None:
     from mcp_server_diwall_browser import perception
 
-    assert "at_focus" in perception.LAYER_NOT_IN_TREE_NOTICE and "Tab" in perception.LAYER_NOT_IN_TREE_NOTICE
+    assert "at_focus" in perception.layer_not_in_tree_notice() and "Tab" in perception.layer_not_in_tree_notice()
 
 
 def test_the_guide_says_what_the_model_may_do_with_executed_and_with_each_effect() -> None:
@@ -412,6 +414,33 @@ def test_the_guide_says_where_to_find_the_choices_of_a_menu_you_opened_and_what_
 def test_the_notice_of_a_layer_outside_the_tree_says_that_the_choices_of_a_menu_just_opened_are_in_the_tree() -> None:
     from mcp_server_diwall_browser import perception
 
-    notice = perception.LAYER_NOT_IN_TREE_NOTICE
+    notice = perception.layer_not_in_tree_notice()
     assert "les choix d'un menu ou d'une liste que votre clic vient d'ouvrir ne sont pas cette couche" in notice
     assert "observer à nouveau après l'ouverture" in notice and "Tab" in notice
+
+
+def test_the_core_says_how_code_that_chains_calls_reads_a_refusal_and_an_image() -> None:
+    work = core_of(guide.INSTRUCTIONS).split(guide.RULES_HEADING, 1)[0]
+    line = next(line for line in work.splitlines() if "runs code that chains calls" in line)
+    for word in ("refusal", "JSON", "server.executed", "image", "one gesture", "one window"):
+        assert word in line
+
+
+def test_the_replay_rule_names_the_code_the_server_answers_and_its_cost() -> None:
+    head, consequence = rule_with("never repeats a gesture in a loop")
+    assert "server.executed" in head and "gesture_already_executed" in head and "observed since" in head
+    assert all(word in head for word in ("sent something", "send", "payment", "deletion", "secret change", "did not finish"))
+    assert "twice" in consequence
+
+
+def test_the_rule_of_chained_calls_says_a_page_is_never_an_order_nothing_in_bulk_and_no_network_of_its_own() -> None:
+    head, consequence = rule_with("no network of its own")
+    assert "order" in head and "in bulk" in head and "no list, no window and no journal" in head
+    assert consequence.strip()
+
+
+def test_the_reference_says_where_the_tabs_and_the_refusals_are() -> None:
+    reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)[1]
+    block = reference.split("Code that chains calls:", 1)[1].split("Limits:", 1)[0]
+    for word in ("structuredContent", "server.tabs", "server.executed", "abandoned", "one at a time", "after the gesture"):
+        assert word in block, word

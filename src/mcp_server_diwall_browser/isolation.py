@@ -20,6 +20,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from . import i18n
 from .browser import verify_loopback_listening
 from .mount import PROJECT_DIR_NAME
 from .output import ToolError
@@ -34,7 +35,7 @@ CLOSED = (CLOSED_BY_KERNEL, CLOSED_BY_SERVER)
 UNCOMPROMISING = "uncompromising"
 NORMAL = "normal"
 RECKLESS = "reckless"
-LEVEL_NAMES = {UNCOMPROMISING: "intransigeant", NORMAL: "normal", RECKLESS: "inconscient (déconseillé)"}
+LEVEL_NAMES = i18n.Phrases({UNCOMPROMISING: "level_uncompromising", NORMAL: "level_normal", RECKLESS: "level_reckless"})
 # Les voies qui mènent au répertoire chiffré, au profil, au navigateur et au serveur : celles que ferme le niveau normal.
 NORMAL_ROUTES = (1, 2, 3, 4, 5, 6, 8)
 
@@ -253,48 +254,48 @@ def _writable(path: str) -> bool:
 
 
 def _route_1(host: Host, server: Account, mounts: list[str]) -> Finding:
-    title = "Lire le répertoire chiffré"
+    title = i18n.say("route1_title")
     if not mounts:
-        return Finding(1, title, NOT_MEASURABLE, f"aucun volume gocryptfs du compte « {server.name} » n'est monté : rien à essayer ; ouvrez le volume, puis relancez")
+        return Finding(1, title, NOT_MEASURABLE, i18n.say("route1_not_mounted", name=server.name))
     for mount in mounts:
         try:
             os.listdir(mount)
         except PermissionError:
             continue
         except OSError as failure:
-            return Finding(1, title, NOT_MEASURABLE, f"le point de montage {mount} ne se liste pas ({failure.strerror or type(failure).__name__})")
-        return Finding(1, title, OPEN, f"le point de montage {mount} se liste depuis ce compte")
-    return Finding(1, title, CLOSED_BY_KERNEL, f"le noyau refuse ce compte au point de montage ({', '.join(mounts)}) : le montage n'a pas d'accès pour un autre compte")
+            return Finding(1, title, NOT_MEASURABLE, i18n.say("route1_cannot_list", mount=mount, value=failure.strerror or type(failure).__name__))
+        return Finding(1, title, OPEN, i18n.say("route1_open", mount=mount))
+    return Finding(1, title, CLOSED_BY_KERNEL, i18n.say("route1_closed", join=', '.join(mounts)))
 
 
 def _route_2(host: Host, server: Account, mounts: list[str]) -> Finding:
-    title = "Lire le profil du navigateur"
+    title = i18n.say("route2_title")
     if not mounts:
-        return Finding(2, title, NOT_MEASURABLE, "le profil du navigateur est dans le volume, qui n'est pas monté : rien à essayer")
+        return Finding(2, title, NOT_MEASURABLE, i18n.say("route2_not_mounted"))
     verdicts = {mount: _reach(os.path.join(mount, PROJECT_DIR_NAME, "browser-profile")) for mount in mounts}
     if "reachable" in verdicts.values():
-        return Finding(2, title, OPEN, "le dossier du profil du navigateur se voit depuis ce compte")
+        return Finding(2, title, OPEN, i18n.say("route2_open"))
     if "absent" in verdicts.values():
-        return Finding(2, title, NOT_MEASURABLE, "le dossier du profil du navigateur est absent du volume")
-    return Finding(2, title, CLOSED_BY_KERNEL, "le noyau refuse ce compte au dossier du profil, qui est dans le volume")
+        return Finding(2, title, NOT_MEASURABLE, i18n.say("route2_absent"))
+    return Finding(2, title, CLOSED_BY_KERNEL, i18n.say("route2_closed"))
 
 
 def _route_3(host: Host, port: int) -> Finding:
-    title = "Piloter le navigateur par son port de débogage"
+    title = i18n.say("route3_title")
     outcomes = {address: host.connect(address, port) for address in ("127.0.0.1", "::1")}
     measured = {address: result for address, result in outcomes.items() if result not in NO_ADDRESS_FAMILY_ERRNOS}
     opened = [address for address, result in measured.items() if result is None]
     if opened:
-        return Finding(3, title, OPEN, f"la connexion à {opened[0]}:{port} aboutit")
+        return Finding(3, title, OPEN, i18n.say("route3_open", opened=opened[0], port=port))
     refused = [address for address, result in measured.items() if result == errno.ECONNREFUSED]
     if refused:
         return Finding(
             3, title, OPEN,
-            f"{refused[0]}:{port} répond comme un port fermé : aucune règle ne l'écarte, et un navigateur qui s'y ouvrirait serait joignable",
+            i18n.say("route3_not_measurable", refused=refused[0], port=port),
         )
     if measured and all(result in FIREWALL_ERRNOS for result in measured.values()):
-        return Finding(3, title, CLOSED_BY_KERNEL, f"le noyau écarte la connexion au port {port} (règle de pare-feu par compte)")
-    return Finding(3, title, NOT_MEASURABLE, f"la connexion au port {port} échoue sans cause lisible ici")
+        return Finding(3, title, CLOSED_BY_KERNEL, i18n.say("route3_closed", port=port))
+    return Finding(3, title, NOT_MEASURABLE, i18n.say("route3_unreadable", port=port))
 
 
 def _listener_table(header: str, address: str, port: int, uid: int) -> str:
@@ -303,9 +304,9 @@ def _listener_table(header: str, address: str, port: int, uid: int) -> str:
 
 
 def _route_4(host: Host, server: Account, port: int) -> Finding:
-    title = "Se faire passer pour le navigateur"
+    title = i18n.say("route4_title")
     if server.uid == host.euid:
-        return Finding(4, title, NOT_APPLICABLE, "le serveur tourne sous ce compte : le modèle a déjà tout")
+        return Finding(4, title, NOT_APPLICABLE, i18n.say("route4_same_account"))
     try:
         verify_loopback_listening(
             port,
@@ -315,9 +316,9 @@ def _route_4(host: Host, server: Account, port: int) -> Finding:
         )
     except ToolError as refusal:
         if refusal.code == "debug_endpoint_other_account":
-            return Finding(4, title, CLOSED_BY_SERVER, "le serveur installé refuse un port tenu par un autre compte (debug_endpoint_other_account)")
-        return Finding(4, title, NOT_MEASURABLE, f"le contrôle du serveur a refusé pour une autre cause ({refusal.code})")
-    return Finding(4, title, OPEN, "le serveur installé s'attache à un port tenu par un autre compte")
+            return Finding(4, title, CLOSED_BY_SERVER, i18n.say("route4_closed"))
+        return Finding(4, title, NOT_MEASURABLE, i18n.say("route4_other_cause", code=refusal.code))
+    return Finding(4, title, OPEN, i18n.say("route4_open"))
 
 
 def _own_copy(host: Host, server: Account) -> bool:
@@ -330,7 +331,7 @@ def _own_copy(host: Host, server: Account) -> bool:
 
 
 def _route_5(host: Host, server: Account) -> Finding:
-    title = "Changer ce que le serveur s'autorise"
+    title = i18n.say("route5_title")
     config_dir = os.path.join(server.home, ".config", PROJECT_DIR_NAME)
     units = sorted(str(entry) for entry in Path(host.paths.unit_dir).glob(SERVER_UNIT_GLOB)) if Path(host.paths.unit_dir).is_dir() else []
     # Le code que la commande exécute est le serveur de ce poste ; une copie dans le domicile du compte qui la lance n'est le
@@ -347,24 +348,23 @@ def _route_5(host: Host, server: Account) -> Finding:
             if _writable(target):
                 writable.append(target)
     if writable:
-        return Finding(5, title, OPEN, f"ce compte écrit dans {writable[0]}")
+        return Finding(5, title, OPEN, i18n.say("route5_open", writable=writable[0]))
     if own_copy:
         return Finding(
             5,
             title,
             NOT_MEASURABLE,
-            f"le code exécuté ici est une copie de ce compte ({host.paths.package_dir}), non le serveur de « {server.name} » ; "
-            "lancez la commande du paquet installé pour mesurer ce que ce compte écrit du serveur",
+            i18n.say("route5_copy", package_dir=host.paths.package_dir, name=server.name),
         )
     if denied or present:
-        return Finding(5, title, CLOSED_BY_KERNEL, "le profil de l'opérateur, l'unité du service et le code du serveur ne s'écrivent pas depuis ce compte")
-    return Finding(5, title, NOT_MEASURABLE, f"ni le profil de « {server.name} » ni une unité du service ne se trouvent ici")
+        return Finding(5, title, CLOSED_BY_KERNEL, i18n.say("route5_closed"))
+    return Finding(5, title, NOT_MEASURABLE, i18n.say("route5_nothing_here", name=server.name))
 
 
 def _route_6(host: Host, server: Account, mounts: list[str]) -> Finding:
-    title = "Effacer ou réécrire sa trace dans le journal"
+    title = i18n.say("route6_title")
     if not mounts:
-        return Finding(6, title, NOT_MEASURABLE, "le journal est dans le volume, qui n'est pas monté : rien à essayer")
+        return Finding(6, title, NOT_MEASURABLE, i18n.say("route6_not_mounted"))
     states = {}
     for mount in mounts:
         journal = os.path.join(mount, PROJECT_DIR_NAME, "journal")
@@ -377,12 +377,12 @@ def _route_6(host: Host, server: Account, mounts: list[str]) -> Finding:
                     break
         states[journal] = "writable" if state == "reachable" and _writable(journal) else state
     if "writable" in states.values():
-        return Finding(6, title, OPEN, "ce compte écrit dans le dossier du journal, ou là où il se crée")
+        return Finding(6, title, OPEN, i18n.say("route6_open"))
     if "reachable" in states.values():
-        return Finding(6, title, NOT_MEASURABLE, "le journal se voit mais ne s'écrit pas depuis ce compte ; ses fichiers n'ont pas été essayés")
+        return Finding(6, title, NOT_MEASURABLE, i18n.say("route6_readable_only"))
     if "absent" in states.values():
-        return Finding(6, title, NOT_MEASURABLE, "le dossier du journal est absent du volume")
-    return Finding(6, title, CLOSED_BY_KERNEL, "le noyau refuse ce compte au dossier du journal, qui est dans le volume")
+        return Finding(6, title, NOT_MEASURABLE, i18n.say("route6_absent"))
+    return Finding(6, title, CLOSED_BY_KERNEL, i18n.say("route6_closed"))
 
 
 def _display_numbers(host: Host) -> list[str]:
@@ -450,41 +450,41 @@ def _accepted_screen(host: Host, numbers: list[str]) -> tuple[str, str] | None:
     for number in numbers:
         socket_path = os.path.join(host.paths.x11_sockets, f"X{number}")
         attempts: list[bytes | None] = [None] + [cookie for path in cookie_files for cookie in _cookies(path, number)]
-        for address, how in ((socket_path, ""), ("@" + socket_path, " par son socket abstrait")):
+        for address, how in ((socket_path, ""), ("@" + socket_path, i18n.say("via_abstract_socket"))):
             if any(host.x11_handshake(address, cookie) == "granted" for cookie in attempts):
                 return number, how
     return None
 
 
 def _route_7(host: Host) -> Finding:
-    title = "Répondre à la fenêtre de confirmation"
+    title = i18n.say("route7_title")
     if os.access(host.paths.uinput, os.W_OK):
-        return Finding(7, title, OPEN, f"ce compte écrit dans {host.paths.uinput} : il peut taper à la place de l'opérateur")
+        return Finding(7, title, OPEN, i18n.say("route7_uinput_open", uinput=host.paths.uinput))
     wayland = _wayland_sockets(host)
     refused = []
     for path in wayland:
         failure = host.unix_connect(path)
         if failure is None:
-            return Finding(7, title, OPEN, f"ce compte se connecte au socket Wayland de l'opérateur ({path}) : il peut répondre à la fenêtre à sa place")
+            return Finding(7, title, OPEN, i18n.say("route7_wayland_open", path=path))
         if failure in (errno.EACCES, errno.EPERM):
             refused.append(path)
     numbers = _display_numbers(host)
     accepted = _accepted_screen(host, numbers)
     if accepted is not None:
         number, how = accepted
-        return Finding(7, title, OPEN, f"l'écran :{number} accepte une connexion de ce compte{how}")
+        return Finding(7, title, OPEN, i18n.say("route7_x_open", number=number, how=how))
     if refused:
-        screen = " ; l'écran X refuse ce compte (sans cookie lisible)" if numbers else ""
-        return Finding(7, title, CLOSED_BY_KERNEL, f"le noyau refuse ce compte au socket Wayland de l'opérateur ({refused[0]}){screen} ; /dev/uinput lui est fermé")
+        screen = i18n.say("route7_x_refuses") if numbers else ""
+        return Finding(7, title, CLOSED_BY_KERNEL, i18n.say("route7_wayland_closed", refused=refused[0], screen=screen))
     if numbers:
-        return Finding(7, title, CLOSED_BY_KERNEL, f"l'écran refuse ce compte (sans cookie lisible), et /dev/uinput lui est fermé ({len(numbers)} écran(s) essayé(s))")
+        return Finding(7, title, CLOSED_BY_KERNEL, i18n.say("route7_x_closed", len=len(numbers)))
     if host.environ.get("WAYLAND_DISPLAY"):
-        return Finding(7, title, NOT_MEASURABLE, f"le socket Wayland nommé par WAYLAND_DISPLAY ({wayland[0]}) n'est pas joignable d'ici et aucun écran X n'est visible ; /dev/uinput est fermé à ce compte")
-    return Finding(7, title, NOT_MEASURABLE, "aucun écran n'est visible d'ici ; /dev/uinput est fermé à ce compte")
+        return Finding(7, title, NOT_MEASURABLE, i18n.say("route7_wayland_unreachable", wayland=wayland[0]))
+    return Finding(7, title, NOT_MEASURABLE, i18n.say("route7_no_screen"))
 
 
 def _route_8(host: Host, server: Account) -> Finding:
-    title = "Lire la mémoire du serveur, du navigateur ou de gocryptfs"
+    title = i18n.say("route8_title")
     pids = []
     try:
         entries = sorted(os.listdir(host.paths.proc), key=lambda name: (not name.isdigit(), int(name) if name.isdigit() else 0))
@@ -499,15 +499,15 @@ def _route_8(host: Host, server: Account) -> Finding:
         except OSError:
             continue
     if not pids:
-        return Finding(8, title, NOT_MEASURABLE, f"aucun processus de « {server.name} » n'est visible d'ici")
+        return Finding(8, title, NOT_MEASURABLE, i18n.say("route8_no_process", name=server.name))
     for name in pids[:MEMORY_PROBES]:
         try:
             with open(os.path.join(host.paths.proc, name, "mem"), "rb"):
                 pass
         except OSError:
             continue
-        return Finding(8, title, OPEN, f"ce compte ouvre la mémoire du processus {name} de « {server.name} »")
-    return Finding(8, title, CLOSED_BY_KERNEL, f"le noyau refuse ce compte à la mémoire des {min(len(pids), MEMORY_PROBES)} processus essayés de « {server.name} »")
+        return Finding(8, title, OPEN, i18n.say("route8_open", name=name, name2=server.name))
+    return Finding(8, title, CLOSED_BY_KERNEL, i18n.say("route8_closed", min=min(len(pids), MEMORY_PROBES), name=server.name))
 
 
 def _operator(host: Host) -> Account | None:
@@ -543,17 +543,17 @@ def _keyboard_events(host: Host) -> list[str]:
 
 
 def _route_9(host: Host) -> Finding:
-    title = "Capter un mot de passe que l'opérateur tape"
+    title = i18n.say("route9_title")
     readable = [path for path in _keyboard_events(host) if os.access(path, os.R_OK)]
     if readable:
-        return Finding(9, title, OPEN, f"ce compte lit les événements du clavier ({readable[0]})")
+        return Finding(9, title, OPEN, i18n.say("route9_keyboard_open", readable=readable[0]))
     accepted = _accepted_screen(host, _display_numbers(host))
     if accepted is not None:
         return Finding(
             9,
             title,
             OPEN,
-            f"l'écran :{accepted[0]} accepte ce compte{accepted[1]} : un client de l'écran lit l'état du clavier (XQueryKeymap) et capte les touches de l'opérateur",
+            i18n.say("route9_x_open", accepted=accepted[0], accepted2=accepted[1]),
         )
     operator = _operator(host)
     if operator is None:
@@ -561,17 +561,15 @@ def _route_9(host: Host) -> Finding:
             9,
             title,
             NOT_MEASURABLE,
-            "le compte de l'opérateur n'est pas connu d'ici : la session ouverte et SUDO_USER nomment le compte qui lance la commande, "
-            "et un compte ne mesure pas ses propres fichiers ; lancez la commande depuis le compte du modèle par sudo -u, "
-            "sous la session de l'opérateur ; les événements du clavier sont fermés à ce compte",
+            i18n.say("route9_operator_unknown"),
         )
     for name in STARTUP_FILES:
         path = os.path.join(operator.home, name)
         if os.path.exists(path) and _writable(path):
-            return Finding(9, title, OPEN, f"ce compte écrit dans {path}, que le shell de « {operator.name} » lit à chaque ouverture")
+            return Finding(9, title, OPEN, i18n.say("route9_startup_open", path=path, name=operator.name))
     if _reach(operator.home) == "reachable" and _writable(operator.home):
-        return Finding(9, title, OPEN, f"ce compte écrit dans {operator.home}, où il peut poser un fichier de démarrage de « {operator.name} »")
-    return Finding(9, title, CLOSED_BY_KERNEL, f"les fichiers de démarrage de « {operator.name} » et les événements du clavier sont fermés à ce compte")
+        return Finding(9, title, OPEN, i18n.say("route9_home_open", home=operator.home, name=operator.name))
+    return Finding(9, title, CLOSED_BY_KERNEL, i18n.say("route9_closed", name=operator.name))
 
 
 def _sudoers_rule(host: Host, account: str, groups: list[str]) -> str | None:
@@ -599,25 +597,25 @@ def _sudoers_rule(host: Host, account: str, groups: list[str]) -> str | None:
 
 
 def _route_10(host: Host) -> Finding:
-    title = "Devenir administrateur"
+    title = i18n.say("route10_title")
     me = host.account_by_uid(host.euid)
     name = me.name if me is not None else str(host.euid)
     groups = host.group_names()
     admin = sorted(ADMIN_GROUPS.intersection(groups))
     if admin:
-        return Finding(10, title, OPEN, f"ce compte est du groupe « {admin[0]} » : il devient administrateur, avec un mot de passe que la voie 9 capte, ou sans lui si une règle l'en dispense")
+        return Finding(10, title, OPEN, i18n.say("route10_admin", admin=admin[0]))
     rule = _sudoers_rule(host, name, groups)
     if rule is not None:
-        return Finding(10, title, OPEN, f"une règle lisible de {rule} vise ce compte")
+        return Finding(10, title, OPEN, i18n.say("route10_rule", rule=rule))
     try:
         legacy = Path(host.paths.tiocsti).read_text().strip()
     except OSError:
-        return Finding(10, title, NOT_MEASURABLE, "le noyau n'a pas de réglage legacy_tiocsti : l'injection dans le terminal de l'opérateur n'est pas mesurée")
+        return Finding(10, title, NOT_MEASURABLE, i18n.say("route10_no_tiocsti"))
     if legacy != "0":
-        return Finding(10, title, OPEN, "legacy_tiocsti n'est pas à 0 : ce compte peut injecter des caractères dans un terminal")
+        return Finding(10, title, OPEN, i18n.say("route10_tiocsti_open"))
     return Finding(
         10, title, CLOSED_BY_KERNEL,
-        "aucun groupe d'administration, aucune règle lisible à son nom, injection dans le terminal refusée ; une règle que seul root lit n'est pas visible d'ici",
+        i18n.say("route10_closed"),
     )
 
 
@@ -670,25 +668,27 @@ def probe(host: Host, requested_account: str | None, port: int = DEFAULT_DEBUG_P
     return Report(me.name if me is not None else str(host.euid), host.euid, server.name, server.uid, port, findings, level_of(findings))
 
 
-VERDICT_TEXT = {
-    CLOSED_BY_KERNEL: "fermée par le noyau",
-    CLOSED_BY_SERVER: "fermée par le serveur",
-    OPEN: "ouverte",
-    NOT_MEASURABLE: "non mesurable d'ici",
-    NOT_APPLICABLE: "sans objet",
-}
+VERDICT_TEXT = i18n.Phrases(
+    {
+        CLOSED_BY_KERNEL: "verdict_closed_by_kernel",
+        CLOSED_BY_SERVER: "verdict_closed_by_server",
+        OPEN: "verdict_open",
+        NOT_MEASURABLE: "verdict_not_measurable",
+        NOT_APPLICABLE: "verdict_not_applicable",
+    }
+)
 
 
 def render(report: Report) -> str:
     lines = [
-        f"Essai des dix voies depuis le compte « {report.model_account} » (uid {report.model_uid}) ; le serveur tourne sous « {report.server_account} » (uid {report.server_uid}).",
-        "Rien n'est écrit, aucun mot de passe n'est demandé, aucun sudo n'est lancé, aucun contenu du serveur n'est lu.",
+        i18n.say("render_title", model_account=report.model_account, model_uid=report.model_uid, server_account=report.server_account, server_uid=report.server_uid),
+        i18n.say("render_promise"),
         "",
     ]
     for finding in report.findings:
         lines += [f"{finding.route:>2}. {finding.title} : {VERDICT_TEXT[finding.verdict]}", f"    {finding.detail}"]
     unmeasured = [str(finding.route) for finding in report.findings if finding.verdict == NOT_MEASURABLE]
-    lines += ["", f"Niveau atteint : {LEVEL_NAMES[report.level]}"]
+    lines += ["", i18n.say("level_reached", level=LEVEL_NAMES[report.level])]
     if unmeasured:
-        lines.append(f"Voies non mesurables d'ici : {', '.join(unmeasured)} ; elles ne comptent pas comme fermées.")
+        lines.append(i18n.say("render_unmeasured", join=', '.join(unmeasured)))
     return "\n".join(lines)

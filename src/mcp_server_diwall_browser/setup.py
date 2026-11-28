@@ -24,12 +24,13 @@ import socket
 import subprocess
 import sys
 import time
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn, TextIO
 
-from . import browser_product, hardening, isolation, normal, operator_profile, permissions
+from . import browser_product, hardening, i18n, isolation, normal, operator_profile, permissions
 from .browser import ProcNetError, account_name, parse_proc_net_tcp, read_proc_net_tcp
 from .confirm import trusted_which
 from .operator_profile import ENV_VAR
@@ -53,6 +54,8 @@ DEFAULT_CRYPT = ("Vaults", "Main.enc")
 DEFAULT_MOUNT = ("Vaults", "Main")
 CRYPT_SUFFIX = ".enc"
 STOP_TIMEOUT_S = 30.0
+# Un Opera qui porte beaucoup d'onglets ignore le premier SIGTERM et sort au suivant (mesuré sur Opera 140) : le signal est renvoyé à ce rythme.
+STOP_RESEND_S = 5.0
 # Le navigateur de premier lancement attend l'opérateur (une fenêtre à accepter) : le délai est celui d'une personne qui lit et clique.
 PORT_WAIT_S = 10.0
 PORT_WAIT_FIRST_START_S = 40.0
@@ -89,33 +92,38 @@ PLASMA_VAULT_DIR = (".local", "share", "plasma-vault")
 MEMORY_TYPES = ("tmpfs", "ramfs")
 # Les modes que l'assistant propose, dans l'ordre du menu, avec le nom que l'opérateur lit et ce que chacun fait.
 PERMISSION_MENU = (
-    ("read_only", "Lecture seule", "aucun geste qui modifie ou envoie n'est permis"),
-    ("manual", "Chaque geste", "une fenêtre pour chaque envoi déclaré, fichier, paiement, suppression et changement de secret (le défaut)"),
-    ("accept_submits", "Envois acceptés", "les envois déclarés et les questions de la page partent sans fenêtre ; fichiers, paiements, suppressions et changements de secret en demandent encore une"),
-    ("session", "Une fois par séance", "une fenêtre la première fois par site et par catégorie, puis plus rien jusqu'à l'arrêt du serveur ; un fichier demande toujours une fenêtre"),
-    ("dont_ask", "Sans demander", "les modifications passent, tout le reste est refusé sans fenêtre"),
-    ("bypass", "Sans verrou", "plus aucune fenêtre : pour un conteneur, une machine virtuelle, un banc d'essai, ou un site que vous avez pesé"),
+    ("read_only", "perm_mode_read_only", "menu_summary_read_only"),
+    ("manual", "perm_mode_manual", "menu_summary_manual"),
+    ("accept_submits", "perm_mode_accept_submits", "menu_summary_accept_submits"),
+    ("session", "perm_mode_session", "menu_summary_session"),
+    ("dont_ask", "perm_mode_dont_ask", "menu_summary_dont_ask"),
+    ("bypass", "perm_mode_bypass", "menu_summary_bypass"),
 )
 TIGHTENING_MODES = ("manual", "read_only", "dont_ask")
 # Les deux modes qu'une commande sans terminal peut poser, pour un seul site : l'accusé reste à l'opérateur.
 SITE_OPENING_MODES = ("accept_submits", "session")
 OPENED_BY_THE_RED_LIST = ("payment", "deletion", "secret_change")
-YES = "oui"
 INTERRUPTED = 130
-# Le nom, en français, de l'entrée du menu des applications que livre le paquet (``data/*.desktop``, clé ``Name[fr]``).
-LEVEL_MENU_ENTRY = "Diwall MCP : sécuriser mon poste"
 
-USAGE = (
-    f"usage : {SETUP_COMMAND} {{check,isolation,normal,create,open,browser,close,permissions,allow}}\n"
-    "  check [--json]\n"
-    "  isolation [COMPTE_DU_SERVEUR] [--port PORT] [--json]\n"
-    "  normal [--retirer] [--pause]\n"
-    "  create [--temporary | --crypt-dir CHEMIN --mount-dir CHEMIN] [--browser chrome|chromium|brave|opera]\n"
-    "  permissions [--show | --mode manual|read_only|dont_ask | --site ORIGINE --mode accept_submits|session]\n"
-    "  allow ADRESSE\n"
-    "  open | browser | close\n"
-    "Les messages sont en français quelle que soit la langue du poste ; les codes de refus et les clés de --json sont en anglais."
-)
+def _usage() -> str:
+    return (
+        i18n.say("usage_text", SETUP_COMMAND=SETUP_COMMAND)
+    )
+
+
+def _language(env: "Environment") -> str:
+    """La langue des phrases de l'assistant : la clé ``language`` du profil quand il se lit, sinon la locale du poste, sinon l'anglais."""
+    try:
+        setting = operator_profile.load_profile(env.environ, euid=env.euid).language
+    except ToolError:
+        setting = None
+    return i18n.resolve_language(setting, env.environ)
+
+
+def _yes_words() -> frozenset[str]:
+    """Le mot que la confirmation demande de taper, dans la langue affichée, avec ou sans accent."""
+    word = i18n.say("word_yes").lower()
+    return frozenset({word, "".join(char for char in unicodedata.normalize("NFD", word) if not unicodedata.combining(char))})
 
 
 class Refused(Exception):
@@ -307,16 +315,19 @@ def _find_updater_pids(profile_dir: str, euid: int | None = None, *, proc_dir: s
 
 
 def _stop_processes(pids: list[int], timeout_s: float) -> bool:
-    """Demander l'arrêt par SIGTERM et attendre que chaque processus ait disparu ; faux si le délai passe."""
-    for pid in pids:
-        with contextlib.suppress(ProcessLookupError):
-            os.kill(pid, signal.SIGTERM)
+    """Demander l'arrêt par SIGTERM, renvoyé tant qu'un processus vit, et attendre qu'ils aient tous disparu ; faux si le délai passe."""
     deadline = time.monotonic() + timeout_s
     remaining = list(pids)
-    while remaining and time.monotonic() < deadline:
-        remaining = [pid for pid in remaining if _alive(pid)]
-        if remaining:
+    while True:
+        for pid in remaining:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGTERM)
+        resend_at = time.monotonic() + STOP_RESEND_S
+        while remaining and time.monotonic() < min(deadline, resend_at):
             time.sleep(0.2)
+            remaining = [pid for pid in remaining if _alive(pid)]
+        if not remaining or time.monotonic() >= deadline:
+            break
     if not remaining:
         # Les processus fils d'un navigateur suivent son arrêt de peu ; le démontage les attend.
         time.sleep(1.0)
@@ -383,7 +394,7 @@ def _mount_entries(env: Environment) -> list[MountEntry]:
         with open(env.mountinfo_path, "rb") as handle:
             return parse_mountinfo(handle.read().decode("utf-8", "surrogateescape"))
     except (OSError, MountInfoError):
-        raise Refused("mount_unreadable", "la table des montages ne peut pas être lue : rien n'est créé par précaution") from None
+        raise Refused("mount_unreadable", i18n.say("err_mounts_unreadable_create")) from None
 
 
 def _package_manager(env: Environment, packages: str = MECHANISM_PACKAGES) -> tuple[str | None, str | None]:
@@ -404,12 +415,11 @@ def _mechanism_missing(env: Environment) -> str | None:
     missing = [name for name in ("gocryptfs", "fusermount3") if not env.which(name)]
     if missing:
         _manager, command = _package_manager(env)
-        how = f"installez-les : {command}" if command else f"installez les paquets {MECHANISM_PACKAGES} avec le gestionnaire de paquets du poste (guide de l'opérateur, section 1)"
-        return f"{' et '.join(missing)} {'est absent' if len(missing) == 1 else 'sont absents'} : {how}"
+        how = i18n.say("install_them_with", command=command) if command else i18n.say("install_packages_by_hand", packages=MECHANISM_PACKAGES)
+        return i18n.say("err_tools_missing_one" if len(missing) == 1 else "err_tools_missing_many", names=i18n.say("perm_list_and").join(missing), how=how)
     if not os.path.exists(env.fuse_path):
         return (
-            f"{env.fuse_path} est absent : le noyau ou le conteneur n'offre pas FUSE ; sur un poste ordinaire "
-            f"`{_modprobe_command(env)}` le charge, dans un conteneur il faut le lancer avec `--device /dev/fuse` et, pour un compte ordinaire, `--cap-add SYS_ADMIN`"
+            i18n.say("err_fuse_absent", fuse_path=env.fuse_path, modprobe_command=_modprobe_command(env))
         )
     return None
 
@@ -496,15 +506,14 @@ def _mechanisms(env: Environment, entries: list[MountEntry], missing: str | None
     if missing is not None:
         _manager, command = _package_manager(env)
         if not (env.which("gocryptfs") and env.which("fusermount3")):
-            how = command or f"installer les paquets {MECHANISM_PACKAGES} avec le gestionnaire de paquets du poste (guide de l'opérateur, section 1)"
+            how = command or i18n.say("how_install_packages", MECHANISM_PACKAGES=MECHANISM_PACKAGES)
         else:
             how = _modprobe_command(env)
     rows.append(
         {"mechanism": "gocryptfs", "platform": "linux", "supported_by_server": True, "available_here": missing is None, "how_to_obtain": how}
     )
     beside = (
-        f"non pris en charge : le serveur exige un montage gocryptfs ; la voie est un volume gocryptfs à côté "
-        f"(`{SETUP_COMMAND} create`)"
+        i18n.say("mechanism_unsupported_how", SETUP_COMMAND=SETUP_COMMAND)
     )
     labels = {item["type"] for item in _unsupported_volumes(env, entries)}
     for label in sorted(labels):
@@ -551,7 +560,7 @@ def build_report(env: Environment) -> dict[str, Any]:
         "swap": {
             "present": _swap_present(env),
             "encryption": "undetermined",
-            "note": "l'espace d'échange peut recevoir le contenu de la mémoire vive ; son chiffrement est non déterminé (non confirmé dans la documentation)",
+            "note": i18n.say("swap_note"),
         },
         "terminal": {"interactive": env.is_terminal()},
         "display": {"available": bool(env.environ.get("DISPLAY") or env.environ.get("WAYLAND_DISPLAY"))},
@@ -567,7 +576,7 @@ def _level(env: Environment) -> dict[str, Any]:
     account = isolation.DEFAULT_SERVER_ACCOUNT
     reserved = env.isolation_host.account_by_name(account) is not None
     command = f"{SETUP_COMMAND} isolation" if reserved else f"{SETUP_COMMAND} normal"
-    return {"reserved_account": reserved, "account": account, "command": command, "menu_entry": LEVEL_MENU_ENTRY}
+    return {"reserved_account": reserved, "account": account, "command": command, "menu_entry": i18n.say("menu_entry_name")}
 
 
 def _browser_report(env: Environment, profile: operator_profile.Profile | None, port: int) -> dict[str, Any]:
@@ -594,21 +603,20 @@ def _next_step(
 ) -> dict[str, Any]:
     if missing is not None:
         row = report["mechanisms"][0]
-        return {"command": row["how_to_obtain"], "why": f"le chiffrement ne se saute pas, il se rend possible : {missing}"}
+        return {"command": row["how_to_obtain"], "why": i18n.say("why_encryption_needs_mechanism", missing=missing)}
     state = report["profile"]["state"]
     if state == "invalid":
-        return {"command": None, "why": f"le profil ne se lit pas ({report['profile']['reason']}) : le corriger, ou le supprimer puis relancer `{SETUP_COMMAND} check`"}
+        return {"command": None, "why": i18n.say("why_profile_invalid", item=report['profile']['reason'], SETUP_COMMAND=SETUP_COMMAND)}
     if profile is None:
         if closed:
             crypt = closed[0]
             mount = env.home / "Vaults" / (crypt.name[: -len(CRYPT_SUFFIX)] if crypt.name.endswith(CRYPT_SUFFIX) else crypt.name)
             command = f"{SETUP_COMMAND} create --crypt-dir {_shown(env, crypt)} --mount-dir {_shown(env, mount)}"
-            return {"command": command, "why": "un volume gocryptfs fermé existe : cette commande le prend, l'ouvre (son mot de passe est le vôtre) et écrit le profil"}
+            return {"command": command, "why": i18n.say("why_closed_volume_exists")}
         return {
             "command": f"{SETUP_COMMAND} create --temporary",
             "why": (
-                "aucun profil ni volume : un essai immédiat se fait sur un volume temporaire en mémoire vive, détruit à sa fermeture ; "
-                f"`{SETUP_COMMAND} create` fait un volume durable (~/Vaults/Main.enc, ouvert sur ~/Vaults/Main)"
+                i18n.say("why_nothing_yet", SETUP_COMMAND=SETUP_COMMAND)
             ),
         }
     volume = report["volume"]
@@ -619,123 +627,121 @@ def _next_step(
         if holders:
             return {
                 "command": None,
-                "why": f"le port {report['browser']['port']} est tenu par un autre compte ({_holders_text(holders)}), pas par le vôtre : le serveur ne s'y attache pas ; arrêtez ce processus, puis `{SETUP_COMMAND} browser`",
+                "why": i18n.say("why_port_held_by_other", item=report['browser']['port'], holders_text=_holders_text(holders), SETUP_COMMAND=SETUP_COMMAND),
             }
         if report["browser"]["listening"]:
-            return {"command": None, "why": "tout est en place : le volume est ouvert et le navigateur répond ; redémarrez le client MCP si le serveur vient d'y être ajouté"}
-        return {"command": f"{SETUP_COMMAND} browser", "why": "le volume est ouvert : cette commande lance le navigateur sur son profil ; vous y ouvrez vous-même vos sessions"}
+            return {"command": None, "why": i18n.say("why_all_set")}
+        return {"command": f"{SETUP_COMMAND} browser", "why": i18n.say("why_open_launch_browser")}
     if mount_state == MountState.MOUNTED.value:
         root = f"{volume['mount_point']}/{PROJECT_DIR_NAME}"
         return {
             "command": f'mkdir -m 700 "{root}" "{root}/credentials"',
-            "why": "le volume est ouvert mais le dossier du serveur n'y est pas : cette commande le crée",
+            "why": i18n.say("why_open_no_server_folder"),
         }
     if mount_state == MountState.CLOSED.value:
-        return {"command": f"{SETUP_COMMAND} open", "why": "le volume est fermé : l'ouvrir demande votre mot de passe, que vous tapez vous-même"}
+        return {"command": f"{SETUP_COMMAND} open", "why": i18n.say("why_closed_open_it")}
     if mount_state == MountState.NEVER_INITIALIZED.value:
         return {
             "command": f"{SETUP_COMMAND} create",
-            "why": "le profil désigne un volume qui n'existe plus (une séance temporaire terminée, par exemple) : create en fait un durable, et garde vos sites autorisés",
+            "why": i18n.say("why_volume_gone"),
         }
     if mount_state == MountState.NOT_GOCRYPTFS.value:
         return {
             "command": f"{SETUP_COMMAND} create",
-            "why": "le répertoire du profil est monté par un autre mécanisme (LUKS, fscrypt, un autre FUSE) que le serveur ne prend pas en charge : la voie est un volume gocryptfs à côté, que create fait et que le profil désigne ensuite",
+            "why": i18n.say("why_other_mechanism"),
         }
     if mount_state == MountState.CLOSED_OR_ABSENT.value:
         return {
             "command": None,
-            "why": "le profil ne dit pas où est le volume chiffré sur le disque : ajoutez-le au profil (guide, section 5), ou ouvrez votre volume avec votre outil habituel",
+            "why": i18n.say("why_profile_no_volume_path"),
         }
-    return {"command": None, "why": "la table des montages ne se lit pas : rien n'est tenté par précaution"}
+    return {"command": None, "why": i18n.say("why_mounts_unreadable")}
 
 
 def _holders_text(holders: list[dict[str, Any]]) -> str:
-    return ", ".join(f"« {holder['name']} », uid {holder['uid']}" for holder in holders)
+    return ", ".join(i18n.say("holder_name_uid", name=holder["name"], uid=holder["uid"]) for holder in holders)
 
 
 def _schema_lines(schema: dict[str, Any] | None) -> list[str]:
     """Le schéma du profil que cette version lit, ligne par ligne, pour l'opérateur dont une clé est refusée."""
     if not schema:
         return []
-    lines = ["- schéma du profil lu par cette version du serveur :"]
+    lines = [i18n.say("report_schema_title")]
     for name in ("profile", "declarations", "browser", "limits", "permissions", "permissions.rules[]"):
-        lines.append(f"  - {'premier niveau' if name == 'profile' else name} : {', '.join(schema[name])}")
-    lines.append("  - origines :")
-    lines.extend(f"    - {name} : {form}" for name, form in schema["origins"].items())
+        lines.append(i18n.say("schema_line", name=i18n.say("schema_first_level") if name == "profile" else name, keys=", ".join(schema[name])))
+    lines.append(i18n.say("schema_origins_title"))
+    lines.extend(i18n.say("schema_origin_line", name=name, form=form) for name, form in schema["origins"].items())
     return lines
 
 
 def render_report(report: dict[str, Any]) -> str:
-    lines = ["Premier lancement : état du poste", ""]
+    lines = [i18n.say("report_title"), ""]
     for row in report["mechanisms"]:
-        state = "disponible" if row["available_here"] else "manquant"
-        kind = "pris en charge" if row["supported_by_server"] else "non pris en charge"
-        line = f"- mécanisme {row['mechanism']} ({row['platform']}) : {kind}, {state}"
+        state = i18n.say("word_available" if row["available_here"] else "word_missing")
+        kind = i18n.say("word_supported" if row["supported_by_server"] else "word_unsupported")
+        line = i18n.say("report_mechanism", row=row['mechanism'], row2=row['platform'], kind=kind, state=state)
         lines.append(line + (f" ; {row['how_to_obtain']}" if row["how_to_obtain"] else ""))
-    lines.append(f"- /dev/fuse : {'présent' if report['fuse']['device_present'] else 'absent'}")
+    lines.append(i18n.say("report_fuse", value=i18n.say("word_present" if report["fuse"]["device_present"] else "word_absent")))
     manager = report["package_manager"]["name"]
-    lines.append(f"- gestionnaire de paquets : {manager or 'non reconnu'}")
+    lines.append(i18n.say("report_package_manager", value=manager or i18n.say("word_not_recognised")))
     volumes = report["volumes"]
-    lines.append(f"- volumes gocryptfs fermés trouvés : {', '.join(volumes['closed']) or 'aucun'}")
+    lines.append(i18n.say("report_closed_volumes", value=", ".join(volumes["closed"]) or i18n.say("word_none")))
     for item in volumes["unsupported"]:
-        lines.append(f"- volume {item['type']} monté sur {item['mount_point']} : non pris en charge par le serveur")
+        lines.append(i18n.say("report_unsupported_volume", item=item['type'], item2=item['mount_point']))
     profile = report["profile"]
-    lines.append(f"- profil du serveur : {profile['state']} ({profile['path']})" + (f" — {profile['reason']}" if profile["reason"] else ""))
+    lines.append(i18n.say("report_profile", profile=i18n.say(f"profile_state_{profile['state']}"), profile2=profile['path'], value=f" — {profile['reason']}" if profile["reason"] else ""))
     lines.extend(_schema_lines(profile.get("schema")))
     if report["volume"] is not None:
-        lines.append(f"- répertoire chiffré du profil : {report['volume']['state']}")
+        lines.append(i18n.say("report_volume_state", item=report['volume']['state']))
     browser = report["browser"]
-    port_state = "répond" if browser["listening"] else "ne répond pas"
+    port_state = i18n.say("word_answers") if browser["listening"] else i18n.say("word_does_not_answer")
     if browser["held_by_other_account"]:
-        port_state += f", tenu par un autre compte ({_holders_text(browser['held_by_other_account'])})"
+        port_state += i18n.say("port_held_by_other_note", holders_text=_holders_text(browser['held_by_other_account']))
     if browser["declared_family"] is not None:
-        marks = [f"famille déclarée : {browser['declared_family']}"]
+        marks = [i18n.say("report_declared_family", browser=browser['declared_family'])]
         if browser["profile_dir_brand"]:
-            marks.append(f"le dossier de profil porte la marque de {browser_product.display_name(browser['profile_dir_brand'])}")
+            marks.append(i18n.say("report_profile_dir_brand", display_name=browser_product.display_name(browser['profile_dir_brand'])))
         if browser["product_brand"]:
-            marks.append(f"produit rattaché : {browser_product.display_name(browser['product_brand'])}")
-        lines.append("- navigateur du profil : " + " ; ".join(marks))
+            marks.append(i18n.say("report_attached_product", display_name=browser_product.display_name(browser['product_brand'])))
+        lines.append(i18n.say("report_profile_browser", join=" ; ".join(marks)))
         if browser["notice"]:
-            lines.append(f"  notice : {browser['notice']}")
+            lines.append(i18n.say("report_notice", notice=browser["notice"]))
     command = browser["install_command"]
     # Sous Ubuntu le paquet `chromium` n'est qu'un lanceur Snap : le guide donne la voie de Google Chrome.
-    ubuntu = " ; sous Ubuntu, le guide donne la voie de Google Chrome" if command and "apt" in command else ""
-    absent = "aucun de la famille Chromium trouvé" + (f" : installez-en un avec `{command}`{ubuntu}" if command else "") + " (guide, section 1)"
-    lines.append(f"- navigateurs : {', '.join(browser['installed']) or absent} ; port {browser['port']} {port_state}")
+    ubuntu = i18n.say("report_ubuntu_hint") if command and "apt" in command else ""
+    absent = i18n.say("report_no_chromium", value=i18n.say("report_install_one", command=command, ubuntu=ubuntu) if command else "")
+    lines.append(i18n.say("report_browsers", browsers=", ".join(browser["installed"]) or absent, port=browser["port"], state=port_state))
     swap = report["swap"]
-    lines.append(f"- espace d'échange : présent ; {swap['note']}" if swap["present"] else "- espace d'échange : absent")
-    lines.append(f"- terminal interactif : {'oui' if report['terminal']['interactive'] else 'non (create, open, close et allow le demandent)'}")
-    lines.append(f"- écran : {'oui' if report['display']['available'] else 'non (le navigateur en demande un)'}")
-    lines.append(f"- fenêtre de confirmation : {report['confirmation_window']['tool'] or 'aucune (kdialog ou zenity à installer)'}")
+    lines.append(i18n.say("report_swap_present", swap=swap['note']) if swap["present"] else i18n.say("report_swap_absent"))
+    lines.append(i18n.say("report_terminal", value=i18n.say("word_yes" if report["terminal"]["interactive"] else "report_terminal_no")))
+    lines.append(i18n.say("report_display", value=i18n.say("word_yes" if report["display"]["available"] else "report_display_no")))
+    lines.append(i18n.say("report_confirmation_window", value=report["confirmation_window"]["tool"] or i18n.say("report_window_none")))
     level = report["level"]
     if level["reserved_account"]:
-        lines.append(f"- niveau du poste : un compte réservé « {level['account']} » existe ; `{level['command']}` dit le niveau atteint")
+        lines.append(i18n.say("report_level_reserved", level=level['account'], level2=level['command']))
     else:
         lines.append(
-            f"- niveau du poste : le niveau normal n'est pas en place (aucun compte réservé « {level['account']} ») ; pour y passer : "
-            f"`{level['command']}` ou l'entrée « {level['menu_entry']} » du menu des applications"
+            i18n.say("report_level_not_normal", level=level['account'], level2=level['command'], level3=level['menu_entry'])
         )
     step = report["next_step"]
-    lines += ["", "Prochaine étape : " + (f"`{step['command']}`" if step["command"] else "aucune commande"), f"  {step['why']}"]
+    lines += ["", i18n.say("report_next_step", value=f"`{step['command']}`" if step["command"] else i18n.say("report_no_command")), f"  {step['why']}"]
     return "\n".join(lines)
 
 
 # --- les commandes qui agissent --------------------------------------------------------------------
 
 
-def _require_terminal(env: Environment, why: str = "le mot de passe n'a pas de guichet") -> None:
+def _require_terminal(env: Environment, why: str | None = None) -> None:
     if not env.is_terminal():
         raise Refused(
             "no_terminal",
-            f"aucun terminal interactif : {why} ; lancez cette commande vous-même dans un terminal "
-            f"(`{SETUP_COMMAND} check` se lit sans terminal)",
+            i18n.say("err_no_terminal", why=why if why is not None else i18n.say("why_password_no_window"), SETUP_COMMAND=SETUP_COMMAND),
         )
 
 
 def _absolute(text: str) -> Path:
     if not os.path.isabs(text):
-        raise Refused("path_not_absolute", f"le chemin « {text} » doit être absolu (écrivez ~/… ou /…)")
+        raise Refused("path_not_absolute", i18n.say("err_path_not_absolute", text=text))
     return Path(os.path.normpath(text))
 
 
@@ -744,8 +750,8 @@ def _load_profile(env: Environment) -> operator_profile.Profile:
         return operator_profile.load_profile(env.environ, euid=env.euid)
     except ToolError as exc:
         if exc.extra_server.get("missing") == "profile":
-            raise Refused("profile_absent", f"aucun profil : `{SETUP_COMMAND} create` en écrit un avec le volume, `{SETUP_COMMAND} check` dit par où commencer") from None
-        raise Refused("profile_invalid", f"le profil ne se lit pas : {exc.message or exc.code}") from None
+            raise Refused("profile_absent", i18n.say("err_no_profile", SETUP_COMMAND=SETUP_COMMAND, SETUP_COMMAND2=SETUP_COMMAND)) from None
+        raise Refused("profile_invalid", i18n.say("err_profile_unreadable", value=exc.message or exc.code)) from None
 
 
 def _is_temporary(env: Environment, profile: operator_profile.Profile) -> bool:
@@ -792,15 +798,14 @@ def _gocryptfs_init(env: Environment, crypt: Path, *, quiet: bool) -> list[str]:
 def _announce_cipher(out: TextIO, env: Environment) -> None:
     if _cpu_lacks_aes(env):
         out.write(
-            "Ce processeur n'a pas d'instructions AES : le volume est créé avec `-xchacha` (chiffrement XChaCha20-Poly1305), plus rapide "
-            "sans elles (environ deux fois sur un Raspberry Pi 4) ; un volume ainsi créé ne s'ouvre qu'avec gocryptfs 2.x.\n"
+            i18n.say("notice_no_aes")
         )
 
 
 def _prepare_directory(path: Path) -> None:
     path.mkdir(mode=0o700, parents=False, exist_ok=True)
     if path.is_symlink() or not path.is_dir():
-        raise Refused("path_invalid", f"« {path} » n'est pas un répertoire ordinaire")
+        raise Refused("path_invalid", i18n.say("err_not_ordinary_dir", path=path))
 
 
 def _ensure_parents(path: Path) -> None:
@@ -828,7 +833,7 @@ def _write_profile(env: Environment, document: dict[str, Any]) -> Path:
         try:
             operator_profile.load_profile({ENV_VAR: os.fspath(hidden)}, euid=env.euid)
         except ToolError as exc:
-            raise Refused("profile_invalid", f"le profil écrit ne passe pas la lecture du serveur : {exc.message or exc.code}") from None
+            raise Refused("profile_invalid", i18n.say("err_written_profile_unreadable", value=exc.message or exc.code)) from None
         os.replace(hidden, target)
     finally:
         with contextlib.suppress(FileNotFoundError):
@@ -872,45 +877,36 @@ def _existing_profile_to_replace(env: Environment) -> dict[str, Any] | None:
     if state not in (MountState.NEVER_INITIALIZED, MountState.NOT_GOCRYPTFS):
         raise Refused(
             "profile_exists",
-            f"un profil existe déjà et son volume est utilisable ou à confirmer (état {state.value}) : il n'est pas remplacé ; "
-            f"`{SETUP_COMMAND} check` dit quoi faire",
+            i18n.say("err_profile_exists", value=state.value, SETUP_COMMAND=SETUP_COMMAND),
         )
     document: dict[str, Any] = json.loads(target.read_text())
     return document
 
 
 def _announce_durable(out: TextIO, env: Environment, crypt: Path, mount: Path, new_volume: bool) -> None:
-    out.write(f"Volume chiffré gocryptfs{'' if new_volume else ' existant'} : {_shown(env, crypt)}, ouvert sur {_shown(env, mount)}.\n")
+    out.write(i18n.say("announce_durable", value="" if new_volume else i18n.say("announce_existing"), shown=_shown(env, crypt), shown2=_shown(env, mount)))
     if new_volume:
         _announce_cipher(out, env)
     out.write(
-        "gocryptfs va vous demander le mot de passe : tapez-le vous-même, l'assistant ne le lit, ne le garde ni ne le transmet"
-        + (" (deux fois à la création, pour le confirmer, puis une fois à l'ouverture)" if new_volume else "")
-        + ".\n"
+        i18n.say("announce_password_prompt", value=i18n.say("announce_twice") if new_volume else "")
     )
     if new_volume:
         out.write(
-            "Il affichera ensuite une clé maître : notez-la sur papier ou dans un gestionnaire de mots de passe, jamais dans un fichier "
-            "de ce disque ; c'est le seul recours si vous perdez le mot de passe.\n"
+            i18n.say("announce_master_key")
         )
 
 
 def _announce_temporary(out: TextIO, env: Environment, session: Path) -> None:
     out.write(
-        f"Séance temporaire : le volume vit dans la mémoire vive ({_shown(env, session)}), rien n'est écrit sur le disque.\n"
-        "Elle est détruite à `close`, à l'arrêt de la machine ou à la fin de votre session ; sont alors perdus : les sessions des sites "
-        "ouvertes dans le navigateur, le journal d'audit et les preuves.\n"
-        f"Pour un volume durable : `{SETUP_COMMAND} create`.\n"
+        i18n.say("announce_temporary", shown=_shown(env, session), SETUP_COMMAND=SETUP_COMMAND)
     )
     if _swap_present(env):
         out.write(
-            "Cette machine a un espace d'échange : la mémoire vive peut y être écrite, et son chiffrement est non déterminé "
-            "(non confirmé dans la documentation).\n"
+            i18n.say("announce_swap")
         )
     _announce_cipher(out, env)
     out.write(
-        "gocryptfs va vous demander un mot de passe de séance : tapez-le vous-même, l'assistant ne le lit, ne le garde ni ne le transmet "
-        "(deux fois à la création, pour le confirmer, puis une fois à l'ouverture).\n"
+        i18n.say("announce_session_password")
     )
 
 
@@ -932,9 +928,9 @@ def _check_mount_point(env: Environment, mount: Path) -> None:
     entries = _mount_entries(env)
     real = os.path.realpath(mount)
     if any(entry.mount_point == real for entry in entries):
-        raise Refused("mount_point_busy", f"« {_shown(env, mount)} » est déjà un point de montage : `{SETUP_COMMAND} check` dit ce qui y est ouvert")
+        raise Refused("mount_point_busy", i18n.say("err_already_mount_point", shown=_shown(env, mount), SETUP_COMMAND=SETUP_COMMAND))
     if mount.exists() and (mount.is_symlink() or not mount.is_dir() or any(mount.iterdir())):
-        raise Refused("mount_point_not_empty", f"« {_shown(env, mount)} » n'est pas un répertoire vide : gocryptfs refuse de s'y monter")
+        raise Refused("mount_point_not_empty", i18n.say("err_mount_dir_not_empty", shown=_shown(env, mount)))
 
 
 def _already_mounted(env: Environment, crypt: Path, mount: Path) -> bool:
@@ -950,7 +946,7 @@ def _mount_or_refuse(env: Environment, crypt: Path, mount: Path, out: TextIO, re
     code = _run_gocryptfs(env, ["gocryptfs", os.fspath(crypt), os.fspath(mount)], out)
     verdict = _verdict(env, mount, crypt)
     if code != 0 or verdict.state is not MountState.MOUNTED:
-        raise Refused("mount_failed", f"le volume ne s'est pas ouvert (mot de passe erroné, volume illisible, ou, dans un conteneur, capacité manquante : un compte ordinaire y demande `--device /dev/fuse` et `--cap-add SYS_ADMIN`) ; {retry}")
+        raise Refused("mount_failed", i18n.say("err_volume_not_opened", retry=retry))
     return verdict
 
 
@@ -965,18 +961,16 @@ def _finish_create(env: Environment, crypt: Path, mount: Path, family: str, carr
     _create_project_directories(mount)
     verdict = _verdict(env, mount, crypt)
     if verdict.state is not MountState.MOUNTED or verdict.error_code is not None:
-        raise Refused("mount_failed", f"le volume est ouvert mais le dossier du serveur n'y est pas utilisable ({verdict.reason})")
+        raise Refused("mount_failed", i18n.say("err_open_folder_unusable", reason=verdict.reason))
     target = _write_profile(env, _profile_document(mount, crypt, family, carried))
-    out.write(f"Volume ouvert. Profil écrit : {_shown(env, target)}.\n")
+    out.write(i18n.say("done_volume_open_profile", shown=_shown(env, target)))
     out.write(
-        "Aucun site n'est autorisé et la politique d'origines est strict : le serveur n'agit sur aucun site tant que vous n'en avez pas ajouté à "
-        "allowed_origins, ou choisi la politique discovery ou open dans origin_policy (guide, section 5).\n"
+        i18n.say("notice_no_site_allowed")
     )
     if not _browser_names(env):
-        out.write("Aucun navigateur de la famille Chromium n'est installé : installez-en un (guide, section 1) avant l'étape suivante.\n")
+        out.write(i18n.say("notice_no_chromium"))
     out.write(
-        f"Étape suivante : `{SETUP_COMMAND} browser` lance le navigateur sur ce volume ; vous y ouvrez vous-même vos sessions sur les sites. "
-        "Si le serveur vient d'être ajouté à votre client MCP, redémarrez le client.\n"
+        i18n.say("next_step_browser", SETUP_COMMAND=SETUP_COMMAND)
     )
 
 
@@ -984,7 +978,7 @@ def _create(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
     _require_terminal(env)
     missing = _mechanism_missing(env)
     if missing is not None:
-        raise Refused("mechanism_missing", f"gocryptfs n'est pas utilisable sur ce poste : {missing}")
+        raise Refused("mechanism_missing", i18n.say("err_gocryptfs_unusable", missing=missing))
     family = options.browser or _default_family(env)
     if options.temporary:
         _create_temporary(env, family, out)
@@ -993,9 +987,9 @@ def _create(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
     carried = _existing_profile_to_replace(env)
     new_volume = not (crypt / "gocryptfs.conf").is_file()
     if new_volume and crypt.exists() and (crypt.is_symlink() or not crypt.is_dir() or any(crypt.iterdir())):
-        raise Refused("crypt_dir_not_empty", f"« {_shown(env, crypt)} » n'est pas un volume gocryptfs et n'est pas vide : gocryptfs n'y crée rien")
+        raise Refused("crypt_dir_not_empty", i18n.say("err_not_gocryptfs_not_empty", shown=_shown(env, crypt)))
     if _already_mounted(env, crypt, mount):
-        out.write(f"Ce volume est déjà ouvert sur {_shown(env, mount)} : le profil est écrit sans le rouvrir.\n")
+        out.write(i18n.say("notice_volume_already_open_profile", shown=_shown(env, mount)))
     else:
         _check_mount_point(env, mount)
         _announce_durable(out, env, crypt, mount, new_volume)
@@ -1004,24 +998,24 @@ def _create(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
         if new_volume:
             _prepare_directory(crypt)
             if _run_gocryptfs(env, _gocryptfs_init(env, crypt, quiet=False), out) != 0 or not (crypt / "gocryptfs.conf").is_file():
-                raise Refused("init_failed", "gocryptfs n'a pas créé le volume (mots de passe différents ou refus) : rien d'autre n'est fait")
+                raise Refused("init_failed", i18n.say("err_gocryptfs_not_created"))
         _prepare_directory(mount)
-        _mount_or_refuse(env, crypt, mount, out, "le volume existe : relancez la même commande pour l'ouvrir et écrire le profil")
+        _mount_or_refuse(env, crypt, mount, out, i18n.say("err_volume_exists_rerun"))
     _finish_create(env, crypt, mount, family, carried, out)
 
 
 def _create_temporary(env: Environment, family: str, out: TextIO) -> None:
     session = _session_dir(env)
     if session is None:
-        raise Refused("no_runtime_dir", "XDG_RUNTIME_DIR n'est pas défini : la séance temporaire n'a pas de mémoire vive où vivre ; `create` fait un volume durable")
+        raise Refused("no_runtime_dir", i18n.say("err_xdg_not_set"))
     entries = _mount_entries(env)
     real = os.path.realpath(session.parent)
     holder = max((e for e in entries if real == e.mount_point or real.startswith(e.mount_point.rstrip(os.sep) + os.sep)), key=lambda e: len(e.mount_point), default=None)
     if holder is None or holder.fs_type not in MEMORY_TYPES:
-        raise Refused("runtime_dir_not_memory", "XDG_RUNTIME_DIR n'est pas en mémoire vive : rien ne serait détruit à la fermeture, rien n'est créé ; `create` fait un volume durable")
+        raise Refused("runtime_dir_not_memory", i18n.say("err_xdg_not_memory"))
     carried = _existing_profile_to_replace(env)
     if os.path.lexists(session):
-        raise Refused("session_exists", f"une séance temporaire existe déjà : `{SETUP_COMMAND} close` la détruit")
+        raise Refused("session_exists", i18n.say("err_temporary_exists", SETUP_COMMAND=SETUP_COMMAND))
     crypt, mount = session / "crypt", session / "mount"
     _announce_temporary(out, env, session)
     session.mkdir(mode=0o700)
@@ -1029,8 +1023,8 @@ def _create_temporary(env: Environment, family: str, out: TextIO) -> None:
         crypt.mkdir(mode=0o700)
         mount.mkdir(mode=0o700)
         if _run_gocryptfs(env, _gocryptfs_init(env, crypt, quiet=True), out) != 0 or not (crypt / "gocryptfs.conf").is_file():
-            raise Refused("init_failed", "gocryptfs n'a pas créé le volume de séance : rien n'est gardé")
-        _mount_or_refuse(env, crypt, mount, out, "la séance est détruite : relancez la commande")
+            raise Refused("init_failed", i18n.say("err_session_volume_not_created"))
+        _mount_or_refuse(env, crypt, mount, out, i18n.say("err_session_destroyed"))
         _finish_create(env, crypt, mount, family, carried, out)
     except BaseException:
         if _verdict(env, mount, crypt).state is MountState.MOUNTED:
@@ -1046,30 +1040,25 @@ def _open(env: Environment, out: TextIO) -> None:
     verdict = _verdict(env, profile.secrets_dir, profile.secrets_crypt_dir)
     state = verdict.state
     if state is MountState.MOUNTED:
-        out.write(f"Le volume est déjà ouvert sur {_shown(env, profile.secrets_dir)}.\n")
+        out.write(i18n.say("notice_volume_already_open", shown=_shown(env, profile.secrets_dir)))
         if verdict.error_code == "project_root_missing":
-            out.write(f"Le dossier du serveur n'y est pas : `{SETUP_COMMAND} check` donne la commande qui le crée.\n")
+            out.write(i18n.say("notice_no_server_folder", SETUP_COMMAND=SETUP_COMMAND))
         return
     if state is MountState.NEVER_INITIALIZED:
-        raise Refused("volume_missing", f"le volume du profil n'existe pas (ou plus : une séance temporaire est détruite à son arrêt) : `{SETUP_COMMAND} create` en fait un")
+        raise Refused("volume_missing", i18n.say("err_profile_volume_missing", SETUP_COMMAND=SETUP_COMMAND))
     if state is MountState.CLOSED_OR_ABSENT or profile.secrets_crypt_dir is None:
-        raise Refused("crypt_dir_unknown", f"le profil ne dit pas où est le volume sur le disque : `{SETUP_COMMAND} check` dit quoi faire")
+        raise Refused("crypt_dir_unknown", i18n.say("err_profile_no_volume_path", SETUP_COMMAND=SETUP_COMMAND))
     if state is not MountState.CLOSED:
-        raise Refused("volume_not_openable", f"l'état du volume ({state.value}) ne permet pas de l'ouvrir : `{SETUP_COMMAND} check` dit pourquoi")
+        raise Refused("volume_not_openable", i18n.say("err_state_cannot_open", value=state.value, SETUP_COMMAND=SETUP_COMMAND))
     if profile.secrets_dir.exists():
         _check_mount_point(env, profile.secrets_dir)
     _prepare_directory(profile.secrets_dir)
-    out.write(f"gocryptfs va vous demander le mot de passe de {_shown(env, profile.secrets_crypt_dir)} : tapez-le vous-même.\n")
-    _mount_or_refuse(env, profile.secrets_crypt_dir, profile.secrets_dir, out, f"relancez `{SETUP_COMMAND} open`")
-    out.write(f"Volume ouvert sur {_shown(env, profile.secrets_dir)}. Étape suivante : `{SETUP_COMMAND} browser`.\n")
+    out.write(i18n.say("announce_open_password", shown=_shown(env, profile.secrets_crypt_dir)))
+    _mount_or_refuse(env, profile.secrets_crypt_dir, profile.secrets_dir, out, i18n.say("retry_open", command=SETUP_COMMAND))
+    out.write(i18n.say("done_volume_open_next", shown=_shown(env, profile.secrets_dir), SETUP_COMMAND=SETUP_COMMAND))
 
 
 CHROME_STATE_FILE = "Local State"
-FIRST_START_NOTICE = (
-    "Premier lancement de Google Chrome sur ce profil : il ouvre d'abord la fenêtre « Conditions d'utilisation supplémentaires » et n'ouvre "
-    "le port de débogage qu'une fois qu'elle est acceptée ; acceptez-la vous-même, le serveur ne le fait jamais. Une fenêtre « Bienvenue » suit : "
-    "deux cases y sont cochées d'office (navigateur par défaut, envoi de statistiques à Google), décochez ce que vous ne voulez pas.\n"
-)
 
 
 def _say(out: TextIO, text: str) -> None:
@@ -1081,10 +1070,7 @@ def _say(out: TextIO, text: str) -> None:
 
 def _remaining_steps() -> str:
     return (
-        "Il reste deux étapes :\n"
-        "1. ajouter le serveur à votre client MCP, puis le redémarrer (avec Claude Code : "
-        "`claude mcp add --scope user diwall-browser -- mcp-server-diwall-browser` ; un autre client : guide, section 2.1) ;\n"
-        f"2. donner un site au modèle : `{SETUP_COMMAND} allow https://example.invalid` (l'adresse de votre site à la place de celle-ci).\n"
+        i18n.say("notice_two_steps_left", SETUP_COMMAND=SETUP_COMMAND)
     )
 
 
@@ -1095,47 +1081,44 @@ def _browser(env: Environment, out: TextIO) -> None:
     if verdict.state is not MountState.MOUNTED or verdict.error_code is not None:
         raise Refused(
             "volume_not_mounted",
-            f"le volume n'est pas ouvert (état {verdict.state.value}) : le navigateur garde ses sessions dans le volume et ne se lance pas hors de lui ; "
-            f"`{SETUP_COMMAND} {'open' if verdict.state is MountState.CLOSED else 'check'}`",
+            i18n.say("err_browser_volume_not_open", value=verdict.state.value, SETUP_COMMAND=SETUP_COMMAND, value2='open' if verdict.state is MountState.CLOSED else 'check'),
         )
     holders = [{"uid": uid, "name": account_name(uid)} for uid in env.port_foreign_holders(profile.browser.debug_port)]
     if holders:
         raise Refused(
             "port_held_by_other_account",
-            f"le port {profile.browser.debug_port} est tenu par un autre compte ({_holders_text(holders)}) : le serveur ne s'attache pas au navigateur d'un autre compte ; "
-            "arrêtez ce processus, puis relancez `browser`",
+            i18n.say("err_browser_port_held", debug_port=profile.browser.debug_port, holders_text=_holders_text(holders)),
         )
     if env.port_listening(profile.browser.debug_port):
-        out.write(f"Un navigateur répond déjà sur le port {profile.browser.debug_port} : il n'est pas relancé.\n")
+        out.write(i18n.say("notice_browser_already_answers", debug_port=profile.browser.debug_port))
         return
     found = browser_product.brand_of_profile_dir(profile.browser.profile_dir)
     if found is not None and found != profile.browser.family:
         raise Refused("profile_dir_of_another_browser", browser_product.other_product_message(profile.browser.profile_dir, profile.browser.family, found))
     if not (env.environ.get("DISPLAY") or env.environ.get("WAYLAND_DISPLAY")):
-        raise Refused("no_display", "aucun écran (DISPLAY ni WAYLAND_DISPLAY) : le navigateur n'a pas où s'afficher")
+        raise Refused("no_display", i18n.say("err_no_screen"))
     executable = _executable(env, profile.browser.family)
     if executable is None:
-        raise Refused("browser_missing", f"aucun navigateur « {profile.browser.family} » n'est installé : voir le guide, section 1")
+        raise Refused("browser_missing", i18n.say("err_browser_family_missing", family=profile.browser.family))
     profile_dir = Path(profile.browser.profile_dir)
     first_start = profile.browser.family == "chrome" and not (profile_dir / CHROME_STATE_FILE).exists()
     profile_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     port = profile.browser.debug_port
     pid = env.spawn_detached([executable, f"--user-data-dir={profile_dir}", f"--remote-debugging-port={port}", PASSWORD_STORE_FLAG])
-    _say(out, f"Navigateur lancé (processus {pid}) sur le profil du volume, détaché de ce terminal. Ouvrez-y vous-même vos sessions sur les sites.\n")
+    _say(out, i18n.say("done_browser_launched", pid=pid))
     if first_start:
-        _say(out, FIRST_START_NOTICE)
+        _say(out, i18n.say("notice_chrome_first_launch"))
     try:
         answered = env.wait_for_port(port, PORT_WAIT_FIRST_START_S if first_start else PORT_WAIT_S)
     except KeyboardInterrupt:
-        out.write("\nAttente interrompue : le navigateur reste lancé.\n")
+        out.write(i18n.say("notice_wait_interrupted"))
         return
     if answered:
-        out.write(f"Le navigateur répond sur le port {port} : le serveur peut s'y attacher.\n")
+        out.write(i18n.say("done_browser_answers", port=port))
         out.write(_remaining_steps())
     else:
         out.write(
-            f"Le port {port} ne répond pas encore : le navigateur est lancé, mais une fenêtre de premier lancement attend peut-être votre réponse. "
-            f"Répondez-y, puis `{SETUP_COMMAND} check` dit si le port répond.\n"
+            i18n.say("notice_port_not_answering", port=port, SETUP_COMMAND=SETUP_COMMAND)
         )
 
 
@@ -1148,9 +1131,9 @@ def _stop_updaters(env: Environment, profile: operator_profile.Profile, out: Tex
     while True:
         pids = env.find_updater_pids(profile_dir)
         if pids:
-            out.write("Fermeture de l'assistant de mise à jour du navigateur avant le démontage.\n")
+            out.write(i18n.say("notice_closing_updater"))
             if not env.stop_processes(pids, STOP_TIMEOUT_S):
-                raise Refused("browser_still_running", "l'assistant de mise à jour du navigateur ne s'arrête pas : relancez `close` ; le volume reste ouvert")
+                raise Refused("browser_still_running", i18n.say("err_updater_not_stopping"))
             return
         if time.monotonic() >= deadline:
             return
@@ -1164,28 +1147,28 @@ def _close(env: Environment, out: TextIO) -> None:
     if verdict.state is MountState.MOUNTED:
         pids = env.find_browser_pids(os.fspath(profile.browser.profile_dir))
         if pids:
-            out.write("Fermeture du navigateur avant le démontage.\n")
+            out.write(i18n.say("notice_closing_browser"))
             if not env.stop_processes(pids, STOP_TIMEOUT_S):
-                raise Refused("browser_still_running", "le navigateur ne s'arrête pas : fermez sa fenêtre, puis relancez `close` ; le volume reste ouvert")
+                raise Refused("browser_still_running", i18n.say("err_browser_not_stopping"))
         _stop_updaters(env, profile, out, wait=bool(pids))
         if _run_gocryptfs(env, ["fusermount3", "-u", os.fspath(profile.secrets_dir)], out) != 0:
             raise Refused(
                 "volume_busy",
-                "le volume est occupé : fermez les programmes qui l'utilisent, puis relancez `close` ; un démontage forcé laisserait un programme écrire hors du chiffrement",
+                i18n.say("err_volume_busy"),
             )
         if _verdict(env, profile.secrets_dir, profile.secrets_crypt_dir).state is MountState.MOUNTED:
-            raise Refused("unmount_failed", "le volume est toujours monté après le démontage : `check` dit ce qui y est ouvert")
-        out.write(f"Volume fermé : {_shown(env, profile.secrets_dir)}.\n")
+            raise Refused("unmount_failed", i18n.say("err_still_mounted"))
+        out.write(i18n.say("done_volume_closed", shown=_shown(env, profile.secrets_dir)))
     elif verdict.state in (MountState.NOT_GOCRYPTFS, MountState.UNREADABLE):
-        raise Refused("volume_not_ours", f"l'état du volume ({verdict.state.value}) n'est pas celui d'un volume gocryptfs de cet utilisateur : rien n'est démonté ; `{SETUP_COMMAND} check`")
+        raise Refused("volume_not_ours", i18n.say("err_state_not_gocryptfs", value=verdict.state.value, SETUP_COMMAND=SETUP_COMMAND))
     else:
-        out.write("Le volume est déjà fermé.\n")
+        out.write(i18n.say("notice_volume_already_closed"))
     if _is_temporary(env, profile):
         session = _session_dir(env)
         assert session is not None
         if os.path.lexists(session):
             shutil.rmtree(session)
-        out.write("Séance temporaire détruite : plus de volume en mémoire vive.\n")
+        out.write(i18n.say("done_session_destroyed"))
 
 
 def _volume_of(env: Environment, profile: operator_profile.Profile) -> Volume:
@@ -1198,35 +1181,34 @@ def _volume_mounted(env: Environment, profile: operator_profile.Profile) -> bool
 
 
 def _mode_name(mode: str) -> str:
-    return next(name for key, name, _summary in PERMISSION_MENU if key == mode)
+    return next(i18n.say(name) for key, name, _summary in PERMISSION_MENU if key == mode)
 
 
 def _tell_permissions(profile: operator_profile.Profile, out: TextIO) -> None:
     setting = profile.permissions
-    out.write(f"Mode général : {_mode_name(setting.mode)} ({setting.mode}).\n")
-    for line in permissions.describe(setting, profile.confirm_each_change):
+    out.write(i18n.say("report_general_mode", mode_name=_mode_name(setting.mode), mode=setting.mode))
+    for line in permissions.describe(setting, profile.confirm_each_change, i18n.current()):
         out.write(f"- {line}\n")
 
 
 def _acknowledgement_line(env: Environment, profile: operator_profile.Profile) -> str:
     setting, confirm = profile.permissions, profile.confirm_each_change
     if not permissions.opens_up(setting, confirm):
-        return "Accusé : sans objet, ce réglage ne retire aucune fenêtre."
+        return i18n.say("ack_not_needed")
     if not _volume_mounted(env, profile):
-        return f"Accusé : illisible, le volume est fermé (`{SETUP_COMMAND} open`) ; tant qu'il l'est, le serveur reste en mode manual."
+        return i18n.say("ack_unreadable", SETUP_COMMAND=SETUP_COMMAND)
     if permissions.is_acknowledged(_volume_of(env, profile), setting, confirm):
-        return "Accusé : donné, ce réglage s'applique."
+        return i18n.say("ack_given")
     return (
-        "Accusé : pas encore accusé ; le serveur reste en mode manual tant que vous ne l'accusez pas "
-        f"(`{SETUP_COMMAND} permissions`, ou la fenêtre que le serveur ouvre au premier geste concerné)."
+        i18n.say("ack_pending", SETUP_COMMAND=SETUP_COMMAND)
     )
 
 
 def _permissions_show(env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:
-    out.write(f"Permissions du profil {_shown(env, profile.source)} :\n")
+    out.write(i18n.say("report_permissions_title", shown=_shown(env, profile.source)))
     _tell_permissions(profile, out)
-    if permissions.open_lines(profile.permissions, profile.confirm_each_change):
-        out.write(permissions.LIMIT_SENTENCE + "\n")
+    if permissions.open_lines(profile.permissions, profile.confirm_each_change, i18n.current()):
+        out.write(permissions.limit_sentence(i18n.current()) + "\n")
     out.write(_acknowledgement_line(env, profile) + "\n")
 
 
@@ -1236,7 +1218,7 @@ def _replace_permissions(env: Environment, new: dict[str, Any]) -> operator_prof
     try:
         document: dict[str, Any] = json.loads(target.read_text())
     except (OSError, ValueError):
-        raise Refused("profile_invalid", "le profil ne se relit pas pour être modifié : rien n'a été écrit") from None
+        raise Refused("profile_invalid", i18n.say("err_profile_not_reread_modify")) from None
     document["permissions"] = new
     _write_profile(env, document)
     return _load_profile(env)
@@ -1246,30 +1228,30 @@ def _current_permissions(env: Environment) -> dict[str, Any]:
     try:
         document = json.loads(_profile_target(env).read_text())
     except (OSError, ValueError):
-        raise Refused("profile_invalid", "le profil ne se relit pas : rien n'a été écrit") from None
+        raise Refused("profile_invalid", i18n.say("err_profile_not_reread")) from None
     current = document.get("permissions", {}) if isinstance(document, dict) else {}
     return dict(current) if isinstance(current, dict) else {}
 
 
 def _tell_what_passes(env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:
-    lines = permissions.open_lines(profile.permissions, profile.confirm_each_change)
+    lines = permissions.open_lines(profile.permissions, profile.confirm_each_change, i18n.current())
     if not lines:
-        out.write("Ce réglage ne laisse rien passer sans fenêtre que le mode « Chaque geste » n'ouvre : le serveur demande ou refuse comme avant.\n")
+        out.write(i18n.say("notice_nothing_passes"))
         return
-    out.write("Ce qui passera sans fenêtre :\n")
+    out.write(i18n.say("notice_what_passes"))
     for line in lines:
         out.write(f"- {line}\n")
-    out.write(permissions.LIMIT_SENTENCE + "\n")
+    out.write(permissions.limit_sentence(i18n.current()) + "\n")
 
 
 def _permissions_tighten(options: argparse.Namespace, env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:
     current = _current_permissions(env)
     if current.get("mode", "manual") == options.mode:
-        out.write("Rien à changer : ce mode est déjà celui du profil.\n")
+        out.write(i18n.say("notice_nothing_to_change_mode"))
         written = profile
     else:
         written = _replace_permissions(env, {**current, "mode": options.mode})
-        out.write(f"Profil écrit : {_shown(env, written.source)}.\n")
+        out.write(i18n.say("done_profile_written", shown=_shown(env, written.source)))
     _tell_permissions(written, out)
     _tell_what_passes(env, written, out)
     out.write(_acknowledgement_line(env, written) + "\n")
@@ -1281,28 +1263,28 @@ def _ask_menu_choice(env: Environment, out: TextIO, question: str, *, like_the_r
         try:
             answer = env.prompt(question).strip()
         except EOFError:
-            raise Refused("input_closed", "le terminal s'est fermé : rien n'a été écrit") from None
+            raise Refused("input_closed", i18n.say("err_terminal_closed")) from None
         if answer == "":
             return None
         if like_the_rest and answer == "0":
             return None
         if answer.isdigit() and 1 <= int(answer) <= len(PERMISSION_MENU):
             return PERMISSION_MENU[int(answer) - 1][0]
-        out.write(f"Réponse non comprise : tapez un chiffre de {'0' if like_the_rest else '1'} à {len(PERMISSION_MENU)}.\n")
+        out.write(i18n.say("notice_answer_not_understood", value='0' if like_the_rest else '1', len=len(PERMISSION_MENU)))
 
 
 def _ask_text(env: Environment, question: str) -> str:
     try:
         return env.prompt(question).strip()
     except EOFError:
-        raise Refused("input_closed", "le terminal s'est fermé : rien n'a été écrit") from None
+        raise Refused("input_closed", i18n.say("err_terminal_closed")) from None
 
 
 def _write_menu(out: TextIO, *, like_the_rest: bool) -> None:
     for number, (_mode, name, summary) in enumerate(PERMISSION_MENU, start=1):
-        out.write(f"  {number}. {name} : {summary}.\n")
+        out.write(i18n.say("menu_line", number=number, name=i18n.say(name), summary=i18n.say(summary)))
     if like_the_rest:
-        out.write("  0. Comme le reste : ce site n'a plus de réglage à part.\n")
+        out.write(i18n.say("menu_like_the_rest"))
 
 
 def _site_rule_index(rules: list[Any], site: str) -> int | None:
@@ -1316,31 +1298,30 @@ def _permissions_interactive(env: Environment, profile: operator_profile.Profile
     if not env.is_terminal():
         raise Refused(
             "no_terminal",
-            "aucun terminal interactif : ce réglage se pose vous-même dans un terminal "
-            f"(`{SETUP_COMMAND} permissions --show` se lit sans terminal, `--mode manual` resserre sans question)",
+            i18n.say("err_no_terminal_permissions", SETUP_COMMAND=SETUP_COMMAND),
         )
-    out.write(f"Permissions du profil {_shown(env, profile.source)} :\n")
+    out.write(i18n.say("report_permissions_title", shown=_shown(env, profile.source)))
     _tell_permissions(profile, out)
-    out.write("\nMode général, pour tous les sites :\n")
+    out.write(i18n.say("menu_general_mode_title"))
     _write_menu(out, like_the_rest=False)
     current = _current_permissions(env)
-    chosen = _ask_menu_choice(env, out, f"Mode général [1-6, Entrée garde « {_mode_name(profile.permissions.mode)} »] : ", like_the_rest=False)
+    chosen = _ask_menu_choice(env, out, i18n.say("ask_general_mode", mode_name=_mode_name(profile.permissions.mode)), like_the_rest=False)
     new = dict(current)
     if chosen is not None:
         new["mode"] = chosen
     rules = list(new.get("rules", []))
-    out.write("\nUn site peut avoir son propre mode (adresse exacte, ou jokers comme https://*.example.invalid).\n")
+    out.write(i18n.say("menu_site_intro"))
     while True:
-        text = _ask_text(env, "Un site à régler à part (adresse, ou Entrée pour finir) : ")
+        text = _ask_text(env, i18n.say("ask_site"))
         if text == "":
             break
         try:
             parse_origin_pattern(text)
         except OriginError:
-            out.write(f"« {text} » n'est pas une origine : écrivez-la avec son schéma, par exemple https://chat.example.invalid.\n")
+            out.write(i18n.say("notice_not_an_origin", text=text))
             continue
         _write_menu(out, like_the_rest=True)
-        site_mode = _ask_menu_choice(env, out, f"Mode pour {text} [0-6, Entrée = comme le reste] : ", like_the_rest=True)
+        site_mode = _ask_menu_choice(env, out, i18n.say("ask_site_mode", text=text), like_the_rest=True)
         index = _site_rule_index(rules, text)
         if site_mode is None:
             if index is not None:
@@ -1357,42 +1338,41 @@ def _permissions_interactive(env: Environment, profile: operator_profile.Profile
         before = operator_profile.Permissions.model_validate(current)
         after = operator_profile.Permissions.model_validate(new)
     except ValueError:
-        raise Refused("profile_invalid", "ce réglage ne passe pas la lecture du serveur : rien n'a été écrit") from None
+        raise Refused("profile_invalid", i18n.say("err_setting_unreadable")) from None
     opens = permissions.opens_up(after, profile.confirm_each_change)
     if before == after:
-        out.write("\nRien à changer.\n")
+        out.write(i18n.say("notice_nothing_to_change"))
         written = profile
     else:
         if opens and not _volume_mounted(env, profile):
             raise Refused(
                 "volume_not_mounted",
-                f"ce réglage retire des fenêtres : son accusé s'écrit dans le volume chiffré, et il est fermé ; `{SETUP_COMMAND} open`, puis relancez cette commande ; rien n'a été écrit",
+                i18n.say("err_setting_removes_windows", SETUP_COMMAND=SETUP_COMMAND),
             )
         written = _replace_permissions(env, new)
-        out.write(f"\nProfil écrit : {_shown(env, written.source)}.\n")
+        out.write(i18n.say("done_profile_written_blank", shown=_shown(env, written.source)))
     _tell_permissions(written, out)
     _tell_what_passes(env, written, out)
     if not opens:
         return
     if permissions.is_acknowledged(_volume_of(env, written), written.permissions, written.confirm_each_change):
-        out.write("Ce réglage est déjà accusé.\n")
+        out.write(i18n.say("notice_already_acknowledged"))
         return
-    answer = _ask_text(env, f"Pour accuser ce réglage et le mettre en vigueur, tapez {YES} : ")
-    if answer.lower() != YES:
+    answer = _ask_text(env, i18n.say("ask_acknowledge", word=i18n.say("word_yes")))
+    if answer.lower() not in _yes_words():
         out.write(
-            "Réglage écrit, pas accusé : le serveur reste en mode manual tant que vous ne l'accusez pas "
-            f"(relancez `{SETUP_COMMAND} permissions`, ou répondez à la fenêtre du serveur).\n"
+            i18n.say("notice_written_not_acknowledged", SETUP_COMMAND=SETUP_COMMAND)
         )
         return
     if not _volume_mounted(env, written):
-        raise Refused("volume_not_mounted", f"le volume chiffré est fermé : l'accusé n'a pas pu être écrit ; `{SETUP_COMMAND} open`, puis relancez cette commande")
+        raise Refused("volume_not_mounted", i18n.say("err_ack_volume_closed", SETUP_COMMAND=SETUP_COMMAND))
     permissions.acknowledge(_volume_of(env, written), written.permissions, written.confirm_each_change, channel="setup")
-    out.write("Réglage accusé : il s'applique.\n")
+    out.write(i18n.say("done_acknowledged"))
 
 
 def _exact_site(sites: list[str]) -> str:
     if len(sites) != 1:
-        raise Refused("one_site_only", "un seul site à la fois : `--site` se donne une fois, avec l'adresse exacte du site")
+        raise Refused("one_site_only", i18n.say("err_one_site_at_a_time"))
     text = sites[0]
     try:
         if "*" in text or text != text.strip():
@@ -1401,8 +1381,7 @@ def _exact_site(sites: list[str]) -> str:
     except OriginError:
         raise Refused(
             "site_not_exact",
-            f"« {text} » n'est pas une origine exacte : écrivez le schéma, le nom et rien d'autre (https://chat.example.invalid) ; "
-            "ni joker ni « * », ce réglage ne se pose que pour un site",
+            i18n.say("err_not_exact_origin", text=text),
         ) from None
 
 
@@ -1423,7 +1402,7 @@ def _backup_profile(env: Environment) -> Path:
             handle.flush()
             os.fsync(handle.fileno())
         return destination
-    raise Refused("backup_failed", "la sauvegarde du profil n'a pas pu être écrite : rien n'a été modifié")
+    raise Refused("backup_failed", i18n.say("err_backup_not_written"))
 
 
 def _permissions_site(options: argparse.Namespace, env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:
@@ -1442,21 +1421,20 @@ def _permissions_site(options: argparse.Namespace, env: Environment, profile: op
         before = operator_profile.Permissions.model_validate(current)
         after = operator_profile.Permissions.model_validate(new)
     except ValueError:
-        raise Refused("profile_invalid", "ce réglage ne passe pas la lecture du serveur : rien n'a été écrit") from None
+        raise Refused("profile_invalid", i18n.say("err_setting_unreadable")) from None
     origin = parse_origin(site)
     if any(permissions.decide(after, profile.confirm_each_change, origin, category).decision == "allow" for category in OPENED_BY_THE_RED_LIST):
         raise Refused(
             "red_list_open",
-            f"le profil laisserait passer sans fenêtre un paiement, une suppression ou un changement de secret sur {site} : "
-            f"`{SETUP_COMMAND} permissions` dans un terminal règle ce site ; rien n'a été écrit",
+            i18n.say("err_profile_would_open_red_list", site=site, SETUP_COMMAND=SETUP_COMMAND),
         )
     if before == after:
-        out.write("Rien à changer : ce site a déjà ce réglage.\n")
+        out.write(i18n.say("notice_nothing_to_change_site"))
         written = profile
     else:
         saved = _backup_profile(env)
         written = _replace_permissions(env, new)
-        out.write(f"Sauvegarde : {_shown(env, saved)}.\nProfil écrit : {_shown(env, written.source)}.\n")
+        out.write(i18n.say("done_backup_and_profile", shown=_shown(env, saved), shown2=_shown(env, written.source)))
     _tell_permissions(written, out)
     _tell_what_passes(env, written, out)
     out.write(_acknowledgement_line(env, written) + "\n")
@@ -1486,35 +1464,42 @@ def _origin_of_address(address: str) -> tuple[Origin, bool]:
     except OriginError:
         raise Refused(
             "invalid_origin",
-            "ce n'est pas l'adresse d'un site : écrivez le schéma et le nom du site (https://example.invalid), sans identifiant ni joker ; "
-            "un joker de sous-domaine s'écrit dans le profil (guide, section 5)",
+            i18n.say("err_not_a_site_address"),
         ) from None
     return origin, bool(parts.path.strip("/")) or parts.query is not None or parts.fragment is not None
 
 
 def _allow(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
-    _require_terminal(env, "le profil est une configuration de sécurité, qu'une commande tapée par vous écrit")
+    _require_terminal(env, i18n.say("err_profile_is_security_config"))
     profile = _load_profile(env)
     origin, reduced = _origin_of_address(options.address)
     if reduced:
-        out.write(f"Adresse réduite à son origine : {origin.canonical}.\n")
+        out.write(i18n.say("notice_address_reduced", canonical=origin.canonical))
     try:
         added = operator_profile.add_allowed_origin(profile, origin, euid=env.euid)
     except ToolError as exc:
-        raise Refused("profile_invalid", f"le profil ne se laisse pas modifier : {exc.message or exc.code} ; rien n'a été écrit") from None
+        raise Refused("profile_invalid", i18n.say("err_profile_cannot_modify", value=exc.message or exc.code)) from None
     if not added:
-        out.write(f"Site déjà admis : {origin.canonical}. Rien n'a été écrit.\n")
+        out.write(i18n.say("notice_site_already_allowed", canonical=origin.canonical))
         return
     out.write(
-        f"Site admis : {origin.canonical}. Le serveur le lit à l'appel suivant, sans redémarrer ni le serveur ni le client. "
-        f"Politique d'origines : {profile.origin_policy}.\n"
+        i18n.say("done_site_allowed", canonical=origin.canonical, origin_policy=profile.origin_policy)
     )
+
+
+def _set_language(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
+    profile = _load_profile(env)
+    try:
+        changed = operator_profile.set_language(profile, options.language, euid=env.euid)
+    except ToolError as exc:
+        raise Refused("profile_invalid", i18n.say("err_profile_cannot_modify", value=exc.message or exc.code)) from None
+    out.write(i18n.say("done_language_set" if changed else "notice_language_already", language=options.language, shown=_shown(env, profile.source)))
 
 
 def _isolation(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
     report = isolation.probe(env.isolation_host, options.account, options.port)
     if report is None:
-        raise Refused("account_unknown", f"le compte « {options.account} » n'existe pas sur ce poste : nommez le compte sous lequel tourne le serveur")
+        raise Refused("account_unknown", i18n.say("err_account_unknown", account=options.account))
     out.write((json.dumps(report.as_dict(), ensure_ascii=False) if options.json else isolation.render(report)) + "\n")
 
 
@@ -1559,7 +1544,7 @@ def _normal(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
         _run_command,
         lambda: shutil.get_terminal_size().columns,
     )
-    normal.run(system, out, remove=options.remove, pause=options.pause)
+    normal.run(system, out, remove=options.remove, pause=options.pause, language=i18n.current())
 
 
 def _check(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
@@ -1600,6 +1585,8 @@ def _parser() -> argparse.ArgumentParser:
     tuned.add_argument("--mode", choices=[*TIGHTENING_MODES, *SITE_OPENING_MODES])
     allowed = commands.add_parser("allow", add_help=False, allow_abbrev=False)
     allowed.add_argument("address")
+    spoken = commands.add_parser("language", add_help=False, allow_abbrev=False)
+    spoken.add_argument("language", choices=list(i18n.PROFILE_CHOICES))
     for name in ("open", "browser", "close"):
         commands.add_parser(name, add_help=False, allow_abbrev=False)
     return parser
@@ -1626,10 +1613,11 @@ def _options(argv: Sequence[str]) -> argparse.Namespace:
 
 def run(argv: Sequence[str], env: Environment, stdout: TextIO, stderr: TextIO) -> int:
     """Jouer une sous-commande ; 0 en cas de succès, 1 sur un refus (``refus <code> : <message>``), 2 sur un usage erroné."""
+    i18n.use(_language(env))
     try:
         options = _options(argv)
     except UsageError:
-        stderr.write(USAGE + "\n")
+        stderr.write(_usage() + "\n")
         return 2
     try:
         if options.command == "check":
@@ -1642,6 +1630,8 @@ def run(argv: Sequence[str], env: Environment, stdout: TextIO, stderr: TextIO) -
             _permissions(options, env, stdout)
         elif options.command == "allow":
             _allow(options, env, stdout)
+        elif options.command == "language":
+            _set_language(options, env, stdout)
         elif options.command == "create":
             _create(options, env, stdout)
         elif options.command == "open":
@@ -1651,16 +1641,16 @@ def run(argv: Sequence[str], env: Environment, stdout: TextIO, stderr: TextIO) -
         else:
             _close(env, stdout)
     except Refused as refused:
-        stderr.write(f"refus {refused.code} : {refused.message}\n")
+        stderr.write(i18n.say("line_refused", code=refused.code, message=refused.message) + "\n")
         return 1
     except normal.NormalRefused as refused:
         if not refused.shown:
-            stderr.write(f"refus {refused.code} : {refused.message}\n")
+            stderr.write(i18n.say("line_refused", code=refused.code, message=refused.message) + "\n")
         return 1
     except normal.Interrupted:
         return INTERRUPTED
     except OSError as failure:
-        stderr.write(f"refus io_error : {failure.strerror or type(failure).__name__}\n")
+        stderr.write(i18n.say("line_refused", code="io_error", message=failure.strerror or type(failure).__name__) + "\n")
         return 1
     return 0
 

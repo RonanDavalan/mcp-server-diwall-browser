@@ -20,7 +20,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, NoReturn, TextIO
 
-from . import credentials, hardening, operator_profile
+from . import credentials, hardening, i18n, operator_profile
 from .mount import MountChecker, Volume, VolumeFileError
 from .origin import DEFAULT_PORTS, Origin, OriginError, parse_origin
 from .output import ToolError, redact_text, register_secret
@@ -187,7 +187,7 @@ def _import_file(volume: Volume, path: str, name: str, explicit: Sequence[Origin
     raw = (json.dumps(document, indent=2) + "\n").encode("utf-8")
     credentials.validate(basename, raw)
     if credentials.credentials_directory(volume) is None:
-        raise ToolError("credential_invalid", "répertoire d'identifiants « credentials » absent : le créer avec : mkdir -m 700 credentials")
+        raise ToolError("credential_invalid", i18n.say("err_credentials_dir_missing"))
     try:
         volume.publish_new(credentials.CREDENTIALS_DIR, basename, data=raw)
     except FileExistsError:

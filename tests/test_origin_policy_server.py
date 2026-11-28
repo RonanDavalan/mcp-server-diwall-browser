@@ -23,7 +23,10 @@ from test_server import (
 )
 from test_server import rig as rig  # noqa: PLC0414 - the fixture of the in-memory server, shared as it is
 
-from mcp_server_diwall_browser.confirm import ADD_LABEL, ORIGIN_DENY_LABEL, SESSION_LABEL
+from mcp_server_diwall_browser import i18n
+
+ORIGIN_DENY_LABEL = i18n.text("button_refuse", "fr")
+SESSION_LABEL = i18n.text("button_session", "fr")
 
 PUBLIC = "https://public.example.test"
 PUBLIC_PAGE = PUBLIC + "/page"

@@ -6,6 +6,7 @@ import io
 import json
 import os
 import shutil
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -16,7 +17,7 @@ from conftest import ROOT_LINE, mountinfo_line
 
 from mcp_server_diwall_browser import mount as mount_module
 from mcp_server_diwall_browser.browser import account_name
-from mcp_server_diwall_browser import isolation, operator_profile, setup
+from mcp_server_diwall_browser import i18n, isolation, operator_profile, setup
 from mcp_server_diwall_browser.mount import PROJECT_DIR_NAME, MountChecker, MountState
 
 SESSION_DIR = "mcp-server-diwall-browser-session"
@@ -91,7 +92,7 @@ class Poste:
         return os.stat_result(fields)
 
     def environment(self, **overrides: Any) -> setup.Environment:
-        environ = {"HOME": str(self.home), "XDG_CONFIG_HOME": str(self.tmp / "config"), "XDG_RUNTIME_DIR": str(self.runtime), "DISPLAY": ":0"}
+        environ = {"HOME": str(self.home), "XDG_CONFIG_HOME": str(self.tmp / "config"), "XDG_RUNTIME_DIR": str(self.runtime), "DISPLAY": ":0", "LANG": "fr_FR.UTF-8"}
         values = dict(
             environ=environ,
             home=self.home,
@@ -565,7 +566,7 @@ def test_the_temporary_session_refuses_a_runtime_directory_that_is_not_in_memory
     assert tree(poste.tmp) == before and poste.calls == []
     poste.runtime_type = "tmpfs"
     poste.write_mountinfo()
-    code, _out, err = play(poste, "create", "--temporary", environ={"HOME": str(poste.home)})
+    code, _out, err = play(poste, "create", "--temporary", environ={"HOME": str(poste.home), "LANG": "fr_FR.UTF-8"})
     assert code == 1 and "no_runtime_dir" in err
 
 
@@ -702,7 +703,7 @@ def test_the_browser_needs_a_browser_and_a_screen(poste: Poste) -> None:
     code, _out, err = play(poste, "browser")
     assert code == 1 and "browser_missing" in err and poste.spawned == []
     poste.programs["google-chrome"] = "/usr/bin/google-chrome"
-    code, _out, err = play(poste, "browser", environ={"HOME": str(poste.home), "XDG_CONFIG_HOME": str(poste.tmp / "config")})
+    code, _out, err = play(poste, "browser", environ={"HOME": str(poste.home), "XDG_CONFIG_HOME": str(poste.tmp / "config"), "LANG": "fr_FR.UTF-8"})
     assert code == 1 and "no_display" in err and poste.spawned == []
 
 
@@ -804,6 +805,45 @@ def test_the_browser_starts_without_the_password_store_of_the_desktop(poste: Pos
 
 def allowed_origins_of(poste: Poste) -> list[str]:
     return json.loads(profile_path(poste).read_text())["allowed_origins"]
+
+
+@pytest.mark.parametrize("language", ["en", "fr", "de", "es", "zh", "auto"])
+def test_language_writes_the_key_of_the_profile_and_changes_nothing_else(poste: Poste, language: str) -> None:
+    mounted_profile(poste)
+    before = json.loads(profile_path(poste).read_text())
+    code, out, err = play(poste, "language", language)
+    assert code == 0, err
+    after = json.loads(profile_path(poste).read_text())
+    # ``auto`` est la valeur de départ : rien n'est écrit pour la dire.
+    assert after.get("language", "auto") == language
+    assert {k: v for k, v in after.items() if k != "language"} == {k: v for k, v in before.items() if k != "language"}
+    assert oct(profile_path(poste).stat().st_mode & 0o777) == "0o600"
+    assert sorted(p.name for p in profile_path(poste).parent.iterdir()) == ["profile.json"]
+    assert load(poste).language == language
+
+
+def test_language_says_so_and_writes_nothing_when_the_profile_already_has_it(poste: Poste) -> None:
+    mounted_profile(poste)
+    play(poste, "language", "de")
+    first = profile_path(poste).read_bytes()
+    code, out, _err = play(poste, "language", "de")
+    assert code == 0 and "bereits de" in out
+    assert profile_path(poste).read_bytes() == first
+
+
+def test_language_refuses_a_language_the_catalogue_does_not_have_and_writes_nothing(poste: Poste) -> None:
+    mounted_profile(poste)
+    before = profile_path(poste).read_bytes()
+    code, _out, err = play(poste, "language", "ja")
+    assert code == 2 and "usage :" in err
+    assert profile_path(poste).read_bytes() == before
+
+
+def test_the_assistant_speaks_the_language_of_the_profile_before_the_one_of_the_system(poste: Poste) -> None:
+    mounted_profile(poste)
+    play(poste, "language", "de")
+    code, out, _err = play(poste, "check")
+    assert code == 0 and out.startswith("Erster Start: Zustand des Rechners")
 
 
 def test_allow_adds_one_site_to_the_list_and_changes_nothing_else(poste: Poste) -> None:
@@ -1072,6 +1112,36 @@ def test_the_real_browser_finder_and_stopper_work_on_real_processes(tmp_path: Pa
         for process in (main, child, other):
             process.kill()
             process.wait()
+
+
+def test_a_browser_that_ignores_the_first_termination_signal_is_stopped_by_the_next_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+    import sys
+
+    ready = tmp_path / "ready"
+    stubborn_browser = (
+        "import pathlib, signal, sys, time\n"
+        "received = []\n"
+        "def on_term(signum, frame):\n"
+        "    received.append(signum)\n"
+        "    if len(received) > 1:\n"
+        "        sys.exit(0)\n"
+        "signal.signal(signal.SIGTERM, on_term)\n"
+        f"pathlib.Path({str(ready)!r}).write_text('ok')\n"
+        "time.sleep(60)\n"
+    )
+    stubborn = subprocess.Popen([sys.executable, "-c", stubborn_browser, f"--user-data-dir={tmp_path / 'profile'}"])
+    try:
+        deadline = time.monotonic() + 10
+        while not ready.exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert ready.exists()
+        monkeypatch.setattr(setup, "STOP_RESEND_S", 0.5)
+        assert setup._stop_processes([stubborn.pid], 10.0) is True
+        assert stubborn.wait(timeout=5) == 0
+    finally:
+        stubborn.kill()
+        stubborn.wait()
 
 
 def fake_proc(root: Path, processes: dict[int, bytes]) -> str:
@@ -1344,7 +1414,8 @@ def test_check_level_line_does_not_replace_the_next_step(poste: Poste) -> None:
 def test_the_menu_entry_named_by_the_report_is_the_one_the_package_installs() -> None:
     desktop = Path(__file__).resolve().parents[1] / "data" / "fr.davalan.mcp-server-diwall-browser.desktop"
     names = dict(line.split("=", 1) for line in desktop.read_text(encoding="utf-8").splitlines() if line.startswith("Name"))
-    assert names["Name[fr]"] == setup.LEVEL_MENU_ENTRY
+    for language, key in (("fr", "Name[fr]"), ("en", "Name"), ("de", "Name[de]"), ("es", "Name[es]"), ("zh", "Name[zh_CN]")):
+        assert names[key] == i18n.text("menu_entry_name", language), language
     exec_line = next(line for line in desktop.read_text(encoding="utf-8").splitlines() if line.startswith("Exec="))
     assert exec_line == "Exec=" + LEVEL_COMMAND + " --pause"
 

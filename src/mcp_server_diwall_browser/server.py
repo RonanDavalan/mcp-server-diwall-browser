@@ -15,7 +15,7 @@ import inspect
 import json
 import logging
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Mapping
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any
@@ -29,20 +29,23 @@ from mcp.server.stdio import stdio_server
 from mcp.shared.message import SessionMessage
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from . import i18n
 from . import guide
+from . import result_schema
 from .actions import SETTLE_DOWNLOAD_START_S, SETTLE_LOAD_S, SETTLE_START_S, ActionContext, ActionOutcome, Actions
 from .browser import BrowserAttachment, HttpGet, ProcNetReader, TabRegistry, default_http_get, read_proc_net_tcp
 from .cdp import CdpConnection, CdpError
-from .confirm import PROGRESS, Channel, ElicitationChannel, NativeDialogChannel, RequestLog, choose_channel, trusted_which
+from .confirm import PROGRESS, Channel, ElicitationChannel, NativeDialogChannel, RequestLog, ambient_language, choose_channel, trusted_which
 from .evidence import DownloadManager, EvidenceWriter
 from .gate import GESTURE_TOOLS, Pacer
+from .gestures import Activations
 from .journal import CALL_FIELDS, CONFIRMATION_STATES, INTENT_LIMIT, CallFields, ClientInfo, Journal, JournalEntry
 from .mount import MountChecker, Volume
 from .operator_profile import DEFAULT_ORIGIN_POLICY, Limits, Profile, load_profile
 from .version import server_version  # noqa: F401 - ré-exporté : status le lit d'ici
 from .origin_policy import OriginPolicy
 from .permissions import PermissionGuard
-from .output import BEFORE_CALL, EXIT_POINT_ATTRIBUTE, ToolError, ToolOutput, ToolResult, bounded_text, tool
+from .output import BEFORE_CALL, CURRENT_CALL, EXIT_POINT_ATTRIBUTE, Abandonment, ToolError, ToolOutput, ToolResult, bounded_text, failed_call, new_operation_id, tool
 from .perception import MaskDrawer, Perception, draw_mask
 from .profile_watch import ProfileTrace
 from .tab_state import TabState
@@ -76,6 +79,11 @@ _log = logging.getLogger(__name__)
 # ``status`` reste possible quand le journal ne s'écrit pas : c'est l'outil qui dit pourquoi.
 NO_LINE_BEFORE = frozenset({"status"})
 STARTED = "started"
+ABANDONED = "abandoned"
+
+# Le temps laissé à un appel abandonné pour défaire ce qu'il tenait (fenêtre, requêtes retenues, cadres cachés, réglage des
+# téléchargements) ; un navigateur qui ne répond plus n'arrête pas le serveur au-delà.
+CLEANUP_S = 10.0
 
 JournalFactory = Callable[[Volume, Callable[[], ClientInfo | None]], Journal]
 
@@ -122,17 +130,6 @@ def production_dependencies() -> Dependencies:
     )
 
 
-_STOPPED_MESSAGE = (
-    "le navigateur qui était rattaché s'est arrêté ({count} onglet(s) du serveur perdu(s) avec lui) : avec un shell, relancez-le vous-même "
-    "(mcp-server-diwall-browser-setup browser, même profil, même port), sans shell l'opérateur le relance ; volume fermé, l'opérateur l'ouvre d'abord ; "
-    "à la reprise, ouvrir un nouvel onglet avec open_tab"
-)
-_NEVER_LAUNCHED_MESSAGE = (
-    "aucun navigateur n'a répondu sur ce port depuis le démarrage du serveur : avec un shell, lancez-le vous-même "
-    "(mcp-server-diwall-browser-setup browser), sans shell l'opérateur le lance ; volume fermé, l'opérateur l'ouvre d'abord ; "
-    "un navigateur lancé qui ne répond pas encore attend sans doute l'opérateur dans une fenêtre de premier lancement "
-    "(sur un profil neuf, Google Chrome n'ouvre le port qu'après que l'opérateur a accepté ses conditions d'utilisation)"
-)
 MAX_LOST_TABS = 20
 
 
@@ -151,6 +148,11 @@ class BrowserSession:
     # Les fichiers du dépôt que l'opérateur a accordés à un document : le navigateur les lit à l'envoi, souvent par un autre appel
     # que celui qui les a déposés, donc ils vivent aussi longtemps que la connexion.
     deposited: dict[str, list[tuple[str, DepositFile]]] = field(default_factory=dict)
+    # Les onglets pris par un geste, les cadres qu'une boîte de dialogue a laissés cachés et les éléments déjà activés : le serveur
+    # construit les actions de chaque appel, ce qui doit tenir d'un appel à l'autre vit donc ici.
+    gesturing: set[str] = field(default_factory=set)
+    pending_shows: dict[str, list[str]] = field(default_factory=dict)
+    memory: Activations = field(default_factory=Activations)
 
     @property
     def alive(self) -> bool:
@@ -181,6 +183,8 @@ class ServerState:
         self.requests = RequestLog()
         # Les accords « jusqu'à l'arrêt du serveur », les gestes sans fenêtre de l'heure : ce que les permissions retiennent.
         self.guard = PermissionGuard(clock=deps.clock)
+        # Une seule fenêtre ouverte à la fois, quelle qu'elle soit : les autres attendent leur tour.
+        self.window_turn = asyncio.Lock()
         self.pacer = Pacer(self._limits, clock=deps.clock, sleep=deps.sleep)
         self.origin_policy = OriginPolicy(profile=self.profile, window=self.native_channel, record=self._record_event)
 
@@ -194,6 +198,14 @@ class ServerState:
 
     def profile(self) -> Profile:
         return self._deps.load_profile()
+
+    def language(self) -> str:
+        """La langue des phrases que l'opérateur lit : la clé ``language`` du profil, sinon la locale du processus, sinon l'anglais."""
+        try:
+            setting = self.profile().language
+        except ToolError:
+            setting = None
+        return ambient_language(setting, self._deps.environ)
 
     def _limits(self) -> Limits:
         # Les plafonds tiennent sans profil lisible : une protection qui dépend d'un fichier facultatif manque
@@ -258,10 +270,12 @@ class ServerState:
                 profile = None
         settings: dict[str, Any] = {
             "which": deps.which,
+            "language_setting": None if profile is None else profile.language,
             "timeout_s": self.wait_s(profile),
             "label": None if profile is None else profile.label,
             "notify_command": () if profile is None else profile.permissions.notify_command,
             "on_alert_failure": self._alert_failed,
+            "turn": self.window_turn,
         }
         if deps.environ is not None:
             settings["environ"] = deps.environ
@@ -345,6 +359,34 @@ class ServerState:
                 _log.warning("audit journal unavailable (%s); operations are not journaled", exc.code)
             return
         journal.write(entry)
+
+    def journal_abandoned(self, name: str, mutating: bool, operation_id: str, intent: object, fields: Mapping[str, Any]) -> None:
+        """La ligne d'un appel que le client a abandonné avant sa réponse : ce qu'il avait déjà fait partir y est dit."""
+        try:
+            journal = self.journal(self.profile())
+        except ToolError:
+            self._not_journaled += 1
+            return
+        journal.write(
+            JournalEntry(
+                operation_id=operation_id,
+                tool=name,
+                result=ABANDONED,
+                mutating=mutating,
+                intent=journal_intent(intent, None),
+                origin_policy=self._origin_policy_name(),
+                executed=fields.get("executed") is True if name in GESTURE_TOOLS else None,
+                effect=fields.get("effect") if isinstance(fields.get("effect"), str) else None,
+                key=fields.get("key") if isinstance(fields.get("key"), str) else None,
+                target_role=fields.get("target_role") if isinstance(fields.get("target_role"), str) else None,
+                target_digest=fields.get("target_digest") if isinstance(fields.get("target_digest"), str) else None,
+            )
+        )
+
+    def journal_lost(self, name: str, exc: Exception) -> None:
+        """La ligne finale d'un appel n'a pas pu s'écrire pour une raison imprévue : comptée, jamais à la place du résultat."""
+        self._not_journaled += 1
+        _log.error("the journal line of %s was not written (%s)", name, type(exc).__name__)
 
     def journal_before(self, name: str, mutating: bool, operation_id: str, intent: object) -> None:
         """La ligne qui précède tout appel autre que ``status`` : sans elle, l'appel est refusé avant d'agir ou de lire.
@@ -444,11 +486,11 @@ class ServerState:
         if self._stopped_tabs is not None:
             lost = len(self._stopped_tabs)
             return ToolError(
-                "browser_unreachable", _STOPPED_MESSAGE.format(count=lost), extra_server={"browser_state": "stopped", "tabs_lost": lost}
+                "browser_unreachable", i18n.say("err_browser_stopped", count=lost), extra_server={"browser_state": "stopped", "tabs_lost": lost}
             )
         return ToolError(
             "browser_unreachable",
-            f"{refusal.message} ; {_NEVER_LAUNCHED_MESSAGE}",
+            f"{refusal.message} ; " + i18n.say("err_browser_never_launched"),
             extra_server={"browser_state": "never_launched"},
         )
 
@@ -547,12 +589,21 @@ class ToolContext:
                 guard=self._state.guard,
                 guards=session.guards,
                 deposited=session.deposited,
+                gesturing=session.gesturing,
+                pending_shows=session.pending_shows,
+                memory=session.memory,
             )
         )
 
     def channel(self, profile: Profile) -> Channel:
         """Où une confirmation serait demandée pour cet appel, choisi comme le décide le module de confirmation."""
-        elicitation = ElicitationChannel(self._elicit, announced=self.client_elicits(), timeout_s=self._state.wait_s(profile))
+        deps = self._state.deps
+        settings: dict[str, Any] = {"language_setting": profile.language}
+        if deps.environ is not None:
+            settings["environ"] = deps.environ
+        elicitation = ElicitationChannel(
+            self._elicit, announced=self.client_elicits(), timeout_s=self._state.wait_s(profile), turn=self._state.window_turn, **settings
+        )
         return choose_channel(profile, self._state.native_channel(profile), elicitation)
 
     def channel_name(self, profile: Profile) -> str:
@@ -613,6 +664,11 @@ class _ServerTool(Tool):
     arguments_model: Any = Field(default=None, exclude=True)
     mutating: bool = Field(default=False, exclude=True)
     state: Any = Field(default=None, exclude=True)
+    published_schema: dict[str, Any] = Field(default_factory=dict, exclude=True)
+
+    @property
+    def output_schema(self) -> dict[str, Any]:
+        return self.published_schema
 
     async def run(
         self,
@@ -620,45 +676,106 @@ class _ServerTool(Tool):
         context: Context[Any, Any, Any] | None = None,
         convert_result: bool = False,
     ) -> types.CallToolResult:
+        """Répondre à un appel. Quoi qu'il arrive, le client reçoit l'enveloppe : une panne hors de l'outil sort en
+        ``internal_error``, qui dit toujours ``executed`` pour un geste, et un appel abandonné laisse sa ligne au journal."""
+        state: ServerState = self.state
+        call = _Call()
+        fields_token = CALL_FIELDS.set(call.fields)
+        progress_token = PROGRESS.set(_progress_reporter(context))
+        before_token = BEFORE_CALL.set(self._line_before(call))
+        call_token = CURRENT_CALL.set(call)
+        try:
+            try:
+                i18n.use(state.language())
+                envelope, image = await run_apart(self._answer(call, arguments, context), call)
+            except asyncio.CancelledError:
+                if call.operation_id is not None and not call.answered and not call.fields.get("abandoned_journaled"):
+                    state.journal_abandoned(self.name, self.mutating, call.operation_id, call.intent, call.fields)
+                raise
+            except Exception as exc:  # noqa: BLE001 - tout échec doit sortir sous forme d'enveloppe
+                envelope, image = failed_call(self.name, call.operation_id or new_operation_id(), exc), None
+                self._say_what_ran(envelope, call.fields)
+        finally:
+            CURRENT_CALL.reset(call_token)
+            BEFORE_CALL.reset(before_token)
+            PROGRESS.reset(progress_token)
+            CALL_FIELDS.reset(fields_token)
+        return call_result(envelope, image)
+
+    def _line_before(self, call: _Call) -> Callable[[str, str], None]:
+        def line_before(name: str, operation_id: str) -> None:
+            try:
+                self.state.journal_before(name, self.mutating, operation_id, call.intent)
+            except ToolError:
+                call.refused_before = True
+                raise
+            if name not in NO_LINE_BEFORE:
+                call.operation_id = operation_id
+
+        return line_before
+
+    async def _answer(self, call: _Call, arguments: dict[str, Any], context: Context[Any, Any, Any] | None) -> ToolResult:
         state: ServerState = self.state
         state.remember_client(context)
         state.trace_profile()
-        values: dict[str, Any] = {}
-        fields = CallFields()
-        fields_token = CALL_FIELDS.set(fields)
-        progress_token = PROGRESS.set(_progress_reporter(context))
-        before_token = None
-        not_started: list[bool] = []
-
-        def line_before(name: str, operation_id: str) -> None:
-            try:
-                state.journal_before(name, self.mutating, operation_id, values.get("intent", ""))
-            except ToolError:
-                not_started.append(True)
-                raise
-
         try:
+            parsed = self.arguments_model.model_validate(arguments if isinstance(arguments, dict) else {})
+        except ValidationError as exc:
+            envelope, image = await self.refusal(_argument_problems(exc))
+        else:
+            values = parsed.model_dump()
+            call.intent = values.get("intent", "")
+            envelope, image = await self.entry(ToolContext(state, context), **values)
+        self._say_what_ran(envelope, call.fields)
+        # Un appel refusé faute de ligne n'a rien à ajouter : sa tentative est déjà comptée.
+        if not call.refused_before:
             try:
-                parsed = self.arguments_model.model_validate(arguments if isinstance(arguments, dict) else {})
-            except ValidationError as exc:
-                envelope, image = await self.refusal(_argument_problems(exc))
-            else:
-                values = parsed.model_dump()
-                before_token = BEFORE_CALL.set(line_before)
-                envelope, image = await self.entry(ToolContext(state, context), **values)
-        finally:
-            if before_token is not None:
-                BEFORE_CALL.reset(before_token)
-            PROGRESS.reset(progress_token)
-            CALL_FIELDS.reset(fields_token)
+                state.journal_call(self.name, self.mutating, envelope, call.intent, call.fields)
+            except Exception as exc:  # noqa: BLE001 - le résultat d'un geste fait ne se perd pas pour une ligne
+                state.journal_lost(self.name, exc)
+                envelope["server"].setdefault("notices", []).append(i18n.say("notice_call_not_journaled"))
+        call.answered = True
+        return envelope, image
+
+    def _say_what_ran(self, envelope: dict[str, Any], fields: Mapping[str, Any]) -> None:
         if self.name in GESTURE_TOOLS and isinstance(envelope.get("server"), dict):
             envelope["server"]["executed"] = fields.get("executed") is True
             if envelope["server"]["executed"] and isinstance(fields.get("effect"), str):
                 envelope["server"]["effect"] = fields["effect"]
-        # Un appel refusé faute de ligne n'a rien à ajouter : sa tentative est déjà comptée.
-        if not not_started:
-            state.journal_call(self.name, self.mutating, envelope, values.get("intent", ""), fields)
-        return call_result(envelope, image)
+
+
+@dataclass
+class _Call(Abandonment):
+    """Ce que le serveur sait d'un appel pendant qu'il le traite."""
+
+    fields: CallFields = field(default_factory=CallFields)
+    intent: object = ""
+    # L'identifiant de l'opération, une fois la ligne d'avant écrite ; sans elle, rien n'est à dire au journal.
+    operation_id: str | None = None
+    refused_before: bool = False
+    answered: bool = False
+
+
+async def run_apart(work: Coroutine[Any, Any, ToolResult], call: Abandonment) -> ToolResult:
+    """Jouer un appel dans sa propre tâche, annulée une seule fois quand le client l'abandonne.
+
+    L'annulation du SDK revient à chaque attente : le ménage d'un appel abandonné (fermer la fenêtre, faire échouer les requêtes
+    retenues avant de lever la suspension, montrer les cadres) serait coupé à sa première attente. Ici il va jusqu'au bout.
+    """
+    task = asyncio.ensure_future(work)
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        call.abandoned = True
+        task.cancel()
+        with anyio.CancelScope(shield=True):
+            done, _ = await asyncio.wait({task}, timeout=CLEANUP_S)
+        if not done:
+            _log.error("an abandoned call did not end in %.0f s", CLEANUP_S)
+            task.cancel()
+        elif not task.cancelled():
+            task.exception()
+        raise
 
 
 def _progress_reporter(context: Context[Any, Any, Any] | None) -> Callable[[float], Awaitable[None]] | None:
@@ -671,7 +788,7 @@ def _progress_reporter(context: Context[Any, Any, Any] | None) -> Callable[[floa
         return None
 
     async def report(waited_s: float) -> None:
-        await context.report_progress(waited_s, None, f"waiting for the operator ({waited_s:.0f} s)")  # type: ignore[union-attr]
+        await context.report_progress(waited_s, None, i18n.say("progress_waiting", seconds=f"{waited_s:.0f}"))  # type: ignore[union-attr]
 
     return report
 
@@ -684,7 +801,7 @@ def _argument_problems(exc: ValidationError) -> list[str]:
     problems = []
     for error in exc.errors()[:10]:
         location = ".".join(str(part) for part in error.get("loc", ())) or "arguments"
-        kind = "inconnu" if error.get("type") == "extra_forbidden" else "invalide"
+        kind = i18n.say("word_argument_unknown") if error.get("type") == "extra_forbidden" else i18n.say("word_argument_invalid")
         problems.append(f"{bounded_text(location, 64)} ({kind})")
     return problems
 
@@ -694,20 +811,21 @@ def _argument_refusal(name: str) -> Callable[..., Awaitable[ToolResult]]:
     async def refuse(problems: list[str]) -> ToolOutput:
         raise ToolError(
             "invalid_arguments",
-            "paramètres refusés, rien n'a été fait : " + ", ".join(problems),
+            i18n.say("err_invalid_arguments") + ", ".join(problems),
         )
 
     return refuse
 
 
 def call_result(envelope: dict[str, Any], image: bytes | None) -> types.CallToolResult:
-    """L'enveloppe en premier contenu, l'image en second ; marquée comme une erreur quand ok est faux."""
+    """L'enveloppe en premier contenu et en ``structuredContent``, l'image en second contenu ; marquée comme une erreur quand ok
+    est faux. Le texte reste l'enveloppe entière : un client qui ne rend à son code qu'une erreur en rend ce texte."""
     content: list[types.TextContent | types.ImageContent] = [
         types.TextContent(type="text", text=json.dumps(envelope, ensure_ascii=False))
     ]
     if image is not None:
         content.append(types.ImageContent(type="image", data=base64.b64encode(image).decode("ascii"), mimeType="image/png"))
-    return types.CallToolResult(content=content, isError=envelope.get("ok") is not True)
+    return types.CallToolResult(content=content, structuredContent=envelope, isError=envelope.get("ok") is not True)
 
 
 def tool_modules() -> dict[str, Any]:
@@ -768,6 +886,7 @@ def registered_tool(state: ServerState, name: str, mutating: bool, module: Any) 
             "arguments_model": arguments_model,
             "mutating": mutating,
             "state": state,
+            "published_schema": result_schema.of_tool(name),
             "annotations": types.ToolAnnotations(readOnlyHint=not mutating),
         }
     )
@@ -785,12 +904,14 @@ def create_server(deps: Dependencies) -> FastMCP:
         finally:
             await state.close()
 
-    return _Server(
+    server = _Server(
         name=SERVER_NAME,
         instructions=guide.INSTRUCTIONS,
         tools=[registered_tool(state, name, mutating, modules[name]) for name, mutating in TOOLS],
         lifespan=lifespan,
     )
+    server.state = state
+    return server
 
 
 async def serve_until_the_input_ends(
@@ -821,7 +942,22 @@ async def serve_until_the_input_ends(
 
 
 class _Server(FastMCP[Any]):
-    """Le serveur FastMCP, dont l'entrée standard s'arrête avec le client (``serve_until_the_input_ends``)."""
+    """Le serveur FastMCP, dont l'entrée standard s'arrête avec le client (``serve_until_the_input_ends``) et dont un nom
+    d'outil inconnu répond lui aussi par l'enveloppe."""
+
+    state: ServerState
+
+    async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+        if self._tool_manager.get_tool(name) is not None:
+            return await super().call_tool(name, arguments)
+        i18n.use(self.state.language())
+        shown = bounded_text(name, 64)
+
+        @tool(shown)
+        async def refuse() -> ToolOutput:
+            raise ToolError("invalid_arguments", i18n.say("err_unknown_tool") + shown)
+
+        return call_result(*await refuse())
 
     async def run_stdio_async(self) -> None:
         async with stdio_server() as (read_stream, write_stream):

@@ -11,9 +11,9 @@ import pytest
 from conftest import mounted_volume
 
 from mcp_server_diwall_browser.mount import Volume
+from mcp_server_diwall_browser.operator_profile import DEPOSIT_DIR_NAME
 from mcp_server_diwall_browser.output import ToolError
 from mcp_server_diwall_browser.upload import (
-    DEPOSIT_DIR_NAME,
     MAX_UPLOAD_BYTES,
     STATUS_LIST_LIMIT,
     DepositFile,

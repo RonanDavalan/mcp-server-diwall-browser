@@ -8,10 +8,8 @@ withholding makes that same check fail.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
 from typing import Any
 
-import pytest
 from fixtures.page_model import El, Page, button, div, field_input, link, text
 from test_perception import ORIGIN, built, fake, fake_browser, perceiver, registry, serialized, showing  # noqa: F401 - fixtures
 

@@ -225,3 +225,37 @@ def test_camel_case_check_catches_a_predicate_that_does_not_cut_words(monkeypatc
     assert field_table_holds(is_sensitive)
     monkeypatch.setattr(sensitive_field, "_split_camel_case", lambda text: text)
     assert not field_table_holds(is_sensitive)
+
+
+@pytest.mark.parametrize("attribute", ["name", "aria_label", "placeholder"])
+@pytest.mark.parametrize(
+    ("label", "card"),
+    [
+        ("登录密码", False), ("請輸入密碼", False), ("口令", False), ("短信验证码", False), ("簡訊驗證碼", False), ("动态码", False), ("動態密碼", False),
+        ("访问密钥", False), ("存取金鑰", False), ("访问令牌", False), ("存取權杖", False), ("身份证号", False), ("身分證字號", False),
+        ("银行卡号", True), ("信用卡卡號", True), ("卡 号", True), ("安全码", True), ("信用卡安全碼", True), ("银行账号", True), ("銀行帳號", True),
+    ],
+)
+def test_a_chinese_field_name_is_sensitive(label: str, card: bool, attribute: str) -> None:
+    verdict = is_sensitive(**{attribute: label})
+    assert verdict.sensitive and verdict.card is card
+
+
+@pytest.mark.parametrize("label", ["姓名", "邮箱", "手机号", "收货地址", "搜索", "留言", "用户名", "订单号", "数量", "卡片标题", "安全问题说明"])
+def test_an_ordinary_chinese_field_name_is_not_sensitive(label: str) -> None:
+    assert not is_sensitive(aria_label=label).sensitive
+
+
+@pytest.mark.parametrize("attribute", ["name", "aria_label", "placeholder"])
+@pytest.mark.parametrize(
+    ("label", "card"),
+    [
+        # Un signe invisible, une ponctuation ou un trait entre deux caractères, et une forme de compatibilité (clé de Kangxi) :
+        # le libellé se lit pareil à l'écran.
+        ("密​码", False), ("密⁠碼", False), ("密·码", False), ("口_令", False), ("验-证-码", False), ("⼝令", False),
+        ("银行​卡号", True), ("卡·号", True), ("安全­码", True), ("銀行/帳號", True),
+    ],
+)
+def test_a_chinese_field_name_cut_by_a_sign_is_still_sensitive(label: str, card: bool, attribute: str) -> None:
+    verdict = is_sensitive(**{attribute: label})
+    assert verdict.sensitive and verdict.card is card

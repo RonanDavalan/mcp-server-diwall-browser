@@ -241,7 +241,7 @@ def test_show_and_mode_together_are_a_usage_error(poste: Poste) -> None:
 def test_the_usage_line_names_the_subcommand() -> None:
     from mcp_server_diwall_browser import setup
 
-    assert "permissions" in setup.USAGE and "--show" in setup.USAGE and "--mode" in setup.USAGE
+    assert "permissions" in setup._usage() and "--show" in setup._usage() and "--mode" in setup._usage()
 
 
 def test_the_written_profile_is_read_back_by_the_server_as_written(poste: Poste) -> None:
@@ -436,7 +436,7 @@ def test_the_site_form_says_the_limit_in_the_name_of_the_site(poste: Poste) -> N
     _code, out, _err = play(poste, "permissions", "--site", "https://reseau.example.invalid", "--mode", "accept_submits")
     assert "Sur https://reseau.example.invalid : " in out
     assert "un « j'aime » et une publication partent de la même façon" in out
-    assert permissions.LIMIT_SENTENCE in out
+    assert permissions.limit_sentence("fr") in out
 
 
 def test_the_session_mode_keeps_the_window_the_site_sentence_says_so(poste: Poste) -> None:

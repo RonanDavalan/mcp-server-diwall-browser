@@ -14,6 +14,8 @@ import json
 import os
 import re
 
+from . import i18n
+
 LOCAL_STATE = "Local State"
 MAX_LOCAL_STATE_BYTES = 8 * 1024 * 1024
 OPERA = "opera"
@@ -81,14 +83,11 @@ def family_gap(declared: str, user_agent: object) -> str | None:
     seen = brand_of_user_agent(user_agent)
     if seen == OPERA and declared != OPERA:
         return (
-            f"le profil déclare la famille « {declared} » (browser.family) mais le navigateur rattaché est Opera : rien n'est bloqué ; "
-            "la famille dit où le navigateur garde son profil par défaut, que le serveur refuse de rejoindre, et le contrôle vise le mauvais dossier tant qu'elle reste fausse ; "
-            "déclarez « opera »"
+            i18n.say("notice_family_not_opera", declared=declared)
         )
     if seen != OPERA and declared == OPERA:
         return (
-            "le profil déclare la famille « opera » (browser.family) mais le navigateur rattaché n'est pas Opera : rien n'est bloqué ; "
-            "déclarez la famille du navigateur que vous lancez, pour que le contrôle du profil par défaut vise son dossier"
+            i18n.say("notice_family_opera_wrong")
         )
     return None
 
@@ -97,8 +96,5 @@ def other_product_message(profile_dir: str, declared: str, found: str) -> str:
     """Le refus de lancer le navigateur déclaré sur le dossier d'un autre produit, avec la voie de sortie."""
     shown = display_name(found)
     return (
-        f"le dossier de profil « {profile_dir} » porte la marque de {shown} et le profil déclare la famille « {declared} » : "
-        f"lancer ce navigateur dessus lirait et pourrait migrer le dossier d'un autre produit (cookies chiffrés par un autre trousseau) ; rien n'a été lancé ; "
-        f"déclarez browser.family: {found} dans le profil du serveur si c'est {shown} que vous voulez, "
-        "ou donnez à browser.profile_dir un dossier neuf pour le navigateur déclaré"
+        i18n.say("err_other_product", profile_dir=profile_dir, declared=declared, found=found, shown=shown)
     )

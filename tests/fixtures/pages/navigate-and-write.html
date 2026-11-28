@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search page</title>
+</head>
+<body>
+<!-- A search whose gesture both loads another page (a read, never held) and sends a measure (a write, held). -->
+<p><button type="button" onclick="navigator.sendBeacon('/write?e=measure', 'x=1'); location.href = '/writes.html?found=1';">Search</button></p>
+</body>
+</html>

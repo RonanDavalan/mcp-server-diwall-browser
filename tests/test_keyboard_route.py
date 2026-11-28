@@ -15,7 +15,7 @@ from fixtures.fake_cdp import FakeCdpError
 from fixtures.page_model import El, Page, button, layer, link, text
 from test_actions import Bench, backend_of, bench, mark_of, refused  # noqa: F401 - bench is a fixture
 
-from mcp_server_diwall_browser import perception
+from mcp_server_diwall_browser import i18n, perception
 from mcp_server_diwall_browser.gate import account_switch
 
 
@@ -47,17 +47,17 @@ def serve_partial_ax(bench: Bench, page: Page, **overrides: dict[str, Any]) -> N
 
 
 def test_the_route_is_one_sentence_the_notices_share() -> None:
-    route = perception.KEYBOARD_ROUTE
+    route = i18n.say("notice_keyboard_route")
     assert "Tab" in route and "at_focus" in route and "server.focused" in route and "impossible" in route
-    assert route in perception.LAYER_NOT_IN_TREE_NOTICE
-    assert route in perception.TEXT_AREA_UNMARKED_NOTICE
-    assert "aucun fill ne la vise" not in perception.TEXT_AREA_UNMARKED_NOTICE
+    assert route in perception.layer_not_in_tree_notice()
+    assert route in perception.text_area_unmarked_notice(2)
+    assert "aucun fill ne la vise" not in perception.text_area_unmarked_notice(2)
 
 
 async def test_enter_without_a_mark_or_at_focus_names_the_route(bench: Bench) -> None:  # noqa: F811
     tab, _snapshot = await bench.show(neutral_page())
     error = await refused("unsupported_element", bench.actions.press_key(tab.tab_id, "Enter"))
-    assert perception.KEYBOARD_ROUTE in error.message
+    assert i18n.say("notice_keyboard_route") in error.message
 
 
 def not_in_tree_page() -> Page:
@@ -77,14 +77,14 @@ async def test_a_click_covered_by_a_layer_that_is_not_in_the_tree_names_the_rout
     assert snapshot.counters.get("layers_not_in_tree") == 1
     error = await refused("element_obscured", bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer")))
     assert error.extra_server["cause"] == "covered"
-    assert perception.KEYBOARD_ROUTE in error.message
+    assert i18n.say("notice_keyboard_route") in error.message
 
 
 async def test_a_click_covered_by_a_layer_that_is_in_the_tree_does_not(bench: Bench) -> None:  # noqa: F811
     tab, snapshot = await bench.show(in_tree_page())
     assert "layers_not_in_tree" not in snapshot.counters
     error = await refused("element_obscured", bench.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Envoyer")))
-    assert perception.KEYBOARD_ROUTE not in error.message
+    assert i18n.say("notice_keyboard_route") not in error.message
 
 
 # --- observe dit où est le focus -------------------------------------------------------------------------------------

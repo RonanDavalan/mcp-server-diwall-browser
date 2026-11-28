@@ -420,7 +420,7 @@ async def test_a_decorated_tool_carries_its_name_for_the_server_to_check() -> No
 
 
 async def test_refused_arguments_have_their_own_code() -> None:
-    from mcp_server_diwall_browser.output import ToolError, ToolOutput, tool
+    from mcp_server_diwall_browser.output import ToolError, tool
 
     @tool("example")
     async def run() -> ToolOutput:

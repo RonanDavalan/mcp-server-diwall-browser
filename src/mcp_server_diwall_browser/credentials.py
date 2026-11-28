@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn
 
+from . import i18n
 from . import hardening
 from .mount import Volume, VolumeFileError
 from .origin import Origin, OriginError, parse_origin
@@ -32,11 +33,7 @@ _ALLOWED_FILE_KEYS = frozenset({"allowed_origins", "username", "password"})
 _NAME_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 _FILE_NAME_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\.json")
 
-_FIX_COMMANDS = {
-    "bad_mode": "corriger avec : chmod 600 {name}",
-    "bad_owner": "le fichier doit appartenir à l'utilisateur du serveur",
-    "not_regular_file": "le fichier doit être un fichier ordinaire, pas un lien ni un répertoire",
-}
+_FIX_KEYS = {"bad_mode": "fix_bad_mode", "bad_owner": "fix_bad_owner", "not_regular_file": "fix_not_regular_file"}
 
 
 class Secret:
@@ -121,24 +118,23 @@ def resolve(volume: Volume, page_origin: Origin, key: str, name: str | None = No
     if not isinstance(page_origin, Origin):
         raise TypeError("page_origin must be an Origin")
     if key not in KEYS:
-        raise ToolError("credential_invalid", "la clé demandée doit être username ou password")
+        raise ToolError("credential_invalid", i18n.say("err_credential_key"))
     if name is not None and not valid_name(name):
-        raise ToolError("credential_invalid", "le nom d'identifiant demandé n'est pas un nom valide")
+        raise ToolError("credential_invalid", i18n.say("err_credential_name"))
 
     loaded = [_load(volume, basename) for basename in _candidates(volume, root, name)]
     bound = [item for item in loaded if page_origin in item.allowed_origins]
     if not bound:
-        expected = f"« {name} »" if name is not None else "un fichier d'identifiants"
+        expected = i18n.say("expected_named", name=name) if name is not None else i18n.say("expected_any")
         raise ToolError(
             "credential_not_bound",
-            f"aucun identifiant lié à l'origine {page_origin.canonical} : "
-            f"{expected} doit lister cette origine dans allowed_origins",
+            i18n.say("err_credential_not_bound", origin=page_origin.canonical, expected=expected),
         )
     if len(bound) > 1:
         names = ", ".join(item.basename for item in bound)
         raise ToolError(
             "credential_ambiguous",
-            f"plusieurs fichiers d'identifiants sont liés à l'origine {page_origin.canonical} : {names}",
+            i18n.say("err_credential_ambiguous", origin=page_origin.canonical, names=names),
         )
     chosen = bound[0]
     # Seules les valeurs du fichier retenu entrent au registre de rédaction : celles d'un fichier lu puis écarté feraient d'une page
@@ -165,15 +161,9 @@ def mismatch(destination: str, *, typing: bool) -> ToolError:
     """Le refus d'un envoi hors des origines de l'identifiant : le même code à la saisie et à l'écriture, jamais une fenêtre
     (le consentement ne rend pas bon un mauvais site). Il nomme la destination, jamais la valeur."""
     if typing:
-        message = (
-            f"le formulaire de ce champ envoie vers {destination}, qui n'est pas une origine du fichier d'identifiants : "
-            "l'identifiant n'est pas saisi. Aucune fenêtre ne peut l'autoriser"
-        )
+        message = i18n.say("err_credential_mismatch_typing", destination=destination)
     else:
-        message = (
-            f"la page a voulu envoyer vers {destination}, qui n'est pas une origine de l'identifiant saisi dans ce document : "
-            "l'envoi a échoué et rien n'est parti. Aucune fenêtre ne peut l'autoriser"
-        )
+        message = i18n.say("err_credential_mismatch_write", destination=destination)
     return ToolError("credential_origin_mismatch", message, extra_server={"destination": destination})
 
 
@@ -194,8 +184,7 @@ def credentials_directory(volume: Volume) -> Path | None:
     if info.st_mode & 0o077:
         raise ToolError(
             "credential_invalid",
-            "répertoire d'identifiants « credentials » refusé (bad_mode) : "
-            "corriger avec : chmod 700 credentials",
+            i18n.say("err_credentials_dir_mode"),
             extra_server={"reason": "bad_mode"},
         )
     return directory
@@ -273,8 +262,8 @@ def _no_duplicates(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 
 
 def _refuse(basename: str, reason: str) -> NoReturn:
-    message = f"fichier d'identifiants « {basename} » refusé ({reason})"
-    fix = _FIX_COMMANDS.get(reason)
+    message = i18n.say("err_credential_file_refused", basename=basename, reason=reason)
+    fix = _FIX_KEYS.get(reason)
     if fix:
-        message += " : " + fix.format(name=basename)
+        message = i18n.say("message_with_fix", message=message, fix=i18n.say(fix, name=basename))
     raise ToolError("credential_invalid", message, extra_server={"reason": reason})

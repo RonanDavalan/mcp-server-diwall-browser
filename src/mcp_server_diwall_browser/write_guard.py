@@ -16,12 +16,12 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
-import contextlib
 import logging
 import time
 from collections.abc import Callable, Iterable
 from typing import Any
 
+from . import i18n
 from . import credentials
 from .browser import DialogBlocking, Tab, TabRegistry
 from .cdp import CdpError
@@ -112,8 +112,7 @@ class WriteWatch:
             await self._let_go()
             raise ToolError(
                 "write_guard_unavailable",
-                "le serveur n'a pas pu suspendre les requêtes de l'onglet pour voir ce que le geste fait partir : "
-                "rien n'a été cliqué ni envoyé à la page",
+                i18n.say("err_write_guard_gesture"),
             ) from error
         except ToolError:
             self._unwatch()
@@ -123,7 +122,8 @@ class WriteWatch:
     async def settle(self) -> None:
         """Attendre que la page se taise : aucune requête nouvelle pendant le délai de silence, au plus la durée maximale."""
         gesture_end = self._clock()
-        deadline = self._started + self._max_s
+        # Un geste plus long que la durée maximale laisse quand même un délai de silence après lui : ce qu'il fait partir arrive après.
+        deadline = max(self._started + self._max_s, gesture_end + self._silence_s)
         while True:
             now = self._clock()
             quiet_at = max(gesture_end, self._last_request) + self._silence_s
@@ -150,6 +150,11 @@ class WriteWatch:
         self._verdict = allow
         for request_id, write in list(self._held.items()):
             await self._settle_one(request_id, write)
+
+    @property
+    def holding(self) -> bool:
+        """Vrai tant qu'une écriture attend la décision."""
+        return bool(self._held) and self._verdict is None
 
     async def stop(self) -> None:
         """Lever la suspension. Ce qui est encore retenu et que rien n'a permis échoue ; ce que la page ne répond plus est laissé."""
@@ -319,8 +324,7 @@ class DocumentGuard:
             self._active = False
             raise ToolError(
                 "write_guard_unavailable",
-                "le serveur n'a pas pu suspendre les requêtes de l'onglet pour tenir l'identifiant lié à son origine : "
-                "rien n'a été saisi",
+                i18n.say("err_write_guard_credential"),
             ) from error
 
     def narrow(self, origins: frozenset[Origin]) -> frozenset[Origin]:

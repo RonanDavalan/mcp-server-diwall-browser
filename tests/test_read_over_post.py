@@ -209,3 +209,8 @@ def test_the_json_and_the_form_branches_agree_on_the_same_content() -> None:
     as_json = read_verdict("POST", "Fetch", same_origin=True, headers=JSON_HEADERS, body=json.dumps({"operationName": "FooQuery", "query": document}))
     as_form = read_verdict("POST", "Fetch", same_origin=True, headers=FORM, body="operationName=FooQuery&query=mutation%7BdeleteAccount%7D")
     assert as_json == as_form == "writing_operation"
+
+
+def test_a_mutation_hidden_after_a_hash_inside_a_string_is_still_a_write() -> None:
+    body = '{"query":"query Q { a(x: \\"#\\") } mutation M { deleteAll }","operationName":"M"}'
+    assert read_verdict("POST", "Fetch", same_origin=True, headers=FORM, body=body) == "writing_operation"

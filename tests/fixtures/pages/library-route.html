@@ -33,11 +33,20 @@
     });
   }
   // Une liste qui se redessine quand une ligne prend le focus (``rr=<ms>``) : le lien que le focus a atteint est remplacé par un neuf.
-  var redraw = Number(params.get("rr") || 20);
+  // ``rr=hold`` : le redessin reste dû ; ``window.__redraw()`` le joue à l'instant que l'essai choisit, sinon il tombe dès que
+  // la touche ou le clic a agi.
+  var redraw = params.get("rr") || "20";
   var vue = document.getElementById("vue");
+  var due = 0;
+  window.__redraw = function () { if (!due) { return false; } due -= 1; vue.innerHTML = vue.innerHTML; return true; };
   vue.addEventListener("focusin", function (e) {
     if (!e.target.hasAttribute || !e.target.hasAttribute("data-redraw")) { return; }
-    setTimeout(function () { vue.innerHTML = vue.innerHTML; }, redraw);
+    due += 1;
+    if (redraw !== "hold") { setTimeout(window.__redraw, Number(redraw)); }
+  });
+  window.__due = function () { return due; };
+  ["keydown", "click"].forEach(function (type) {
+    window.addEventListener(type, function () { if (redraw === "hold") { setTimeout(window.__redraw, 0); } });
   });
   vue.addEventListener("click", function (e) {
     var row = e.target.closest ? e.target.closest("a[data-redraw]") : null;

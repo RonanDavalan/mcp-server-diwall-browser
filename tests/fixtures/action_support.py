@@ -25,6 +25,8 @@ from mcp_server_diwall_browser.origin import Origin, OriginEntry, origin_allowed
 class FakeChannel:
     """A confirmation channel that answers what the test says and counts the questions."""
 
+    language = "fr"
+
     def __init__(self, decision: ConfirmationDecision = ConfirmationDecision.GRANTED, *, available: bool = True) -> None:
         self.decision = decision
         self.is_available = available
@@ -98,6 +100,12 @@ with open({record!r}, "a") as handle:
     handle.write(json.dumps(arguments) + "\\n")
 with open({record!r} + ".pid", "a") as handle:
     handle.write(str(os.getpid()) + "\\n")
+def span(edge):
+    with open({record!r} + ".spans", "a") as handle:
+        handle.write(json.dumps([edge, os.getpid(), time.monotonic()]) + "\\n")
+import atexit
+span("open")
+atexit.register(span, "close")
 with open({answer!r}) as handle:
     answer = handle.read().strip()
 if answer == "wait":
@@ -149,6 +157,19 @@ class FakeWindow:
         """A tag for each window, chosen by a text the window shows, after ``sleep`` seconds."""
         self.answer_file.write_text(json.dumps({"_sleep": sleep, **plan}))
 
+    def spans(self) -> list[tuple[float, float]]:
+        """When each window that was left to end opened and closed: two windows open at once show as overlapping spans."""
+        path = Path(str(self.record) + ".spans")
+        opened: dict[int, float] = {}
+        found: list[tuple[float, float]] = []
+        for line in path.read_text().splitlines() if path.exists() else []:
+            edge, pid, at = json.loads(line)
+            if edge == "open":
+                opened[pid] = at
+            else:
+                found.append((opened.pop(pid), at))
+        return sorted(found)
+
     def pids(self) -> list[int]:
         path = Path(str(self.record) + ".pid")
         return [int(line) for line in path.read_text().split()] if path.exists() else []
@@ -160,6 +181,8 @@ class FakeWindow:
 
 class FakeOriginWindow:
     """The window of an origin the list does not hold, in the unit tests: scripted answers, every text kept."""
+
+    language = "fr"
 
     def __init__(self, *answers: OriginAnswer, available: bool = True) -> None:
         self.answers = list(answers)

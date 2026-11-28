@@ -2,6 +2,31 @@
 
 Generated from the changelog of the packages. Do not edit by hand.
 
+## 0.0.2-3 — 28 Nov 2026 12:00:00 +0100
+
+- A refusal that falls after the gesture reached the page, because the operator or the setting refuses what it sends, says that the gesture reached the page and that the writes it started did not go out; it no longer says that nothing was executed.
+- While a permission setting is not acknowledged, a refusal and status name the mode that really decides: dont_ask and read_only stay themselves. The button that refuses the setting reads Refuse (open nothing).
+- The notice of a changed permission setting names the rule that was added, removed or moved, not every rule that the change shifts.
+- When the audit journal cannot be written after a gesture has reached the page, the refusal says that the gesture reached it and that what it sends did not go out.
+
+## 0.0.2-2 — 27 Nov 2026 12:00:00 +0100
+
+- Sixteenth tool, save_page: it keeps the whole text of a page or of a long conversation in the encrypted directory, without the text passing through the model. The server scrolls the page itself, merges its readings and says whether the page was read from its first turn to its last. It writes Markdown or HTML, never a field value, hidden text or the content of a frame of another site.
+- The confirmation window says in its first line who wants what, the consequence and the site, and offers Later, No and Yes. It waits without a deadline, alerts when it opens, and every decision leaves a line in the journal.
+- Six permission modes, from read_only to bypass, rules per site where the most restrictive wins, a session grant and an hourly ceiling on gestures that left without a window. The command mcp-server-diwall-browser-setup permissions, and permissions --site, write them after a backup of the profile.
+- Every write says where it goes: the result, the journal and status give the destination of each write the gesture made the page send, and whether it left. A write to a site the list does not admit asks for a window in every mode.
+- observe returns the whole text of a page, gives a mark to the choices of a menu or a list that a gesture opened, to the image cells of a thumbnail grid and to a choice hidden behind its label, and says where the focus is. A click reaches a tab role carried by any label inside a link whose label does not take the pointer.
+- Clicks, keys and choices stop on a target whose name changes under the press. A refused click says its cause. Enter follows a link as the click does. press_key accepts the Space key. fill types key by key on request. upload_file reaches the entry of a menu.
+- mcp-server-diwall-browser-setup normal puts the machine at the normal isolation level in one command, and --retirer removes it; the menu of applications offers the same. The end of the installation says the entry and the command, and the report of the assistant says the level.
+- setup browser starts the browser from a session without a terminal, waits for its debugging port and tells the two windows of a first launch. setup allow ADDRESS adds a site without editing the profile. The browser starts with a basic password store: the first page of a new profile loads in under a second instead of 25 seconds.
+- Opera is a browser family of the server. On a processor without AES the encrypted volume is created with XChaCha20.
+- Two independent audits found 29 findings: 24 confirmed and corrected with their neighbours, 5 already covered. The click checks run in a world of their own, one gesture at a time per tab, downloads have a size ceiling, names from the local network are local, recopies of a secret are masked.
+- Ceilings of actions and pages per session accept 0 for no ceiling.
+- Everything the operator reads is in English, French, German, Spanish or simplified Chinese: the windows, the permission setting, the refusals, the assistant and the end of the installation. The profile key language and the command mcp-server-diwall-browser-setup language choose it. The words that lock an action and the names of sensitive fields are also read in Chinese.
+- Made for a client that runs code over the tools: every result is also structured content with a published schema, one gesture runs at a time in a tab and one window is open at a time, an abandoned call runs nothing more and is journaled, and an element whose activation may have sent something is refused until an observation begun after that gesture ended.
+- A Chinese field name cut by an invisible sign or a punctuation mark is still masked, and the program that lists the fonts is taken only from a trusted directory.
+- The guides, the READMEs, the man pages and the PDF manuals are in the five languages.
+
 ## 0.0.2 — 31 Oct 2026 14:00:00 +0100
 
 - New subcommand mcp-server-diwall-browser-setup isolation: read-only, run from the account of the model, it tries ten routes from that account to a secret or an action, reports a verdict for each and the isolation level reached. Under a Wayland session it also tries the Wayland socket of the operator's session.

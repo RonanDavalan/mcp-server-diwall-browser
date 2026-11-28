@@ -18,6 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import i18n
 from .output import ToolError
 
 PROJECT_DIR_NAME = "mcp-server-diwall-browser"
@@ -179,40 +180,16 @@ class MountChecker:
         return _verdict(MountState.MOUNTED, "ok")
 
 
-_STATE_MESSAGES: dict[MountState, str] = {
-    MountState.UNREADABLE: (
-        "l'état de montage du répertoire chiffré ne peut pas être lu : refus par précaution ; "
-        f"{SETUP_COMMAND} check dit ce que le poste permet"
-    ),
-    MountState.NOT_GOCRYPTFS: (
-        "le répertoire déclaré n'est pas un volume gocryptfs monté pour l'utilisateur du serveur seul : "
-        f"refus par précaution ; {SETUP_COMMAND} check dit ce qui est en place et la voie gocryptfs"
-    ),
-    MountState.CLOSED: (
-        f"le répertoire chiffré est fermé : l'opérateur l'ouvre avec {SETUP_COMMAND} open, puis relancer"
-    ),
-    MountState.CLOSED_OR_ABSENT: (
-        "le répertoire chiffré n'est pas confirmé : fermé ou jamais créé ; lancer "
-        f"{SETUP_COMMAND} check (lecture seule, sans terminal), qui dit lequel des deux, puis relancer"
-    ),
-    MountState.NEVER_INITIALIZED: (
-        "aucun volume chiffré à l'emplacement déclaré dans le profil : lancer "
-        f"{SETUP_COMMAND} check, puis l'opérateur crée le volume avec {SETUP_COMMAND} create"
-    ),
+_STATE_KEYS: dict[MountState, str] = {
+    MountState.UNREADABLE: "err_volume_unreadable",
+    MountState.NOT_GOCRYPTFS: "err_volume_not_gocryptfs",
+    MountState.CLOSED: "err_volume_closed",
+    MountState.CLOSED_OR_ABSENT: "err_volume_closed_or_absent",
+    MountState.NEVER_INITIALIZED: "err_volume_never_initialized",
 }
-_PROJECT_ROOT_MISSING_MESSAGE = (
-    "le répertoire chiffré est ouvert mais le dossier du serveur n'y est pas : lancer "
-    f"{SETUP_COMMAND} check, qui donne la commande à faire taper à l'opérateur, puis relancer"
-)
-_OUTSIDE_MESSAGE = "un chemin du répertoire chiffré mène hors du volume : refus par précaution"
-_LINK_MESSAGE = "un chemin du répertoire chiffré passe par un lien symbolique : refus par précaution"
 # Un chemin refusé à l'intérieur d'un volume monté n'est pas un volume d'un mauvais type : il a son propre
 # code, la raison précise reste dans mount_reason.
 PATH_REFUSED = "volume_path_refused"
-_DIR_MODE_MESSAGE = (
-    "un répertoire du volume chiffré n'est pas privé (mode 700, propriétaire du serveur) : "
-    "refus par précaution"
-)
 
 
 def verdict_error(verdict: MountVerdict) -> ToolError:
@@ -222,9 +199,9 @@ def verdict_error(verdict: MountVerdict) -> ToolError:
     if verdict.state in (MountState.CLOSED, MountState.CLOSED_OR_ABSENT):
         action = OPERATOR_OPENS_DIRECTORY
     if code == "project_root_missing":
-        message = _PROJECT_ROOT_MISSING_MESSAGE
+        message = i18n.say("err_volume_project_missing", command=SETUP_COMMAND)
     else:
-        message = _STATE_MESSAGES[verdict.state]
+        message = i18n.say(_STATE_KEYS[verdict.state], command=SETUP_COMMAND)
     return ToolError(code, message, action_expected=action, extra_server={"mount_reason": verdict.reason})
 
 
@@ -306,7 +283,7 @@ class Volume:
                 raise ValueError("path parts must be plain names")
         real = Path(self._checker.realpath_fn(os.path.join(root, *parts)))
         if real != root and root not in real.parents:
-            raise ToolError(PATH_REFUSED, _OUTSIDE_MESSAGE, extra_server={"mount_reason": "path_outside_volume"})
+            raise ToolError(PATH_REFUSED, i18n.say("err_volume_path_outside"), extra_server={"mount_reason": "path_outside_volume"})
         existing = real
         while not os.path.lexists(existing) and existing != root:
             existing = existing.parent
@@ -315,7 +292,7 @@ class Volume:
         except OSError:
             same_device = False
         if not same_device:
-            raise ToolError(PATH_REFUSED, _OUTSIDE_MESSAGE, extra_server={"mount_reason": "path_outside_volume"})
+            raise ToolError(PATH_REFUSED, i18n.say("err_volume_path_outside"), extra_server={"mount_reason": "path_outside_volume"})
         return real
 
     def _resolve_exact(self, root: Path, parts: tuple[str, ...]) -> Path:
@@ -323,7 +300,7 @@ class Volume:
         # atteint que par un chemin sans lien.
         real = self._resolve(root, parts)
         if real != root.joinpath(*parts):
-            raise ToolError(PATH_REFUSED, _LINK_MESSAGE, extra_server={"mount_reason": "symlink"})
+            raise ToolError(PATH_REFUSED, i18n.say("err_volume_path_link"), extra_server={"mount_reason": "symlink"})
         return real
 
     def ensure_dir(self, *parts: str) -> Path:
@@ -342,7 +319,7 @@ class Volume:
                 or info.st_uid != self.euid
                 or stat.S_IMODE(info.st_mode) != 0o700
             ):
-                raise ToolError(PATH_REFUSED, _DIR_MODE_MESSAGE, extra_server={"mount_reason": "dir_not_private"})
+                raise ToolError(PATH_REFUSED, i18n.say("err_volume_dir_not_private"), extra_server={"mount_reason": "dir_not_private"})
         return path
 
     def ensure_directory(self, path: str | os.PathLike[str]) -> Path:
@@ -354,7 +331,7 @@ class Volume:
         self.require_mounted()
         target = Path(path)
         if not self.holds(target):
-            raise ToolError(PATH_REFUSED, _OUTSIDE_MESSAGE, extra_server={"mount_reason": "path_outside_volume"})
+            raise ToolError(PATH_REFUSED, i18n.say("err_volume_path_outside"), extra_server={"mount_reason": "path_outside_volume"})
         missing = []
         probe = target
         while not os.path.lexists(probe):
@@ -363,10 +340,10 @@ class Volume:
         for level in reversed(missing):
             os.mkdir(level, 0o700)
         if Path(self._checker.realpath_fn(os.fspath(target))) != target:
-            raise ToolError(PATH_REFUSED, _LINK_MESSAGE, extra_server={"mount_reason": "symlink"})
+            raise ToolError(PATH_REFUSED, i18n.say("err_volume_path_link"), extra_server={"mount_reason": "symlink"})
         info = os.lstat(target)
         if not stat.S_ISDIR(info.st_mode) or info.st_uid != self.euid or stat.S_IMODE(info.st_mode) != 0o700:
-            raise ToolError(PATH_REFUSED, _DIR_MODE_MESSAGE, extra_server={"mount_reason": "dir_not_private"})
+            raise ToolError(PATH_REFUSED, i18n.say("err_volume_dir_not_private"), extra_server={"mount_reason": "dir_not_private"})
         return target
 
     def open_append(self, *parts: str) -> int:
@@ -403,7 +380,7 @@ class Volume:
         try:
             info = os.fstat(fd)
             if not stat.S_ISREG(info.st_mode) or info.st_uid != self.euid:
-                raise ToolError(PATH_REFUSED, _DIR_MODE_MESSAGE, extra_server={"mount_reason": "not_regular_file"})
+                raise ToolError(PATH_REFUSED, i18n.say("err_volume_dir_not_private"), extra_server={"mount_reason": "not_regular_file"})
             os.fchmod(fd, 0o600)
         finally:
             os.close(fd)
@@ -593,7 +570,7 @@ class Volume:
         if reason is None:
             return info
         if raise_tool_error:
-            raise ToolError(PATH_REFUSED, _DIR_MODE_MESSAGE, extra_server={"mount_reason": reason})
+            raise ToolError(PATH_REFUSED, i18n.say("err_volume_dir_not_private"), extra_server={"mount_reason": reason})
         raise VolumeFileError(reason)
 
 

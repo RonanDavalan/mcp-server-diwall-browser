@@ -124,6 +124,9 @@ OWN_ADDRESSES = ("https://github.com/RonanDavalan/mcp-server-diwall-browser", "h
                  "https://github.com/user-attachments/assets/",
                  # The README and CONTRIBUTORS.md link to the sister project, LibreModular-MCP, by its site and its repository.
                  "https://libremodular.davalan.fr", "https://github.com/RonanDavalan/LibreModular-MCP",
+                 # The version, licence and platform badges of the READMEs: static images whose whole text is in the address; this path
+                 # reads nothing of the repository. Any other path of that host is judged as a host.
+                 "https://img.shields.io/badge/",
                  # The README badge: the score image and the listing page of this server on Glama, the directory that lists it.
                  "https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser")
 # The one address of a third party the guide gives in full: the browser's package on Ubuntu, which the distribution does not ship. Only this exact file is let through, never its host.
@@ -209,6 +212,8 @@ def test_real_data_check_leaves_the_addresses_of_the_project_alone_and_catches_o
     assert real_data("https://github.com/RonanDavalan/mcp-server-diwall-browser/releases and https://mcp-diwall.davalan.fr/guides/install/") == []
     assert real_data("https://" + "github.com/someone/another-project") != []
     assert real_data("https://github.com/user-attachments/assets/2e7f579f-5466-4bb2-b78d-9c617ebdbfc9") == []
+    assert real_data("https://img.shields.io/badge/version-0.0.2-blue") == []
+    assert real_data("https://" + "img.shields.io/github/v/release/someone/project") != []
     assert real_data("wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb") == []
     assert real_data("wget https://" + "dl.google.com/linux/direct/another-package.deb") != []
     assert real_data("https://" + "admin.davalan.fr/login") != []

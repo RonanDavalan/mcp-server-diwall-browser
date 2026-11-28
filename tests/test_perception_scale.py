@@ -196,6 +196,19 @@ async def test_a_browser_that_gives_no_device_viewport_is_refused(
         await perceiver(registry).observe(tab)
 
 
+async def test_a_browser_window_without_a_surface_is_refused_with_its_cause_not_as_an_internal_error(
+    fake_browser: FakeBrowser, registry: TabRegistry
+) -> None:
+    from mcp_server_diwall_browser.output import ToolError
+
+    page = login_page(viewport=(0, 0, 0, 0), content_size=(800, 900))
+    tab = await showing(fake_browser, registry, page)
+    with pytest.raises(ToolError) as refused:
+        await perceiver(registry).observe(tab)
+    assert refused.value.code == "capture_unavailable"
+    assert "0×0" in refused.value.message and "fenêtre" in refused.value.message
+
+
 @pytest.mark.parametrize("scale", [0.0, -1.0, 0.05, 25.0, float("nan"), float("inf")])
 def test_a_snapshot_is_not_read_at_a_factor_outside_the_range(scale: float) -> None:
     with pytest.raises(SnapshotFormatError):

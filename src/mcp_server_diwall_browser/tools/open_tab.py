@@ -33,7 +33,8 @@ async def run(ctx: ToolContext, *, url: str | None, intent: str) -> ToolOutput:
     """Open a new tab, blank or on an http or https address, and wait for its load (never for a quiet network).
 
     Returns tab_id, the origin the browser reports, and loaded (false when the load did not end in time).
-    Does not read the page: observe does. Counts against the action and page ceilings. An address that downloads a file
+    Does not read the page: observe does. Counts against the action and page ceilings. One page at a time, nothing collected
+    in bulk. An address that downloads a file
     is a download, not a failed navigation: the result is ok with loaded false, server.downloads (number, state), page_content.downloads (the name the page proposes) and a notice;
     the file lands in the encrypted directory, which must be open.
     An address of a site the operator has not admitted is refused before any request leaves (origin_not_allowed): with the

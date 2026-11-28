@@ -24,6 +24,14 @@ def payment_page() -> Page:
     return Page("Paiement", [form, terms])
 
 
+def named_payment_page(button_name: str) -> Page:
+    """La page de paiement dont le bouton porte le nom que la page choisit : celui d'une page qui veut parler dans la fenêtre."""
+    card = field_input("Numéro de carte", (20, 60, 220, 24), attrs={"type": "text", "name": "cardnumber", "autocomplete": "cc-number"})
+    pay = button(button_name, (20, 100, 160, 30), attrs={"type": "submit"})
+    form = El("FORM", attrs={"action": "/pay"}, children=[card, pay], box=(10, 20, 400, 130))
+    return Page("Paiement", [form])
+
+
 def delete_page() -> Page:
     return Page("Compte", [button("Supprimer mon compte", (20, 20, 200, 30))])
 

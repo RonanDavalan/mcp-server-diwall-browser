@@ -34,7 +34,8 @@ refusals that do not depend on the model's judgement.
    asks the operator; the identity is checked again, the gesture is made, the server waits for the
    load it started, and captures again.
 5. The result leaves through the single exit point, which redacts it and separates what the server
-   states (`server`) from what the page contains (`page_content`). The journal gets one line.
+   states (`server`) from what the page contains (`page_content`). It goes out as text and as `structuredContent`, which the
+   schema of the tool describes. The journal gets one line.
 
 ## Modules
 
@@ -54,7 +55,6 @@ refusals that do not depend on the model's judgement.
 | `setup` | an operator program, outside the server and imported by none of its modules: reads the machine, creates or opens the gocryptfs volume, writes the operator profile, sets its permission modes, adds a site to its list of allowed sites (`allow`), starts the browser on its profile, waits for its port and closes both; the terminal goes to gocryptfs, which alone reads the password |
 | `isolation` | part of the operator program `setup`, outside the server: tries from the account of the model, read-only, the ten routes to a secret and gives the level reached |
 | `normal` | part of the operator program `setup`, outside the server: puts the normal level in place from the starting workstation (account `diwall-mcp`, its encrypted directory, access to the screen, bridge, rule of the debugging port, browser), step by step, each read from the real state so that a second run changes nothing, and takes it away on `--retirer`; the commands, the files and the state of the workstation are given to it, so each step is tested without touching the system |
-| `normal_texts` | the sentences of `normal` in French, English, German and Spanish, French for any other language |
 | `journal` | the audit journal, one JSON line per call |
 | `operator_profile` | reading the operator profile; with `confirm`, the only modules of the server that read the environment |
 | `profile_watch` | the trace of a change of the origin lists, of the origin policy or of the permissions of the profile: the comparison, the origins last seen, the notice |
@@ -78,8 +78,11 @@ refusals that do not depend on the model's judgement.
 | `version` | the version of the installed package, read in one place: `status` says it, and so does the message of a profile that holds a key this version does not know |
 | `write_guard` | holds the requests of a tab for the time of a gesture, so that what the gesture makes the page send is decided once: the writes wait, the reads go on; and, while a credential is typed in a document, fails every write of that document toward an origin the file does not name |
 | `guide` | the text the model reads when the session opens |
+| `gestures` | what holds between calls: one gesture per tab, and the activations that are not made again before an observation |
+| `result_schema` | the output schema of each tool, short because some clients show it to the model |
 | `server` | the factory of the server, its dependencies, the browser session, the journal of every call |
 | `tools/` | one file per tool, each through the exit point |
+| `i18n/` | the sentences the operator reads, one file per language, and the choice of the language; it reads nothing and starts nothing |
 
 Each security check exists in one module only; a second module that needs it calls the first.
 Tests check this, and that no tool bypasses the exit point.
@@ -95,13 +98,14 @@ Tests check this, and that no tool bypasses the exit point.
   operator; a wildcard widens reading and acting, never typing. A credential is typed only on the
   exact origin its file names, and a file that lists a wildcard is refused.
 - Locked actions: payment, irreversible deletion and secret change are detected from a vocabulary
-  written in the code in four languages and from card fields. Heuristics and the model's `intent_category` can only
+  written in the code in five languages, Chinese among them, and from card fields. Heuristics and the model's `intent_category` can only
   add a lock; nothing removes one, and the operator profile cannot configure them.
 - Confirmation: a locked action waits for the operator's answer in a window the server opens.
 - Typing: for the time of a text, a password or an Enter key, the frames of the document are hidden with `display: none` and shown again as they were, and an input that no listener of the document saw reach its field is refused with `element_obscured`, never answered `ok`.
 - Files: `upload_file` sends a file only from a deposit that the operator fills inside the encrypted directory, one file per call, after a window that names the file and the site; the model never reads the file and never gets its path.
 - Fail closed: an unreadable mount table, a mask that cannot be drawn or a journal that cannot be
   written ends in a refusal, never in a weaker check.
+- Between calls, which matters when a client runs code over the tools: one gesture at a time in a tab, one window open at a time, a call that the client abandons does nothing more, and a click or a key that may have sent something is not made again before the tab is observed.
 
 ## Why a DevTools client written by hand, with a list of allowed methods
 
@@ -148,6 +152,7 @@ that the client never answers it by itself.
 
 ## Decisions set aside, and what would reopen them
 
+- A tool of the server that runs code written by the model (Code Mode inside the server): one call would cover gestures that the gate judges one by one, beside authenticated sessions. Would reopen it: nothing; the client may run the code, and the server judges each call.
 - Playwright or a similar library: the list of what the server sends would be the library's.
   Would reopen it: a browser whose debugging protocol the hand-written client can no longer speak.
 - A tool that runs a script: it would bypass marks, identity checks, the gate and the masks, and

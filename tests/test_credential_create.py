@@ -14,6 +14,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 from conftest import FakeMount, VolumePaths, fake_mountinfo, make_volume, write_profile
@@ -225,3 +226,19 @@ def test_everything_the_command_writes_leaves_through_its_one_function() -> None
     inside = set(range(emit.lineno, emit.end_lineno + 1))  # type: ignore[operator]
     writes = [node.lineno for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "write"]
     assert writes and set(writes) <= inside
+
+
+@pytest.mark.parametrize("language", ["en", "fr", "de", "es", "zh"])
+def test_the_help_is_written_in_the_language_of_the_session(language: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    from mcp_server_diwall_browser import credential_create, i18n
+    from mcp_server_diwall_browser.output import ToolError
+
+    def no_profile() -> Any:
+        raise ToolError("not_configured")
+
+    monkeypatch.setenv("LANG", f"{language}_XX.UTF-8")
+    out, err = io.StringIO(), io.StringIO()
+    code = credential_create.run(["--help"], credential_create.Dependencies(load_profile=no_profile, mount_checker=MountChecker()), out, err)
+    assert code == 0 and err.getvalue() == ""
+    assert out.getvalue() == i18n.text("usage_credential_create", language) + "\n"
+    assert "--generate-password" in out.getvalue() and "[a-z0-9][a-z0-9._-]{0,63}" in out.getvalue()

@@ -132,7 +132,7 @@ def test_the_report_has_no_install_command_when_a_browser_is_there(poste: Poste)
 
 
 def test_the_usage_says_the_messages_are_in_french_and_the_codes_in_english() -> None:
-    assert "Les messages sont en français" in setup.USAGE and "sont en anglais" in setup.USAGE
+    assert "Les messages suivent la clé language du profil" in setup._usage() and "sont en anglais" in setup._usage()
 
 
 def test_a_refused_mount_names_the_capability_a_container_asks_for(poste: Poste) -> None:

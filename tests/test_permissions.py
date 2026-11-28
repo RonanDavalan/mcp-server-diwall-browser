@@ -273,26 +273,26 @@ def test_a_damaged_acknowledgement_is_no_acknowledgement(tmp_path: Path) -> None
 
 
 def test_the_setting_is_told_in_plain_words() -> None:
-    lines = permissions.describe(config("bypass"), ())
+    lines = permissions.describe(config("bypass"), (), "fr")
     assert lines == ["Partout : rien n'est demandé, paiements, suppressions et changements de secret compris."]
-    site = permissions.describe(config("manual", [{"origins": [SITE], "mode": "accept_submits"}]), ())
+    site = permissions.describe(config("manual", [{"origins": [SITE], "mode": "accept_submits"}]), (), "fr")
     assert "Sur https://chat.example.invalid : les envois à un tiers" in " ".join(site) and "partent sans fenêtre" in " ".join(site)
     assert any(line.startswith("Partout : ") for line in site)
 
 
 def test_what_passes_without_a_window_is_told_apart_from_the_rest() -> None:
-    lines = permissions.open_lines(config("manual", [{"origins": [SITE], "mode": "accept_submits"}, {"origins": [OTHER], "mode": "read_only"}]), ())
+    lines = permissions.open_lines(config("manual", [{"origins": [SITE], "mode": "accept_submits"}, {"origins": [OTHER], "mode": "read_only"}]), (), "fr")
     assert len(lines) == 2 and lines[0].startswith("Sur https://chat.example.invalid : ")
     assert lines[1].startswith("Sur https://chat.example.invalid, un « j'aime » et une publication partent de la même façon")
-    assert permissions.open_lines(config("manual"), ()) == []
+    assert permissions.open_lines(config("manual"), (), "fr") == []
 
 
 def test_the_site_sentence_is_said_only_where_the_sends_leave_without_a_window() -> None:
-    session = permissions.open_lines(config("manual", [{"origins": [SITE], "mode": "session"}]), ())
+    session = permissions.open_lines(config("manual", [{"origins": [SITE], "mode": "session"}]), (), "fr")
     assert len(session) == 1 and "j'aime" not in session[0]
-    everywhere = permissions.open_lines(config("accept_submits"), ())
+    everywhere = permissions.open_lines(config("accept_submits"), (), "fr")
     assert len(everywhere) == 2 and everywhere[1].startswith("Partout, un « j'aime » et une publication")
-    named = permissions.open_lines(config("manual", [{"origins": [SITE], "allow": ["submit"]}]), ())
+    named = permissions.open_lines(config("manual", [{"origins": [SITE], "allow": ["submit"]}]), (), "fr")
     assert len(named) == 2 and "ne les distingue pas" in named[1]
 
 

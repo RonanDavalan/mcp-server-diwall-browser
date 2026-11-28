@@ -28,6 +28,8 @@ class Arguments(ToolArguments):
 async def run(ctx: ToolContext) -> ToolOutput:
     """List the tabs this server opened, and the windows their pages opened: tab_id, origin, adopted.
 
+    The tabs are in server.tabs; page_content is null.
+
     A tab that an earlier run of the server left open comes with previous_session true and no adopted:
     it can only be closed (close_tab); every other tool refuses it with tab_not_owned.
     Never lists another tab of the browser, never gives a title or a full address.

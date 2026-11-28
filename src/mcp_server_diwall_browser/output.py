@@ -9,6 +9,7 @@ Pourquoi ce module existe :
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import codecs
 import contextvars
@@ -25,7 +26,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import origin as _origin
+from . import i18n, origin as _origin
 from .confusables import fold
 
 REDACTED = "<redacted>"
@@ -48,6 +49,7 @@ _MARKERS = (
 ERROR_CODES = frozenset(
     {
         "gesture_in_progress",
+        "gesture_already_executed",
         "not_configured",
         "profile_invalid",
         "redlist_in_profile",
@@ -119,7 +121,6 @@ SENSITIVE_QUERY_WORDS = (
 SENSITIVE_QUERY_NAMES = frozenset({"sig", "ticket", "sid", "nonce", "hash", "magic", "login_hint", "id_token", "sessid"})
 
 _ENVELOPE_KEYS = frozenset({"ok", "server", "page_content"})
-_INTERNAL_ERROR_MESSAGE = "erreur interne du serveur"
 
 _log = logging.getLogger(__name__)
 
@@ -443,6 +444,22 @@ ToolResult = tuple[dict[str, Any], bytes | None]
 BEFORE_CALL: contextvars.ContextVar[Callable[[str, str], None] | None] = contextvars.ContextVar("before_call", default=None)
 
 
+class Abandonment:
+    """Le client a-t-il abandonné l'appel ? Les tâches nées de l'appel partagent cet objet, et le lisent avant d'agir."""
+
+    abandoned = False
+
+
+CURRENT_CALL: contextvars.ContextVar[Abandonment | None] = contextvars.ContextVar("current_call", default=None)
+
+
+def refuse_if_abandoned() -> None:
+    """Arrêter ici un appel abandonné qu'une attente aurait laissé continuer : il n'agit plus et n'ouvre plus de fenêtre."""
+    call = CURRENT_CALL.get()
+    if call is not None and call.abandoned:
+        raise asyncio.CancelledError
+
+
 EXIT_POINT_ATTRIBUTE = "output_tool_name"
 
 
@@ -518,6 +535,12 @@ async def _run(
         return finalize(_internal_error(name, operation_id)), None
 
 
+def failed_call(name: str, operation_id: str, exc: Exception) -> dict[str, Any]:
+    """L'enveloppe d'un appel qu'une panne a arrêté hors du corps de l'outil ; le journal d'exploitation n'en garde que le type."""
+    _log.error("tool %s failed with %s", name, _failure_label(exc))
+    return finalize(_internal_error(name, operation_id))
+
+
 def _failure_label(exc: Exception) -> str:
     """Le nom du type de l'exception, suivi du code numérique d'une erreur du protocole."""
     # Importé ici : le client du protocole importe ce module.
@@ -535,7 +558,7 @@ def _internal_error(name: str, operation_id: str) -> dict[str, Any]:
             "notices": [],
             "operation_id": operation_id,
             "tool": name,
-            "error": {"code": "internal_error", "message": _INTERNAL_ERROR_MESSAGE},
+            "error": {"code": "internal_error", "message": i18n.say("err_internal")},
         },
         "page_content": None,
     }

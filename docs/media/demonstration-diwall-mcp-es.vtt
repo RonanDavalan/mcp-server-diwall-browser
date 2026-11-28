@@ -1,22 +1,22 @@
 WEBVTT
 
 00:00:00.000 --> 00:00:03.950
-Un modelo que maneja su navegador lee lo que muestra la página, número de tarjeta incluido.
+Un modelo que maneja su navegador lee lo que muestra la página, incluido el número de tarjeta.
 
 00:00:04.000 --> 00:00:08.950
-Con Diwall MCP, los campos sensibles quedan enmascarados en la imagen que recibe el modelo.
+Con Diwall MCP, los campos sensibles se enmascaran en la imagen que recibe el modelo.
 
-00:00:09.000 --> 00:00:12.450
-Una contraseña no se escribe en claro: el campo rechaza el texto.
+00:00:09.000 --> 00:00:12.950
+Una contraseña no se escribe en claro: el campo la rechaza.
 
-00:00:12.500 --> 00:00:16.450
-Antes de un pago, el servidor abre una ventana en su pantalla; la respuesta por defecto es Refuser (rechazar).
+00:00:13.000 --> 00:00:17.950
+Antes de un pago, el servidor abre una ventana en su pantalla; la respuesta por defecto es «Más tarde».
 
-00:00:16.500 --> 00:00:21.650
-Aquí, nadie responde.
+00:00:18.000 --> 00:00:23.950
+Mientras nadie responde, la ventana espera y la página no recibe nada.
 
-00:00:21.700 --> 00:00:24.950
-A los 90 segundos, el clic no se ejecuta: la página no recibió nada.
+00:00:24.000 --> 00:00:28.950
+Intro elige la respuesta por defecto, «Más tarde»: el clic no se ejecuta.
 
-00:00:25.000 --> 00:00:26.950
-mcp-server-diwall-browser, libre, con licencia MIT.
+00:00:29.000 --> 00:00:33.450
+mcp-server-diwall-browser 0.0.2, software libre, licencia MIT.

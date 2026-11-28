@@ -43,7 +43,9 @@ async def run(
     if the page changed it at the instant of the press, the click is cancelled (element_obscured).
     A download the click starts goes to the encrypted directory; one that a page starts more than half a
     second after a load ends is refused, and the operator downloads it.
-    Refused at once while a dialog is open (element_obscured, action_expected handle_dialog).
+    Refused at once while a dialog is open (element_obscured, action_expected handle_dialog), and while another gesture of
+    the tab runs (gesture_in_progress). After a click that sent something, or a send, payment or deletion, the same element
+    waits for an observation (gesture_already_executed). Code that chains calls reads server.executed before its next gesture and never repeats one in a loop; a refusal may reach it as an error whose message is the whole result in JSON.
     The answer says executed: false when nothing of the gesture reached the page (observe again, then retry) and executed: true when it did (never repeat it blindly: observe to read what changed). effect says what a gesture that reached the page made leave the browser: sent, not_sent, partial, unknown (a request was cut off) or none_seen; server.gate.write_detail gives each group of requests its state (sent, failed, interrupted) and server.gate.destinations the origins they went to.
     Errors: element_stale, snapshot_stale, element_obscured, origin_not_allowed, confirmation_denied, confirmation_cancelled,
     confirmation_expired, confirmation_unavailable, journal_unavailable, capture_unavailable, limit_reached.

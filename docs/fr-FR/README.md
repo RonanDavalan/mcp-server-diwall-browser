@@ -1,7 +1,10 @@
 # mcp-server-diwall-browser
 
-[English](../../README.md) | **Français** | [Deutsch](../de-DE/README.md) | [Español](../es-ES/README.md)
+[English](../../README.md) | **Français** | [Deutsch](../de-DE/README.md) | [Español](../es-ES/README.md) | [简体中文](../zh-CN/README.md)
 
+[![Version](https://img.shields.io/badge/version-0.0.2-blue)](https://github.com/RonanDavalan/mcp-server-diwall-browser/releases)
+[![Licence](https://img.shields.io/badge/license-MIT-green)](../../LICENSE)
+[![Plateforme](https://img.shields.io/badge/platform-Linux-black)](https://mcp-diwall.davalan.fr/fr/guides/installer/)
 [![RonanDavalan/mcp-server-diwall-browser MCP server](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser/badges/score.svg)](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser)
 
 https://github.com/user-attachments/assets/006af488-2a79-4728-b464-663295584b5c
@@ -13,11 +16,11 @@ navigateur de la famille Chromium que l'opérateur démarre avec un profil dédi
 à l'interface de bouclage, ainsi qu'un répertoire chiffré (gocryptfs) pour les identifiants, les captures,
 les téléchargements et les fichiers que le modèle peut joindre à un formulaire.
 
-## La démonstration en 27 secondes
+## La démonstration en 34 secondes
 
-Un modèle qui pilote votre navigateur lit ce que la page affiche, numéro de carte compris. Avec Diwall MCP, les champs sensibles sont masqués dans l'image que le modèle reçoit, un mot de passe ne se tape jamais en clair, et une fenêtre s'ouvre sur votre écran avant un paiement : sans réponse, rien n'est envoyé. Sélectionnez l'image pour lire le film (27 s, sans son, sous-titres en [SRT](../media/demonstration-diwall-mcp-fr.srt) et [WebVTT](../media/demonstration-diwall-mcp-fr.vtt) ; une copie [WebM](../media/demonstration-diwall-mcp-fr.webm) est à côté).
+Un modèle qui pilote votre navigateur lit ce que la page affiche, numéro de carte compris. Avec Diwall MCP, les champs sensibles sont masqués dans l'image que le modèle reçoit, un mot de passe ne se tape jamais en clair, et une fenêtre s'ouvre sur votre écran avant un paiement : elle attend votre réponse, et rien n'est envoyé avant elle. Sélectionnez l'image pour lire le film (34 s, sans son, sous-titres en [SRT](../media/demonstration-diwall-mcp-fr.srt) et [WebVTT](../media/demonstration-diwall-mcp-fr.vtt) ; une copie [WebM](../media/demonstration-diwall-mcp-fr.webm) est à côté).
 
-[![Démonstration de Diwall MCP : le numéro de carte, les champs masqués, la fenêtre de confirmation](../media/demonstration-diwall-mcp-fr-apercu.png)](../media/demonstration-diwall-mcp-fr.mp4)
+[![Démonstration de Diwall MCP : le numéro de carte, les champs masqués, la fenêtre de confirmation](../media/demonstration-diwall-mcp-fr-apercu.png)](../media/demonstration-diwall-mcp-fr.mp4)
 
 ## Avant le premier usage
 
@@ -27,6 +30,9 @@ l'installation dit, dans la langue de votre système, comment régler votre post
 du menu des applications, ou `mcp-server-diwall-browser-setup normal` dans un terminal à vous, toutes deux après votre accord (le niveau normal, plus bas).
 Pour essayer d'abord le serveur, la première commande, que vous lancez vous-même dans un terminal, est
 `mcp-server-diwall-browser-setup` : elle lit votre machine, dit si le niveau normal est en place et se termine sur la commande suivante à taper.
+
+Les fenêtres que le serveur ouvre, l'assistant et les refus parlent anglais, français, allemand, espagnol ou chinois
+simplifié. Ils suivent la langue de votre session, ou la clé `language` du profil d'opérateur (section 5 du guide).
 
 - `mcp-server-diwall-browser-setup create --temporary` fait un volume en mémoire, pour un essai. Le fermer, arrêter la
   machine ou terminer votre session le détruit, et avec lui les sessions des sites que vous avez ouvertes dans le
@@ -54,15 +60,15 @@ ne contient pas n'est ni ouverte ni chargée par le modèle, et rien n'est deman
 serveur d'une telle origine :
 
 - `strict` (le défaut, aussi quand la clé manque) : l'origine est refusée, et seule l'origine est rendue.
-- `discovery` : le serveur vous interroge dans une fenêtre, une fois par origine, avant que le modèle y aille ou la lise : `Refuser` (la
-  réponse par défaut, qui vaut pour la séance), `Cette séance` ou `Ajouter à la liste`, qui écrit cette origine exacte dans votre profil.
+- `discovery` : le serveur vous interroge dans une fenêtre, une fois par origine, avant que le modèle y aille ou la lise : `Refuse` (la
+  réponse par défaut, qui vaut pour la séance), `This session` ou `Add to the list`, qui écrit cette origine exacte dans votre profil.
 - `open` : tout site public est ouvert, lu et agi, et son contenu part chez le fournisseur du modèle ; les adresses et les noms locaux restent
   sur la liste. C'est la politique la plus libre et la plus risquée, et le choix vous appartient.
 
 Une navigation que la page lance elle-même, une redirection ou un lien, n'est pas arrêtée ; ce que le modèle lit de la page atteinte suit la
 même règle. Les paiements, les suppressions irréversibles et les changements de secret gardent leur confirmation par défaut, et un identifiant
-n'est saisi que sur l'origine exacte à laquelle il est lié et ne part que vers cette origine, dans les trois politiques. Les mots qui les verrouillent sont dans quatre langues (français, anglais, allemand,
-espagnol), et un champ qui nomme la récupération du compte (`recovery`, `récupération`, `secours`, `Wiederherstellung`, `recuperación`) demande la fenêtre
+n'est saisi que sur l'origine exacte à laquelle il est lié et ne part que vers cette origine, dans les trois politiques. Les mots qui les verrouillent sont dans cinq langues (français, anglais, allemand,
+espagnol, chinois), et un champ qui nomme la récupération du compte (`recovery`, `récupération`, `secours`, `Wiederherstellung`, `recuperación`, `恢复`) demande la fenêtre
 d'un changement de secret, puisqu'un site l'enregistre seul et ne laisse aucun bouton à verrouiller (sections 9 et 12 du guide). Le détail est dans la
 section 5 de [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
@@ -89,10 +95,10 @@ qui le contient :
 
 | Système | Commande |
 |---|---|
-| Debian 13, Ubuntu 24.04 et 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.2.0-1_all.deb` |
-| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.2.0-1.fc44.noarch.rpm` |
-| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.2.0-1.leap160.noarch.rpm` |
-| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.2.0-1-any.pkg.tar.zst` |
+| Debian 13, Ubuntu 24.04 et 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.0.2-3_all.deb` |
+| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.0.2-3.fc44.noarch.rpm` |
+| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.2-3.leap160.noarch.rpm` |
+| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.2-3-any.pkg.tar.zst` |
 
 L'installation, le démarrage du serveur par un compte ordinaire et le retrait sont validés en conteneur sur
 ces systèmes. Un conteneur ne montre ni la fenêtre de confirmation, ni le montage du répertoire chiffré, ni
@@ -151,6 +157,11 @@ Tout ce qui précède (installer, démarrer le navigateur, ouvrir le répertoire
 d'opérateur) est dans [docs/fr-FR/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md). Le fonctionnement et ses raisons sont
 dans [docs/fr-FR/ARCHITECTURE.md](ARCHITECTURE.md).
 
+Certains clients laissent le modèle écrire un code qui appelle les outils (Code Mode). Le serveur n'exécute aucun
+code et n'ajoute aucun outil pour cela : chaque résultat arrive aussi en contenu structuré, un seul geste court à la
+fois dans un onglet, une seule fenêtre est ouverte à la fois, et un appel que le client abandonne ne fait plus rien.
+Le bac de code d'un client peut avoir son propre réseau, que le serveur ne voit pas (section 2.2 du guide).
+
 ## Ce que le modèle voit
 
 ![La page de démonstration telle que le modèle la reçoit](../images/observe-demo.png)
@@ -175,7 +186,7 @@ d'identifiants avec un mot de passe généré qu'il ne montre nulle part. Le dé
 Testé :
 
 - La suite complète, sous Debian 13 avec Python 3.12.11 et les dépendances de `requirements.lock` : sans
-  navigateur, 3 836 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 901 qui exigent un navigateur sont désélectionnés ; avec Google Chrome 158.0.8127.36 (sans interface, profil temporaire vierge), sur une copie de l'arbre sans historique git et avec Python 3.13.5, 4 735 tests passent et 3 sont ignorés (le test qui ne s'exécute qu'en root et les deux qui lisent la liste des fichiers suivis, qui exigent un dépôt git), sans échec attendu.
+  navigateur, 4 692 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 915 qui exigent un navigateur sont désélectionnés ; avec Google Chrome 158.0.8127.88 (sans interface, profil temporaire vierge), sur une copie de l'arbre sans historique git et avec Python 3.13.5, 5 605 tests passent et 3 sont ignorés (le test qui ne s'exécute qu'en root et les deux qui lisent la liste des fichiers suivis, qui exigent un dépôt git), sans échec attendu.
 - Tests de téléchargement : deux échouaient au hasard, 7 et 8 fois sur 30 exécutions de chacun seul, parce
   que le serveur refermait le réglage de téléchargement avant que le navigateur ait choisi quoi faire du
   téléchargement. Après la modification, ils ont échoué 3 et 1 fois sur 130 exécutions de chacun seul ; les 3
@@ -186,7 +197,7 @@ Testé :
   referme le réglage, si bien que ce test est remplacé par des tests sur un navigateur simulé. Les mesures et
   ce qui reste sont dans `docs/JOURNAL.md`.
 - `scripts/smoke_test.py` rend 0 contre Google Chrome 155.0.8059.84 et 3 quand aucun navigateur n'est trouvé.
-- Un Raspberry Pi 4 Model B de 8 Go, Raspberry Pi OS sur Debian 13 (aarch64), Python 3.13.5 et Chromium 155.0.8059.79 (156.0.8078.79 pour la première page, le volume et la fenêtre de confirmation) : le `.deb` installé par `apt` ; le premier lancement de l'assistant d'installation de bout en bout avec le vrai `gocryptfs` (volumes temporaire et durable, navigateur, fermeture) ; `scripts/smoke_test.py` qui rend 0 ; le serveur piloté par un vrai client MCP sur un Chromium visible, avec fenêtre et non sans interface, sur un écran X11 virtuel, avec la fenêtre de confirmation native de `zenity` ouverte puis répondue par des touches qu'envoie un programme, sur un écran X11 virtuel et sur un écran Wayland sans moniteur (`labwc`) : `Oui` laisse passer une requête, `Non` et `Plus tard` aucune ; puis le paquet retiré et purgé, sans fichier restant. La suite complète y a donné 2 694 tests réussis et 1 ignoré en 15 minutes (cinq sont des mesures de ce poste que le dépôt ne contient pas). La première page chargée par un Chromium qui vient de démarrer a pris 25 secondes quand le navigateur gardait son magasin de mots de passe et moins de 2 secondes avec `--password-store=basic`, ce qui a fait échouer trois tests lors d'un premier passage dont les navigateurs n'avaient pas l'option (guide, section 12). Un volume créé là-bas emploie `-xchacha`, le processeur n'ayant pas d'instructions AES (guide, section 1).
+- Un Raspberry Pi 4 Model B de 8 Go, Raspberry Pi OS sur Debian 13 (aarch64), Python 3.13.5 et Chromium 155.0.8059.79 (156.0.8078.79 pour la première page, le volume et la fenêtre de confirmation) : le `.deb` installé par `apt` ; le premier lancement de l'assistant d'installation de bout en bout avec le vrai `gocryptfs` (volumes temporaire et durable, navigateur, fermeture) ; `scripts/smoke_test.py` qui rend 0 ; le serveur piloté par un vrai client MCP sur un Chromium visible, avec fenêtre et non sans interface, sur un écran X11 virtuel, avec la fenêtre de confirmation native de `zenity` ouverte puis répondue par des touches qu'envoie un programme, sur un écran X11 virtuel et sur un écran Wayland sans moniteur (`labwc`) : `Yes` laisse passer une requête, `No` et `Later` aucune ; puis le paquet retiré et purgé, sans fichier restant. La suite complète y a donné 2 694 tests réussis et 1 ignoré en 15 minutes (cinq sont des mesures de ce poste que le dépôt ne contient pas). La première page chargée par un Chromium qui vient de démarrer a pris 25 secondes quand le navigateur gardait son magasin de mots de passe et moins de 2 secondes avec `--password-store=basic`, ce qui a fait échouer trois tests lors d'un premier passage dont les navigateurs n'avaient pas l'option (guide, section 12). Un volume créé là-bas emploie `-xchacha`, le processeur n'ayant pas d'instructions AES (guide, section 1).
 - Les repères et les masques à une échelle d'écran de 1, 1,5 et 2, sur un Chromium 141 sans interface : le
   cadre de chaque repère visible est à moins de deux pixels du cadre que donne le navigateur lui-même, chaque
   pixel du champ de mot de passe de la page de démonstration est sous son masque, et le masque ne dépasse pas
@@ -268,7 +279,7 @@ Testé :
   l'interface de bouclage, a été attaché ; le serveur a ouvert une page d'un site marchand public, rempli son
   champ de recherche, appuyé sur Entrée et observé les résultats. Le texte saisi n'apparaît pas dans le
   journal.
-- La politique d'origines (`strict`, `discovery`, `open`) : `tests/test_origin_policy.py` et `tests/test_origin_policy_server.py` sur un navigateur simulé, et `tests/test_origin_policy_integration.py`, 12 tests du serveur lancé par son point d'entrée contre Google Chrome 155.0.8059.84, avec de faux programmes de fenêtre : un portail qui renvoie vers une seconde origine, une redirection vers une origine inconnue, les trois réponses de la fenêtre (le profil relu après `Ajouter à la liste`), les noms locaux refusés avec `open`, un paiement qui demande toujours sa fenêtre, et la politique changée dans le profil sans redémarrage. Les fenêtres des vrais `kdialog` et `zenity` ont été montrées dans un écran virtuel et répondues par des frappes (Entrée et Échap donnent le refus) ; une personne y a répondu (l'entrée suivante).
+- La politique d'origines (`strict`, `discovery`, `open`) : `tests/test_origin_policy.py` et `tests/test_origin_policy_server.py` sur un navigateur simulé, et `tests/test_origin_policy_integration.py`, 12 tests du serveur lancé par son point d'entrée contre Google Chrome 155.0.8059.84, avec de faux programmes de fenêtre : un portail qui renvoie vers une seconde origine, une redirection vers une origine inconnue, les trois réponses de la fenêtre (le profil relu après `Add to the list`), les noms locaux refusés avec `open`, un paiement qui demande toujours sa fenêtre, et la politique changée dans le profil sans redémarrage. Les fenêtres des vrais `kdialog` et `zenity` ont été montrées dans un écran virtuel et répondues par des frappes (Entrée et Échap donnent le refus) ; une personne y a répondu (l'entrée suivante).
 - La fenêtre de confirmation, affichée sur le poste de l'opérateur et à laquelle une personne a répondu, avec le propre volume gocryptfs de l'opérateur monté et une page de paiement locale, dans Opera
   138.0.6044.24, une fois avec `kdialog` 25.04.0 et une fois avec `zenity` 4.1.90 (le serveur ne trouvait que cet outil) :
   avec chacun, un refus a rendu `confirmation_denied` et la page n'a rien reçu ; un accord a fait le clic et la page a reçu
@@ -280,13 +291,13 @@ Testé :
   standard, ne tient aucune socket d'écoute et s'exécute avec une limite de fichier core à zéro.
 - La fenêtre de confirmation et ses trois réponses, montrée par les vrais `kdialog` 25.04.0 et `zenity` 4.1.90 dans un
   écran virtuel : sa première ligne en grand, un nom d'élément balisé montré tel qu'il est écrit ; Entrée, Échap et le
-  bouton de fermeture ont donné `Annuler`, et les touches du guide (section 9) ont donné `Non` et
-  `Oui` ; une attente `permissions.wait_s` de 5 secondes a expiré à 5,0 s. Claude Code 2.1.322 et
+  bouton de fermeture ont donné `Cancel`, et les touches du guide (section 9) ont donné `No` et
+  `Yes` ; une attente `permissions.wait_s` de 5 secondes a expiré à 5,0 s. Claude Code 2.1.322 et
   OpenCode 2.2.7, devant une fenêtre à laquelle personne ne répond, ont gardé l'appel ouvert pendant les dix minutes de
   la mesure ; avec leur propre délai réglé à 45 secondes, chacun a abandonné l'appel à 45 secondes, la fenêtre s'est
   fermée, rien n'a été fait et le journal a dit `abandoned` ; un client qui ferme l'entrée du serveur l'arrête en moins
   d'une seconde, fenêtre fermée. Une personne devant un bureau Wayland a donné une fois chaque réponse à la fenêtre
-  `kdialog` : `Annuler` et `Non` n'ont rien exécuté et la page n'a rien reçu, `Oui` a fait
+  `kdialog` : `Cancel` et `No` n'ont rien exécuté et la page n'a rien reçu, `Yes` a fait
   le clic et la page a reçu une requête, et avec une attente `permissions.wait_s` de 30 secondes la fenêtre laissée sans
   réponse a expiré au bout de 30 s ; le journal a écrit `executed` à `false`, `false`, `true`, `false`.
 - La garde des écritures (ce qu'un geste fait partir de la page) : `tests/test_write_guard.py` sur un navigateur simulé (l'ordre des appels de suspension, une requête retenue puis
@@ -300,7 +311,7 @@ Testé :
 
 Non testé :
 
-- La quatrième réponse de la fenêtre et la fenêtre `Réglage des permissions`, auxquelles une personne répond sur un bureau : elles n'ont été montrées que par de faux programmes de fenêtre.
+- La quatrième réponse de la fenêtre et la fenêtre `Permissions setting`, auxquelles une personne répond sur un bureau : elles n'ont été montrées que par de faux programmes de fenêtre.
 - Une machine ARM 64 bits autre que ce Raspberry Pi 4 (un Raspberry Pi 5, une autre distribution), une session Wayland sur un moniteur, et une personne qui répond à la fenêtre de confirmation sur ce poste : les réponses données là-bas étaient des touches envoyées par un programme.
 - L'assistant d'installation sur une machine qui a un espace d'échange (son rapport est essayé sur une liste simulée), et
   sa commande `browser` avec Brave, Chromium ou Opera.
@@ -322,7 +333,7 @@ Non testé :
   elle ne voit pas les événements d'un cadre (Google Chrome 156.0.8078.47, `docs/OPERATOR_GUIDE.md`, section 7). Contre un cadre d'un autre
   site qui prend le focus, le serveur cache les cadres de la page pendant qu'il tape ou presse Entrée et refuse une entrée que sa garde n'a pas
   vue arriver dans le champ ; un cadre dans une racine d'ombre fermée ne se trouve pas, et ce qui a été tapé est alors déjà parti (Google Chrome
-  158.0.8127.36, section 7).
+  158.0.8127.88, section 7).
 - La garde du nom d'un clic, d'une touche Entrée et d'un choix est un script de la page : une page qui l'attend la contourne,
   elle ne voit que les évènements du document principal, et un contrôle nommé par un texte que la feuille de style génère est
   refusé comme changé même quand il n'a pas changé (Google Chrome 157.0.8103.78, `docs/OPERATOR_GUIDE.md`, section 7).
@@ -367,8 +378,9 @@ tels qu'ils ont été réellement tenus ; la liste complète est dans [CONTRIB
 - **DeepSeek V4 Pro (DeepSeek, par OpenCode)** : audit de sécurité indépendant de la première version publiée, sur une session vierge ; quatre de ses sept constats ont été confirmés au tri et corrigés.
 - **GLM 5.3 (Zhipu, par OpenCode)** : audit de sécurité indépendant du même tag, sur une session vierge, avec des reproductions sur un navigateur sans écran ; trois de ses sept constats ont été confirmés au tri et corrigés.
 - **Claude Opus 5.5 (Anthropic, par Claude Code)** : deux audits de sécurité indépendants, chacun sur une session vierge, dans une famille de modèles qui est celle de l'auteur du code, avec des reproductions sur un navigateur sans écran : du code publié (onze de ses douze constats ont été confirmés au tri et corrigés), puis du code corrigé (treize de ses dix-sept constats ont été confirmés au tri et corrigés).
-- **DeepSeek V4.1 Flash 1017 (DeepSeek, par OpenCode)** : l'emblème en 3D « le D de verre », dessiné dans Blender sur le poste de travail, en deux variantes de pupille (une pupille ronde et un pointeur) ; il est l'œil de la scène qui illustre la première version ; il a aussi joué le client qui a mesuré combien de temps OpenCode garde un appel ouvert pendant que la fenêtre de confirmation attend.
+- **DeepSeek V4.1 Flash 1017 (DeepSeek, par OpenCode)** : l'emblème en 3D « le D de verre », dessiné dans Blender sur le poste de travail, en deux variantes de pupille (une pupille ronde et un pointeur) ; il est l'œil de la scène qui illustre la première version ; il a aussi joué le client qui a mesuré combien de temps OpenCode garde un appel ouvert pendant que la fenêtre de confirmation attend. Il a aussi joué la vérification du candidat 0.0.2 sur un poste Debian et sur un Raspberry Pi 4 : trente-quatre missions de test, huit missions de sécurité, quatre navigateurs, l'installation du paquet et la fenêtre de confirmation répondue sur des écrans virtuels.
 - **Gemini (Google)** : conseiller d'architecture et synthétiseur ; a donné son nom au projet, **Diwall**, « digue » en breton.
+- **Gemini 4 Hydrogen (Google, par AI Studio)** : relecture du chinois simplifié : vingt-deux remarques, chacune vérifiée contre l'anglais et appliquée. Puis le manuel PDF chinois : vingt remarques, appliquées, dont plusieurs ont aussi corrigé le guide anglais et ses autres traductions.
 - **DeepSeek (DeepSeek, par un échange en ligne)** : conseil sur la séparation des comptes ; trois de ses idées sont dans les niveaux d'isolation : une commande que l'utilisateur lance pour vérifier la séparation, un guide qui montre les comptes et ce que chacun peut lire, et un inventaire des portes latérales (port de débogage, écran, `sudo`, montage, `/proc`).
 - **gemini-3.5-flash (Google, par OpenCode)** : a testé le branchement par un agent dédié : les outils n'atteignent que cet agent, et son shell demande avant d'exécuter.
 - **deepseek-v4.1-flash-free (DeepSeek, par OpenCode)** : a utilisé le serveur depuis un compte à lui, sans administration ni accès à l'écran : il s'est connecté à une page locale avec des identifiants que le serveur a tapés, et a laissé un paiement d'essai à la fenêtre de confirmation, qui a expiré.

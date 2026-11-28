@@ -6,17 +6,17 @@ Ein Modell, das Ihren Browser steuert, liest, was die Seite zeigt, die Kartennum
 00:00:04.000 --> 00:00:08.950
 Mit Diwall MCP sind sensible Felder in dem Bild maskiert, das das Modell erhält.
 
-00:00:09.000 --> 00:00:12.450
-Ein Passwort wird nicht im Klartext getippt: Das Feld lehnt Text ab.
+00:00:09.000 --> 00:00:12.950
+Ein Passwort lässt sich nicht im Klartext eingeben: Das Feld lehnt es ab.
 
-00:00:12.500 --> 00:00:16.450
-Vor einer Zahlung öffnet der Server ein Fenster auf Ihrem Bildschirm; die Standardantwort ist Refuser (ablehnen).
+00:00:13.000 --> 00:00:17.950
+Vor einer Zahlung öffnet der Server ein Fenster auf Ihrem Bildschirm; die Vorgabe ist „Später“.
 
-00:00:16.500 --> 00:00:21.650
-Hier antwortet niemand.
+00:00:18.000 --> 00:00:23.950
+Solange niemand antwortet, wartet das Fenster, und die Seite empfängt nichts.
 
-00:00:21.700 --> 00:00:24.950
-Nach 90 Sekunden wird der Klick nicht ausgeführt: Die Seite hat nichts erhalten.
+00:00:24.000 --> 00:00:28.950
+Die Eingabetaste wählt die Vorgabe „Später“: Der Klick wird nicht ausgeführt.
 
-00:00:25.000 --> 00:00:26.950
-mcp-server-diwall-browser, frei, unter MIT-Lizenz.
+00:00:29.000 --> 00:00:33.450
+mcp-server-diwall-browser 0.0.2, freie Software, MIT-Lizenz.

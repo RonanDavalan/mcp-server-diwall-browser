@@ -29,6 +29,7 @@ from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from . import i18n
 from .cdp import DEFAULT_TIMEOUT_S, CdpConnection, CdpError, EventWaiter
 from .operator_profile import environment_dirs
 from .origin import Origin, OriginError, is_blank, origin_of_url, split_host_port, split_url
@@ -87,40 +88,6 @@ _LOOPBACK_V4 = ipaddress.IPv4Network("127.0.0.0/8")
 _LOOPBACK_V6 = ipaddress.IPv6Address("::1")
 _LOOPBACK_WS_HOSTS = frozenset({"127.0.0.1", "[::1]"})
 
-_UNREACHABLE_MESSAGE = (
-    "le navigateur ne répond pas sur le port de débogage du profil : il doit être lancé "
-    "avec --remote-debugging-port=<port> et --user-data-dir=<profil dédié>"
-)
-_NOT_LOOPBACK_MESSAGE = (
-    "le port de débogage du navigateur est joignable hors de la boucle locale : quiconque l'atteint "
-    "prend le contrôle du navigateur ; l'opérateur doit relancer le navigateur sans "
-    "--remote-debugging-address"
-)
-_OTHER_ACCOUNT_MESSAGE = (
-    "le port de débogage {port} est tenu par {holders}, pas par le compte du serveur « {server} » (uid {server_uid}) : "
-    "le serveur ne s'attache jamais au navigateur d'un autre compte, qui recevrait ce qu'il y tape ; "
-    "l'opérateur arrête ce processus, puis lance le navigateur dédié sous le compte du serveur"
-)
-_UNDETERMINED_MESSAGE = (
-    "le serveur ne peut pas vérifier que le port de débogage n'écoute qu'en boucle locale : refus par précaution"
-)
-_DEFAULT_PROFILE_MESSAGE = (
-    "le profil déclaré (browser.profile_dir) est le répertoire de données par défaut du navigateur "
-    "ou se trouve dedans : le serveur ne s'attache jamais au profil par défaut de l'opérateur ; "
-    "créer un répertoire dédié et lancer le navigateur avec --user-data-dir=<ce répertoire>"
-)
-_NOT_OWNED_MESSAGE = (
-    "cet onglet n'existe pas, est fermé, ou n'a pas été ouvert par le serveur : "
-    "utiliser un onglet de la liste du serveur ou en ouvrir un"
-)
-_LOST_MESSAGE = (
-    "cet onglet a été perdu quand le navigateur s'est arrêté : le navigateur a été relancé depuis, ses onglets n'existent plus ; "
-    "ouvrir un onglet avec open_tab"
-)
-_PREVIOUS_SESSION_MESSAGE = (
-    "cet onglet a été laissé ouvert par une session précédente du serveur : il ne peut être que fermé "
-    "(close_tab) ; pour travailler, ouvrir un onglet avec open_tab"
-)
 # Lire l'adresse d'un onglet laissé par une session précédente : une page qui attend une boîte de dialogue
 # ne répond pas, et le listage ne doit pas la suivre longtemps.
 _PREVIOUS_READ_TIMEOUT_S = 3.0
@@ -224,20 +191,20 @@ def verify_loopback_listening(
             raise ProcNetError("table unreadable")
         listeners = parse_proc_net_tcp(tcp_text, ipv6=False) + parse_proc_net_tcp(tcp6_text, ipv6=True)
     except ProcNetError:
-        raise ToolError("debug_endpoint_undetermined", _UNDETERMINED_MESSAGE) from None
+        raise ToolError("debug_endpoint_undetermined", i18n.say("err_debug_port_undetermined")) from None
     bound = [entry for entry in listeners if entry.port == port and entry.state == "LISTEN"]
     if not bound:
-        raise ToolError("browser_unreachable", _UNREACHABLE_MESSAGE)
+        raise ToolError("browser_unreachable", i18n.say("err_browser_not_answering"))
     if not all(is_loopback(entry.address) for entry in bound):
-        raise ToolError("debug_endpoint_not_loopback", _NOT_LOOPBACK_MESSAGE)
+        raise ToolError("debug_endpoint_not_loopback", i18n.say("err_debug_port_not_loopback"))
     own_uid = os.geteuid() if server_uid is None else server_uid
     foreign = sorted({entry.uid for entry in bound if entry.uid != own_uid})
     if foreign:
-        holders = ", ".join(f"le compte « {account_name(uid)} » (uid {uid})" for uid in foreign)
+        holders = ", ".join(i18n.say("holder_account", name=account_name(uid), uid=uid) for uid in foreign)
         raise ToolError(
             "debug_endpoint_other_account",
-            _OTHER_ACCOUNT_MESSAGE.format(
-                port=port, holders=holders, server=account_name(own_uid), server_uid=own_uid
+            i18n.say(
+                "err_debug_port_other_account", port=port, holders=holders, server=account_name(own_uid), server_uid=own_uid
             ),
         )
 
@@ -305,7 +272,7 @@ def check_profile_dir(family: str, profile_dir: str, home: str, *, config_home: 
         real_default = os.path.realpath(default)
         inside = real_profile.startswith(real_default.rstrip(os.sep) + os.sep)
         if real_profile == real_default or inside:
-            raise ToolError("profile_dir_is_default", _DEFAULT_PROFILE_MESSAGE)
+            raise ToolError("profile_dir_is_default", i18n.say("err_default_profile"))
 
 
 # --- Rattachement -------------------------------------------------------------------------
@@ -333,18 +300,18 @@ def check_debugger_url(url: object, port: int) -> str:
             raise OriginError("malformed")
         parts = split_url(url)
     except OriginError:
-        raise ToolError("debug_endpoint_undetermined", _UNDETERMINED_MESSAGE) from None
+        raise ToolError("debug_endpoint_undetermined", i18n.say("err_debug_port_undetermined")) from None
     if parts.scheme != "ws" or not parts.has_authority or parts.userinfo is not None:
-        raise ToolError("debug_endpoint_undetermined", _UNDETERMINED_MESSAGE)
+        raise ToolError("debug_endpoint_undetermined", i18n.say("err_debug_port_undetermined"))
     try:
         host, port_text = split_host_port(parts.hostport)
     except OriginError:
-        raise ToolError("debug_endpoint_undetermined", _UNDETERMINED_MESSAGE) from None
+        raise ToolError("debug_endpoint_undetermined", i18n.say("err_debug_port_undetermined")) from None
     if host not in _LOOPBACK_WS_HOSTS:
-        raise ToolError("debug_endpoint_not_loopback", _NOT_LOOPBACK_MESSAGE)
+        raise ToolError("debug_endpoint_not_loopback", i18n.say("err_debug_port_not_loopback"))
     # Le contrôle de bouclage ne couvrait que ce port ; un autre n'est pas contrôlé.
     if port_text != str(port):
-        raise ToolError("debug_endpoint_undetermined", _UNDETERMINED_MESSAGE)
+        raise ToolError("debug_endpoint_undetermined", i18n.say("err_debug_port_undetermined"))
     return url
 
 
@@ -406,7 +373,7 @@ class BrowserAttachment:
             await connection.send("Target.setDiscoverTargets", {"discover": True})
         except CdpError:
             await connection.close()
-            raise ToolError("browser_unreachable", _UNREACHABLE_MESSAGE) from None
+            raise ToolError("browser_unreachable", i18n.say("err_browser_not_answering")) from None
         except BaseException:
             await connection.close()
             raise
@@ -427,21 +394,34 @@ class BrowserAttachment:
         await self._connection.close()
 
 
+async def _end(*tasks: asyncio.Future[Any]) -> None:
+    """Annuler ce qui court encore et attendre sa fin. ``asyncio.wait`` ne lève pas ce que lèvent les tâches : l'annulation de
+    l'appelant, elle, traverse, et un appel abandonné ne continue pas son geste."""
+    running = [task for task in tasks if not task.done()]
+    for task in running:
+        task.cancel()
+    if running:
+        await asyncio.wait(running)
+    for task in tasks:
+        if not task.cancelled():
+            task.exception()
+
+
 async def _announced_url(http_get: HttpGet, port: int) -> object:
     try:
         # Une requête bloquante, tenue hors de la boucle d'événements pendant tout son délai.
         status, body = await asyncio.to_thread(http_get, port)
     except (OSError, http.client.HTTPException) as exc:
         _log.debug("debugging endpoint unreachable (%s)", type(exc).__name__)
-        raise ToolError("browser_unreachable", _UNREACHABLE_MESSAGE) from None
+        raise ToolError("browser_unreachable", i18n.say("err_browser_not_answering")) from None
     if status != 200 or len(body) > MAX_VERSION_BYTES:
-        raise ToolError("browser_unreachable", _UNREACHABLE_MESSAGE)
+        raise ToolError("browser_unreachable", i18n.say("err_browser_not_answering"))
     try:
         info = json.loads(body.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
-        raise ToolError("browser_unreachable", _UNREACHABLE_MESSAGE) from None
+        raise ToolError("browser_unreachable", i18n.say("err_browser_not_answering")) from None
     if not isinstance(info, dict) or "webSocketDebuggerUrl" not in info:
-        raise ToolError("browser_unreachable", _UNREACHABLE_MESSAGE)
+        raise ToolError("browser_unreachable", i18n.say("err_browser_not_answering"))
     return info["webSocketDebuggerUrl"]
 
 
@@ -523,9 +503,9 @@ def check_navigable(url: object) -> Origin:
         return origin_of_url(url)  # type: ignore[arg-type]
     except OriginError as exc:
         if exc.reason == "forbidden_scheme":
-            raise ToolError("forbidden_scheme", "seules les adresses http et https peuvent être ouvertes") from None
+            raise ToolError("forbidden_scheme", i18n.say("err_only_http")) from None
         raise ToolError(
-            "navigation_failed", f"adresse refusée ({exc.reason})", extra_server={"reason": exc.reason}
+            "navigation_failed", i18n.say("err_address_refused", reason=exc.reason), extra_server={"reason": exc.reason}
         ) from None
 
 
@@ -537,9 +517,6 @@ class DialogBlocking(Exception):
     """
 
 
-_DIALOG_FIRST_MESSAGE = (
-    "une boîte de dialogue est ouverte dans cet onglet : la traiter (handle_dialog) avant toute autre action"
-)
 HANDLE_DIALOG = "handle_dialog"
 
 
@@ -549,7 +526,7 @@ def dialog_refusal() -> ToolError:
     La boîte de dialogue couvre toute la page tant qu'elle est ouverte : le code est celui d'un élément
     recouvert par autre chose.
     """
-    return ToolError("element_obscured", _DIALOG_FIRST_MESSAGE, action_expected=HANDLE_DIALOG)
+    return ToolError("element_obscured", i18n.say("err_dialog_first"), action_expected=HANDLE_DIALOG)
 
 
 def _navigation_timeout(timeout_s: object) -> float:
@@ -612,8 +589,7 @@ class TabRegistry:
         self._lost.update(lost)
         if lost:
             self._notices.append(
-                f"le navigateur a été relancé : les onglets {', '.join(lost)} de la session précédente sont perdus "
-                "(tab_not_owned) ; ouvrir un nouvel onglet avec open_tab"
+                i18n.say("notice_browser_relaunched", tabs=", ".join(lost))
             )
 
     @property
@@ -625,10 +601,10 @@ class TabRegistry:
         tab = self._tabs.get(tab_id) if isinstance(tab_id, str) else None
         if tab is None or tab.closed:
             if isinstance(tab_id, str) and tab_id in self._previous:
-                raise ToolError("tab_not_owned", _PREVIOUS_SESSION_MESSAGE)
+                raise ToolError("tab_not_owned", i18n.say("err_tab_previous_session"))
             if isinstance(tab_id, str) and tab_id in self._lost:
-                raise ToolError("tab_not_owned", _LOST_MESSAGE)
-            raise ToolError("tab_not_owned", _NOT_OWNED_MESSAGE)
+                raise ToolError("tab_not_owned", i18n.say("err_tab_lost"))
+            raise ToolError("tab_not_owned", i18n.say("err_tab_not_owned"))
         return tab
 
     async def list_tabs(self) -> list[TabInfo]:
@@ -791,7 +767,7 @@ class TabRegistry:
             if error_text:
                 raise ToolError(
                     "navigation_failed",
-                    f"la navigation a échoué ({_net_error_label(error_text)})",
+                    i18n.say("err_navigation_failed", label=_net_error_label(error_text)),
                     extra_server={"tab_id": tab.tab_id},
                 )
             if not result.get("loaderId"):
@@ -967,7 +943,7 @@ class TabRegistry:
             except CdpError as exc:
                 if exc.code == SESSION_NOT_FOUND:
                     self._forget(tab)
-                    raise ToolError("tab_not_owned", _NOT_OWNED_MESSAGE) from None
+                    raise ToolError("tab_not_owned", i18n.say("err_tab_not_owned")) from None
                 if needs_world and attempt == 0 and exc.code == _SERVER_ERROR and "context" in exc.message.lower():
                     tab.world_id = None
                     continue
@@ -1007,13 +983,7 @@ class TabRegistry:
             return await call
         finally:
             dialog.cancel()
-            for task in (call, dialog_task):
-                if not task.done():
-                    task.cancel()
-                    try:
-                        await task
-                    except (asyncio.CancelledError, Exception):  # noqa: BLE001 - seule l'annulation compte ici
-                        pass
+            await _end(call, dialog_task)
 
     async def wait_loaded(self, tab: Tab, *, timeout_s: float = DEFAULT_NAVIGATION_TIMEOUT_S) -> bool:
         """Vrai une fois que le cadre principal ne charge plus, faux à l'échéance."""
@@ -1076,7 +1046,7 @@ class TabRegistry:
 
     def _require_owned(self, tab: Tab) -> None:
         if not isinstance(tab, Tab) or tab.closed or self._tabs.get(tab.tab_id) is not tab:
-            raise ToolError("tab_not_owned", _NOT_OWNED_MESSAGE)
+            raise ToolError("tab_not_owned", i18n.say("err_tab_not_owned"))
 
     def _tab_by_target(self, target_id: object) -> Tab | None:
         for tab in self._tabs.values():
@@ -1104,7 +1074,7 @@ class TabRegistry:
         except CdpError as exc:
             if exc.code == SESSION_NOT_FOUND:
                 self._forget(tab)
-                raise ToolError("tab_not_owned", _NOT_OWNED_MESSAGE) from None
+                raise ToolError("tab_not_owned", i18n.say("err_tab_not_owned")) from None
             raise
 
     async def _close_target_quietly(self, target_id: str) -> None:
@@ -1115,8 +1085,7 @@ class TabRegistry:
 
     def _not_loaded(self, tab: Tab, limit: float) -> NavigationResult:
         self._notices.append(
-            f"la page de l'onglet {tab.tab_id} n'a pas fini de charger en {limit:g} s : "
-            "son contenu peut être incomplet"
+            i18n.say("notice_page_not_loaded", tab=tab.tab_id, seconds=f"{limit:g}")
         )
         return NavigationResult(loaded=False)
 
@@ -1226,11 +1195,9 @@ class TabRegistry:
             _log.debug("a window opened by an owned tab could not be prepared (%s)", type(exc).__name__)
             return
         origin = await self._window_origin(tab)
-        where = f", sur {origin}" if origin is not None else " (son origine n'est pas encore chargée : list_tabs la donnera)"
+        where = i18n.say("where_on_origin", origin=origin) if origin is not None else i18n.say("where_origin_unknown")
         self._notices.append(
-            f"une fenêtre a été ouverte par la page de l'onglet {opener_tab_id} : "
-            f"le serveur l'a adoptée comme onglet {tab.tab_id}{where} ; "
-            "ce que la page y a envoyé avant cette adoption n'a pas été retenu par la garde des envois"
+            i18n.say("notice_window_adopted", opener=opener_tab_id, tab=tab.tab_id, where=where)
         )
 
 
@@ -1256,5 +1223,5 @@ def origin_label(frame: FrameInfo) -> str | None:
 def _net_error_label(error_text: object) -> str:
     if isinstance(error_text, str) and _NET_ERROR_RE.fullmatch(error_text):
         return error_text
-    return "erreur inconnue"
+    return i18n.say("word_unknown_error")
 

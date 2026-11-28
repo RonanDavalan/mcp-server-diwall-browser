@@ -280,7 +280,7 @@ def xauthority(path: Path, number: str, cookie: bytes) -> None:
     def part(blob: bytes) -> bytes:
         return struct.pack(">H", len(blob)) + blob
 
-    path.write_bytes(struct.pack(">H", 256) + part(b"pab") + part(number.encode()) + part(b"MIT-MAGIC-COOKIE-1") + part(cookie))
+    path.write_bytes(struct.pack(">H", 256) + part(b"host") + part(number.encode()) + part(b"MIT-MAGIC-COOKIE-1") + part(cookie))
 
 
 def test_a_screen_that_refuses_the_account_closes_route_7(poste: Poste) -> None:
@@ -392,19 +392,20 @@ def fake_x_server(path: Path, answers: list[bytes]) -> threading.Thread:
     return thread
 
 
-def test_the_real_handshake_sends_the_cookie_and_reads_the_answer(tmp_path: Path) -> None:
+def test_the_real_handshake_sends_the_cookie_and_reads_the_answer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
     requests: list[bytes] = []
-    thread = fake_x_server(tmp_path / "X0", requests)
-    assert isolation._x11_handshake(str(tmp_path / "X0"), b"0123456789abcdef") == "granted"
+    thread = fake_x_server(Path("X0"), requests)
+    assert isolation._x11_handshake("X0", b"0123456789abcdef") == "granted"
     thread.join(2)
     request = requests[0]
     assert request[:1] == b"l" and b"MIT-MAGIC-COOKIE-1" in request and request.endswith(b"0123456789abcdef")
     assert len(request) % 4 == 0
     answers: list[bytes] = []
-    thread = fake_x_server(tmp_path / "X1", answers)
-    assert isolation._x11_handshake(str(tmp_path / "X1"), None) == "refused"
+    thread = fake_x_server(Path("X1"), answers)
+    assert isolation._x11_handshake("X1", None) == "refused"
     thread.join(2)
-    assert isolation._x11_handshake(str(tmp_path / "X9"), None) == "unreachable"
+    assert isolation._x11_handshake("X9", None) == "unreachable"
 
 
 # --- voie 8 : la mémoire -------------------------------------------------------------------------------------
@@ -622,7 +623,7 @@ def _Environment(host: Host) -> setup.Environment:
     """Un poste de ``setup`` dont seul l'essai des voies compte ; les autres programmes ne sont jamais appelés."""
     unused: Any = lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("appel inattendu"))  # noqa: E731
     return setup.Environment(
-        environ={},
+        environ={"LANG": "fr_FR.UTF-8"},
         home=Path("/nonexistent"),
         euid=host.euid,
         mountinfo_path="/nonexistent",

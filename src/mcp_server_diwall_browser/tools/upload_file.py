@@ -48,6 +48,7 @@ async def run(ctx: ToolContext, *, tab_id: str, snapshot_id: str, mark: int, fil
     address (neither is pressed); origin_not_allowed; encrypted_dir_closed.
     Errors: confirmation_denied, confirmation_cancelled, confirmation_expired, confirmation_unavailable, journal_unavailable, element_stale,
     snapshot_stale, element_obscured, limit_reached.
+    Code that chains calls reads server.executed before its next gesture and never repeats one in a loop; a refusal may reach it as an error whose message is the whole result in JSON.
     The answer says executed: false when nothing of the gesture reached the page (observe again, then retry) and executed: true when it did (never repeat it blindly: observe to read what changed).
     """
     actions = await ctx.actions()

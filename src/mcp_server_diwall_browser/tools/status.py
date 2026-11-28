@@ -68,7 +68,7 @@ def _permissions_state(ctx: ToolContext, profile: Profile) -> dict[str, Any]:
         rules.append(written)
     block = {
         "mode": setting.mode,
-        "effective_mode": "manual" if needs and not acknowledged else setting.mode,
+        "effective_mode": permissions.unacknowledged_mode(setting.mode) if needs and not acknowledged else setting.mode,
         "acknowledgement_needed": needs and not acknowledged,
         "acknowledged": acknowledged,
         "rules": rules,
@@ -98,6 +98,7 @@ async def run(ctx: ToolContext) -> ToolOutput:
     """State of the server: profile, encrypted directory, browser, allowed sites and origin policy, ceilings, confirmation.
 
     Works even when nothing is configured: then it says what is missing and the ways to provide it.
+    Everything is under server; page_content is null.
     When something blocks, next_command names the sub-command of the setup assistant that lifts it.
     It changes nothing in the browser; it attaches to the browser if it is not attached yet.
     It never shows the content of the profile beyond the sites, their settings and the operator's declarations.
@@ -202,6 +203,7 @@ async def run(ctx: ToolContext) -> ToolOutput:
     }
     server["counters"] = ctx.pacer.counters()
     server["confirmation_channel"] = ctx.channel_name(profile)
+    server["language"] = {"profile": profile.language, "shown": ctx.channel(profile).language}
     server["label"] = profile.label
     server["permissions"] = _permissions_state(ctx, profile)
     server["notices"] = notices
