@@ -93,6 +93,8 @@ class Limits(_Strict):
     max_unprompted_per_hour: StrictInt = Field(default=30, ge=1, le=100000)
     max_text_chars: StrictInt = Field(default=20000, ge=1000, le=2000000)
     download_max_bytes: StrictInt = Field(default=104857600, ge=1048576, le=10737418240)
+    # Combien de temps, après un clic ou une touche, un téléchargement lancé par la page entre encore dans le volume ; 0 : aucun.
+    download_window_ms: StrictInt = Field(default=0, ge=0, le=120000)
 
 
 def _as_tuple(value: Any, reason: str) -> Any:

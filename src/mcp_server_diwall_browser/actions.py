@@ -503,7 +503,7 @@ class Actions:
                 raise
             return await self._finish(run, tab, mark=mark)
         finally:
-            await context.downloads.forbid()
+            await context.downloads.forbid_after_gesture()
 
     async def _with_cause(self, run: _Run, tab: Tab, refusal: ToolError, snapshot: Snapshot) -> ToolError:
         """Le même refus, avec la cause que le navigateur dit : onglet derrière, élément qui recouvre, page qui a bougé.
@@ -1242,7 +1242,7 @@ class Actions:
             )
             return await self._finish(run, tab, mark=mark)
         finally:
-            await context.downloads.forbid()
+            await context.downloads.forbid_after_gesture()
 
     @contextlib.asynccontextmanager
     async def _typing(

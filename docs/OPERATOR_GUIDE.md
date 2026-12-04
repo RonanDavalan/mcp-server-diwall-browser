@@ -558,6 +558,7 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `limits.max_text_chars`: the ceiling of the whole text that `observe` returns with `include: ["text"]`, from 1000 to
   2000000 characters (default 20000); the model is told when the text was cut ("Reading the whole text of a page", section 7).
 - `limits.download_max_bytes`: the ceiling of one download, from 1048576 (1 MiB) to 10737418240 (10 GiB), 104857600 (100 MiB) by default. The browser cuts a download that passes it and the result says so; the ceiling is also brought down to the free space of the disk of the encrypted directory, less 64 MiB, and a disk with less than that accepts no download.
+- `limits.download_window_ms`: how long, after a click or a key, a download that the page starts still lands in the encrypted directory, from 0 to 120000 ms (0 by default: the setting closes with the gesture). A site that builds the file first (a receipt made after a payment) starts it seconds after the click; 30000 lets it in. Such a download is not in the result of the gesture, already returned: `status` lists it. The next gesture closes the window early.
 - `upload_dir` (optional): the deposit of files that `upload_file` may send (section 9): an absolute
   path inside the encrypted directory, links resolved; `<secrets_dir>/mcp-server-diwall-browser/depot`
   when the key is missing. A path outside the volume, or one of the directories the server writes itself
