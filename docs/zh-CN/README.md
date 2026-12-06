@@ -76,6 +76,18 @@ https://github.com/user-attachments/assets/2e7f579f-5466-4bb2-b78d-9c617ebdbfc9
 claude mcp add --scope user diwall-browser -- mcp-server-diwall-browser
 ```
 
+对于其他 MCP 客户端，安装软件包之后，`mcpServers` 块不需要 `env`：
+
+```json
+{
+  "mcpServers": {
+    "diwall-browser": {
+      "command": "mcp-server-diwall-browser"
+    }
+  }
+}
+```
+
 从仓库克隆运行时，使用 Claude Code：
 
 ```

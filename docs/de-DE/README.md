@@ -119,6 +119,18 @@ Der Server spricht MCP über Standardeingabe und Standardausgabe. Mit installier
 claude mcp add --scope user diwall-browser -- mcp-server-diwall-browser
 ```
 
+Für einen anderen MCP-Client braucht der `mcpServers`-Block bei installiertem Paket kein `env`:
+
+```json
+{
+  "mcpServers": {
+    "diwall-browser": {
+      "command": "mcp-server-diwall-browser"
+    }
+  }
+}
+```
+
 Aus einem Klon des Repositorys, mit Claude Code:
 
 ```
