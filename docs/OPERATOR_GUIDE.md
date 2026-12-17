@@ -66,11 +66,11 @@ The other commands act. Each asks for a terminal (except `browser`, which reads 
 
 The trial lives under `$XDG_RUNTIME_DIR`, which is memory, and the assistant refuses to create it anywhere that is not: nothing is written on the disk. `close`, the stop of the machine or the end of your session destroys it, and with it the sessions of the sites you opened in the browser, the audit journal and the evidence. A machine that has a swap area can write memory to it: the report says so, and says that the encryption of that swap is not determined. `create` without the option makes the durable volume, which keeps all of that.
 
-`create` asks for the password twice, to confirm it, and once more to open the new volume. For a durable volume, `gocryptfs` then prints a master key, once, on your terminal: write it on paper or keep it in a password manager, never in a file of this disk; it is the only recovery if you lose the password. `--crypt-dir` and `--mount-dir`, absolute paths, choose other places. When `--crypt-dir` names a volume that already exists (copied from another machine, or made by Plasma Vault), `create` does not initialise it: it opens it with your password and writes the profile. It writes the profile only after it has seen the volume mounted, with no site allowed: add your sites to `allowed_origins` (section 5) before the model works on them. It never replaces the profile of a volume you can open, or that it cannot read; it replaces only the volume paths of a profile whose volume no longer exists (a finished trial) or is not a `gocryptfs` volume, and keeps your sites.
+`create` asks for the password twice, to confirm it, and once more to open the new volume. For a durable volume, `gocryptfs` then prints a master key, once, on your terminal: write it on paper or keep it in a password manager, never in a file of this disk; it is the only recovery if you lose the password. `--crypt-dir` and `--mount-dir`, absolute paths, choose other places. When `--crypt-dir` names a volume that already exists (copied from another machine, or made by Plasma Vault), `create` does not initialise it: it opens it with your password and writes the profile. It writes the profile only after it has seen the volume mounted. The profile of a new installation is free: every site, this machine and its network included, without a confirmation window and without a ceiling (section 5, “New installation, update and examples”). It never replaces the profile of a volume you can open, or that it cannot read; it replaces only the volume paths of a profile whose volume no longer exists (a finished trial) or is not a `gocryptfs` volume, and keeps your sites and your settings.
 
-`browser` starts the browser only when the volume is open, detached from the terminal so that it outlives it, with `--user-data-dir` on the profile of the volume and `--remote-debugging-port` on the port of the operator profile. Sign in to your sites yourself in that browser: a session is yours to open. `close` stops the browser first, because it writes in the volume, waits for it to end, and unmounts with `fusermount3 -u`, never with `-z`. With Opera it also stops the update helper that Opera starts when it exits, before it unmounts: left alone, the helper writes in the mount point once the volume is closed. Once it has started the browser, the assistant waits for the debugging port (ten seconds, forty on a new Google Chrome profile) and says when it answers; if it does not, the command says so with the likely cause and still succeeds, since the browser is started. On a new profile, Google Chrome opens two windows that are yours to answer: first its terms of use (“Google Chrome and ChromeOS Additional Terms of Service”), which keeps the debugging port closed until you accept them, then a welcome window whose two boxes (make Chrome the default browser, send usage statistics and crash reports to Google) are ticked already: untick what you do not want. The assistant says so before it waits, and the server never accepts anything for you; Chromium 156 from Debian 13 showed neither window. The browser starts with `--password-store=basic`, so that its first page does not wait for a secrets service of the desktop (section 12). The output ends on the two steps that remain: adding the server to your MCP client, then restarting it, and giving the model its first site (`allow`, below).
+`browser` starts the browser only when the volume is open, detached from the terminal so that it outlives it, with `--user-data-dir` on the profile of the volume and `--remote-debugging-port` on the port of the operator profile. Sign in to your sites yourself in that browser: a session is yours to open. `close` stops the browser first, because it writes in the volume, waits for it to end, and unmounts with `fusermount3 -u`, never with `-z`. With Opera it also stops the update helper that Opera starts when it exits, before it unmounts: left alone, the helper writes in the mount point once the volume is closed. Once it has started the browser, the assistant waits for the debugging port (ten seconds, forty on a new Google Chrome profile) and says when it answers; if it does not, the command says so with the likely cause and still succeeds, since the browser is started. On a new profile, Google Chrome opens two windows that are yours to answer: first its terms of use (“Google Chrome and ChromeOS Additional Terms of Service”), which keeps the debugging port closed until you accept them, then a welcome window whose two boxes (make Chrome the default browser, send usage statistics and crash reports to Google) are ticked already: untick what you do not want. The assistant says so before it waits, and the server never accepts anything for you; Chromium 156 from Debian 13 showed neither window. The browser starts with `--password-store=basic`, so that its first page does not wait for a secrets service of the desktop (section 12). The output ends on the steps that remain: adding the server to your MCP client, then restarting it, and, when your setting limits the sites, adding them (`allow`, below).
 
-`allow ADDRESS` adds one site to `allowed_origins`, so that you do not edit `profile.json` to give the model its first site: `mcp-server-diwall-browser-setup allow https://example.invalid`. A whole address (`https://example.invalid/account/open`) is cut down to its origin (scheme, name, port) and the command says so; a site already in the list is not written twice; a subdomain wildcard, an address with a user name and anything that is not `http` or `https` are refused (`invalid_origin`), a wildcard being written in the profile (section 5). Like `create`, the command asks for a terminal, because the profile is a security setting that a command typed by you writes: a model whose shell has no terminal is refused (`no_terminal`). A model that opens a pseudo-terminal itself passes that guard, as it does for `create`; at the normal and uncompromising levels the profile of your account is out of the reach of the model's account. The command rewrites nothing else of the profile, and neither the origin policy (`strict` unless you chose another) nor the other sites change; the server reads the new site at its next call, with no restart.
+`allow ADDRESS` serves a profile whose `origin_policy` is `strict` or `discovery` (a new installation is `open` and needs no list). It adds one site to `allowed_origins`, so that you do not edit `profile.json`: `mcp-server-diwall-browser-setup allow https://example.invalid`. A whole address (`https://example.invalid/account/open`) is cut down to its origin (scheme, name, port) and the command says so; a site already in the list is not written twice; a subdomain wildcard, an address with a user name and anything that is not `http` or `https` are refused (`invalid_origin`), a wildcard being written in the profile (section 5). Like `create`, the command asks for a terminal, because the profile is a security setting that a command typed by you writes: a model whose shell has no terminal is refused (`no_terminal`). A model that opens a pseudo-terminal itself passes that guard, as it does for `create`; at the normal and uncompromising levels the profile of your account is out of the reach of the model's account. The command rewrites nothing else of the profile, and neither the origin policy nor the other sites change; the server reads the new site at its next call, with no restart.
 
 `status`, called by the model, says what blocks and gives, in `next_command`, the sub-command that lifts it: under `encrypted_directory` when the directory blocks, under `browser` when the browser does not answer, under `permissions` when a setting that removes windows is not yet accepted (`mcp-server-diwall-browser-setup permissions`), and at the top of `server` when there is no profile or when it cannot be read (the reason is in `profile_error`; `mcp-server-diwall-browser-setup check` says where the fault is). When you add the server to an MCP client, restart the client: a session that was already open does not see the new server.
 
@@ -152,7 +152,7 @@ iproute2:
 git:
   Candidate: 1:2.47.3-0+deb13u1
 chromium:
-  Candidate: 156.0.8078.114-1~deb13u1
+  Candidate: 156.0.8078.149-1~deb13u1
 ```
 
 The installation command, replayed in a clean Debian 13 container and in a clean Ubuntu 24.04 container:
@@ -228,10 +228,10 @@ local demo page. Neither touches your browser, your encrypted directory or your 
 .venv/bin/python scripts/smoke_test.py
 ```
 
-Output on the code of this revision, with Python 3.12.11 (915 of its tests need a browser):
+Output on the code of this revision, with Python 3.12.11 (917 of its tests need a browser):
 
 ```
-4692 passed, 1 skipped, 915 deselected, 1 warning in 719.85s (0:11:59)
+4800 passed, 1 skipped, 917 deselected, 1 warning in 745.80s (0:12:25)
 ```
 
 The warning is an `IncompleteFieldDefinitionWarning` of `pydantic_settings`, a library the MCP SDK
@@ -261,7 +261,7 @@ and returns 3 (with a message of its own and 4 when `gocryptfs` or `fusermount3`
 differs ends with `<- not as expected`). The encrypted directory line reads `mounted`: the server acts on no page without an encrypted directory to write its journal in, so the smoke test creates one of its own with `gocryptfs`, mounts it for the duration of the test and unmounts it at the end; yours is not touched. `--save-image ~/observe.png` writes the image
 the model received.
 
-With a browser on your `PATH`, `.venv/bin/python -m pytest -q` also runs the 915 browser tests;
+With a browser on your `PATH`, `.venv/bin/python -m pytest -q` also runs the 917 browser tests;
 each starts the browser headless on a blank temporary profile. With Google Chrome 158.0.8127.88 found on the `PATH`, on a copy of the tree without git history (it skips the two tests that read the list of tracked files):
 
 ```
@@ -479,16 +479,30 @@ This cannot be undone: the sessions of your sites, the journal and the evidence 
 
 ## 5. The operator profile
 
+### New installation, update and examples
+
+The server is free when you install it, and you restrain it the way you restrain a browser.
+
+- A new installation: `create` writes `"origin_policy": "open"`, `"open_local": true`, `"check_destinations": false`, the three ceilings of `limits` at `0` (`max_unprompted_per_hour`, `max_actions_per_session`, `max_pages_per_session`) and `"permissions": {"mode": "bypass", "require_ack": false}`. The model opens any site, this machine and its network included, and acts without asking you, payments, deletions and changes of secret included.
+- An update changes nothing in an installation in place: the server does not rewrite your profile, and a key that your profile does not hold keeps the meaning it had.
+- To restrain: `mcp-server-diwall-browser-setup permissions` offers `Free`, `Ask me before acting` and `Read only`, for every site or one by one; `origin_policy` limits the sites (below).
+- To make an installation in place free: take the keys above from the delivered `profile-free.json` and write them in your `profile.json`, or choose `Free` in `permissions`, which writes them.
+- The examples are complete profiles, in `/usr/share/doc/mcp-server-diwall-browser/examples/` with a package and in `docs/examples/` in the repository: `profile-free.json`, `profile-like-0.0.2.json` and `profile-like-0.0.1.json`, with a `README.md` that says what to replace.
+
+A page can carry a text written for the model, and under the free settings no window stands between such a text and a payment or a deletion. To protect yourself, choose `Ask me before acting`, list your sites under `strict` or `discovery`, or give the model an account of its own ([choose your level](https://mcp-diwall.davalan.fr/guides/choose-your-level/)).
+
+### The profile file
+
 The server reads the operator profile from `~/.config/mcp-server-diwall-browser/profile.json`
 (`$XDG_CONFIG_HOME/mcp-server-diwall-browser/profile.json` when `XDG_CONFIG_HOME` is set), or from
 the absolute path given in the environment variable `MCP_DIWALL_BROWSER_PROFILE`, which the
 connection block of the `README.md` sets. The server reads it again on every call: a change
 takes effect without a restart.
 
-`mcp-server-diwall-browser-setup create` writes this file, with the volume paths and no site allowed;
+`mcp-server-diwall-browser-setup create` writes this file, with the volume paths and the free settings below;
 the rest of this section is for adding your sites and for writing the file by hand. The server wants absolute paths and does not expand `~`
 or `$HOME`: the command below lets the shell write your home directory in the file. It is a complete
-example, with every key, and the server accepts the file it writes. Adapt the origins and the browser
+example of a restrained profile (the listed sites only, a confirmation window before each gesture that asks for one), and the server accepts the file it writes. Adapt the origins and the browser
 to yours, then edit the file with your editor when your values change:
 
 ```
@@ -524,11 +538,13 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   closed encrypted directory from one that was never created; without it, a closed one reads
   `closed_or_absent`.
 - `allowed_origins`: the sites the server reads and acts on, each an origin (scheme, host, port) or
-  a subdomain wildcard (below), at most 200. Under the `strict` policy, of any other page only the
+  a subdomain wildcard (below). Under the `strict` policy, of any other page only the
   origin is returned; the other two policies admit more (below).
-- `origin_policy` (optional): `strict`, `discovery` or `open`; `strict` when the key is missing. Any
+- `origin_policy` (optional): `strict`, `discovery` or `open`; `strict` when the key is missing, `open` in the profile of a new installation. Any
   other value is refused (`profile_invalid`), never read as one of the three. What each does is
   in "The origin policy", below.
+- `open_local` (optional): under `open` only, opens this machine and its network too; `false` when the key is missing. The browser's debugging port stays refused.
+- `check_destinations` (optional): `true` when the key is missing: a write of a page to a site that your list does not admit asks for a window. With `false`, your decision is about the site of the tab, not about where the requests of its page go; an identifier still goes only to its own origins.
 - `confirm_each_change`: origins of `allowed_origins`, or wildcards, where every `click`, `fill`,
   `select_option`, Enter key and accepted dialog asks for a confirmation, not only payments,
   deletions and secret changes.
@@ -549,12 +565,12 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   says in `profile_encrypted` whether this path lies in the open encrypted directory; that is what the profile declares; it does not show where the browser keeps its data.
 - `browser.debug_port`: the `--remote-debugging-port`, from 1024 to 65535 (default `9222`).
 - `limits.min_action_delay_ms`: the least time between two actions, from 0 to 60000 (default 250).
-- `limits.max_actions_per_session`: actions allowed to one server process, from 1 to 100000
+- `limits.max_actions_per_session`: actions allowed to one server process
   (default 1000); `0` means no ceiling, and `status` then lists `actions` under `counters.unlimited`. The ceiling is a circuit breaker against a loop: keep it unless you want the session never to stop.
-- `limits.max_pages_per_session`: pages opened or navigated to by one server process, from 1 to
-  100000 (default 200); `0` means no ceiling, as above.
+- `limits.max_pages_per_session`: pages opened or navigated to by one server process
+  (default 200); `0` means no ceiling, as above.
 - `limits.max_unprompted_per_hour`: gestures of the categories other than `edit` that one server process lets through
-  without a window in a sliding hour, from 1 to 100000 (default 30); past it, the window opens again ("The permission modes", below).
+  without a window in a sliding hour (default 30; `0` means no ceiling); past it, the window opens again ("The permission modes", below).
 - `limits.max_text_chars`: the ceiling of the whole text that `observe` returns with `include: ["text"]`, from 1000 to
   2000000 characters (default 20000); the model is told when the text was cut ("Reading the whole text of a page", section 7).
 - `limits.download_max_bytes`: the ceiling of one download, from 1048576 (1 MiB) to 10737418240 (10 GiB), 104857600 (100 MiB) by default. The browser cuts a download that passes it and the result says so; the ceiling is also brought down to the free space of the disk of the encrypted directory, less 64 MiB, and a disk with less than that accepts no download.
@@ -569,10 +585,11 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   with two profiles on one desktop, it tells you which one asks.
 - `language` (optional): the language of every window the server opens and of the lines that describe a permission setting, one of `auto`, `en`, `fr`, `de`, `es` and `zh` (simplified Chinese); `auto`, the default, follows the locale of the server process (`LC_ALL`, then `LC_MESSAGES`, then `LANG`, and every `zh*` locale gives Chinese), and English when none of them names one of the five languages. A server started by a service manager has no locale: write the language here. Without a font that draws Chinese on the machine (`fc-list :lang=zh-cn` is empty), the Chinese window is shown in English rather than in empty squares. `status` gives `language`: the key and the language shown. Any other value is refused (`profile_invalid`). `mcp-server-diwall-browser-setup language CODE` writes the key, and `mcp-server-diwall-browser-setup normal` writes the language of your session into the profile of the reserved account, whose server has no locale. The same language is the one of the assistant, of the refusals of `server.error`, of the marks of a saved page and of the help of `mcp-server-diwall-browser-credential-create`. The word that the acknowledgement of `permissions` asks you to type is the one of that language (`yes`, `oui`, `ja`, `sí`, `是`). The prompts of `gocryptfs` (`Password:`, `Repeat:`) are its own, in English, whatever the language.
 - `permissions.mode` (optional): what the server does with a gesture it detects, one of `read_only`, `manual`,
-  `accept_submits`, `session`, `dont_ask` and `bypass`; `manual`, the default, when the key is missing. Any other value
+  `accept_submits`, `session`, `dont_ask` and `bypass`; `manual` when the key is missing, `bypass` in the profile of a new installation. Any other value
   is refused (`profile_invalid`). What each mode does is in "The permission modes", below.
-- `permissions.rules` (optional): at most fifty rules that give a site its own mode, or its own decision for a
+- `permissions.rules` (optional): rules that give a site its own mode, or its own decision for a
   category, in "The permission modes", below.
+- `permissions.require_ack` (optional): `true` when the key is missing: a setting that removes windows acts only after you acknowledge it. `false` in the profile of a new installation. `permissions` removes a `false` when it writes a mode other than `bypass`.
 - `permissions.wait_s` (optional): how long a confirmation window waits, from 0 to 86400 seconds; `0`,
   the default, waits until you answer (section 9).
 - `permissions.notify_command` (optional): a program started each time a window opens, as a list
@@ -602,9 +619,9 @@ every call, and no tool of the model changes it.
 
 | Policy | An origin that is not in the list | What it exposes |
 |---|---|---|
-| `strict` (the default, and what a profile without the key does) | Not opened, not read: `origin_not_allowed` | Only the sites you listed |
+| `strict` (what a profile without the key does) | Not opened, not read: `origin_not_allowed` | Only the sites you listed |
 | `discovery` | The server asks you in a window, once per origin, before anything leaves | The sites you listed, and those you allow in the window |
-| `open` | Opened, read and acted on, except this machine and its network | Every public site the model visits |
+| `open` | Opened, read and acted on; this machine and its network only with `open_local` | Every public site the model visits |
 
 **`discovery`.** When the model asks to open an address of an origin that the list does not hold, or the server
 meets such an origin to read it or act on it (after a link or a redirection), it opens a window on your screen
@@ -634,20 +651,19 @@ for the session in `session_origins`, and each answer is a line `origin_decision
 
 The risk that remains: a page, or a text in a page, that leads the model to an origin at the right
 moment gets a window, and answering by habit admits it. That is why the default answer is `Do not allow`,
-the origin written is exact, the window never holds a word of a page, and the locked actions keep
-their confirmation on every admitted origin.
+the origin written is exact, the window never holds a word of a page, and `This time only` asks again at the next visit.
 
 **`open`.** Every `http` or `https` origin is opened, read and acted on, those you never listed included. It is
 the freest policy and the riskiest, and it is yours to choose: the content of every page the model
-visits goes to the provider of the model, and a page can carry a text written for the model. What
-stays on the list even then: this machine and its network, that is `localhost`, a name without a dot, the names that end in `.local`, `.localhost`, `.lan`, `.home.arpa`, `.internal`, `.corp`, `.localdomain`, `.intranet`, `.home` or `.private`, and the numeric addresses that are not routable on the Internet (this machine,
+visits goes to the provider of the model. With `open_local: true`, as a new installation writes, this machine
+and its network are opened too, never the browser's debugging port. Without it, these stay on the list: this machine and its network, that is `localhost`, a name without a dot, the names that end in `.local`, `.localhost`, `.lan`, `.home.arpa`, `.internal`, `.corp`, `.localdomain`, `.intranet`, `.home` or `.private`, and the numeric addresses that are not routable on the Internet (this machine,
 a private network, a link-local address, a shared address, a documentation address). A public name that
 resolves to a private address is not detected. `status` says in `origin_policy_note` that every page goes
 to the provider.
 
 In the three policies: only `http` and `https` are admitted (no `file:`, no `chrome:`); a credential is
 typed only on the exact origin its file binds (section 6); a payment, an irreversible deletion and a
-change of secret keep their confirmation window on every admitted origin (section 9); the ceilings hold;
+change of secret follow your permission setting on every admitted origin (section 9), as do the ceilings of your profile;
 the journal carries the policy on every line (`gates.origin_policy`).
 
 To add one exact origin without editing the file, type `mcp-server-diwall-browser-setup allow ADDRESS` in a terminal (section “First launch”). To add an origin by hand, edit `profile.json`: add it to `allowed_origins` (`"https://account.example.invalid"`),
@@ -736,7 +752,7 @@ refusal without a window, `permission_denied`). Six modes give a decision to eac
 | `dont_ask` | Without asking | `allow` | `deny` | `deny` | `deny` | `deny` |
 | `bypass` | Without a lock | `allow` | `allow` | `allow` | `allow` | `allow` |
 
-`manual` is what the server always did, and the default: a profile without the `permissions` key behaves as it did.
+`manual` is what a profile without the `permissions` key does; a new installation writes `bypass`.
 `permissions.rules` sets a site apart. Each rule has `origins` (origins or subdomain wildcards written as in `allowed_origins`, or `"*"` for every site), then
 `mode`, or lists of categories named `allow`, `ask`, `ask_once` and `deny`, or both. For a gesture on a site: the base is
 the mode of the first rule, in the order of the file, that covers the site and carries a `mode`, otherwise `permissions.mode`; if rules that cover
@@ -783,7 +799,7 @@ must leave, refuse the sends and the payments of that site, as above. The window
 say this sentence before you accept.
 
 A setting that removes a window that `manual` would open (the modes `accept_submits`, `session` and `bypass`, a rule `allow`
-or `ask_once`) acts only after you acknowledge it. The server computes a digest of what the setting decides (the mode, the rules in
+or `ask_once`) acts only after you acknowledge it, unless the profile says `require_ack: false`. The server computes a digest of what the setting decides (the mode, the rules in
 their order, `confirm_each_change`; not `wait_s` nor `notify_command`) and compares it with `run/permissions-ack.json` in
 the encrypted directory (the digest, the date, the channel). With no acknowledgement of that setting, the server acts as in `manual` (nothing
 is decided less strictly than `manual`, and what the profile closes stays closed) and `status` says `acknowledged: false`. At the
@@ -803,7 +819,7 @@ without a window on that site (`red_list_open`; the interactive command sets tha
 
 The ceiling `limits.max_unprompted_per_hour` counts the gestures other than `edit` that went through without a window, by `allow` or by an
 accord of the session: past it, the decision becomes `ask`, with the reason `It has already acted N times in an hour without asking you: this time, it asks.` in the window, and `deny` (`permission_denied`, rule
-`ceiling`) when no window can open. It is a circuit breaker against a loop that you raise for a test bench.
+`ceiling`) when no window can open. It is a circuit breaker against a loop; `0`, as a new installation writes, removes it.
 
 What these modes do not promise:
 
@@ -1370,17 +1386,16 @@ link is the way.
 - It opens no listening port. It connects only to the browser's debugging port on `127.0.0.1`.
 - It runs no script that the model or a page provides; the only scripts it sends to a page are
   the constant ones written in its code.
-- It sends a file only from your deposit (`upload_dir`), one file at a time, after you answer a window; it opens no
+- It sends a file only from your deposit (`upload_dir`), one file at a time, after the window that your setting asks for; it opens no
   other local file and gives no path to a page.
 - It does not read or write the clipboard.
 - It does not show or read the tabs you opened yourself; it lists only the tabs it opened, the windows
   its pages opened, and the tabs an earlier run of it left open.
 - It does not start or close the browser (the setup command does, when you ask it to); its tabs stay open
   when it stops, and the next run can close them, not work in them (the part below).
-- It never pays, deletes or changes a secret without a confirmation, unless you set a mode or a rule that removes it and
-  acknowledged that setting (section 5).
-- It changes the operator profile in one case only: under `discovery`, when you answer `Always`,
-  it writes that one origin in `allowed_origins`. No tool that the model calls changes the profile. The command `allow`, which you type yourself in a terminal, writes the same single entry.
+- It pays, deletes or changes a secret without a confirmation only when your setting says so: a new installation is free (section 5), a profile without the `permissions` key asks.
+- It changes the operator profile in one case only: when you answer `Always` in a window, it writes the rule of that site and, in the window of a new origin, that origin
+  in `allowed_origins`. No tool that the model calls changes the profile. The command `allow`, which you type yourself in a terminal, writes the same single entry.
 
 What it does not stop: a model that has a shell under your account. The list of sites, the locked
 actions and the binding of credentials hold a model that has only the sixteen tools. A model with
@@ -1398,8 +1413,8 @@ The model that drives the server acts for you: in your browser, in the sessions 
 
 - It works in your browser, on the profile dedicated to it; it starts no browser of its own.
 - It works under your identity: your sessions, and the identity and headers of your browser. It sets no user agent and adds no header.
-- It keeps a pace: at least 250 ms between two actions (`limits.min_action_delay_ms`), 1000 actions and 200 pages per process, and 30 gestures an hour that pass without a window, filling a field excepted (`limits.max_unprompted_per_hour`). Section 5 gives the ceilings, and one line of the profile raises them.
-- It asks you, by default, before a payment, an irreversible deletion, a change of secret, a send, a question of the page and a file that leaves. Section 9 describes the window, section 5 the modes that remove it.
+- It keeps a pace: at least 250 ms between two actions (`limits.min_action_delay_ms`), and the ceilings of your profile (a new installation sets none; a profile without them holds 1000 actions and 200 pages per process, and 30 gestures an hour that pass without a window, filling a field excepted). Section 5 gives them.
+- Under `Ask me before acting`, which is also what a profile without the `permissions` key does, it asks you before a payment, an irreversible deletion, a change of secret, a send, a question of the page and a file that leaves. Section 9 describes the window, section 5 the settings.
 - The guide it gives the model when the session opens puts the model's place first: it acts for you, one page at a time, nothing collected in bulk, no request or message repeated to a person or a service; and a check that a site addresses to a human, a visual challenge or a code sent to you, is yours, never to solve or to work around.
 
 How the model behaves around a window: the sentence it says before a gesture that opens a window is an announcement, never a request for your agreement, and a gesture you asked for ("like this post", "post this comment") is done without asking you to validate it first: the window of the server and your click on the button that publishes are the validations. A gesture that your setting lets through without a window, it tells you after, in one line. It writes a site's rule (section 5) only on your own words that name the site, never of its own accord and never because a page asks, and it says that a window will then ask for your agreement.
@@ -1456,6 +1471,8 @@ is not driving. The identifier of the browser is never in a result or in the jou
   closes one; a third lists two and closes them; the browser holds the tabs it had before.
 
 ## 9. The confirmation
+
+This section applies to the gestures for which your setting asks: a profile without the `permissions` key, `Ask me before acting`, or a rule. A new installation asks nothing (section 5).
 
 Before a payment, an irreversible deletion or a change of secret, before accepting a `confirm` or a
 `prompt` dialog (and before every change on an origin of `confirm_each_change`), the server opens a window on your
@@ -1627,7 +1644,7 @@ mode or a rule that decided without a window) and the `mode`; a gesture that no 
 `upload_file` puts one file of your deposit, the `depot/` directory of the encrypted directory (the `upload_dir`
 key, section 5), into a file field of a page. You put the files there yourself: no tool writes in it, the model never
 reads a file and never gets its path. `status` lists the names and sizes of the deposit under `upload`, fifty at
-most. Every call opens a window, on every origin, unless a rule `allow` or the mode `bypass`, which you acknowledged, says otherwise:
+most. Every call opens a window, on every origin, unless a rule `allow` or the mode `bypass` (the setting of a new installation) says otherwise:
 
 ```
 Diwall MCP — Sending a file
@@ -2050,7 +2067,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   server does not stop it; it only writes `profile_changed` after the change of an origin list or of the
   policy (section 5), which that same shell can erase from the journal. Use the dedicated agent of section 2.1, and put the model under an account of its own so that its shell reaches neither the profile nor the encrypted directory ([choose your level](https://mcp-diwall.davalan.fr/guides/choose-your-level/)).
 - The window of the `discovery` policy needs `kdialog` or `zenity` and a display; the client's own confirmation is not
-  used for it, because it cannot offer three named answers with the refusal as the default. Under `open`, a public
+  used for it, because it cannot offer four named answers with the refusal as the default. Under `open`, a public
   name that resolves to a private address is not detected, and the provider of a hosted model receives every page
   the model reads.
 - The messages of the setup assistant are in the language of the operator (English, French, German, Spanish and simplified Chinese); the Chinese ones were written by Claude, reviewed by Gemini, and read by no native speaker. It was played on Linux only, with `gocryptfs`; a
@@ -2061,7 +2078,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - `local_model_origins` and the two declarations are shown in `status` and change nothing else.
 - `profile_encrypted` in `status` says where the declared profile lies, not where the browser
   keeps its data.
-- One server process allows 1000 actions and 200 pages by default, with at least 250 ms between two
+- A profile without the `limits` ceilings allows 1000 actions and 200 pages per server process, with at least 250 ms between two
   actions; a call refused before reaching the browser does not count. Raising a ceiling in the profile acts at the
   next call.
 - `upload_file` sends one file per call, from the deposit only, up to 10485760 bytes, and a field for several files

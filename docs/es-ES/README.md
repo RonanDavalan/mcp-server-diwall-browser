@@ -17,9 +17,15 @@ bucle local, y un directorio cifrado (gocryptfs) para las credenciales, las capt
 
 ## La demostración en 34 segundos
 
-Un modelo que maneja su navegador lee lo que muestra la página, número de tarjeta incluido. Con Diwall MCP, los campos sensibles quedan enmascarados en la imagen que recibe el modelo, una contraseña nunca se escribe en claro y antes de un pago se abre una ventana en su pantalla: la ventana espera su respuesta y antes de ella no se envía nada. Seleccione la imagen para reproducir la película (34 s, sin sonido, subtítulos en [SRT](../media/demonstration-diwall-mcp-es.srt) y [WebVTT](../media/demonstration-diwall-mcp-es.vtt); una copia [WebM](../media/demonstration-diwall-mcp-es.webm) está al lado).
+Un modelo que maneja su navegador lee lo que muestra la página, número de tarjeta incluido. Con Diwall MCP, los campos sensibles quedan enmascarados en la imagen que recibe el modelo, una contraseña nunca se escribe en claro y, con un ajuste que pregunta, antes de un pago se abre una ventana en su pantalla: la ventana espera su respuesta y antes de ella no se envía nada. Seleccione la imagen para reproducir la película (34 s, sin sonido, subtítulos en [SRT](../media/demonstration-diwall-mcp-es.srt) y [WebVTT](../media/demonstration-diwall-mcp-es.vtt); una copia [WebM](../media/demonstration-diwall-mcp-es.webm) está al lado). La película se grabó con la versión 0.0.2, con un ajuste que pregunta.
 
 [![Demostración de Diwall MCP: el número de tarjeta, los campos enmascarados, la ventana de confirmación](../media/demonstration-diwall-mcp-es-apercu.png)](../media/demonstration-diwall-mcp-es.mp4)
+
+## Libre al instalar, restringido como un navegador
+
+Desde la versión 0.0.3, una instalación nueva es libre: el modelo abre todo sitio, este equipo y su red incluidos, y actúa sin preguntarle. Usted lo restringe como se restringe un navegador: `mcp-server-diwall-browser-setup permissions` ofrece `Free` (Libre), `Ask me before acting` (Preguntar antes de actuar) y `Read only` (Solo lectura), y el perfil del operador puede limitar los sitios. Cuando se abre una ventana, ofrece cuatro respuestas: `Do not allow`, `This time only`, `While the browser is open` y `Always`. Hay perfiles de ejemplo completos en [docs/examples/](../examples/) y, con un paquete, en `/usr/share/doc/mcp-server-diwall-browser/examples/`. Una actualización no cambia nada en una instalación existente.
+
+Una página puede llevar un texto escrito para el modelo, y en una instalación libre ninguna ventana se interpone entre ese texto y un pago o una eliminación: elija `Ask me before acting`, o dé al modelo una cuenta propia (sección 5 de la [guía](OPERATOR_GUIDE.md)).
 
 ## Antes del primer uso
 
@@ -41,7 +47,7 @@ simplificado. Siguen el idioma de su sesión, o la clave `language` del perfil d
   detienen ambos. `browser` espera el puerto del navegador y le dice lo que un perfil nuevo de Google Chrome le pide primero (una ventana de términos de uso que usted mismo acepta).
 - `mcp-server-diwall-browser-setup normal` pone el nivel normal desde el equipo de partida (una cuenta para el servidor, su directorio cifrado, el puente, la regla del puerto de depuración) tras su acuerdo, un paso anunciado cada vez, y `normal --retirer` lo retira; el menú de aplicaciones lo ofrece como «Diwall MCP: proteger mi equipo»;
 
-- `mcp-server-diwall-browser-setup allow https://example.invalid` añade un sitio a la lista de sitios que el modelo puede abrir, sin editar JSON;
+- `mcp-server-diwall-browser-setup allow https://example.invalid` añade un sitio a la lista de sitios que el modelo puede abrir con las políticas `strict` y `discovery`, sin editar JSON;
 - `mcp-server-diwall-browser-setup permissions` dice el ajuste de permisos vigente, lo configura sitio por sitio y lo acusa, y con `--site` ajusta un sitio con sus palabras;
   `--show` solo lee, `--mode manual` endurece sin preguntar.
 
@@ -57,33 +63,32 @@ Retirar el paquete (`apt remove`, `apt purge`) conserva su perfil y su directori
 La lista de sitios del perfil del operador limita lo que el modelo lee, en lo que actúa y adónde va: una dirección de un sitio que la lista no
 contiene no la abre ni la carga el modelo, y nada se pide a ese sitio. La clave `origin_policy` elige lo que hace el servidor con un origen así:
 
-- `strict` (el valor por defecto, también cuando falta la clave): el origen se rechaza, y solo se devuelve el origen.
+- `strict` (lo que hace un perfil sin la clave): el origen se rechaza, y solo se devuelve el origen.
 - `discovery`: el servidor le pregunta en una ventana, una vez por origen, antes de que el modelo vaya o lo lea: `Do not allow` (no permitir, la respuesta por
   defecto, que vale para la sesión), `This time only` (solo esta vez), `While the browser is open` (mientras el navegador esté abierto)
   o `Always` (siempre), que escribe ese origen exacto y su regla en su perfil.
-- `open`: todo sitio público se abre, se lee y se actúa en él, y su contenido va al proveedor del modelo; las direcciones y los nombres locales siguen en
-  la lista. Es la política más libre y la más arriesgada, y la elección es suya.
+- `open`: todo sitio público se abre, se lee y se actúa en él, y su contenido va al proveedor del modelo; las direcciones y los nombres locales siguen en la lista salvo que `open_local` sea `true`, como lo escribe una instalación nueva. Es la política más libre y la más arriesgada, y la elección es suya.
 
 Una navegación que lanza la propia página, una redirección o un enlace, no se detiene; lo que el modelo lee de la página alcanzada sigue la misma
-regla. Los pagos, las eliminaciones irreversibles y los cambios de secreto conservan su confirmación por defecto, y una credencial se escribe solo en el origen
+regla. Los pagos, las eliminaciones irreversibles y los cambios de secreto siguen su ajuste de permisos, y una credencial se escribe solo en el origen
 exacto al que está ligada y solo sale hacia ese origen, en las tres políticas. Las palabras que los bloquean están en cinco idiomas (francés, inglés, alemán, español, chino), y un campo que
 nombra la recuperación de la cuenta (`recovery`, `récupération`, `secours`, `Wiederherstellung`, `recuperación`, `恢复`) pide la ventana de un cambio de secreto, porque un
 sitio lo guarda solo y no deja ningún botón que bloquear (secciones 9 y 12 de la guía). El detalle está en la sección 5 de [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
 Lo que el servidor hace con un gesto que detecta lo configura usted, para todos los sitios o uno por uno: seis modos de permiso, de `read_only` a `bypass`.
-`manual`, una ventana para cada gesto que la pide, es el valor por defecto y lo que hace un perfil sin la clave. Un ajuste que quita ventanas
-solo actúa tras su acuse, y `mcp-server-diwall-browser-setup permissions` lo configura y lo acusa sin escribir JSON. Un modelo que tiene un shell escribe la regla de un sitio cuando sus propias palabras nombran ese sitio (`permissions --site … --mode accept_submits`); una ventana le pide entonces su acuse antes de que se abra nada. En una red social, un «me gusta» y una publicación son la misma escritura: abrir los envíos de un sitio abre los dos. `bypass` deja salir
+`manual`, una ventana para cada gesto que la pide, es lo que hace un perfil sin la clave; una instalación nueva escribe `bypass`. Un ajuste que quita ventanas
+solo actúa tras su acuse (salvo que el perfil diga `require_ack: false`), y `mcp-server-diwall-browser-setup permissions` lo configura y lo acusa sin escribir JSON. Un modelo que tiene un shell escribe la regla de un sitio cuando sus propias palabras nombran ese sitio (`permissions --site … --mode accept_submits`); una ventana le pide entonces su acuse antes de que se abra nada. En una red social, un «me gusta» y una publicación son la misma escritura: abrir los envíos de un sitio abre los dos. `bypass` deja salir
 pagos, eliminaciones y cambios de secreto sin ventana; está hecho para un contenedor, una máquina virtual, un banco de pruebas, o un sitio que usted ha
 sopesado (sección 5 de la guía).
 
 El servidor no se fía de un botón por su palabra. Para un clic, una tecla, una elección y una respuesta a un diálogo, retiene las peticiones de escritura de la página
-hasta la decisión del gesto, una vez para todas, haya declarado o no el modelo un envío: una escritura hacia un sitio fuera de su lista pide una ventana en todos los modos,
+hasta la decisión del gesto, una vez para todas, haya declarado o no el modelo un envío: salvo que `check_destinations` sea `false`, una escritura hacia un sitio fuera de su lista pide una ventana en todos los modos,
 `bypass` incluido (la primera petición de una ventana que la propia página abre sale antes de que el servidor conozca esa ventana: sección 12 de la guía), y el resultado, el diario y `status` nombran ese sitio (`destinations`). El límite se dice antes de abrir un ajuste: un pago que ninguna palabra, ningún campo de tarjeta y ninguna declaración señalan sale con los envíos
 aceptados en los modos que quitan la ventana; rechace por tanto los envíos y los pagos de un sitio del que nada debe salir (secciones 5, 9 y 12 de la guía).
 
 ## El modelo actúa por usted
 
-El modelo maneja su navegador en su nombre: en las sesiones en las que usted ha iniciado sesión, en la tarea que usted le ha dado, al ritmo de una persona. No es un robot. Lo que hace el servidor para que la navegación siga siendo la de una persona: se conecta a su navegador y no inicia ninguno propio; no cambia ni la identidad ni las cabeceras de ese navegador; espera al menos 250 ms entre dos acciones y detiene un proceso a las 1000 acciones y 200 páginas, topes que usted puede subir; por defecto le pregunta antes de un pago, una eliminación, un cambio de secreto, un envío o un archivo que sale. La guía que el servidor da al modelo dice lo mismo: una página a la vez, nada recogido en masa, ninguna petición repetida a una persona o a un servicio. El servidor no pasa ninguna prueba en su lugar: una prueba visual o un código enviado a usted es suyo, y el modelo se detiene y lo dice ([sección 8 de la guía del operador](OPERATOR_GUIDE.md#el-modelo-actúa-por-usted)).
+El modelo maneja su navegador en su nombre: en las sesiones en las que usted ha iniciado sesión, en la tarea que usted le ha dado, al ritmo de una persona. No es un robot. Lo que hace el servidor para que la navegación siga siendo la de una persona: se conecta a su navegador y no inicia ninguno propio; no cambia ni la identidad ni las cabeceras de ese navegador; espera al menos 250 ms entre dos acciones y respeta los topes de acciones y páginas que fija su perfil (una instalación nueva no fija ninguno); con `Ask me before acting` le pregunta antes de un pago, una eliminación, un cambio de secreto, un envío o un archivo que sale. La guía que el servidor da al modelo dice lo mismo: una página a la vez, nada recogido en masa, ninguna petición repetida a una persona o a un servicio. El servidor no pasa ninguna prueba en su lugar: una prueba visual o un código enviado a usted es suyo, y el modelo se detiene y lo dice ([sección 8 de la guía del operador](OPERATOR_GUIDE.md#el-modelo-actúa-por-usted)).
 
 ## Instalar
 

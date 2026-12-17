@@ -30,7 +30,7 @@ refusals that do not depend on the model's judgement.
 4. The server counts the action against the ceilings, finds the browser node behind the mark,
    checks that it is the same node, still in the page, at the point it will touch, and that the
    page is on an origin that the origin policy admits. The gate decides whether the action is locked (payment, deletion,
-   secret change). A locked action is journaled and captured first, then the confirmation window
+   secret change). A locked action is journaled and captured first, then, when the operator's permission setting asks, the confirmation window
    asks the operator; the identity is checked again, the gesture is made, the server waits for the
    load it started, and captures again.
 5. The result leaves through the single exit point, which redacts it and separates what the server
@@ -94,15 +94,15 @@ Tests check this, and that no tool bypasses the exit point.
   one, and if the browser announces a debugging address on that same loopback port.
 - Allowed origins and origin policy: under `strict`, an address outside the list is not opened, and a page outside it is neither read nor acted on; only its
   origin is returned. Under `discovery` the operator answers a window for each new origin, and under `open` every
-  public origin is admitted, local addresses and names excepted. An entry is an origin or a subdomain wildcard (`https://*.example.invalid`), written by the
+  public origin is admitted, local addresses and names too only with `open_local`. A new installation writes `open` with `open_local`, the `bypass` mode and no ceiling; a profile without those keys behaves as `strict` and `manual`. An entry is an origin or a subdomain wildcard (`https://*.example.invalid`), written by the
   operator; a wildcard widens reading and acting, never typing. A credential is typed only on the
   exact origin its file names, and a file that lists a wildcard is refused.
 - Locked actions: payment, irreversible deletion and secret change are detected from a vocabulary
   written in the code in five languages, Chinese among them, and from card fields. Heuristics and the model's `intent_category` can only
   add a lock; nothing removes one, and the operator profile cannot configure them.
-- Confirmation: a locked action waits for the operator's answer in a window the server opens.
+- Confirmation: when the permission setting asks, an action waits for the operator's answer in a window the server opens.
 - Typing: for the time of a text, a password or an Enter key, the frames of the document are hidden with `display: none` and shown again as they were, and an input that no listener of the document saw reach its field is refused with `element_obscured`, never answered `ok`.
-- Files: `upload_file` sends a file only from a deposit that the operator fills inside the encrypted directory, one file per call, after a window that names the file and the site; the model never reads the file and never gets its path.
+- Files: `upload_file` sends a file only from a deposit that the operator fills inside the encrypted directory, one file per call, after the window that the permission setting asks for, which names the file and the site; the model never reads the file and never gets its path.
 - Fail closed: an unreadable mount table, a mask that cannot be drawn or a journal that cannot be
   written ends in a refusal, never in a weaker check.
 - Between calls, which matters when a client runs code over the tools: one gesture at a time in a tab, one window open at a time, a call that the client abandons does nothing more, and a click or a key that may have sent something is not made again before the tab is observed.
@@ -146,7 +146,7 @@ pointer events, with no call per element; a fixed container around the whole pag
 The MCP client acts for the model and may answer a request by itself. A `kdialog` or `zenity`
 window, started by the server without a shell, shows the state read in the browser at that moment
 and is answered by a person. Its first line says what is validated; its default answer, given by Enter, Escape and a
-closed window, is to decide later, which does nothing; it waits for the answer unless the operator's profile sets a
+closed window, is `Do not allow`, which does nothing; it waits for the answer unless the operator's profile sets a
 deadline, and a call that the client gives up closes it. The client's own request (elicitation) is used only when the operator declares
 that the client never answers it by itself.
 

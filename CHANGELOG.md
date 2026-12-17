@@ -2,6 +2,15 @@
 
 Generated from the changelog of the packages. Do not edit by hand.
 
+## 0.0.3 — 17 Dec 2026 12:00:00 +0100
+
+- A new installation is free: mcp-server-diwall-browser-setup create writes a profile that opens every site, this machine and its network included, opens no confirmation window and sets no ceiling. An installation in place keeps its behaviour: an update does not rewrite a profile, and a key that a profile does not hold keeps the meaning it had.
+- The confirmation window and the window of a new site offer four answers: Do not allow, This time only, While the browser is open and Always. Always writes the rule of the site in the profile, after a backup.
+- mcp-server-diwall-browser-setup permissions offers three choices: Free, Ask me before acting and Read only.
+- New profile keys: open_local, check_destinations and permissions.require_ack. A ceiling set to 0 means none. The maximum numbers of allowed origins and of rules are gone.
+- Complete example profiles come with the packages: free, as version 0.0.2 and as version 0.0.1.
+- limits.download_window_ms keeps a download that a page starts after a click, such as a receipt prepared after a payment (0 by default).
+
 ## 0.0.2-3 — 28 Nov 2026 12:00:00 +0100
 
 - A refusal that falls after the gesture reached the page, because the operator or the setting refuses what it sends, says that the gesture reached the page and that the writes it started did not go out; it no longer says that nothing was executed.

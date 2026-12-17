@@ -32,7 +32,7 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
    Markierung, prüft, dass es derselbe Knoten ist, noch in der Seite, an dem Punkt, den er berühren
    wird, und dass die Seite auf einem Ursprung liegt, den die Ursprungsrichtlinie zulässt. Die Sperre entscheidet, ob die Aktion
    gesperrt ist (Zahlung, Löschung, Änderung eines Geheimnisses). Eine gesperrte Aktion wird zuerst ins
-   Journal geschrieben und aufgenommen, dann fragt das Bestätigungsfenster den Bediener; die Identität
+   Journal geschrieben und aufgenommen, dann fragt, wenn die Berechtigungseinstellung des Bedieners es verlangt, das Bestätigungsfenster den Bediener; die Identität
    wird erneut geprüft, die Geste ausgeführt, der Server wartet auf den Ladevorgang, den er ausgelöst
    hat, und nimmt erneut auf.
 5. Das Ergebnis verlässt den Server über die einzige Ausgabestelle, die es schwärzt und das, was der
@@ -96,7 +96,7 @@ auf. Tests prüfen das und dass kein Werkzeug die Ausgabestelle umgeht.
   Browsers ist und wenn der Browser eine Debugging-Adresse auf demselben Loopback-Port ankündigt.
 - Erlaubte Ursprünge und Ursprungsrichtlinie: Mit `strict` wird eine Adresse außerhalb der Liste nicht geöffnet, und eine Seite außerhalb der Liste weder gelesen noch wird darauf gehandelt;
   nur ihr Ursprung wird zurückgegeben. Mit `discovery` beantwortet der Bediener für jeden neuen Ursprung ein Fenster, und mit `open` wird
-  jeder öffentliche Ursprung zugelassen, lokale Adressen und Namen ausgenommen. Ein Eintrag ist ein Ursprung oder ein Subdomain-Platzhalter
+  jeder öffentliche Ursprung zugelassen, lokale Adressen und Namen nur mit `open_local`. Eine neue Installation schreibt `open` mit `open_local`, den Modus `bypass` und keine Obergrenze; ein Profil ohne diese Schlüssel verhält sich wie `strict` und `manual`. Ein Eintrag ist ein Ursprung oder ein Subdomain-Platzhalter
   (`https://*.example.invalid`), vom Bediener geschrieben; ein Platzhalter weitet Lesen und Handeln aus,
   nie das Tippen. Zugangsdaten werden nur auf dem genauen Ursprung getippt, den ihre Datei nennt, und
   eine Datei, die einen Platzhalter aufführt, wird abgelehnt.
@@ -104,10 +104,9 @@ auf. Tests prüfen das und dass kein Werkzeug die Ausgabestelle umgeht.
   eines im Code in fünf Sprachen, darunter Chinesisch, geschriebenen Vokabulars und anhand von Kartenfeldern erkannt. Heuristiken und die
   `intent_category` des Modells können nur eine Sperre hinzufügen; nichts hebt eine auf, und das
   Bedienerprofil kann sie nicht konfigurieren.
-- Bestätigung: Eine gesperrte Aktion wartet auf die Antwort des Bedieners in einem Fenster, das der
-  Server öffnet.
+- Bestätigung: Wenn die Berechtigungseinstellung fragt, wartet eine Aktion auf die Antwort des Bedieners in einem Fenster, das der Server öffnet.
 - Eingabe: Für die Dauer eines Textes, eines Passworts oder einer Enter-Taste werden die Frames des Dokuments mit `display: none` versteckt und danach so gezeigt, wie sie waren, und eine Eingabe, die kein Listener des Dokuments in ihrem Feld ankommen sah, wird mit `element_obscured` abgelehnt, nie mit `ok` beantwortet.
-- Dateien: `upload_file` sendet eine Datei nur aus einem Depot, das der Bediener im verschlüsselten Verzeichnis füllt, eine Datei pro Aufruf, nach einem Fenster, das die Datei und die Website nennt; das Modell liest die Datei nie und erhält nie ihren Pfad.
+- Dateien: `upload_file` sendet eine Datei nur aus einem Depot, das der Bediener im verschlüsselten Verzeichnis füllt, eine Datei pro Aufruf, nach dem Fenster, das die Berechtigungseinstellung verlangt und das die Datei und die Website nennt; das Modell liest die Datei nie und erhält nie ihren Pfad.
 - Im Zweifel abgelehnt: Eine nicht lesbare Mount-Tabelle, eine Maske, die sich nicht zeichnen lässt,
   oder ein Journal, das sich nicht schreiben lässt, endet in einer Ablehnung, nie in einer schwächeren
   Prüfung.
@@ -157,7 +156,7 @@ Zeigerereignissen, ohne einen Aufruf je Element; ein fester Container um die gan
 Der MCP-Client handelt für das Modell und kann eine Anfrage von selbst beantworten. Ein Fenster von
 `kdialog` oder `zenity`, vom Server ohne Shell gestartet, zeigt den in diesem Augenblick im Browser
 gelesenen Zustand und wird von einer Person beantwortet. Seine erste Zeile sagt, was bestätigt wird; seine
-Standardantwort, die Eingabe, Escape und ein geschlossenes Fenster geben, ist, später zu entscheiden, was nichts tut; es
+Standardantwort, die Eingabe, Escape und ein geschlossenes Fenster geben, ist `Do not allow`, was nichts tut; es
 wartet auf die Antwort, außer das Profil des Bedieners setzt eine Frist, und ein Aufruf, den der Client aufgibt, schließt es. Die eigene Anfrage des Clients
 (Elicitation) wird nur verwendet, wenn der Bediener erklärt, dass der Client sie nie von selbst
 beantwortet.

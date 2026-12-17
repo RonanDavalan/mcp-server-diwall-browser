@@ -30,7 +30,7 @@ rechazos que no dependen del criterio del modelo.
 4. El servidor cuenta la acción contra los topes, encuentra el nodo del navegador que hay tras la marca,
    comprueba que es el mismo nodo, todavía en la página, en el punto que va a tocar, y que la
    página está en un origen que la política de orígenes admite. La compuerta decide si la acción está bloqueada (pago, eliminación,
-   cambio de secreto). Una acción bloqueada se anota primero en el diario y se captura, después la ventana de confirmación
+   cambio de secreto). Una acción bloqueada se anota primero en el diario y se captura, después, cuando el ajuste de permisos del operador pregunta, la ventana de confirmación
    pregunta al operador; la identidad se comprueba de nuevo, se hace el gesto, el servidor espera la
    carga que él inició y vuelve a capturar.
 5. El resultado sale por el único punto de salida, que lo censura y separa lo que declara el servidor
@@ -94,15 +94,15 @@ Las pruebas lo comprueban, y también que ninguna herramienta evita el punto de 
   navegador, y si el navegador anuncia una dirección de depuración en ese mismo puerto del bucle local.
 - Orígenes permitidos y política de orígenes: con `strict`, una dirección fuera de la lista no se abre, y una página fuera de la lista no se lee ni se actúa en ella; solo se devuelve
   su origen. Con `discovery`, el operador responde a una ventana por cada origen nuevo, y con `open` se admite todo origen público,
-  salvo las direcciones y los nombres locales. Una entrada es un origen o un comodín de subdominio (`https://*.example.invalid`), escrito por el
+  y las direcciones y los nombres locales solo con `open_local`. Una instalación nueva escribe `open` con `open_local`, el modo `bypass` y ningún tope; un perfil sin esas claves se comporta como `strict` y `manual`. Una entrada es un origen o un comodín de subdominio (`https://*.example.invalid`), escrito por el
   operador; un comodín amplía la lectura y la acción, nunca la escritura. Una credencial se escribe solo en el
   origen exacto que nombra su archivo, y un archivo que enumera un comodín se rechaza.
 - Acciones bloqueadas: el pago, la eliminación irreversible y el cambio de secreto se detectan a partir de un vocabulario
   escrito en el código en cinco idiomas, entre ellos el chino, y de campos de tarjeta. Las heurísticas y la `intent_category` del modelo solo pueden
   añadir un bloqueo; nada quita uno, y el perfil del operador no puede configurarlos.
-- Confirmación: una acción bloqueada espera la respuesta del operador en una ventana que abre el servidor.
+- Confirmación: cuando el ajuste de permisos pregunta, una acción espera la respuesta del operador en una ventana que abre el servidor.
 - Escritura: mientras dura un texto, una contraseña o una tecla Enter, los marcos del documento se ocultan con `display: none` y se muestran de nuevo como estaban, y una entrada que ningún escuchador del documento vio llegar a su campo se rechaza con `element_obscured`, nunca se responde `ok`.
-- Archivos: `upload_file` solo envía un archivo desde un depósito que el operador llena dentro del directorio cifrado, un archivo por llamada, tras una ventana que nombra el archivo y el sitio; el modelo nunca lee el archivo y nunca recibe su ruta.
+- Archivos: `upload_file` solo envía un archivo desde un depósito que el operador llena dentro del directorio cifrado, un archivo por llamada, tras la ventana que pide el ajuste de permisos, que nombra el archivo y el sitio; el modelo nunca lee el archivo y nunca recibe su ruta.
 - Fallo cerrado: una tabla de montajes ilegible, una máscara que no se puede dibujar o un diario que no se puede
   escribir acaban en un rechazo, nunca en una comprobación más débil.
 - Entre las llamadas, lo que cuenta cuando un cliente ejecuta código sobre las herramientas: un solo gesto a la vez en una pestaña, una sola ventana abierta a la vez, una llamada que el cliente abandona no hace nada más, y un clic o una tecla que puede haber enviado algo no se repite antes de observar la pestaña.
@@ -146,7 +146,7 @@ y los eventos del puntero, sin una llamada por elemento; un contenedor fijo alre
 El cliente MCP actúa por el modelo y puede responder a una petición por sí mismo. Una ventana de `kdialog` o `zenity`,
 iniciada por el servidor sin un shell, muestra el estado leído en el navegador en ese momento
 y la responde una persona. Su primera línea dice lo que se valida; su respuesta por defecto, la que dan Intro, Escape y
-una ventana cerrada, es decidir más tarde, lo que no hace nada; espera la respuesta salvo si el perfil del operador fija un
+una ventana cerrada, es `Do not allow`, que no hace nada; espera la respuesta salvo si el perfil del operador fija un
 plazo, y una llamada que el cliente abandona la cierra. La petición propia del cliente (elicitation) se usa solo cuando el operador declara
 que el cliente nunca la responde por sí mismo.
 

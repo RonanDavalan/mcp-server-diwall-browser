@@ -68,11 +68,11 @@ Die anderen Befehle handeln. Jeder verlangt ein Terminal (außer `browser`, das 
 
 Der Versuch lebt unter `$XDG_RUNTIME_DIR`, das Arbeitsspeicher ist, und der Assistent weigert sich, ihn anderswo anzulegen: Auf die Platte wird nichts geschrieben. `close`, das Ausschalten des Rechners oder das Ende Ihrer Sitzung zerstört ihn, und mit ihm die Sitzungen der Websites, die Sie im Browser geöffnet haben, das Audit-Journal und die Aufnahmen. Ein Rechner mit einem Auslagerungsspeicher kann Arbeitsspeicher dorthin schreiben: Der Bericht sagt es und sagt, dass die Verschlüsselung dieses Auslagerungsspeichers nicht bestimmt ist. `create` ohne die Option legt das dauerhafte Volume an, das all das behält.
 
-`create` fragt das Passwort zweimal, zur Bestätigung, und noch einmal, um das neue Volume zu öffnen. Bei einem dauerhaften Volume gibt `gocryptfs` danach einmalig einen Hauptschlüssel auf Ihrem Terminal aus: Schreiben Sie ihn auf Papier oder bewahren Sie ihn in einem Passwortmanager auf, nie in einer Datei dieser Platte; er ist die einzige Rettung, wenn Sie das Passwort verlieren. `--crypt-dir` und `--mount-dir`, absolute Pfade, wählen andere Orte. Nennt `--crypt-dir` ein Volume, das schon existiert (von einem anderen Rechner kopiert oder von Plasma Vault angelegt), initialisiert `create` es nicht: Es öffnet es mit Ihrem Passwort und schreibt das Profil. Es schreibt das Profil erst, nachdem es das Volume eingehängt gesehen hat, ohne erlaubte Website: Tragen Sie Ihre Websites in `allowed_origins` ein (Abschnitt 5), bevor das Modell auf ihnen arbeitet. Es ersetzt nie das Profil eines Volumes, das Sie öffnen können oder das es nicht lesen kann; es ersetzt nur die Volume-Pfade eines Profils, dessen Volume nicht mehr existiert (ein beendeter Versuch) oder kein `gocryptfs`-Volume ist, und behält Ihre Websites.
+`create` fragt das Passwort zweimal, zur Bestätigung, und noch einmal, um das neue Volume zu öffnen. Bei einem dauerhaften Volume gibt `gocryptfs` danach einmalig einen Hauptschlüssel auf Ihrem Terminal aus: Schreiben Sie ihn auf Papier oder bewahren Sie ihn in einem Passwortmanager auf, nie in einer Datei dieser Platte; er ist die einzige Rettung, wenn Sie das Passwort verlieren. `--crypt-dir` und `--mount-dir`, absolute Pfade, wählen andere Orte. Nennt `--crypt-dir` ein Volume, das schon existiert (von einem anderen Rechner kopiert oder von Plasma Vault angelegt), initialisiert `create` es nicht: Es öffnet es mit Ihrem Passwort und schreibt das Profil. Es schreibt das Profil erst, nachdem es das Volume eingehängt gesehen hat. Das Profil einer neuen Installation ist frei: jede Website, dieser Rechner und sein Netz eingeschlossen, ohne Bestätigungsfenster und ohne Obergrenze (Abschnitt 5, „Neue Installation, Aktualisierung und Beispiele“). Es ersetzt nie das Profil eines Volumes, das Sie öffnen können oder das es nicht lesen kann; es ersetzt nur die Volume-Pfade eines Profils, dessen Volume nicht mehr existiert (ein beendeter Versuch) oder kein `gocryptfs`-Volume ist, und behält Ihre Websites und Ihre Einstellungen.
 
-`browser` startet den Browser nur, wenn das Volume geöffnet ist, vom Terminal gelöst, damit er es überlebt, mit `--user-data-dir` auf dem Profil des Volumes und `--remote-debugging-port` auf dem Port des Bedienerprofils. Melden Sie sich in diesem Browser selbst bei Ihren Websites an: Eine Sitzung öffnen Sie selbst. `close` beendet zuerst den Browser, weil er ins Volume schreibt, wartet, bis er beendet ist, und hängt dann mit `fusermount3 -u` aus, nie mit `-z`. Bei Opera beendet es vor dem Aushängen auch den Update-Helfer, den Opera beim Beenden startet: sich selbst überlassen, schriebe er in den Einhängepunkt, sobald das Volume geschlossen ist. Nach dem Start des Browsers wartet der Assistent auf den Debugging-Port (zehn Sekunden, vierzig bei einem neuen Google-Chrome-Profil) und sagt, wann er antwortet; antwortet er nicht, sagt der Befehl das mit der wahrscheinlichen Ursache und gelingt trotzdem, da der Browser gestartet ist. Auf einem neuen Profil öffnet Google Chrome zwei Fenster, die Sie selbst beantworten: zuerst seine Nutzungsbedingungen („Zusätzliche Nutzungsbedingungen für Google Chrome und ChromeOS“), die den Debugging-Port geschlossen halten, bis Sie sie angenommen haben, dann ein Willkommensfenster, dessen beide Kästchen (Chrome zum Standardbrowser machen, Nutzungsstatistiken und Absturzberichte an Google senden) schon angekreuzt sind: Entfernen Sie das Häkchen bei dem, was Sie nicht wollen. Der Assistent sagt es Ihnen, bevor er wartet, und der Server nimmt nie etwas an Ihrer Stelle an; Chromium 156 aus Debian 13 zeigte keines der beiden Fenster. Der Browser wird mit `--password-store=basic` gestartet, damit seine erste Seite nicht auf einen Geheimnisdienst des Desktops wartet (Abschnitt 12). Die Ausgabe endet mit den zwei Schritten, die bleiben: den Server Ihrem MCP-Client hinzufügen und ihn neu starten, dann dem Modell seine erste Website geben (`allow`, unten).
+`browser` startet den Browser nur, wenn das Volume geöffnet ist, vom Terminal gelöst, damit er es überlebt, mit `--user-data-dir` auf dem Profil des Volumes und `--remote-debugging-port` auf dem Port des Bedienerprofils. Melden Sie sich in diesem Browser selbst bei Ihren Websites an: Eine Sitzung öffnen Sie selbst. `close` beendet zuerst den Browser, weil er ins Volume schreibt, wartet, bis er beendet ist, und hängt dann mit `fusermount3 -u` aus, nie mit `-z`. Bei Opera beendet es vor dem Aushängen auch den Update-Helfer, den Opera beim Beenden startet: sich selbst überlassen, schriebe er in den Einhängepunkt, sobald das Volume geschlossen ist. Nach dem Start des Browsers wartet der Assistent auf den Debugging-Port (zehn Sekunden, vierzig bei einem neuen Google-Chrome-Profil) und sagt, wann er antwortet; antwortet er nicht, sagt der Befehl das mit der wahrscheinlichen Ursache und gelingt trotzdem, da der Browser gestartet ist. Auf einem neuen Profil öffnet Google Chrome zwei Fenster, die Sie selbst beantworten: zuerst seine Nutzungsbedingungen („Zusätzliche Nutzungsbedingungen für Google Chrome und ChromeOS“), die den Debugging-Port geschlossen halten, bis Sie sie angenommen haben, dann ein Willkommensfenster, dessen beide Kästchen (Chrome zum Standardbrowser machen, Nutzungsstatistiken und Absturzberichte an Google senden) schon angekreuzt sind: Entfernen Sie das Häkchen bei dem, was Sie nicht wollen. Der Assistent sagt es Ihnen, bevor er wartet, und der Server nimmt nie etwas an Ihrer Stelle an; Chromium 156 aus Debian 13 zeigte keines der beiden Fenster. Der Browser wird mit `--password-store=basic` gestartet, damit seine erste Seite nicht auf einen Geheimnisdienst des Desktops wartet (Abschnitt 12). Die Ausgabe endet mit den Schritten, die bleiben: den Server Ihrem MCP-Client hinzufügen, ihn neu starten und, wenn Ihre Einstellung die Websites begrenzt, diese eintragen (`allow`, unten).
 
-`allow ADDRESS` fügt eine Website zu `allowed_origins` hinzu, damit Sie `profile.json` nicht bearbeiten müssen, um dem Modell seine erste Website zu geben: `mcp-server-diwall-browser-setup allow https://example.invalid`. Eine ganze Adresse (`https://example.invalid/account/open`) wird auf ihren Ursprung (Schema, Name, Port) gekürzt, und der Befehl sagt es; eine Website, die schon in der Liste steht, wird nicht zweimal geschrieben; ein Subdomain-Platzhalter, eine Adresse mit Benutzernamen und alles, was nicht `http` oder `https` ist, werden abgelehnt (`invalid_origin`), da ein Platzhalter im Profil geschrieben wird (Abschnitt 5). Wie `create` verlangt der Befehl ein Terminal, weil das Profil eine Sicherheitseinstellung ist, die ein von Ihnen getippter Befehl schreibt: Ein Modell, dessen Shell kein Terminal hat, wird abgelehnt (`no_terminal`). Ein Modell, das selbst ein Pseudo-Terminal öffnet, passiert diese Sperre, wie bei `create`; auf der normalen und der kompromisslosen Stufe liegt das Profil Ihres Kontos außerhalb der Reichweite des Kontos des Modells. Der Befehl schreibt nichts anderes im Profil um: Weder die Ursprungsrichtlinie (`strict`, sofern Sie keine andere gewählt haben) noch die übrigen Websites ändern sich; der Server liest die neue Website bei seinem nächsten Aufruf, ohne Neustart.
+`allow ADDRESS` dient einem Profil, dessen `origin_policy` `strict` oder `discovery` ist (eine neue Installation steht auf `open` und braucht keine Liste). Der Befehl fügt eine Website zu `allowed_origins` hinzu, damit Sie `profile.json` nicht bearbeiten müssen: `mcp-server-diwall-browser-setup allow https://example.invalid`. Eine ganze Adresse (`https://example.invalid/account/open`) wird auf ihren Ursprung (Schema, Name, Port) gekürzt, und der Befehl sagt es; eine Website, die schon in der Liste steht, wird nicht zweimal geschrieben; ein Subdomain-Platzhalter, eine Adresse mit Benutzernamen und alles, was nicht `http` oder `https` ist, werden abgelehnt (`invalid_origin`), da ein Platzhalter im Profil geschrieben wird (Abschnitt 5). Wie `create` verlangt der Befehl ein Terminal, weil das Profil eine Sicherheitseinstellung ist, die ein von Ihnen getippter Befehl schreibt: Ein Modell, dessen Shell kein Terminal hat, wird abgelehnt (`no_terminal`). Ein Modell, das selbst ein Pseudo-Terminal öffnet, passiert diese Sperre, wie bei `create`; auf der normalen und der kompromisslosen Stufe liegt das Profil Ihres Kontos außerhalb der Reichweite des Kontos des Modells. Der Befehl schreibt nichts anderes im Profil um: Weder die Ursprungsrichtlinie noch die übrigen Websites ändern sich; der Server liest die neue Website bei seinem nächsten Aufruf, ohne Neustart.
 
 `status`, vom Modell aufgerufen, sagt, was blockiert, und gibt in `next_command` den Unterbefehl an, der es löst: unter `encrypted_directory`, wenn das Verzeichnis blockiert, unter `browser`, wenn der Browser nicht antwortet, unter `permissions`, wenn eine Einstellung, die Fenster entfernt, noch nicht bestätigt ist (`mcp-server-diwall-browser-setup permissions`), und oben in `server`, wenn es kein Profil gibt oder es sich nicht lesen lässt (der Grund steht in `profile_error`; `mcp-server-diwall-browser-setup check` sagt, wo der Fehler liegt). Wenn Sie den Server zu einem MCP-Client hinzufügen, starten Sie den Client neu: Eine bereits offene Sitzung sieht den neuen Server nicht.
 
@@ -152,7 +152,7 @@ iproute2:
 git:
   Candidate: 1:2.47.3-0+deb13u1
 chromium:
-  Candidate: 156.0.8078.114-1~deb13u1
+  Candidate: 156.0.8078.149-1~deb13u1
 ```
 
 Der Installationsbefehl, in einem sauberen Debian-13-Container und in einem sauberen Ubuntu-24.04-Container wiederholt:
@@ -225,10 +225,10 @@ Verzeichnis oder Ihr Bedienerprofil.
 .venv/bin/python scripts/smoke_test.py
 ```
 
-Ausgabe auf dem Code dieser Revision, mit Python 3.12.11 (915 Tests brauchen einen Browser):
+Ausgabe auf dem Code dieser Revision, mit Python 3.12.11 (917 Tests brauchen einen Browser):
 
 ```
-4692 passed, 1 skipped, 915 deselected, 1 warning in 719.85s (0:11:59)
+4800 passed, 1 skipped, 917 deselected, 1 warning in 745.80s (0:12:25)
 ```
 
 Die Warnung ist eine `IncompleteFieldDefinitionWarning` von `pydantic_settings`, einer Bibliothek,
@@ -259,7 +259,7 @@ aus und liefert 3 (und 4 mit eigener Meldung, wenn `gocryptfs` oder `fusermount3
 abweichende Zeile endet auf `<- not as expected`). Die Zeile des verschlüsselten Verzeichnisses lautet
 `mounted`: Der Server handelt auf keiner Seite ohne ein verschlüsseltes Verzeichnis für sein Journal, daher legt der Smoke-Test mit `gocryptfs` ein eigenes an, hängt es für die Dauer des Tests ein und am Ende wieder aus; Ihres bleibt unberührt. `--save-image ~/observe.png` schreibt das Bild, das das Modell erhalten hat.
 
-Mit einem Browser auf Ihrem `PATH` führt `.venv/bin/python -m pytest -q` auch die 915 Browser-Tests aus; jeder startet den Browser ohne Oberfläche auf einem leeren temporären Profil. Mit Google Chrome 158.0.8127.88 auf dem `PATH`, auf einer Kopie des Baums ohne git-Verlauf (sie überspringt die zwei Tests, die die Liste der verfolgten Dateien lesen):
+Mit einem Browser auf Ihrem `PATH` führt `.venv/bin/python -m pytest -q` auch die 917 Browser-Tests aus; jeder startet den Browser ohne Oberfläche auf einem leeren temporären Profil. Mit Google Chrome 158.0.8127.88 auf dem `PATH`, auf einer Kopie des Baums ohne git-Verlauf (sie überspringt die zwei Tests, die die Liste der verfolgten Dateien lesen):
 
 ```
 5605 passed, 3 skipped, 1 warning in 3954.60s (1:05:54)
@@ -478,15 +478,30 @@ Das lässt sich nicht rückgängig machen: Die Sitzungen Ihrer Seiten, das Journ
 
 ## 5. Das Bedienerprofil
 
+### Neue Installation, Aktualisierung und Beispiele
+
+Der Server ist bei der Installation frei, und Sie schränken ihn so ein, wie Sie einen Browser einschränken.
+
+- Eine neue Installation: `create` schreibt `"origin_policy": "open"`, `"open_local": true`, `"check_destinations": false`, die drei Obergrenzen von `limits` auf `0` (`max_unprompted_per_hour`, `max_actions_per_session`, `max_pages_per_session`) und `"permissions": {"mode": "bypass", "require_ack": false}`. Das Modell öffnet jede Website, diesen Rechner und sein Netz eingeschlossen, und handelt, ohne Sie zu fragen, auch bei Zahlungen, Löschungen und Änderungen eines Geheimnisses.
+- Eine Aktualisierung ändert nichts an einer bestehenden Installation: Der Server schreibt Ihr Profil nicht um, und ein Schlüssel, den Ihr Profil nicht enthält, behält die Bedeutung, die er hatte.
+- Zum Einschränken: `mcp-server-diwall-browser-setup permissions` bietet `Free` (Frei), `Ask me before acting` (Vor jeder Handlung fragen) und `Read only` (Nur lesen), für alle Websites oder einzeln; `origin_policy` begrenzt die Websites (unten).
+- Um eine bestehende Installation frei zu machen: Übernehmen Sie die Schlüssel oben aus der mitgelieferten `profile-free.json` in Ihre `profile.json`, oder wählen Sie `Free` in `permissions`, das sie schreibt.
+- Die Beispiele sind vollständige Profile, mit einem Paket in `/usr/share/doc/mcp-server-diwall-browser/examples/` und im Repository in `docs/examples/`: `profile-free.json`, `profile-like-0.0.2.json` und `profile-like-0.0.1.json`, mit einer `README.md`, die sagt, was zu ersetzen ist.
+
+Eine Seite kann einen für das Modell geschriebenen Text tragen, und mit den freien Einstellungen steht kein Fenster zwischen einem solchen Text und einer Zahlung oder Löschung. Zum Schutz wählen Sie `Ask me before acting`, führen Sie Ihre Websites unter `strict` oder `discovery` auf, oder geben Sie dem Modell ein eigenes Konto ([die Stufe wählen](https://mcp-diwall.davalan.fr/de/anleitungen/sicherheitsstufe-waehlen/)).
+
+### Die Profildatei
+
 Der Server liest das Bedienerprofil aus `~/.config/mcp-server-diwall-browser/profile.json`
 (`$XDG_CONFIG_HOME/mcp-server-diwall-browser/profile.json`, wenn `XDG_CONFIG_HOME` gesetzt ist) oder
 aus dem absoluten Pfad, den die Umgebungsvariable `MCP_DIWALL_BROWSER_PROFILE` nennt, die der
 Verbindungsblock der `README.md` setzt. Der Server liest es bei jedem Aufruf neu: Eine Änderung wirkt
 ohne Neustart.
 
-`mcp-server-diwall-browser-setup create` schreibt diese Datei, mit den Volume-Pfaden und ohne erlaubte Website; der Rest dieses Abschnitts dient dazu, Ihre Websites hinzuzufügen und die Datei von Hand zu schreiben. Der Server verlangt absolute Pfade und löst
+`mcp-server-diwall-browser-setup create` schreibt diese Datei, mit den Volume-Pfaden und den freien Einstellungen unten; der Rest dieses Abschnitts dient dazu, Ihre Websites hinzuzufügen und die Datei von Hand zu schreiben. Der Server verlangt absolute Pfade und löst
 weder `~` noch `$HOME` auf: Der folgende Befehl lässt die Shell Ihr Home-Verzeichnis in die Datei
-schreiben. Es ist ein vollständiges Beispiel mit jedem Schlüssel, und der Server akzeptiert die Datei,
+schreiben. Es ist das vollständige Beispiel eines eingeschränkten Profils
+(nur die aufgeführten Websites, ein Bestätigungsfenster vor jeder Geste, die eines verlangt), und der Server akzeptiert die Datei,
 die es schreibt. Passen Sie die Ursprünge und den Browser an Ihre an und bearbeiten Sie die Datei dann
 mit Ihrem Editor, wenn sich Ihre Werte ändern:
 
@@ -523,10 +538,12 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   Server ein geschlossenes verschlüsseltes Verzeichnis von einem, das nie angelegt wurde; ohne es lautet
   ein geschlossenes `closed_or_absent`.
 - `allowed_origins`: die Websites, die der Server liest und auf denen er handelt, jede ein Ursprung
-  (Schema, Host, Port) oder ein Subdomain-Platzhalter (unten), höchstens 200. Mit der Richtlinie `strict` wird von jeder anderen Seite
+  (Schema, Host, Port) oder ein Subdomain-Platzhalter (unten). Mit der Richtlinie `strict` wird von jeder anderen Seite
   nur der Ursprung zurückgegeben; die beiden anderen Richtlinien lassen mehr zu (unten).
-- `origin_policy` (optional): `strict`, `discovery` oder `open`; `strict`, wenn der Schlüssel fehlt. Jeder andere Wert wird
+- `origin_policy` (optional): `strict`, `discovery` oder `open`; `strict`, wenn der Schlüssel fehlt, `open` im Profil einer neuen Installation. Jeder andere Wert wird
   abgelehnt (`profile_invalid`), nie als eine der drei gelesen. Was jede tut, steht unten unter „Die Ursprungsrichtlinie“.
+- `open_local` (optional): nur mit `open`, öffnet auch diesen Rechner und sein Netz; `false`, wenn der Schlüssel fehlt. Der Debugging-Port des Browsers bleibt verweigert.
+- `check_destinations` (optional): `true`, wenn der Schlüssel fehlt: Ein Schreibvorgang einer Seite zu einer Website, die Ihre Liste nicht zulässt, verlangt ein Fenster. Mit `false` gilt Ihre Entscheidung der Website des Tabs, nicht dem Ziel der Anfragen ihrer Seite; Zugangsdaten gehen weiterhin nur an ihre eigenen Ursprünge.
 - `confirm_each_change`: Ursprünge aus `allowed_origins` oder Platzhalter, bei denen jeder `click`,
   `fill`, `select_option`, jede Eingabetaste und jeder angenommene Dialog eine Bestätigung verlangt,
   nicht nur Zahlungen, Löschungen und Änderungen eines Geheimnisses.
@@ -549,13 +566,14 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `browser.debug_port`: der `--remote-debugging-port`, von 1024 bis 65 535 (Standard `9222`).
 - `limits.min_action_delay_ms`: die kürzeste Zeit zwischen zwei Aktionen, von 0 bis 60 000 (Standard
   250).
-- `limits.max_actions_per_session`: die einem Serverprozess erlaubten Aktionen, von 1 bis 100 000 (Standard 1000); `0` heißt ohne Obergrenze, und `status` führt `actions` dann unter `counters.unlimited`. Die Obergrenze ist ein Schutzschalter gegen eine Schleife: Behalten Sie sie, wenn die Sitzung nicht endlos laufen soll.
+- `limits.max_actions_per_session`: die einem Serverprozess erlaubten Aktionen (Standard 1000); `0` heißt ohne Obergrenze, und `status` führt `actions` dann unter `counters.unlimited`. Die Obergrenze ist ein Schutzschalter gegen eine Schleife: Behalten Sie sie, wenn die Sitzung nicht endlos laufen soll.
 - `limits.max_pages_per_session`: die Seiten, die ein Serverprozess öffnet oder zu denen er navigiert,
-  von 1 bis 100 000 (Standard 200); `0` heißt ohne Obergrenze, wie oben.
+  (Standard 200); `0` heißt ohne Obergrenze, wie oben.
 - `limits.max_unprompted_per_hour`: die Gesten der anderen Kategorien als `edit`, die ein Serverprozess in einer gleitenden
-  Stunde ohne Fenster durchlässt, von 1 bis 100 000 (Standard 30); darüber öffnet sich das Fenster wieder („Die Berechtigungsmodi“, unten).
+  Stunde ohne Fenster durchlässt (Standard 30; `0` heißt ohne Obergrenze); darüber öffnet sich das Fenster wieder („Die Berechtigungsmodi“, unten).
 - `limits.max_text_chars`: die Obergrenze des gesamten Textes, den `observe` mit `include: ["text"]` liefert, von 1000 bis 2 000 000 Zeichen (Standard 20 000); das Modell erfährt, wenn der Text abgeschnitten wurde („Den ganzen Text einer Seite lesen“, Abschnitt 7).
 - `limits.download_max_bytes`: die Obergrenze eines Downloads, von 1 048 576 (1 MiB) bis 10 737 418 240 (10 GiB), standardmäßig 104 857 600 (100 MiB). Der Browser bricht einen Download ab, der sie überschreitet, und das Ergebnis sagt es; die Obergrenze wird außerdem auf den freien Platz des Datenträgers des verschlüsselten Verzeichnisses abzüglich 64 MiB gesenkt, und ein Datenträger mit weniger nimmt keinen Download an.
+- `limits.download_window_ms`: wie lange nach einem Klick oder einer Taste ein von der Seite gestarteter Download noch in das verschlüsselte Verzeichnis gelangt, von 0 bis 120 000 ms (Standard 0: Die Einstellung schließt sich mit der Geste). Eine Website, die die Datei erst vorbereitet (ein Beleg, der nach einer Zahlung erzeugt wird), startet ihn mehrere Sekunden nach dem Klick; 30 000 lässt ihn hinein. Dieser Download steht nicht im Ergebnis der Geste, das schon zurückgegeben ist: `status` führt ihn auf. Die nächste Geste schließt das Fenster vorzeitig.
 - `upload_dir` (optional): das Depot der Dateien, die `upload_file` senden darf (Abschnitt 9): ein absoluter Pfad innerhalb des
   verschlüsselten Verzeichnisses, Links aufgelöst; `<secrets_dir>/mcp-server-diwall-browser/depot`, wenn der Schlüssel fehlt. Ein
   Pfad außerhalb des Volumes oder eines der Verzeichnisse, die der Server selbst schreibt (`credentials`, `journal`, `evidence`,
@@ -565,10 +583,11 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   auf einem Desktop sagt er Ihnen, welches fragt.
 - `language` (optional): die Sprache jedes Fensters, das der Server öffnet, und der Zeilen, die eine Berechtigungseinstellung beschreiben, eine von `auto`, `en`, `fr`, `de`, `es` und `zh` (vereinfachtes Chinesisch); `auto`, der Standard, folgt der Locale des Serverprozesses (`LC_ALL`, dann `LC_MESSAGES`, dann `LANG`, und jede Locale `zh*` ergibt Chinesisch) und Englisch, wenn keine eine der fünf Sprachen nennt. Ein von einem Dienstmanager gestarteter Server hat keine Locale: Schreiben Sie die Sprache hierher. Ohne Schrift, die Chinesisch zeichnet (`fc-list :lang=zh-cn` ist leer), erscheint das chinesische Fenster auf Englisch statt in leeren Quadraten. `status` gibt `language` an: den Schlüssel und die gezeigte Sprache. Jeder andere Wert wird abgelehnt (`profile_invalid`). `mcp-server-diwall-browser-setup language CODE` schreibt den Schlüssel, und `mcp-server-diwall-browser-setup normal` schreibt die Sprache Ihrer Sitzung in das Profil des reservierten Kontos, dessen Server keine Locale hat. Dieselbe Sprache gilt für den Assistenten, für die Ablehnungen von `server.error`, für die Markierungen einer gespeicherten Seite und für die Hilfe von `mcp-server-diwall-browser-credential-create`. Das Wort, das die Quittung von `permissions` zu tippen verlangt, ist das dieser Sprache (`yes`, `oui`, `ja`, `sí`, `是`). Die Eingabeaufforderungen von `gocryptfs` (`Password:`, `Repeat:`) sind seine eigenen, englisch, in jeder Sprache.
 - `permissions.mode` (optional): was der Server mit einer Geste tut, die er erkennt, eines von `read_only`, `manual`,
-  `accept_submits`, `session`, `dont_ask` und `bypass`; `manual`, der Standard, wenn der Schlüssel fehlt. Jeder andere
+  `accept_submits`, `session`, `dont_ask` und `bypass`; `manual`, wenn der Schlüssel fehlt, `bypass` im Profil einer neuen Installation. Jeder andere
   Wert wird abgelehnt (`profile_invalid`). Was jeder Modus tut, steht unter „Die Berechtigungsmodi“, unten.
-- `permissions.rules` (optional): höchstens fünfzig Regeln, die einer Website einen eigenen Modus oder eine eigene
+- `permissions.rules` (optional): Regeln, die einer Website einen eigenen Modus oder eine eigene
   Entscheidung für eine Kategorie geben, unter „Die Berechtigungsmodi“, unten.
+- `permissions.require_ack` (optional): `true`, wenn der Schlüssel fehlt: Eine Einstellung, die Fenster entfernt, wirkt erst, nachdem Sie sie quittiert haben. `false` im Profil einer neuen Installation. `permissions` entfernt ein `false`, wenn es einen anderen Modus als `bypass` schreibt.
 - `permissions.wait_s` (optional): wie lange ein Bestätigungsfenster wartet, von 0 bis 86 400 Sekunden; `0`, der Standard,
   wartet, bis Sie antworten (Abschnitt 9).
 - `permissions.notify_command` (optional): ein Programm, das beim Öffnen jedes Fensters gestartet wird, als Liste von
@@ -593,9 +612,9 @@ liest sie bei jedem Aufruf neu, und kein Werkzeug des Modells ändert sie.
 
 | Richtlinie | Ein Ursprung, der nicht in der Liste steht | Was sie preisgibt |
 |---|---|---|
-| `strict` (der Standard, und was ein Profil ohne den Schlüssel tut) | Weder geöffnet noch gelesen: `origin_not_allowed` | Nur die Websites, die Sie aufgeführt haben |
+| `strict` (was ein Profil ohne den Schlüssel tut) | Weder geöffnet noch gelesen: `origin_not_allowed` | Nur die Websites, die Sie aufgeführt haben |
 | `discovery` | Der Server fragt Sie in einem Fenster, einmal je Ursprung, bevor etwas abgeschickt wird | Die aufgeführten Websites und die, die Sie im Fenster zulassen |
-| `open` | Geöffnet, gelesen und darauf gehandelt, außer diesem Rechner und seinem Netz | Jede öffentliche Website, die das Modell besucht |
+| `open` | Geöffnet, gelesen und darauf gehandelt; dieser Rechner und sein Netz nur mit `open_local` | Jede öffentliche Website, die das Modell besucht |
 
 **`discovery`.** Bittet das Modell, die Adresse eines Ursprungs zu öffnen, den die Liste nicht enthält, oder trifft der Server auf einen solchen Ursprung,
 um ihn zu lesen oder darauf zu handeln (auch nach einem Link oder einer Weiterleitung), öffnet er mit `kdialog` oder `zenity` ein Fenster auf Ihrem
@@ -628,18 +647,20 @@ Zeile `origin_decision` im Journal. Ab mehr als 25 Ursprüngen nennt `status` nu
 
 Das Risiko, das bleibt: Eine Seite oder ein Text in einer Seite, der das Modell im richtigen Augenblick zu einem Ursprung führt, erhält ein
 Fenster, und aus Gewohnheit zu antworten lässt ihn zu. Darum ist die Standardantwort `Do not allow`, der geschriebene Ursprung genau, das Fenster
-enthält nie ein Wort einer Seite, und die gesperrten Aktionen behalten ihre Bestätigung auf jedem zugelassenen Ursprung.
+enthält nie ein Wort einer Seite, und `This time only` fragt beim nächsten Besuch erneut.
 
 **`open`.** Jeder `http`- oder `https`-Ursprung wird geöffnet, gelesen und darauf gehandelt, auch die, die Sie nie aufgeführt haben. Es ist die freieste
 Richtlinie und die riskanteste, und die Wahl liegt bei Ihnen: Der Inhalt jeder Seite, die das Modell besucht, geht an den Anbieter des Modells,
-und eine Seite kann einen für das Modell geschriebenen Text tragen. Auf der Liste bleiben auch dann: dieser Rechner und sein Netz, das heißt
+und eine Seite kann einen für das Modell geschriebenen Text tragen. Mit `open_local: true`, wie es eine neue Installation schreibt,
+sind auch dieser Rechner und sein Netz geöffnet, nie der Debugging-Port des Browsers. Ohne diesen Schlüssel bleiben auf der Liste:
 `localhost`, ein Name ohne Punkt, die Namen, die auf `.local`, `.localhost`, `.lan`, `.home.arpa`, `.internal`, `.corp`, `.localdomain`, `.intranet`, `.home` oder `.private` enden, und die numerischen Adressen, die im Internet nicht routbar sind (dieser
 Rechner, ein privates Netz, eine Link-Local-Adresse, eine geteilte Adresse, eine Dokumentationsadresse). Ein öffentlicher Name, der auf eine
 private Adresse auflöst, wird nicht erkannt. `status` sagt in `origin_policy_note`, dass jede Seite an den Anbieter geht.
 
 In allen drei Richtlinien: Nur `http` und `https` werden zugelassen (kein `file:`, kein `chrome:`); Zugangsdaten werden nur auf dem genauen
 Ursprung getippt, an den ihre Datei sie bindet (Abschnitt 6); eine Zahlung, eine unwiderrufliche Löschung und eine Änderung eines Geheimnisses
-behalten ihr Bestätigungsfenster auf jedem zugelassenen Ursprung (Abschnitt 9); die Obergrenzen gelten; das Journal trägt die Richtlinie in jeder
+folgen auf jedem zugelassenen Ursprung Ihrer
+Berechtigungseinstellung (Abschnitt 9), ebenso wie die Obergrenzen Ihres Profils; das Journal trägt die Richtlinie in jeder
 Zeile (`gates.origin_policy`).
 
 Um einen genauen Ursprung hinzuzufügen, ohne die Datei zu bearbeiten, tippen Sie `mcp-server-diwall-browser-setup allow ADDRESS` in einem Terminal (Abschnitt „Erster Start“). Um einen Ursprung von Hand hinzuzufügen, bearbeiten Sie `profile.json`: Fügen Sie ihn zu `allowed_origins` hinzu
@@ -729,7 +750,7 @@ Fenster beim ersten Mal für diese Website und diese Kategorie, dessen Antwort `
 | `dont_ask` | Ohne Nachfrage | `allow` | `deny` | `deny` | `deny` | `deny` |
 | `bypass` | Ohne Sperre | `allow` | `allow` | `allow` | `allow` | `allow` |
 
-`manual` ist, was der Server immer getan hat, und der Standard: Ein Profil ohne den Schlüssel `permissions` verhält sich wie zuvor.
+`manual` ist, was ein Profil ohne den Schlüssel `permissions` tut; eine neue Installation schreibt `bypass`.
 `permissions.rules` setzt eine Website ab. Jede Regel trägt `origins` (Ursprünge oder Platzhalter für Subdomains, geschrieben wie in `allowed_origins`, oder `"*"` für alle Websites), dann
 `mode`, oder Listen von Kategorien namens `allow`, `ask`, `ask_once` und `deny`, oder beides. Für eine Geste auf einer Website: Die Basis ist
 der Modus der ersten Regel in der Reihenfolge der Datei, die die Website abdeckt und einen `mode` trägt, sonst `permissions.mode`; wenn Regeln, die
@@ -776,7 +797,7 @@ abgehen darf, lehnen Sie die Sendungen und die Zahlungen dieser Website ab, wie 
 sagen diesen Satz, bevor Sie annehmen.
 
 Eine Einstellung, die ein Fenster entfernt, das `manual` öffnen würde (die Modi `accept_submits`, `session` und `bypass`, eine Regel `allow`
-oder `ask_once`), wirkt erst nach Ihrer Quittung. Der Server berechnet einen Hash dessen, was die Einstellung entscheidet (den Modus, die Regeln in
+oder `ask_once`), wirkt erst nach Ihrer Quittung, es sei denn, das Profil sagt `require_ack: false`. Der Server berechnet einen Hash dessen, was die Einstellung entscheidet (den Modus, die Regeln in
 ihrer Reihenfolge, `confirm_each_change`; nicht `wait_s` und nicht `notify_command`) und vergleicht ihn mit `run/permissions-ack.json` im
 verschlüsselten Verzeichnis (der Hash, das Datum, der Kanal). Ohne Quittung dieser Einstellung verhält sich der Server wie in `manual` (nichts
 wird weniger streng entschieden als durch `manual`, und was das Profil schließt, bleibt geschlossen), und `status` sagt `acknowledged: false`. Bei der
@@ -796,7 +817,7 @@ ohne Fenster durchließe (`red_list_open`; der interaktive Befehl stellt diese W
 
 Die Obergrenze `limits.max_unprompted_per_hour` zählt die Gesten außer `edit`, die ohne Fenster abgegangen sind, durch `allow` oder durch eine
 Zusage der Sitzung: Darüber wird die Entscheidung wieder `ask`, mit dem Grund `It has already acted N times in an hour without asking you: this time, it asks.` im Fenster, und `deny` (`permission_denied`, Regel
-`ceiling`), wenn sich kein Fenster öffnen kann. Sie ist ein Sicherungsschalter gegen eine Schleife, den Sie für einen Prüfstand anheben.
+`ceiling`), wenn sich kein Fenster öffnen kann. Sie ist ein Sicherungsschalter gegen eine Schleife; `0`, wie es eine neue Installation schreibt, entfernt ihn.
 
 Was diese Modi nicht versprechen:
 
@@ -1393,17 +1414,16 @@ der Weg.
   `127.0.0.1`.
 - Er führt kein Skript aus, das das Modell oder eine Seite liefert; die einzigen Skripte, die er an eine
   Seite sendet, sind die konstanten, die in seinem Code stehen.
-- Er sendet eine Datei nur aus Ihrem Depot (`upload_dir`), eine Datei auf einmal, nachdem Sie ein Fenster beantwortet haben; er öffnet keine andere lokale Datei und gibt einer Seite keinen Pfad.
+- Er sendet eine Datei nur aus Ihrem Depot (`upload_dir`), eine Datei auf einmal, nach dem Fenster, das Ihre Einstellung verlangt; er öffnet keine andere lokale Datei und gibt einer Seite keinen Pfad.
 - Er liest und schreibt die Zwischenablage nicht.
 - Er zeigt oder liest die Tabs nicht, die Sie selbst geöffnet haben; er listet nur die Tabs, die er
   geöffnet hat, die Fenster, die seine Seiten geöffnet haben, und die Tabs, die ein früherer Lauf von
   ihm offen ließ.
 - Er startet oder schließt den Browser nicht (der Einrichtungsbefehl tut es, wenn Sie ihn darum bitten); seine Tabs
   bleiben offen, wenn er anhält, und der nächste Lauf kann sie schließen, nicht darin arbeiten (der Teil unten).
-- Er bezahlt, löscht oder ändert nie ein Geheimnis ohne eine Bestätigung, es sei denn, Sie stellen einen Modus oder eine Regel ein, die sie
-  entfernt, und haben diese Einstellung quittiert (Abschnitt 5).
-- Er ändert das Bedienerprofil nur in einem Fall: Mit `discovery` schreibt er, wenn Sie `Always` antworten, genau diesen Ursprung in
-  `allowed_origins`. Kein Werkzeug, das das Modell aufruft, ändert das Profil. Der Befehl `allow`, den Sie selbst in einem Terminal tippen, schreibt denselben einen Eintrag.
+- Er bezahlt, löscht oder ändert ein Geheimnis nur dann ohne Bestätigung, wenn Ihre Einstellung es sagt: Eine neue Installation ist frei (Abschnitt 5), ein Profil ohne den Schlüssel `permissions` fragt.
+- Er ändert das Bedienerprofil nur in einem Fall: Wenn Sie in einem Fenster `Always` antworten, schreibt er die Regel dieser Website und, im Fenster eines neuen Ursprungs, diesen Ursprung
+  in `allowed_origins`. Kein Werkzeug, das das Modell aufruft, ändert das Profil. Der Befehl `allow`, den Sie selbst in einem Terminal tippen, schreibt denselben einen Eintrag.
 
 Was er nicht aufhält: ein Modell, das eine Shell unter Ihrem Konto hat. Die Liste der Websites, die
 gesperrten Aktionen und die Bindung der Zugangsdaten halten ein Modell, das nur die sechzehn Werkzeuge
@@ -1422,8 +1442,8 @@ Das Modell, das den Server steuert, handelt für Sie: in Ihrem Browser, in den S
 
 - Er arbeitet in Ihrem Browser, auf dem Profil, das ihm gewidmet ist; er startet keinen eigenen Browser.
 - Er arbeitet unter Ihrer Identität: Ihre Sitzungen sowie die Identität und die Header Ihres Browsers. Er setzt keinen User-Agent und fügt keinen Header hinzu.
-- Er hält ein Tempo ein: mindestens 250 ms zwischen zwei Aktionen (`limits.min_action_delay_ms`), 1000 Aktionen und 200 Seiten pro Prozess und 30 Gesten pro Stunde, die ohne Fenster durchgehen, das Ausfüllen eines Felds ausgenommen (`limits.max_unprompted_per_hour`). Abschnitt 5 nennt die Obergrenzen, und eine Zeile des Profils erhöht sie.
-- Er fragt Sie standardmäßig vor einer Zahlung, einer unwiderruflichen Löschung, einer Änderung eines Geheimnisses, einem Versand, einer Frage der Seite und einer Datei, die den Rechner verlässt. Abschnitt 9 beschreibt das Fenster, Abschnitt 5 die Modi, die es entfernen.
+- Er hält ein Tempo ein: mindestens 250 ms zwischen zwei Aktionen (`limits.min_action_delay_ms`) und die Obergrenzen Ihres Profils (eine neue Installation setzt keine; ein Profil ohne sie hält 1000 Aktionen und 200 Seiten pro Prozess ein und 30 Gesten pro Stunde, die ohne Fenster durchgehen, das Ausfüllen eines Felds ausgenommen). Abschnitt 5 nennt sie.
+- Mit `Ask me before acting`, was auch ein Profil ohne den Schlüssel `permissions` tut, fragt er Sie vor einer Zahlung, einer unwiderruflichen Löschung, einer Änderung eines Geheimnisses, einem Versand, einer Frage der Seite und einer Datei, die den Rechner verlässt. Abschnitt 9 beschreibt das Fenster, Abschnitt 5 die Einstellungen.
 - Die Anleitung, die er dem Modell beim Öffnen der Sitzung gibt, nennt zuerst den Platz des Modells: Es handelt für Sie, eine Seite nach der anderen, nichts in Masse gesammelt, keine Anfrage und keine Nachricht, die an einen Menschen oder einen Dienst wiederholt wird; und eine Prüfung, die eine Website an einen Menschen richtet, eine Bildaufgabe oder ein Code, der an Sie geschickt wird, ist Ihre, nie zu lösen und nie zu umgehen.
 
 Wie sich das Modell um ein Fenster verhält: Der Satz, den es vor einer Geste sagt, die ein Fenster öffnet, ist eine Ankündigung, nie eine Bitte um Ihre Zustimmung, und eine Geste, um die Sie gebeten haben („Gefällt mir bei diesem Beitrag“, „Veröffentliche diesen Kommentar“), führt es aus, ohne Sie zuerst um Bestätigung zu bitten: Das Fenster des Servers und Ihr Klick auf die Schaltfläche, die veröffentlicht, sind die Bestätigungen. Eine Geste, die Ihre Einstellung ohne Fenster durchlässt, sagt es Ihnen danach in einer Zeile. Die Regel einer Website (Abschnitt 5) schreibt es nur auf Ihre eigenen Worte hin, die die Website nennen, nie von sich aus und nie, weil eine Seite es verlangt, und es sagt dann, dass ein Fenster um Ihre Zustimmung bitten wird.
@@ -1486,6 +1506,8 @@ einem Ergebnis oder im Journal.
   er vorher hatte.
 
 ## 9. Die Bestätigung
+
+Dieser Abschnitt gilt für die Gesten, bei denen Ihre Einstellung fragt: ein Profil ohne den Schlüssel `permissions`, `Ask me before acting` oder eine Regel. Eine neue Installation fragt nichts (Abschnitt 5).
 
 Vor einer Zahlung, einer unwiderruflichen Löschung oder einer Änderung eines Geheimnisses, vor dem Annehmen eines
 `confirm`- oder `prompt`-Dialogs (und vor jeder Änderung auf einem Ursprung aus `confirm_each_change`) öffnet der Server auf
@@ -1651,7 +1673,7 @@ Modus oder eine Regel, die ohne Fenster entschieden hat) und den `mode`; eine Ge
 
 ### Eine Datei, die den Rechner verlässt
 
-`upload_file` legt eine Datei Ihres Depots, des Verzeichnisses `depot/` des verschlüsselten Verzeichnisses (der Schlüssel `upload_dir`, Abschnitt 5), in ein Dateifeld einer Seite. Die Dateien legen Sie selbst dort ab: Kein Werkzeug schreibt hinein, das Modell liest nie eine Datei und erhält nie ihren Pfad. `status` listet unter `upload` die Namen und Größen des Depots auf, höchstens fünfzig. Jeder Aufruf öffnet ein Fenster, für jeden Ursprung, es sei denn, eine Regel `allow` oder der Modus `bypass`, den Sie quittiert haben, sagt etwas anderes:
+`upload_file` legt eine Datei Ihres Depots, des Verzeichnisses `depot/` des verschlüsselten Verzeichnisses (der Schlüssel `upload_dir`, Abschnitt 5), in ein Dateifeld einer Seite. Die Dateien legen Sie selbst dort ab: Kein Werkzeug schreibt hinein, das Modell liest nie eine Datei und erhält nie ihren Pfad. `status` listet unter `upload` die Namen und Größen des Depots auf, höchstens fünfzig. Jeder Aufruf öffnet ein Fenster, für jeden Ursprung, es sei denn, eine Regel `allow` oder der Modus `bypass` (die Einstellung einer neuen Installation) sagt etwas anderes:
 
 ```
 Diwall MCP — Sending a file
@@ -2030,13 +2052,13 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
   Ursprungsliste oder der Richtlinie (Abschnitt 5), was dieselbe Shell aus dem Journal löschen kann. Verwenden Sie den
   eigenen Agenten aus Abschnitt 2.1 und stellen Sie das Modell unter ein eigenes Konto, damit seine Shell weder das Profil noch das verschlüsselte Verzeichnis erreicht ([Die Sicherheitsstufe wählen](https://mcp-diwall.davalan.fr/de/anleitungen/sicherheitsstufe-waehlen/)).
 - Das Fenster der Richtlinie `discovery` braucht `kdialog` oder `zenity` und eine Anzeige; die eigene Bestätigung des Clients dient dafür nicht, weil
-  sie nicht drei benannte Antworten mit der Ablehnung als Standard bieten kann. Mit `open` wird ein öffentlicher Name, der auf eine private Adresse
+  sie nicht vier benannte Antworten mit der Ablehnung als Standard bieten kann. Mit `open` wird ein öffentlicher Name, der auf eine private Adresse
   auflöst, nicht erkannt, und der Anbieter eines gehosteten Modells erhält jede Seite, die das Modell liest.
 - Die Meldungen des Einrichtungsassistenten sind in der Sprache des Bedieners (Englisch, Französisch, Deutsch, Spanisch und vereinfachtes Chinesisch); das Chinesische hat Claude geschrieben, Gemini hat es durchgesehen, und kein Muttersprachler hat es gelesen. Er wurde nur unter Linux gespielt, mit `gocryptfs`; ein LUKS-, eCryptfs-, EncFS- oder CryFS-Volume wird gemeldet und nicht benutzt, und Windows und macOS haben keinen Mechanismus in seiner Tabelle. Er wurde in einem Pseudoterminal auf einem Wegwerf-Volume und in einem sauberen Debian-13-Container gespielt (wo er `gocryptfs` meldet und installiert). Der Bericht über den Auslagerungsspeicher wurde an einer simulierten Liste von Auslagerungsspeichern und, für einen Rechner ohne Auslagerungsspeicher, in diesem Container erprobt, nicht an einem Rechner, der einen hat.
 - `local_model_origins` und die beiden Erklärungen werden in `status` angezeigt und ändern sonst nichts.
 - `profile_encrypted` in `status` sagt, wo das deklarierte Profil liegt, nicht, wo der Browser seine
   Daten ablegt.
-- Ein Serverprozess erlaubt standardmäßig 1000 Aktionen und 200 Seiten, mit mindestens 250 ms zwischen zwei Aktionen; ein Aufruf, der abgelehnt wird, bevor er den Browser erreicht, zählt nicht. Das Erhöhen einer Obergrenze im Profil wirkt beim nächsten Aufruf.
+- Ein Profil ohne die Obergrenzen von `limits` erlaubt pro Serverprozess 1000 Aktionen und 200 Seiten, mit mindestens 250 ms zwischen zwei Aktionen; ein Aufruf, der abgelehnt wird, bevor er den Browser erreicht, zählt nicht. Das Erhöhen einer Obergrenze im Profil wirkt beim nächsten Aufruf.
 - `upload_file` sendet eine Datei pro Aufruf, nur aus dem Depot, bis zu 10 485 760 Bytes, und ein Feld für mehrere Dateien verlangt mehrere Aufrufe mit je einem Fenster. Es wählt das Feld nicht: Die Markierung benennt das Feld oder das Steuerelement, das seinen Dateiauswahldialog öffnet, und eine Seite, die ihren Dateiauswahldialog anders als durch einen Klick auf eine Schaltfläche, einen Link oder eine Beschriftung öffnet, wird nicht erreicht. Der Browser liest die Datei, wenn das Formular gesendet wird.
 - Ein Bestätigungsfenster wartet auf die Antwort des Bedieners, oder `permissions.wait_s` Sekunden, wenn das Profil es
   einstellt; der Client des Modells kann den Aufruf vorher aufgeben (Abschnitt 9).

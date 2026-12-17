@@ -149,7 +149,7 @@ in English. With no sub-command it runs **check**. The package installation ends
 
 **create** [**\--temporary**]
 :   Makes a volume, the directories of the server in mode 700 and the operator profile, written only once the volume
-    is seen mounted, with no site allowed. **\--temporary** makes the volume under `$XDG_RUNTIME_DIR`, which must be
+    is seen mounted, with the settings of a new installation (every site, no confirmation window, no ceiling: see **OPERATOR PROFILE**). **\--temporary** makes the volume under `$XDG_RUNTIME_DIR`, which must be
     memory, and refuses otherwise. Without it the volume is `~/Vaults/Main.enc`, opened on `~/Vaults/Main`. On a processor without AES instructions the volume is created with the `-xchacha` option of **gocryptfs**.
 
 **create** **\--crypt-dir** *DIR* **\--mount-dir** *DIR* [**\--browser** *FAMILY*]
@@ -170,10 +170,10 @@ in English. With no sub-command it runs **check**. The package installation ends
     destroyed.
 
 **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
-:   Says the permission setting in force in plain words and sets it. With no option, in a terminal, it offers the general mode and then, site by site, a mode or "like the rest", writes the profile by replacement, says again what will pass without a window, asks the operator to type `yes` and writes the acknowledgement of the setting in the volume (the word to type is the one of the language shown: `yes`, `oui`, `ja`, `sí` or `是`). **\--show** writes nothing and needs no terminal. **\--mode** *MODE* (`manual`, `read_only` or `dont_ask`) tightens without a question. The one form without a terminal that opens anything is **\--site** *ORIGIN* **\--mode** `accept_submits` or `session`, for one exact origin: it writes that site's rule after copying the profile to `profile.json.bak-<date>`, writes no acknowledgement (the server stays in `manual` until the operator accepts the window that the first concerned gesture opens) and refuses `bypass`, `"*"`, a wildcard, more than one site and a profile that would let a payment, a deletion or a change of secret through without a window (`site_not_exact`, `one_site_only`, `red_list_open`).
+:   Says the permission setting in force in plain words and sets it. With no option, in a terminal, it offers three choices, `Free`, `Ask me before acting` and `Read only`, for every site and then site by site, or "like the rest"; it copies the profile to `profile.json.bak-<date>`, writes it by replacement and says again what will pass without a window. `Free` writes what a new installation writes, acknowledgement included. **\--show** writes nothing and needs no terminal. **\--mode** *MODE* (`manual`, `read_only` or `dont_ask`) tightens without a question. The one form without a terminal that opens anything is **\--site** *ORIGIN* **\--mode** `accept_submits` or `session`, for one exact origin: it writes that site's rule after copying the profile to `profile.json.bak-<date>`, writes no acknowledgement (the server stays in `manual` until the operator accepts the window that the first concerned gesture opens) and refuses `bypass`, `"*"`, a wildcard, more than one site and a profile that would let a payment, a deletion or a change of secret through without a window (`site_not_exact`, `one_site_only`, `red_list_open`).
 
 **allow** *ADDRESS*
-:   Adds one site to `allowed_origins` of the operator profile, so that the first site of the model needs no JSON edit. A whole address is cut down to its origin, a site already listed is not written twice, a subdomain wildcard, a user name or a scheme other than `http` and `https` are refused (`invalid_origin`). It needs a terminal (`no_terminal` otherwise), rewrites nothing else of the profile and leaves the origin policy as it is; the server reads the site at its next call.
+:   Adds one site to `allowed_origins` of the operator profile, for a profile under `strict` or `discovery`, without editing JSON. A whole address is cut down to its origin, a site already listed is not written twice, a subdomain wildcard, a user name or a scheme other than `http` and `https` are refused (`invalid_origin`). It needs a terminal (`no_terminal` otherwise), rewrites nothing else of the profile and leaves the origin policy as it is; the server reads the site at its next call.
 
 **language** *CODE*
 :   Writes the *language* key of the operator profile (`auto`, `en`, `fr`, `de`, `es` or `zh`), the language of the assistant, of the refusals of the server, of the marks of a saved page and of the help of **mcp-server-diwall-browser-credential-create**. Said again, a profile that already has it is not rewritten; the file is replaced atomically in mode 600 and the server reads it at its next call.
@@ -203,7 +203,7 @@ holds no secret. A key that this version does not know is refused too, never ign
 :   The sites the server reads, acts on and goes to: origins, or subdomain wildcards such as `https://*.example.invalid`. Under the `strict` policy, no other address is opened, and of any other page only the origin is returned.
 
 `origin_policy`
-:   `strict` (the default), `discovery` (the operator answers a window for each origin the list does not hold: `Do not allow`, `This time only`, `While the browser is open` or `Always`) or `open` (every public site; local addresses and names stay on the list). With `discovery` the window comes before the model goes to an address, and a refusal holds for the session. Any other value is refused.
+:   `strict` (what a profile without the key does; a new installation writes `open`), `discovery` (the operator answers a window for each origin the list does not hold: `Do not allow`, `This time only`, `While the browser is open` or `Always`) or `open` (every public site; local addresses and names stay on the list unless `open_local` is `true`; the debugging port of the browser stays refused). `check_destinations` (`true` when missing): a write of a page to a site outside the list asks for a window; with `false` your decision is about the site of the tab. With `discovery` the window comes before the model goes to an address, and a refusal holds for the session. Any other value is refused.
 
 `confirm_each_change`
 :   Origins of `allowed_origins` where every change asks for a confirmation.
@@ -215,7 +215,7 @@ holds no secret. A key that this version does not know is refused too, never ign
 :   `family` (`chrome`, `chromium`, `brave` or `opera`), `profile_dir` (the `--user-data-dir` of the dedicated profile) and `debug_port` (from 1024 to 65535, 9222 by default).
 
 `limits`
-:   `min_action_delay_ms` (250 by default), `max_actions_per_session` (1000) and `max_pages_per_session` (200) and `max_unprompted_per_hour` (30: the gestures other than `edit` that go through without a window in a sliding hour). A ceiling that is reached names the key to raise in `server.error.limit_key`; raising it acts at the next call.
+:   `min_action_delay_ms` (250 by default), `max_actions_per_session` (1000), `max_pages_per_session` (200) and `max_unprompted_per_hour` (30: the gestures other than `edit` that go through without a window in a sliding hour); the values in brackets apply when the key is missing, `0` means no ceiling, and a new installation writes `0` for the three. A ceiling that is reached names the key to raise in `server.error.limit_key`; raising it acts at the next call.
 
 `upload_dir`
 :   The deposit of files that **upload_file** may send: an absolute path inside the encrypted directory, `depot/` of the server's directory by default (optional).
@@ -224,15 +224,17 @@ holds no secret. A key that this version does not know is refused too, never ign
 :   The name of the profile, 1 to 24 lower-case letters, digits or `-`, at the end of every window title and in the refusals and **status** (optional).
 
 `permissions`
-:   `mode`, what the server does with a gesture it detects: `read_only`, `manual` (the default), `accept_submits`, `session`, `dont_ask` or `bypass`; `rules`, rules that give a site its own mode (`origins`, then `mode`, or lists of categories `allow`, `ask`, `ask_once` and `deny`); a setting that removes windows acts only after the operator acknowledges it (the guide, section 5); `wait_s`, how long a confirmation window waits, from 0 to 86400 seconds (0, the default: until the operator answers); `notify_command`, a program started when a window opens, as a list whose first element is an absolute path (optional). The program must belong to the operator or to root, and neither it nor its directory may be writable by the group or others.
+:   `mode`, what the server does with a gesture it detects: `read_only`, `manual` (when missing; a new installation writes `bypass`), `accept_submits`, `session`, `dont_ask` or `bypass`; `rules`, rules that give a site its own mode (`origins`, then `mode`, or lists of categories `allow`, `ask`, `ask_once` and `deny`); a setting that removes windows acts only after the operator acknowledges it (the guide, section 5), unless `require_ack` is `false`, as a new installation writes; `wait_s`, how long a confirmation window waits, from 0 to 86400 seconds (0, the default: until the operator answers); `notify_command`, a program started when a window opens, as a list whose first element is an absolute path (optional). The program must belong to the operator or to root, and neither it nor its directory may be writable by the group or others.
 
 A key that would configure the locked actions (payment, deletion) is refused: only the code
 decides what is locked. A complete example is in the operator guide.
 
 # CONFIRMATION
 
+The window opens for the gestures that the permission setting asks about: a profile without the `permissions` key, `Ask me before acting`, or a rule. A new installation asks nothing.
+
 Before a payment, an irreversible deletion or a change of secret, before a send that the model declares (`submit`), before every file that **upload_file** sends, and before every change on an
-origin of `confirm_each_change`, the server opens a window titled `Diwall MCP` and the category (and the `label` of the profile), by **kdialog** or **zenity**. Its first line says the category, the kind of element and its name. Its answers are `Do not allow` (the default: Enter, Escape, a closed window; `confirmation_denied`), `This time only`, `While the browser is open` (every gesture on that site goes without a window until the browser or the server stops) and `Always` (the server writes the rule `{"origins": ["…"], "always": true}` of that site in the profile, after a backup; no tool that the model calls writes it). Only the first two are offered when a list `ask` of a rule or `confirm_each_change` keeps the window, at the hourly ceiling, while a setting waits for its acknowledgement, and by the client's own form. The window waits until the operator answers, or `permissions.wait_s` seconds when the profile sets it (`confirmation_expired`); a call the client gives up closes it. A mode or a rule can let a gesture through without a window, or refuse it without one (`permission_denied`); the operator guide gives the modes. `permissions.notify_command` is started when a window opens, with `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY` and `DIWALL_MCP_WAIT_S`. It needs a display in the
+origin of `confirm_each_change`, the server opens a window titled `Diwall MCP` and the category (and the `label` of the profile), by **kdialog** or **zenity**. Its first line says the site the assistant wants to act on. Its answers are `Do not allow` (the default: Enter, Escape, a closed window; `confirmation_denied`), `This time only`, `While the browser is open` (every gesture on that site goes without a window until the browser or the server stops) and `Always` (the server writes the rule `{"origins": ["…"], "always": true}` of that site in the profile, after a backup; no tool that the model calls writes it). Only the first two are offered when a list `ask` of a rule or `confirm_each_change` keeps the window, at the hourly ceiling, while a setting waits for its acknowledgement, and by the client's own form. The window waits until the operator answers, or `permissions.wait_s` seconds when the profile sets it (`confirmation_expired`); a call the client gives up closes it. A mode or a rule can let a gesture through without a window, or refuse it without one (`permission_denied`); the operator guide gives the modes. `permissions.notify_command` is started when a window opens, with `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY` and `DIWALL_MCP_WAIT_S`. It needs a display in the
 environment of the server (`DISPLAY` or `WAYLAND_DISPLAY`); **status** reports the channel in
 `confirmation_channel`.
 
@@ -320,6 +322,9 @@ Installation, the start of the server by an ordinary account and removal are val
 
 `/usr/lib/mcp-server-diwall-browser`
 :   The program and its Python virtual environment, created by the package at installation, which needs a network connection for that step.
+
+`/usr/share/doc/mcp-server-diwall-browser/examples/`
+:   Complete example profiles: free, as version 0.0.2, as version 0.0.1.
 
 `/usr/share/doc/mcp-server-diwall-browser/OPERATOR_GUIDE.md`
 :   The operator guide: installation, browser, encrypted directory, profile, credentials and refusal codes.

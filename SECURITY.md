@@ -21,8 +21,7 @@ If that path is unavailable to you, open a regular issue that asks for another p
 without any detail of the vulnerability.
 
 What counts as a vulnerability here includes a page whose content makes the server act, a secret
-that reaches a tool result, a log or a capture, a way around the list of allowed sites or around
-the confirmation of a payment, a deletion or a change of secret, and a debugging port that the
+that reaches a tool result, a log or a capture, a way around the list of allowed sites or around a confirmation window that the profile asks for, and a debugging port that the
 server accepts although it is reachable beyond the loopback interface.
 
 ## What to expect
@@ -33,6 +32,10 @@ server accepts although it is reachable beyond the loopback interface.
   credited in the release notes if you wish.
 
 ## What the safeguards promise
+
+From version 0.0.3 a new installation is free: every site, no confirmation window, no ceiling. A model that acts without asking under those settings is not a vulnerability; getting around a list, a window or a ceiling that the profile sets is one. A page can carry a text written for the model: to keep a payment or a deletion behind a window, choose `Ask me before acting` in `mcp-server-diwall-browser-setup permissions`, or give the model an account of its own.
+
+
 
 - The encrypted directory protects as much as its password does: whoever has the password reads its content, and a weak or reused password protects little.
 - The safeguards are those measured on the date of this version, by the tests and measurements this document names. A model more recent than the ones tried can find a way around them that no trial has seen.
