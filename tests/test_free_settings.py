@@ -141,8 +141,8 @@ def test_the_trace_of_the_profile_is_kept_whatever_the_length_of_the_lists(tmp_p
     assert events == [("profile_changed", {"allowed_origins": {"added": ["https://added.example.invalid"], "removed": []}})]
 
 
-def test_the_status_names_a_ceiling_of_zero(wiring: Wiring, monkeypatch: pytest.MonkeyPatch) -> None:
-    server = status_server(wiring, monkeypatch, limits=Limits(max_unprompted_per_hour=0))
+async def test_the_status_names_a_ceiling_of_zero(wiring: Wiring, monkeypatch: pytest.MonkeyPatch) -> None:
+    server = await status_server(wiring, monkeypatch, limits=Limits(max_unprompted_per_hour=0))
     assert server["permissions"]["unprompted_limit"] == 0
 
 
@@ -211,18 +211,19 @@ def test_the_requirement_left_to_its_default_keeps_the_fingerprint_of_the_acknow
     assert permissions.digest(written, ()) == permissions.digest(absent, ())
 
 
-def status_server(wiring: Wiring, monkeypatch: pytest.MonkeyPatch, **changes: Any) -> dict[str, Any]:
+async def status_server(wiring: Wiring, monkeypatch: pytest.MonkeyPatch, **changes: Any) -> dict[str, Any]:
     declared = replace(wiring.state.profile(), **changes)
     monkeypatch.setattr(wiring.state, "profile", lambda: declared)
-    structured, _image = asyncio.run(status_tool.run(ToolContext(wiring.state, None)))
+    # Awaited on the loop of the fake browser: a second loop would leave its connection half open.
+    structured, _image = await status_tool.run(ToolContext(wiring.state, None))
     return structured["server"]
 
 
-def test_the_status_says_the_free_settings_and_nothing_more_for_an_older_profile(wiring: Wiring, monkeypatch: pytest.MonkeyPatch) -> None:
-    older = status_server(wiring, monkeypatch)
+async def test_the_status_says_the_free_settings_and_nothing_more_for_an_older_profile(wiring: Wiring, monkeypatch: pytest.MonkeyPatch) -> None:
+    older = await status_server(wiring, monkeypatch)
     assert "open_local" not in older and "check_destinations" not in older and "require_ack" not in older["permissions"]
     setting = wiring.state.profile().permissions.model_copy(update={"mode": "bypass", "require_ack": False})
-    free = status_server(wiring, monkeypatch, origin_policy="open", open_local=True, check_destinations=False, permissions=setting)
+    free = await status_server(wiring, monkeypatch, origin_policy="open", open_local=True, check_destinations=False, permissions=setting)
     assert free["open_local"] is True and free["check_destinations"] is False
     block = free["permissions"]
     assert (block["require_ack"], block["effective_mode"], block["acknowledgement_needed"]) == (False, "bypass", False)
