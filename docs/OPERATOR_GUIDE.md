@@ -125,7 +125,7 @@ encrypted directory open (`status` does it): you put there the files that `uploa
   browser's default profile, which is one reason the server needs a dedicated profile (this
   behaviour was not measured by the project; the server refuses a default profile in any case).
   The tests ran on Chromium 141 in the project's environment and on Chrome 154 on the operator's
-  machine; the complete suite, 915 browser tests included, passed on Google Chrome 158.0.8127.88, and
+  machine; the complete suite, 917 browser tests included, passed on Google Chrome 159.0.8154.112, and
   the 536 browser tests of an earlier revision also passed on Chromium 155.0.8059.39 (Debian 13), each
   alone. Chromium 154 was not available there. With Brave 157.1.99.57 and Chromium 156.0.8078.79, the test bench of the project passed whole: its 17 checks of reading a page, its 84 security checks and its seven operational scenarios.
 - On a 64-bit ARM machine the same package and the same commands apply, with the browser of the distribution (`chromium` on Raspberry Pi OS, 155.0.8059.79 there). It was measured on a Raspberry Pi 4 Model B with 8 GB: installation, first launch, smoke test and the complete suite, of which 2694 tests passed and 1 was skipped (five of those tests are measurements of that machine that the repository does not hold). The processor of a Raspberry Pi 4 has no AES instructions, and `gocryptfs` says so when it creates a volume: it suggests its `-xchacha` option. On a processor without AES instructions the setup assistant adds that option itself and says so before it asks for the password; with AES instructions the defaults of `gocryptfs` stay, since they are at least as fast there. In a volume held in memory on the Raspberry Pi 4, `-xchacha` wrote 4000 small files (106 MB, the size of a browser profile) in 5.0 seconds instead of 6.7 and read them back in 3.0 instead of 4.4, wrote a 200 MiB file at 104 MB/s instead of 59 and read it at 135 instead of 67, and `gocryptfs` used 12 seconds of processor time instead of 21 for the same work. Opening the profile of Chromium in the volume took the same time either way (0.6 to 0.7 second): the gain is on the files the server writes and reads and on the load it leaves to the other services of a small machine. The password and the master key work the same way. A volume created with `-xchacha` opens only with `gocryptfs` 2.x, and a volume that already exists is not changed.
@@ -262,10 +262,10 @@ differs ends with `<- not as expected`). The encrypted directory line reads `mou
 the model received.
 
 With a browser on your `PATH`, `.venv/bin/python -m pytest -q` also runs the 917 browser tests;
-each starts the browser headless on a blank temporary profile. With Google Chrome 158.0.8127.88 found on the `PATH`, on a copy of the tree without git history (it skips the two tests that read the list of tracked files):
+each starts the browser headless on a blank temporary profile. With Google Chrome 159.0.8154.112 found on the `PATH`, on a copy of the tree without git history (it skips the two tests that read the list of tracked files):
 
 ```
-5605 passed, 3 skipped, 1 warning in 3954.60s (1:05:54)
+5715 passed, 3 skipped, 1 warning in 3882.98s (1:04:42)
 ```
 
 Then connect the server to your MCP client, as the next part describes.
