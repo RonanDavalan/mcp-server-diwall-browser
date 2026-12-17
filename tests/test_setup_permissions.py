@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from test_setup import Poste, load, mounted_profile, play, poste, profile_path, tree  # noqa: F401 - poste is a fixture
+from test_setup import Poste, load, mounted_profile_in_place as mounted_profile, play, poste, profile_path, tree  # noqa: F401 - poste is a fixture
 
 from mcp_server_diwall_browser import operator_profile, permissions
 from mcp_server_diwall_browser.mount import PROJECT_DIR_NAME, Volume

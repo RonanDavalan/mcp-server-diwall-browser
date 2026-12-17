@@ -224,10 +224,10 @@ def digest(setting: Permissions, confirm_each_change: Iterable[OriginEntry]) -> 
 
 
 def is_acknowledged(volume: Volume, setting: Permissions, confirm_each_change: Iterable[OriginEntry]) -> bool:
-    """Vrai quand le réglage n'ouvre rien, ou quand l'accusé du volume est celui de ce réglage. Un volume fermé, un accusé
-    absent ou abîmé : faux."""
+    """Vrai quand le réglage n'ouvre rien, quand le profil ne demande pas d'accusé (``require_ack`` faux), ou quand
+    l'accusé du volume est celui de ce réglage. Un volume fermé, un accusé absent ou abîmé : faux."""
     entries = tuple(confirm_each_change)
-    if not opens_up(setting, entries):
+    if not setting.require_ack or not opens_up(setting, entries):
         return True
     try:
         stored = volume.read_file(ACK_DIR, ACK_FILE, max_bytes=ACK_MAX_BYTES)
@@ -371,7 +371,7 @@ class PermissionGuard:
         self._unprompted.append(self._clock())
 
     def ceiling_reached(self, limit: int) -> bool:
-        return self.unprompted_count() >= limit
+        return limit > 0 and self.unprompted_count() >= limit
 
     def acknowledgement_refused(self, digest_text: str) -> bool:
         return digest_text in self._refused

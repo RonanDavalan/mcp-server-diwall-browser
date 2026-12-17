@@ -373,7 +373,7 @@ def test_the_limit_of_the_ceiling_has_a_default_and_a_range(tmp_path: Path) -> N
     assert load_profile(env).limits.max_unprompted_per_hour == 30
     write_profile(tmp_path, limits={"max_unprompted_per_hour": 3})
     assert load_profile(env).limits.max_unprompted_per_hour == 3
-    for wrong in (0, -1, 100001, "3", 3.5, True):
+    for wrong in (-1, "3", 3.5, True):
         error = refused(tmp_path, limits={"max_unprompted_per_hour": wrong})
         assert error.code == "profile_invalid" and "limits.max_unprompted_per_hour" in error.message
 
@@ -407,11 +407,9 @@ def test_the_schema_refuses_what_it_does_not_know(tmp_path: Path, setting: dict[
     assert error.code == "profile_invalid" and where in error.message, error.message
 
 
-def test_fifty_rules_are_read_and_fifty_one_are_refused(tmp_path: Path) -> None:
+def test_any_number_of_rules_is_read(tmp_path: Path) -> None:
     rule: Callable[[int], dict[str, Any]] = lambda index: {"origins": [f"https://site{index}.example.invalid"], "deny": ["payment"]}
-    assert len(loaded(tmp_path, permissions={"rules": [rule(index) for index in range(50)]}).rules) == 50
-    error = refused(tmp_path, permissions={"rules": [rule(index) for index in range(51)]})
-    assert error.code == "profile_invalid" and "permissions.rules" in error.message
+    assert len(loaded(tmp_path, permissions={"rules": [rule(index) for index in range(51)]}).rules) == 51
 
 
 @pytest.mark.parametrize("name", ["payment", "deletion", "delete", "secret_rotation", "rotate_secret", "red_list", "redlist"])

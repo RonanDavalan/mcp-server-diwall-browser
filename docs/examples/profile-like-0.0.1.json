@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "secrets_dir": "/srv/vaults/Main",
+  "secrets_crypt_dir": "/srv/vaults/Main.enc",
+  "allowed_origins": [
+    "https://example.invalid"
+  ],
+  "confirm_each_change": [],
+  "local_model_origins": [],
+  "origin_policy": "strict",
+  "check_destinations": false,
+  "limits": {
+    "min_action_delay_ms": 250,
+    "max_actions_per_session": 200,
+    "max_pages_per_session": 50,
+    "max_unprompted_per_hour": 0
+  },
+  "permissions": {
+    "mode": "manual",
+    "wait_s": 90,
+    "require_ack": false,
+    "rules": [
+      {
+        "origins": [
+          "*"
+        ],
+        "allow": [
+          "submit"
+        ]
+      }
+    ]
+  },
+  "browser": {
+    "family": "chromium",
+    "profile_dir": "/srv/vaults/Main/mcp-server-diwall-browser/browser-profile/chromium",
+    "debug_port": 9222
+  }
+}

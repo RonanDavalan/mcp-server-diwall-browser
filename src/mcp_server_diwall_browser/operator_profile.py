@@ -32,7 +32,8 @@ PROFILE_DIR_NAME = "mcp-server-diwall-browser"
 PROFILE_FILE_NAME = "profile.json"
 ORIGIN_POLICIES = ("strict", "discovery", "open")
 DEFAULT_ORIGIN_POLICY = "strict"
-MAX_PROFILE_BYTES = 256 * 1024
+# Garde contre la lecture d'un fichier démesuré, non une borne des listes : aucune n'a de maximum.
+MAX_PROFILE_BYTES = 16 * 1024 * 1024
 MAX_PATH_LENGTH = 4096
 DEPOSIT_DIR_NAME = "depot"
 # Les répertoires que le serveur écrit lui-même : un fichier de l'un d'eux ne doit jamais pouvoir partir par ``upload_file``
@@ -40,7 +41,6 @@ DEPOSIT_DIR_NAME = "depot"
 SERVER_DIR_NAMES = ("credentials", "journal", "evidence", "downloads", "run", "browser-profile")
 MAX_WAIT_S = 86400
 MAX_NOTIFY_ARGUMENTS = 16
-MAX_PERMISSION_RULES = 50
 # Les six modes, du plus fermé au plus ouvert, et les sept catégories de gestes que l'opérateur règle ; ce que chaque mode
 # décide pour chaque catégorie est dit à un seul endroit, ``permissions.MODE_TABLE``.
 PermissionMode = Literal["read_only", "manual", "accept_submits", "session", "dont_ask", "bypass"]
@@ -86,11 +86,12 @@ class BrowserSettings(_Strict):
 
 
 class Limits(_Strict):
-    # 0 pour max_actions_per_session et max_pages_per_session : aucun plafond, le disjoncteur contre une boucle est retiré par l'opérateur.
+    # 0 pour les trois plafonds : aucun plafond, les disjoncteurs contre une boucle sont retirés par l'opérateur.
+    # min_action_delay_ms est un rythme, non un plafond : borné, et 0 le retire.
     min_action_delay_ms: StrictInt = Field(default=250, ge=0, le=60000)
-    max_actions_per_session: StrictInt = Field(default=1000, ge=0, le=100000)
-    max_pages_per_session: StrictInt = Field(default=200, ge=0, le=100000)
-    max_unprompted_per_hour: StrictInt = Field(default=30, ge=1, le=100000)
+    max_actions_per_session: StrictInt = Field(default=1000, ge=0)
+    max_pages_per_session: StrictInt = Field(default=200, ge=0)
+    max_unprompted_per_hour: StrictInt = Field(default=30, ge=0)
     max_text_chars: StrictInt = Field(default=20000, ge=1000, le=2000000)
     download_max_bytes: StrictInt = Field(default=104857600, ge=1048576, le=10737418240)
     # Combien de temps, après un clic ou une touche, un téléchargement lancé par la page entre encore dans le volume ; 0 : aucun.
@@ -153,7 +154,9 @@ class Permissions(_Strict):
     (0, sans échéance) et l'alerte lancée à son ouverture."""
 
     mode: PermissionMode = "manual"
-    rules: tuple[PermissionRule, ...] = Field(default=(), max_length=MAX_PERMISSION_RULES)
+    rules: tuple[PermissionRule, ...] = ()
+    # Faux : le réglage écrit dans le profil vaut sans l'accusé de l'opérateur.
+    require_ack: StrictBool = True
     wait_s: StrictInt = Field(default=0, ge=0, le=MAX_WAIT_S)
     notify_command: tuple[StrictStr, ...] = ()
 
@@ -189,7 +192,7 @@ class _ProfileModel(_Strict):
     schema_version: StrictInt
     secrets_dir: StrictStr
     secrets_crypt_dir: StrictStr | None = None
-    allowed_origins: list[StrictStr] = Field(max_length=200)
+    allowed_origins: list[StrictStr]
     confirm_each_change: list[StrictStr] = Field(default_factory=list)
     local_model_origins: list[StrictStr] = Field(default_factory=list)
     declarations: Declarations = Field(default_factory=Declarations)
@@ -200,6 +203,10 @@ class _ProfileModel(_Strict):
     label: Label | None = None
     permissions: Permissions = Field(default_factory=Permissions)
     language: Literal["auto", "en", "fr", "de", "es", "zh"] = "auto"
+    # Vrai : la politique ``open`` ouvre aussi la machine et son réseau local, sauf le port de débogage du navigateur.
+    open_local: StrictBool = False
+    # Faux : la décision porte sur le site de l'onglet, non sur les destinations des requêtes de sa page.
+    check_destinations: StrictBool = True
 
     @field_validator("label", mode="before")
     @classmethod
@@ -238,6 +245,8 @@ class Profile:
     label: str | None = None
     permissions: Permissions = Permissions()
     language: str = "auto"
+    open_local: bool = False
+    check_destinations: bool = True
 
     @property
     def deposit_dir(self) -> Path:
@@ -466,6 +475,8 @@ def _validate(data: Any, path: Path, standard: Path, euid: int | None = None) ->
         label=model.label,
         permissions=model.permissions,
         language=model.language,
+        open_local=model.open_local,
+        check_destinations=model.check_destinations,
     )
 
 

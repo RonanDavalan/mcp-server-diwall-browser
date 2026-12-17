@@ -98,6 +98,8 @@ STATUS: dict[str, Schema] = {
     "allowed_origins_note": STR,
     "origin_policy": STR,
     "origin_policy_note": STR,
+    "open_local": BOOL,
+    "check_destinations": BOOL,
     "session_origins": STRINGS,
     "declarations": MAP,
     "confirmation_channel": STR,

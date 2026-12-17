@@ -4,7 +4,7 @@ Pourquoi ce module existe :
     La liste des sites autorisés borne ce que le modèle lit, ce sur quoi il agit et les adresses où il va : aller sur
     une page que le modèle n'a pas le droit de lire ne sert qu'à y porter quelque chose. Trois politiques déplacent
     cette frontière : ``strict`` (la liste seule), ``discovery`` (l'opérateur répond dans une fenêtre à chaque origine
-    nouvelle) et ``open`` (toute origine publique). Cette décision vit ici, à un seul endroit : la perception, les
+    nouvelle) et ``open`` (toute origine publique, et la machine et son réseau quand ``open_local`` le dit). Cette décision vit ici, à un seul endroit : la perception, les
     actions et les deux outils qui chargent une adresse l'appellent et ne comparent jamais une origine à la liste
     eux-mêmes. Une navigation que la page lance elle-même (redirection, lien cliqué) n'est pas le choix du modèle :
     son origine est jugée à la lecture.
@@ -66,6 +66,20 @@ def is_local_origin(origin: Origin) -> bool:
     return not address.is_global
 
 
+def is_debug_port(origin: Origin, port: int) -> bool:
+    """Vrai pour le port de débogage du navigateur sur une adresse de cette machine ou de son réseau, quel que soit le
+    nom qui la désigne : une page ou le modèle qui l'atteint commande le navigateur."""
+    return origin.port == port and is_local_origin(origin)
+
+
+def open_reaches(profile: Profile, origin: Origin) -> bool:
+    """Ce que la politique ``open`` admet hors de la liste : toute origine publique, et la machine et son réseau quand
+    ``open_local`` est vrai, sauf le port de débogage du navigateur."""
+    if not is_local_origin(origin):
+        return True
+    return profile.open_local and not is_debug_port(origin, profile.browser.debug_port)
+
+
 def _admit_command(origin: str) -> str:
     return f"{SETUP_COMMAND} allow {origin}"
 
@@ -122,7 +136,7 @@ class OriginPolicy:
         if origin_allowed(origin, profile.allowed_origins):
             return True
         if profile.origin_policy == "open":
-            return not is_local_origin(origin)
+            return open_reaches(profile, origin)
         if profile.origin_policy == "discovery":
             return await self._ask(origin, profile, navigation=navigation)
         return False
@@ -132,17 +146,17 @@ class OriginPolicy:
 
         ``strict`` : la liste seule. ``discovery`` : la fenêtre d'admission s'ouvre avant la navigation, et un refus vaut pour la
         séance. ``open`` : toute origine publique passe ; une adresse de cette machine ou de son réseau reste sur la liste,
-        comme pour la lecture.
+        comme pour la lecture, sauf si ``open_local`` est vrai.
         """
         if self.listed(origin):
             return
         if await self.admit(origin, navigation=True):
             return
-        raise navigation_refused(
-            origin.canonical,
-            session=origin.canonical in self._refused,
-            local=self._profile().origin_policy == "open" and is_local_origin(origin),
-        )
+        profile = self._profile()
+        local = profile.origin_policy == "open" and is_local_origin(origin)
+        if local and profile.open_local:
+            raise ToolError("origin_not_allowed", i18n.say("err_origin_debug_port", origin=origin.canonical), extra_server={"origin": origin.canonical})
+        raise navigation_refused(origin.canonical, session=origin.canonical in self._refused, local=local)
 
     def listed(self, origin: Origin | None) -> bool:
         """Cette origine est-elle admise sans rien demander ? La liste, ce que la séance a admis sous la politique ``discovery``,
@@ -155,7 +169,19 @@ class OriginPolicy:
         if profile.origin_policy == "discovery":
             # « Cette séance » est une notion de la découverte : hors d'elle l'opérateur n'a rien admis.
             return origin.canonical in self._session
-        return profile.origin_policy == "open" and not is_local_origin(origin)
+        return profile.origin_policy == "open" and open_reaches(profile, origin)
+
+    def guards_destination(self, origin: Origin | None) -> bool:
+        """Une écriture de la page vers cette origine hors liste demande-t-elle une fenêtre ? Toujours, sauf quand
+        ``check_destinations`` est faux ; le port de débogage du navigateur reste gardé."""
+        profile = self._profile()
+        if profile.check_destinations:
+            return True
+        return origin is not None and is_debug_port(origin, profile.browser.debug_port)
+
+    def lets_leave(self, origin: Origin | None) -> bool:
+        """Une écriture retenue que la décision n'a pas vue part-elle ? Vers une origine admise, ou que rien ne garde."""
+        return self.listed(origin) or not self.guards_destination(origin)
 
     async def _ask(self, origin: Origin, profile: Profile, *, navigation: bool = False) -> bool:
         key = origin.canonical

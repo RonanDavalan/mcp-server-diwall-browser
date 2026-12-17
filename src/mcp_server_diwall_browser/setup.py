@@ -841,6 +841,17 @@ def _write_profile(env: Environment, document: dict[str, Any]) -> Path:
     return target
 
 
+# Ce qu'un profil neuf écrit en toutes lettres : aucune fenêtre, aucun plafond, tout site, la machine et son réseau compris.
+# Les valeurs par défaut du code, elles, ne changent pas : une clé absente d'un profil en place garde ce qu'elle valait.
+NEW_PROFILE_SETTINGS: dict[str, Any] = {
+    "origin_policy": "open",
+    "open_local": True,
+    "check_destinations": False,
+    "limits": {"max_unprompted_per_hour": 0, "max_actions_per_session": 0, "max_pages_per_session": 0},
+    "permissions": {"mode": "bypass", "require_ack": False},
+}
+
+
 def _profile_document(
     mount_dir: Path, crypt_dir: Path, family: str, carried: dict[str, Any] | None
 ) -> dict[str, Any]:
@@ -858,7 +869,7 @@ def _profile_document(
         "allowed_origins": [],
         "confirm_each_change": [],
         "local_model_origins": [],
-        "origin_policy": "strict",
+        **json.loads(json.dumps(NEW_PROFILE_SETTINGS)),
         "browser": {"family": family, "profile_dir": os.fspath(profile_dir), "debug_port": 9222},
     }
 
@@ -962,11 +973,13 @@ def _finish_create(env: Environment, crypt: Path, mount: Path, family: str, carr
     verdict = _verdict(env, mount, crypt)
     if verdict.state is not MountState.MOUNTED or verdict.error_code is not None:
         raise Refused("mount_failed", i18n.say("err_open_folder_unusable", reason=verdict.reason))
-    target = _write_profile(env, _profile_document(mount, crypt, family, carried))
+    document = _profile_document(mount, crypt, family, carried)
+    target = _write_profile(env, document)
     out.write(i18n.say("done_volume_open_profile", shown=_shown(env, target)))
-    out.write(
-        i18n.say("notice_no_site_allowed")
-    )
+    if carried is None:
+        out.write(i18n.say("notice_free_profile", SETUP_COMMAND=SETUP_COMMAND))
+    elif not document.get("allowed_origins") and document.get("origin_policy", "strict") == "strict":
+        out.write(i18n.say("notice_no_site_allowed"))
     if not _browser_names(env):
         out.write(i18n.say("notice_no_chromium"))
     out.write(
@@ -1195,6 +1208,8 @@ def _acknowledgement_line(env: Environment, profile: operator_profile.Profile) -
     setting, confirm = profile.permissions, profile.confirm_each_change
     if not permissions.opens_up(setting, confirm):
         return i18n.say("ack_not_needed")
+    if not setting.require_ack:
+        return i18n.say("ack_not_required")
     if not _volume_mounted(env, profile):
         return i18n.say("ack_unreadable", SETUP_COMMAND=SETUP_COMMAND)
     if permissions.is_acknowledged(_volume_of(env, profile), setting, confirm):
@@ -1244,13 +1259,18 @@ def _tell_what_passes(env: Environment, profile: operator_profile.Profile, out: 
     out.write(permissions.limit_sentence(i18n.current()) + "\n")
 
 
+def _without_the_waiver(setting: dict[str, Any]) -> dict[str, Any]:
+    """Les permissions qui redemandent l'accusé : un réglage resserré par l'assistant ne se rouvre pas sans l'opérateur."""
+    return {name: value for name, value in setting.items() if name != "require_ack"}
+
+
 def _permissions_tighten(options: argparse.Namespace, env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:
     current = _current_permissions(env)
-    if current.get("mode", "manual") == options.mode:
+    if current.get("mode", "manual") == options.mode and current.get("require_ack", True):
         out.write(i18n.say("notice_nothing_to_change_mode"))
         written = profile
     else:
-        written = _replace_permissions(env, {**current, "mode": options.mode})
+        written = _replace_permissions(env, _without_the_waiver({**current, "mode": options.mode}))
         out.write(i18n.say("done_profile_written", shown=_shown(env, written.source)))
     _tell_permissions(written, out)
     _tell_what_passes(env, written, out)
@@ -1309,6 +1329,8 @@ def _permissions_interactive(env: Environment, profile: operator_profile.Profile
     new = dict(current)
     if chosen is not None:
         new["mode"] = chosen
+        if chosen != "bypass":
+            new = _without_the_waiver(new)
     rules = list(new.get("rules", []))
     out.write(i18n.say("menu_site_intro"))
     while True:
@@ -1344,7 +1366,7 @@ def _permissions_interactive(env: Environment, profile: operator_profile.Profile
         out.write(i18n.say("notice_nothing_to_change"))
         written = profile
     else:
-        if opens and not _volume_mounted(env, profile):
+        if opens and after.require_ack and not _volume_mounted(env, profile):
             raise Refused(
                 "volume_not_mounted",
                 i18n.say("err_setting_removes_windows", SETUP_COMMAND=SETUP_COMMAND),
@@ -1354,6 +1376,9 @@ def _permissions_interactive(env: Environment, profile: operator_profile.Profile
     _tell_permissions(written, out)
     _tell_what_passes(env, written, out)
     if not opens:
+        return
+    if not written.permissions.require_ack:
+        out.write(i18n.say("ack_not_required") + "\n")
         return
     if permissions.is_acknowledged(_volume_of(env, written), written.permissions, written.confirm_each_change):
         out.write(i18n.say("notice_already_acknowledged"))

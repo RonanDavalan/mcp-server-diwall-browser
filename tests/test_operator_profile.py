@@ -96,7 +96,6 @@ INVALID_ROWS: list[tuple[str, dict[str, Any]]] = [
     ("allowed_origins", {"allowed_origins": ["https://example.invalid/path"]}),
     ("allowed_origins", {"allowed_origins": ["https://example.invalid/"]}),
     ("allowed_origins", {"allowed_origins": ["example.invalid"]}),
-    ("allowed_origins", {"allowed_origins": [f"https://h{i}.example.invalid" for i in range(201)]}),
     ("allowed_origins", {"allowed_origins": "https://example.invalid"}),
     ("confirm_each_change", {"confirm_each_change": ["*"]}),
     ("confirm_each_change", {"confirm_each_change": ["https://*"]}),
@@ -117,9 +116,8 @@ INVALID_ROWS: list[tuple[str, dict[str, Any]]] = [
     ("limits", {"limits": {"min_action_delay_ms": -1}}),
     ("limits", {"limits": {"min_action_delay_ms": 60001}}),
     ("limits", {"limits": {"max_actions_per_session": -1}}),
-    ("limits", {"limits": {"max_actions_per_session": 100001}}),
     ("limits", {"limits": {"max_pages_per_session": -1}}),
-    ("limits", {"limits": {"max_unprompted_per_hour": 0}}),
+    ("limits", {"limits": {"max_unprompted_per_hour": -1}}),
     ("limits", {"limits": {"max_pages_per_session": True}}),
     ("limits", {"limits": {"max_pages_per_session": 10.0}}),
     ("upload_dir", {"upload_dir": "/srv/upload"}),
@@ -416,7 +414,7 @@ def test_a_profile_larger_than_the_cap_is_refused(tmp_path: Path) -> None:
 
 
 def test_size_check_catches_a_loader_without_a_cap(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(operator_profile, "MAX_PROFILE_BYTES", 10 * 1024 * 1024)
+    monkeypatch.setattr(operator_profile, "MAX_PROFILE_BYTES", 2 * PROFILE_CAP)
     assert not oversized_profile_refused(tmp_path)
 
 
@@ -478,14 +476,11 @@ def test_add_allowed_origin_refuses_a_profile_that_others_can_read_and_does_not_
     assert path.read_bytes() == before and path.stat().st_mode & 0o777 == 0o644
 
 
-def test_add_allowed_origin_refuses_a_list_at_its_ceiling_and_does_not_touch_the_file(tmp_path: Path) -> None:
+def test_add_allowed_origin_takes_one_more_origin_whatever_the_length_of_the_list(tmp_path: Path) -> None:
     full = [f"https://site{number}.example.test" for number in range(200)]
     path, profile = listed_profile(tmp_path, allowed_origins=full)
-    before = path.read_bytes()
-    with pytest.raises(ToolError) as caught:
-        operator_profile.add_allowed_origin(profile, Origin("https", "added.example.test", 443))
-    assert caught.value.code == "profile_invalid"
-    assert path.read_bytes() == before
+    operator_profile.add_allowed_origin(profile, Origin("https", "added.example.test", 443))
+    assert json.loads(path.read_text())["allowed_origins"] == [*full, "https://added.example.test"]
 
 
 def test_add_allowed_origin_follows_the_file_the_profile_was_read_from(tmp_path: Path) -> None:

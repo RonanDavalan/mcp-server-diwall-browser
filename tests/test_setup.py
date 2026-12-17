@@ -225,6 +225,17 @@ def mounted_profile(poste: Poste) -> Path:
     return poste.tmp / "Main"
 
 
+def mounted_profile_in_place(poste: Poste) -> Path:
+    """Un profil déjà en place, comme la 0.0.2 l'écrivait : sans aucune des valeurs libres d'un profil neuf."""
+    mount_dir = mounted_profile(poste)
+    document = json.loads(profile_path(poste).read_text())
+    for key in setup.NEW_PROFILE_SETTINGS:
+        del document[key]
+    document["origin_policy"] = "strict"
+    profile_path(poste).write_text(json.dumps(document, indent=2) + "\n")
+    return mount_dir
+
+
 # --- check ---------------------------------------------------------------------------------------
 
 
@@ -417,8 +428,8 @@ def test_create_makes_the_volume_then_the_profile_that_the_server_reads(poste: P
     assert profile.deposit_dir == project / "depot"
     assert (profile.secrets_dir, profile.secrets_crypt_dir) == (mount_dir, crypt)
     assert profile.allowed_origins == () and profile.confirm_each_change == () and profile.local_model_origins == ()
-    assert profile.origin_policy == "strict" and json.loads(profile_path(poste).read_text())["origin_policy"] == "strict"
-    assert "origin_policy" in out and "discovery" in out and "open" in out
+    assert profile.origin_policy == "open" and json.loads(profile_path(poste).read_text())["origin_policy"] == "open"
+    assert "permissions" in out
     assert profile.browser.family == "chrome" and profile.browser.debug_port == 9222
     assert Path(profile.browser.profile_dir) == project / "browser-profile" / "chrome"
     assert (profile_path(poste).stat().st_mode & 0o777) == 0o600 and (profile_path(poste).parent.stat().st_mode & 0o777) == 0o700
@@ -923,7 +934,7 @@ def test_allow_keeps_the_origin_policy(poste: Poste) -> None:
     mounted_profile(poste)
     assert play(poste, "allow", "https://example.invalid")[0] == 0
     assert allowed_origins_of(poste) == ["https://example.invalid"]
-    assert load(poste).origin_policy == "strict"
+    assert load(poste).origin_policy == "open"
 
 
 def test_the_usage_line_names_allow(poste: Poste) -> None:

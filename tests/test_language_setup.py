@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from test_setup import Poste, mounted_profile, play, poste  # noqa: F401 - poste is a fixture
+from test_setup import Poste, mounted_profile_in_place as mounted_profile, play, poste  # noqa: F401 - poste is a fixture
 
 from mcp_server_diwall_browser import i18n
 

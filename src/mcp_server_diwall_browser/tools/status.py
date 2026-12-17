@@ -37,6 +37,11 @@ OPEN_POLICY_NOTE = (
     "origin_policy open: every page the model visits is read, and goes to the model's provider with the rest of "
     "what the model sees; local addresses and names stay on the list. This is the operator's choice."
 )
+OPEN_LOCAL_POLICY_NOTE = (
+    "origin_policy open: open_local is true, so every page the model visits is read, those of this machine and of its network included, "
+    "and goes to the model's provider with the rest of what the model sees; the browser's debugging port stays refused. "
+    "This is the operator's choice."
+)
 
 
 COMPACT_ORIGINS_ABOVE = 25
@@ -79,6 +84,8 @@ def _permissions_state(ctx: ToolContext, profile: Profile) -> dict[str, Any]:
         "unprompted_limit": profile.limits.max_unprompted_per_hour,
         "last_request": None if state.requests.last is None else copy.deepcopy(state.requests.last),
     }
+    if not setting.require_ack:
+        block["require_ack"] = False
     if needs and not acknowledged:
         block["next_command"] = f"{SETUP_COMMAND} permissions"
     return block
@@ -195,7 +202,11 @@ async def run(ctx: ToolContext) -> ToolOutput:
         server["allowed_origins"] = listed
     server["origin_policy"] = profile.origin_policy
     if profile.origin_policy == "open":
-        server["origin_policy_note"] = OPEN_POLICY_NOTE
+        server["origin_policy_note"] = OPEN_LOCAL_POLICY_NOTE if profile.open_local else OPEN_POLICY_NOTE
+    if profile.open_local:
+        server["open_local"] = True
+    if not profile.check_destinations:
+        server["check_destinations"] = False
     server["session_origins"] = list(state.origin_policy.session_origins)
     server["declarations"] = {
         "local_model_client": profile.declarations.local_model_client,

@@ -104,6 +104,8 @@ def test_the_key_is_added_and_no_key_is_renamed() -> None:
         "label",
         "permissions",
         "language",
+        "open_local",
+        "check_destinations",
     }
 
 

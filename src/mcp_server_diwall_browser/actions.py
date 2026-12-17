@@ -1937,7 +1937,7 @@ class Actions:
                     raise
             if not (others and not typing):
                 # Aucune écriture retenue : la décision est « rien », et une écriture qui arrive ensuite se juge sur la liste seule.
-                watch.freeze(context.origin_policy.listed)
+                watch.freeze(context.origin_policy.lets_leave)
             await watch.release(True)
             if others and not typing:
                 # La décision des écritures est venue après le geste : leur départ est ce que ``status`` dit de la demande.
@@ -2030,7 +2030,7 @@ class Actions:
     ) -> None:
         """Une seule décision pour les écritures d'un geste : la catégorie ``submit`` suit le mode et les règles comme un envoi
         déclaré, sauf si le geste a déjà reçu sa décision ; une écriture vers un site hors de la liste demande une fenêtre dans
-        tous les modes. Refusée, la décision lève l'erreur de la fenêtre ou du réglage, et les écritures échouent."""
+        tous les modes, sauf quand ``check_destinations`` est faux. Refusée, la décision lève l'erreur de la fenêtre ou du réglage, et les écritures échouent."""
         context = self._context
         summary = summarize_writes(watch.writes, context.origin_policy.listed)
         # Un lien dont le libellé dit « payer » a été laissé à la navigation parce qu'un lien fait un ``GET`` : une écriture qui part
@@ -2042,8 +2042,10 @@ class Actions:
         run.writes = summary.count
         run.write_detail = summary.detail
         run.places.update(places_of(summary))
-        watch.freeze(context.origin_policy.listed)
-        unlisted = any(destination not in run.announced_unlisted for destination in summary.unlisted)
+        watch.freeze(context.origin_policy.lets_leave)
+        # Le compte rendu nomme les destinations hors de la liste ; la fenêtre ne porte que sur celles que la politique garde.
+        held = summarize_writes(watch.writes, context.origin_policy.lets_leave).unlisted
+        unlisted = any(destination not in run.announced_unlisted for destination in held)
         if run.covered and not unlisted and not pays:
             return
 

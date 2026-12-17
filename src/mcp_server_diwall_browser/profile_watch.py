@@ -1,9 +1,9 @@
-"""Trace d'un changement des listes d'origines du profil, de la politique d'origines et des permissions : la comparaison, l'empreinte, l'avis.
+"""Trace d'un changement des listes d'origines du profil, de la politique d'origines, des permissions et de la portée : la comparaison, l'empreinte, l'avis.
 
 Pourquoi ce module existe :
     Le profil est relu à chaque appel, et un client qui a un shell peut l'éditer. Le serveur ne peut pas
     l'en empêcher ; il laisse une trace après coup (``profile_changed`` au journal, un avis dans
-    ``status``). La comparaison des trois listes, de ``origin_policy`` et de ``permissions`` vit ici, à un seul
+    ``status``). La comparaison des trois listes, de ``origin_policy``, de ``permissions``, de ``open_local`` et de ``check_destinations`` vit ici, à un seul
     endroit, comme celle de l'empreinte gardée dans le volume chiffré à côté du journal. Aucun autre champ du
     profil n'est lu ici.
 """
@@ -20,13 +20,15 @@ from typing import Any
 from .journal import Journal
 from .mount import Volume, VolumeFileError
 from . import permissions
-from .operator_profile import DEFAULT_ORIGIN_POLICY, Permissions, Profile
+from .operator_profile import DEFAULT_ORIGIN_POLICY, MAX_PROFILE_BYTES, Permissions, Profile
 from .output import ToolError
 
 LIST_NAMES = ("allowed_origins", "confirm_each_change", "local_model_origins")
 POLICY_NAME = "origin_policy"
 PERMISSIONS_NAME = "permissions"
-COMPARED_NAMES = (*LIST_NAMES, POLICY_NAME, PERMISSIONS_NAME)
+# Les réglages qui élargissent ce que la page atteint ; absents d'une ligne tant qu'ils gardent leur valeur par défaut.
+REACH_NAME = "reach"
+COMPARED_NAMES = (*LIST_NAMES, POLICY_NAME, PERMISSIONS_NAME, REACH_NAME)
 DEFAULT_PERMISSIONS = ("mode=manual", "wait_s=0")
 # La forme d'une règle dans les lignes comparées et gardées : sa place, qui compte dans la décision, puis son contenu.
 RULE_LINE = re.compile(r"rules\[(\d+)\]=(.*)", re.DOTALL)
@@ -44,6 +46,7 @@ class OriginLists:
     local_model_origins: tuple[str, ...] = ()
     origin_policy: tuple[str, ...] = (DEFAULT_ORIGIN_POLICY,)
     permissions: tuple[str, ...] = DEFAULT_PERMISSIONS
+    reach: tuple[str, ...] = ()
 
     @classmethod
     def of_profile(cls, profile: Profile) -> OriginLists:
@@ -53,6 +56,7 @@ class OriginLists:
             local_model_origins=_canonical(profile.local_model_origins),
             origin_policy=(profile.origin_policy,),
             permissions=_permission_lines(profile.permissions),
+            reach=_reach_lines(profile),
         )
 
     @classmethod
@@ -74,7 +78,10 @@ class OriginLists:
         lines = document.get(PERMISSIONS_NAME, list(DEFAULT_PERMISSIONS))
         if not isinstance(lines, list) or not all(isinstance(line, str) for line in lines):
             return None
-        return cls(**values, origin_policy=(policy[0],), permissions=tuple(sorted(set(lines))))
+        reach = document.get(REACH_NAME, [])
+        if not isinstance(reach, list) or not all(isinstance(line, str) for line in reach):
+            return None
+        return cls(**values, origin_policy=(policy[0],), permissions=tuple(sorted(set(lines))), reach=tuple(sorted(set(reach))))
 
     def as_document(self) -> dict[str, list[str]]:
         return {name: list(getattr(self, name)) for name in COMPARED_NAMES}
@@ -84,12 +91,23 @@ def _canonical(entries: Any) -> tuple[str, ...]:
     return tuple(sorted({entry.canonical for entry in entries}))
 
 
+def _reach_lines(profile: Profile) -> tuple[str, ...]:
+    lines = []
+    if not profile.check_destinations:
+        lines.append("check_destinations=false")
+    if profile.open_local:
+        lines.append("open_local=true")
+    return tuple(lines)
+
+
 def _permission_lines(setting: Permissions) -> tuple[str, ...]:
     """Les permissions en lignes de texte comparables : le mode, chaque règle à sa place, l'attente et le programme d'alerte
     (son seul chemin : ses arguments peuvent porter un jeton)."""
     lines = {f"mode={setting.mode}", f"wait_s={setting.wait_s}"}
     for index, rule in enumerate(setting.rules):
         lines.add(f"rules[{index}]={json.dumps(permissions.canonical_rule(rule), sort_keys=True, separators=(',', ':'))}")
+    if not setting.require_ack:
+        lines.add("require_ack=false")
     if setting.notify_command:
         lines.add(f"notify_command={setting.notify_command[0]}")
     return tuple(sorted(lines))
@@ -141,7 +159,8 @@ def notice_text(changes: Changes) -> str:
 
 FINGERPRINT_DIR = "journal"
 FINGERPRINT_FILE = "profile-origins.json"
-FINGERPRINT_MAX_BYTES = 64 * 1024
+# L'empreinte répète les listes du profil : elle suit sa borne, indentation comprise.
+FINGERPRINT_MAX_BYTES = 2 * MAX_PROFILE_BYTES
 _log = logging.getLogger(__name__)
 
 

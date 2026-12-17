@@ -402,3 +402,31 @@ async def test_a_call_cancelled_while_the_window_is_open_fails_the_held_writes(r
     assert await gone(rig.pages, "continue", 0) == 0
     followup = await rig.registry.main_frame_info(tab)
     assert followup.url
+
+
+# --- la décision porte sur le site de l'onglet --------------------------------------------------------------------
+
+
+def keep_to_the_tab_site(rig: Rig, mode: str) -> None:  # noqa: F811
+    set_mode(rig, mode)
+    rig.profile = replace(rig.profile, check_destinations=False)
+
+
+async def test_without_the_destination_check_a_write_to_an_unlisted_site_leaves_without_a_window(rig: Rig, third_pages: PageServer) -> None:  # noqa: F811
+    keep_to_the_tab_site(rig, "bypass")
+    tab, snapshot = await open_writes(rig, third_pages)
+    await click(rig, tab, snapshot, "Écrire ailleurs")
+    await click(rig, tab, snapshot, "Envoyer ailleurs le formulaire")
+    assert rig.channel.texts == []
+    assert await gone(third_pages, "elsewhere", 1) == 1
+    assert len([path for path, _ in third_pages.posts if path == "/write?e=form-elsewhere"]) == 1
+
+
+async def test_without_the_destination_check_the_mode_still_decides_the_send_of_the_tab_site(rig: Rig, third_pages: PageServer) -> None:  # noqa: F811
+    keep_to_the_tab_site(rig, "manual")
+    tab, snapshot = await open_writes(rig, third_pages)
+    rig.channel.decision = ConfirmationDecision.DENIED
+    with pytest.raises(ToolError) as caught:
+        await click(rig, tab, snapshot, "Écrire ailleurs")
+    assert caught.value.code == "confirmation_denied" and len(rig.channel.texts) == 1
+    assert await gone(third_pages, "elsewhere", 0) == 0

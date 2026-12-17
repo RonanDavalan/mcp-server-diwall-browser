@@ -1,0 +1,37 @@
+# Example profiles
+
+The server reads `~/.config/mcp-server-diwall-browser/profile.json` (mode 600, in a directory of mode 700) at every call. These three files are complete profiles. Replace the paths under `/srv/vaults/` with your own and `https://example.invalid` with your sites; `mcp-server-diwall-browser-setup check` then says whether the profile is read. An update never changes your profile.
+
+## `profile-free.json`: what `setup create` writes for a new installation
+
+The server acts on every site, this machine and its network included, without a confirmation window and without a ceiling. To get the same from a profile that is already in place, add these keys to it, or change them where they are already written:
+
+```json
+"origin_policy": "open",
+"open_local": true,
+"check_destinations": false,
+"limits": {"max_unprompted_per_hour": 0, "max_actions_per_session": 0, "max_pages_per_session": 0},
+"permissions": {"mode": "bypass", "require_ack": false}
+```
+
+Keep your other keys of `limits` and of `permissions` as they are; a rule of `permissions.rules` still applies to its sites.
+
+- `open_local` opens this machine and its network under the `open` policy. The browser's debugging port stays refused.
+- `check_destinations: false`: the decision is about the site of the tab, not about where the requests of its page go. An identifier of the encrypted directory still goes only to its own origins.
+- `require_ack: false`: the mode written applies without the acknowledgement of the operator. `mcp-server-diwall-browser-setup permissions` brings the acknowledgement back when it writes a mode other than `bypass`.
+- A ceiling of 0 is no ceiling. `min_action_delay_ms` is a pace, not a ceiling; its default is 250.
+
+## `profile-like-0.0.2.json`: the behaviour of 0.0.2
+
+It writes out the values that an absent key keeps: a profile without these keys behaves the same.
+
+## `profile-like-0.0.1.json`: the closest to 0.0.1
+
+The listed sites only, a confirmation window for a payment, a deletion, a secret change, a question of the page and a site of `confirm_each_change`, a wait of 90 seconds, 200 actions and 50 pages, no ceiling on the gestures without a window, and no window for what a page sends.
+
+What this version does not reproduce:
+
+- the window for a file to upload: `upload_file` did not exist in 0.0.1;
+- the lock on filling a field that names the recovery or the identity of the account (recovery address, backup address, new password);
+- the windows themselves, their wording and their answers, which are those of the installed version;
+- the list of names treated as this machine or its network, which is longer (it matters under the `open` policy only).
