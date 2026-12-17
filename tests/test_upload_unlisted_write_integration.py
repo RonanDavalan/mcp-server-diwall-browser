@@ -22,6 +22,6 @@ async def test_a_file_whose_choice_makes_the_page_write_to_an_unlisted_site_asks
     snapshot = await rig.observe(tab)
     outcome = await rig.actions.upload_file(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Pièce jointe"), "cv.pdf", intent="attach")
     assert outcome.server["file_name"] == "cv.pdf"
-    assert any("site que vous n'avez pas autorisé" in text for text in rig.channel.texts)
+    assert any("La page envoie aussi des informations à d'autres sites." in text for text in rig.channel.texts)
     assert any("cv.pdf" in text for text in rig.channel.texts)
     assert await files_of(rig, tab, "piece") == [["cv.pdf", len(CONTENT)]]

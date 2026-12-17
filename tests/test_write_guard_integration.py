@@ -84,7 +84,7 @@ async def test_the_window_for_a_write_names_the_method_the_destination_and_the_c
     tab, snapshot = await open_writes(rig)
     await click(rig, tab, snapshot, "Continuer")
     text = rig.channel.texts[0]
-    assert text.splitlines()[:2] == ["L'assistant veut cliquer sur « Continuer »", "Cela envoie des données à un site."]
+    assert text.splitlines()[1:3] == ["Il va cliquer sur « Continuer ».", "Cela envoie des informations au site."]
     assert rig.pages.origin.split("://", 1)[1] in text
     assert "autorisé" not in text
 
@@ -210,7 +210,7 @@ async def test_accepting_a_question_whose_answer_writes_asks_once_for_the_questi
     rig.channel.texts.clear()
     rig.channel.decision = ConfirmationDecision.GRANTED
     await rig.actions.handle_dialog(tab.tab_id, True, intent="test")
-    assert len(rig.channel.texts) == 1 and "Cela répond Oui à une question de la page." in rig.channel.texts[0]
+    assert len(rig.channel.texts) == 1 and "La page attend cette réponse pour continuer." in rig.channel.texts[0]
     assert await gone(rig.pages, "dialog", 1) == 1
 
 
@@ -244,7 +244,7 @@ async def test_a_write_to_a_site_the_list_does_not_admit_asks_in_accept_submits_
         await click(rig, tab, snapshot, "Écrire ailleurs")
     assert caught.value.code == "confirmation_denied"
     text = rig.channel.texts[0]
-    assert f"Données envoyées à : {third_pages.origin.split('://', 1)[1]} — site que vous n'avez pas autorisé" in text
+    assert "La page envoie aussi des informations à d\'autres sites." in text
     assert await gone(third_pages, "elsewhere", 0) == 0
 
 
@@ -252,7 +252,7 @@ async def test_a_write_to_a_site_the_list_does_not_admit_asks_in_bypass_too(rig:
     set_mode(rig, "bypass")
     tab, snapshot = await open_writes(rig, third_pages)
     await click(rig, tab, snapshot, "Écrire ailleurs")
-    assert len(rig.channel.texts) == 1 and "site que vous n'avez pas autorisé" in rig.channel.texts[0]
+    assert len(rig.channel.texts) == 1 and "La page envoie aussi des informations à d'autres sites." in rig.channel.texts[0]
     assert await gone(third_pages, "elsewhere", 1) == 1
 
 
@@ -269,7 +269,7 @@ async def test_a_granted_declared_send_still_asks_for_a_write_to_an_unlisted_sit
     set_mode(rig, "accept_submits")
     tab, snapshot = await open_writes(rig, third_pages)
     await click(rig, tab, snapshot, "Écrire ailleurs", intent_category="submit")
-    assert len(rig.channel.texts) == 1 and "site que vous n'avez pas autorisé" in rig.channel.texts[0]
+    assert len(rig.channel.texts) == 1 and "La page envoie aussi des informations à d'autres sites." in rig.channel.texts[0]
 
 
 async def test_a_declared_send_by_a_form_to_an_unlisted_site_opens_one_window_that_names_the_site(rig: Rig, third_pages: PageServer) -> None:  # noqa: F811
@@ -277,7 +277,7 @@ async def test_a_declared_send_by_a_form_to_an_unlisted_site_opens_one_window_th
     tab, snapshot = await open_writes(rig, third_pages)
     await click(rig, tab, snapshot, "Envoyer ailleurs le formulaire", intent_category="submit")
     assert len(rig.channel.texts) == 1
-    assert f"Données envoyées à : {third_pages.origin.split('://', 1)[1]} — site que vous n'avez pas autorisé" in rig.channel.texts[0]
+    assert "La page envoie aussi des informations à d\'autres sites." in rig.channel.texts[0]
     assert len([path for path, _ in third_pages.posts if path == "/write?e=form-elsewhere"]) == 1
 
 
@@ -312,7 +312,7 @@ async def test_a_declared_read_contradicted_by_a_write_leaves_its_signal(rig: Ri
 async def test_a_declared_edit_that_writes_asks_and_the_window_says_what_the_gesture_does(rig: Rig) -> None:  # noqa: F811
     tab, snapshot = await open_writes(rig)
     await click(rig, tab, snapshot, "Continuer", intent_category="edit")
-    assert rig.channel.texts[0].splitlines()[1] == "Cela envoie des données à un site."
+    assert rig.channel.texts[0].splitlines()[2] == "Cela envoie des informations au site."
 
 
 # --- une page qui écrit sans fin, le plafond --------------------------------------------------------------------------------
@@ -340,7 +340,7 @@ async def test_the_ceiling_counts_the_clicks_whose_writes_left_without_a_window_
         await click(rig, tab, snapshot, "Continuer")
     assert rig.channel.texts == []
     await click(rig, tab, snapshot, "Continuer")
-    assert len(rig.channel.texts) == 1 and "Plafond atteint : 3 gestes sans fenêtre par heure" in rig.channel.texts[0]
+    assert len(rig.channel.texts) == 1 and "Il a déjà agi 3 fois en une heure sans vous demander" in rig.channel.texts[0]
 
 
 # --- la page ou l'onglet disparaît pendant la suspension -------------------------------------------------------------------------

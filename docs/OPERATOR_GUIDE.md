@@ -1501,7 +1501,7 @@ server closes the window, runs nothing, writes `abandoned` and stops.
 
 The consequence line says `This may make you pay.` for a payment. When nothing in the page names a payment and only a card or bank-account field armed the gesture (a declaration form with a `Code BIC` field), it reads `This may make you pay: the page asks for a card or a bank account.`: the first line is that of any gesture and the window does not call a declaration a payment, while the red list still asks.
 
-The window does not print the keys that answer it: they belong to the tool and to its version, and what they do is measured above. Enter always gives `Do not allow`, the safe answer, with both tools. To answer by keyboard alone, prefer `kdialog`, whose list shows which answer is selected; `zenity` shows no focus on its buttons, so count its Tab presses.
+The window does not print the keys that answer it: they belong to the tool and to its version, and what they do is measured above. Enter always gives `Do not allow`, the safe answer, with both tools. To answer by keyboard alone, prefer `kdialog`, whose list shows which answer is selected; `zenity` shows no focus on its buttons, so count its Tab presses. With `zenity` 4 the buttons are stacked and read, from top to bottom, `This time only`, `While the browser is open`, `Always`, `Do not allow`.
 
 Its text is built by `confirm.build_window` from what the server reads in the browser at that moment. For a click on a
 payment button:

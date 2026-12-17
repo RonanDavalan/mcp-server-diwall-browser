@@ -229,7 +229,9 @@ async def test_discovery_add_to_the_list_writes_the_exact_origin_in_the_profile(
         status = await course.call("status")
     assert second["ok"] and len(course.window.questions()) == 1
     assert after["allowed_origins"] == [*before["allowed_origins"], course.second]
-    assert {k: v for k, v in after.items() if k != "allowed_origins"} == {k: v for k, v in before.items() if k != "allowed_origins"}
+    assert after["permissions"]["rules"] == [{"origins": [course.second], "always": True}]
+    changed = {"allowed_origins", "permissions"}
+    assert {k: v for k, v in after.items() if k not in changed} == {k: v for k, v in before.items() if k not in changed}
     assert course.profile.stat().st_mode & 0o777 == 0o600
     assert [entry["origin"] for entry in status["server"]["allowed_origins"]] == [pages.origin, course.second]
     print(f"[discovery] profile read back: allowed_origins = {after['allowed_origins']}")  # noqa: T201
@@ -324,7 +326,7 @@ async def test_open_still_asks_the_window_for_a_payment_on_an_unknown_origin(
         again = await perception.observe(tab, image=False)
         assert again.page_content is not None
         assert caught.value.code == "confirmation_denied"
-        assert len(channel.texts) == 1 and "Payer maintenant" in channel.texts[0] and f"Site : {SECOND_NAME}" in channel.texts[0]
+        assert len(channel.texts) == 1 and "Payer maintenant" in channel.texts[0] and f"agir sur {SECOND_NAME}" in channel.texts[0]
         assert '  StaticText "Nothing done"' in again.page_content["tree"]
         assert paths.project.exists()
     finally:

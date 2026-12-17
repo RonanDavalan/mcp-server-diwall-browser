@@ -1432,7 +1432,7 @@ délai, réglez `permissions.wait_s` en dessous : c'est alors la fenêtre qui f
 
 La ligne de conséquence dit `This may make you pay.` pour un paiement. Quand rien dans la page ne nomme un paiement et que seul un champ de carte ou de compte bancaire a armé le geste (un formulaire de déclaration qui porte un champ `Code BIC`), elle dit `This may make you pay: the page asks for a card or a bank account.` : la première ligne est celle de n'importe quel geste, la fenêtre n'appelle pas paiement une déclaration, et la liste rouge demande quand même.
 
-La fenêtre n'imprime pas les touches qui lui répondent : elles appartiennent à l'outil et à sa version, et ce qu'elles font est mesuré plus haut. Entrée donne toujours `Do not allow`, la réponse sûre, avec les deux outils. Pour répondre au clavier seul, préférez `kdialog`, dont la liste montre quelle réponse est choisie ; `zenity` ne montre aucun focus sur ses boutons, comptez donc ses appuis sur Tab.
+La fenêtre n'imprime pas les touches qui lui répondent : elles appartiennent à l'outil et à sa version, et ce qu'elles font est mesuré plus haut. Entrée donne toujours `Do not allow`, la réponse sûre, avec les deux outils. Pour répondre au clavier seul, préférez `kdialog`, dont la liste montre quelle réponse est choisie ; `zenity` ne montre aucun focus sur ses boutons, comptez donc ses appuis sur Tab. Avec `zenity` 4, les boutons sont empilés et se lisent, de haut en bas, `This time only`, `While the browser is open`, `Always`, `Do not allow`.
 
 Son texte est construit par `confirm.build_window` à partir de ce que le serveur lit dans le navigateur à cet instant. Pour
 un clic sur un bouton de paiement :

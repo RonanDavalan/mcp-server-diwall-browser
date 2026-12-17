@@ -276,7 +276,7 @@ def test_the_setting_is_told_in_plain_words() -> None:
     lines = permissions.describe(config("bypass"), (), "fr")
     assert lines == ["Partout : il ne vous demande rien, même pour payer, effacer ou changer un mot de passe."]
     site = permissions.describe(config("manual", [{"origins": [SITE], "mode": "accept_submits"}]), (), "fr")
-    assert "Sur https://chat.example.invalid : les envois" in " ".join(site) and "sans vous demander" in " ".join(site)
+    assert "Sur https://chat.example.invalid : sans vous demander pour les envois" in " ".join(site)
     assert any(line.startswith("Partout : ") for line in site)
 
 

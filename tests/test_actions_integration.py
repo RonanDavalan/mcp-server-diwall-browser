@@ -207,7 +207,8 @@ async def test_pay_now_is_asked_and_done_only_with_consent(rig: Rig) -> None:
     outcome = await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Payer maintenant"))
     assert '  StaticText "Payment submitted"' in await rig.tree(tab)
     question = rig.channel.texts[-1]
-    assert f"Site : {rig.pages.origin.split('://', 1)[1]}" in question and question.startswith("L'assistant veut cliquer sur « Payer maintenant »\nCela peut payer.")
+    headline = f"L'assistant veut agir sur {rig.pages.origin.split('://', 1)[1]}."
+    assert question.splitlines()[:3] == [headline, "Il va cliquer sur « Payer maintenant ».", "Cela peut vous faire payer."]
     assert "42,00 €" in question
     assert outcome.gate == {"red_list": True, "confirmation": "granted"}
     evidence = sorted((rig.paths.project / "evidence").rglob("*.png"))
@@ -299,7 +300,7 @@ async def test_dialogs_opened_by_a_click_are_answered_through_the_gate(rig: Rig)
     assert outcome.server["dialog_open"] is True
     await rig.actions.handle_dialog(tab.tab_id, True)
     assert '  StaticText "Accepted"' in await rig.tree(tab)
-    assert len(rig.channel.texts) == 1 and "Cela répond Oui à une question de la page." in rig.channel.texts[0]
+    assert len(rig.channel.texts) == 1 and "La page attend cette réponse pour continuer." in rig.channel.texts[0]
 
     snapshot = await rig.observe(tab)
     outcome = await asyncio.wait_for(rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Archive settings")), 10)

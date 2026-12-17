@@ -70,7 +70,7 @@ def test_show_names_what_passes_without_a_window_and_whether_the_setting_is_ackn
     poste.terminal = False
     code, out, _err = play(poste, "permissions", "--show")
     assert code == 0
-    assert f"Sur {SITE} : les envois" in out and "sans vous demander" in out
+    assert f"Sur {SITE} : sans vous demander pour les envois" in out
     assert "pas encore confirmé" in out and not ack_path(mount_dir).exists()
 
 

@@ -1460,7 +1460,7 @@ ejecuta nada, escribe `abandoned` y se detiene.
 
 La línea de consecuencia dice `This may make you pay.` para un pago. Cuando nada en la página nombra un pago y solo un campo de tarjeta o de cuenta bancaria armó el gesto (un formulario de declaración con un campo `Code BIC`), dice `This may make you pay: the page asks for a card or a bank account.`: la primera línea es la de cualquier gesto, la ventana no llama pago a una declaración, y la lista roja pregunta igualmente.
 
-La ventana no imprime las teclas que la responden: pertenecen a la herramienta y a su versión, y lo que hacen está medido más arriba. Intro da siempre `Do not allow`, la respuesta segura, con las dos herramientas. Para responder solo con el teclado, prefiera `kdialog`, cuya lista muestra qué respuesta está elegida; `zenity` no muestra ningún foco en sus botones, así que cuente sus pulsaciones de Tab.
+La ventana no imprime las teclas que la responden: pertenecen a la herramienta y a su versión, y lo que hacen está medido más arriba. Intro da siempre `Do not allow`, la respuesta segura, con las dos herramientas. Para responder solo con el teclado, prefiera `kdialog`, cuya lista muestra qué respuesta está elegida; `zenity` no muestra ningún foco en sus botones, así que cuente sus pulsaciones de Tab. Con `zenity` 4 los botones están apilados y se leen, de arriba abajo, `This time only`, `While the browser is open`, `Always`, `Do not allow`.
 
 Su texto lo construye `confirm.build_window` a partir de lo que el servidor lee en el navegador en ese momento. Para un clic
 en un botón de pago:

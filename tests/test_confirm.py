@@ -940,7 +940,7 @@ def test_the_messages_say_what_each_answer_means() -> None:
 def test_the_settings_window_asks_one_short_question_and_says_what_passes_without_a_window() -> None:
     window = acknowledgement_window(["Partout : rien n'est demandé"])
     assert window.headline == i18n.text("acknowledgement_headline", "fr")
-    assert window.lines[0] == "Sans vous demander :" and "Partout : rien n'est demandé" in window.lines
+    assert window.lines[0] == i18n.text("acknowledgement_intro", "fr") and "Partout : rien n'est demandé" in window.lines
     assert all(len(line) <= 72 for line in window.lines)
 
 
