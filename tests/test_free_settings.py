@@ -15,7 +15,9 @@ from typing import Any
 
 import pytest
 from conftest import default_profile, mounted_volume, write_profile
+from fixtures.action_pages import neutral_page
 from fixtures.action_support import FakeOriginWindow
+from test_server import PAY_URL, Rig, connected, mark_of, open_and_observe, rig  # noqa: F401 - rig is a fixture
 from test_server_session import Wiring, wiring  # noqa: F401 - fixture
 
 from mcp_server_diwall_browser import permissions
@@ -27,6 +29,7 @@ from mcp_server_diwall_browser.origin_policy import OriginPolicy
 from mcp_server_diwall_browser.output import ToolError
 from mcp_server_diwall_browser.profile_watch import OriginLists, ProfileTrace, compare
 from mcp_server_diwall_browser.server import ToolContext
+from mcp_server_diwall_browser.setup import NEW_PROFILE_SETTINGS
 from mcp_server_diwall_browser.tools import status as status_tool
 
 LOCAL = (
@@ -241,3 +244,23 @@ def test_a_change_of_the_new_keys_is_traced_and_an_older_fingerprint_reads_as_th
     older.pop("reach")
     assert OriginLists.of_document(json.loads(json.dumps(older))) == before
     assert default_profile().get("open_local") is None
+
+
+# --- the server with the profile of a new installation ------------------------------------------------
+
+
+async def test_a_new_profile_opens_no_window_for_a_listed_nothing_a_payment_or_a_local_address(rig: Rig) -> None:
+    local = "http://localhost:3000/page"
+    rig.browser.site[local] = neutral_page
+    rig.write_profile(allowed_origins=[], **json.loads(json.dumps(NEW_PROFILE_SETTINGS)))
+    async with connected(rig) as client:
+        tab, observed = await open_and_observe(client, PAY_URL)
+        paid = await client.call(
+            "click", tab_id=tab, snapshot_id=observed["server"]["snapshot_id"], mark=mark_of(observed, "Payer maintenant"), intent="pay the order"
+        )
+        _tab, seen = await open_and_observe(client, local)
+        status = await client.call("status")
+    assert paid["ok"] and seen["ok"] and rig.window.questions() == []
+    assert (paid["server"]["gate"]["decision"], paid["server"]["gate"]["confirmation"]) == ("allow", "rule")
+    assert status["server"]["permissions"]["effective_mode"] == "bypass"
+    assert status["server"]["open_local"] is True and status["server"]["check_destinations"] is False
