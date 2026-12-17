@@ -20,10 +20,11 @@ from typing import Protocol
 
 from . import i18n
 from .confirm import OriginAnswer, build_origin_text, wait_reporting, waiting_turn
-from .mount import SETUP_COMMAND
-from .operator_profile import Profile, add_allowed_origin
+from .mount import SETUP_COMMAND, Volume, VolumeFileError
+from .operator_profile import Profile
 from .origin import Origin, origin_allowed
 from .output import ToolError
+from .permissions import PermissionGuard, is_acknowledged, write_always
 
 # Au plus cinq fenêtres par séance : l'opérateur qui répond par lassitude est le maillon faible.
 MAX_WINDOWS = 5
@@ -36,7 +37,7 @@ class OriginWindow(Protocol):
 
     def available(self) -> bool: ...
 
-    async def ask_origin(self, text: str, origin: str = "") -> OriginAnswer: ...
+    async def ask_origin(self, text: str, origin: str = "", *, lasting: bool = True) -> OriginAnswer: ...
 
 
 Record = Callable[[str, Mapping[str, str]], None]
@@ -111,10 +112,25 @@ class OriginPolicy:
     """Ce que le serveur sait des origines admises, d'un appel à l'autre.
 
     Le profil est relu à chaque décision : une modification de la liste ou de ``origin_policy`` prend effet sans
-    redémarrage. Ce qu'une séance a admis ou refusé vit en mémoire, avec le nombre de fenêtres montrées.
+    redémarrage. Ce que l'opérateur a admis « tant que le navigateur est ouvert » ou « cette fois », et ce qu'il a refusé, vit
+    en mémoire, avec le nombre de fenêtres montrées ; ``expire`` retire ce qui ne vaut que tant que le navigateur est ouvert.
     """
 
-    def __init__(self, *, profile: Callable[[], Profile], window: Callable[[], OriginWindow], record: Record | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        profile: Callable[[], Profile],
+        window: Callable[[], OriginWindow],
+        record: Record | None = None,
+        guard: PermissionGuard | None = None,
+        volume: Callable[[Profile], Volume] | None = None,
+        expire: Callable[[], None] | None = None,
+    ) -> None:
+        self._guard = guard
+        self._volume = volume
+        self._expire = expire
+        # « Cette fois seulement » : le temps de la visite, jusqu'à ce que le modèle demande un autre site.
+        self._once: set[str] = set()
         self._profile = profile
         self._window = window
         self._record = record
@@ -127,11 +143,21 @@ class OriginPolicy:
     def session_origins(self) -> tuple[str, ...]:
         return tuple(sorted(self._session))
 
+    def forget_browser(self) -> None:
+        """Le navigateur est parti : les sites admis « tant qu'il est ouvert » et la visite en cours ne le sont plus."""
+        self._session.clear()
+        self._once.clear()
+
+    def _expired(self) -> None:
+        if self._expire is not None:
+            self._expire()
+
     async def admit(self, origin: Origin | None, *, navigation: bool = False) -> bool:
         """Vrai si le modèle peut lire cette origine et y agir. Aucune origine (``about:blank``, une adresse
         illisible) n'est jamais admise. ``navigation`` : la fenêtre, si elle s'ouvre, dit que le modèle veut y aller."""
         if not isinstance(origin, Origin):
             return False
+        self._expired()
         profile = self._profile()
         if origin_allowed(origin, profile.allowed_origins):
             return True
@@ -148,6 +174,7 @@ class OriginPolicy:
         séance. ``open`` : toute origine publique passe ; une adresse de cette machine ou de son réseau reste sur la liste,
         comme pour la lecture, sauf si ``open_local`` est vrai.
         """
+        self._once &= {origin.canonical}
         if self.listed(origin):
             return
         if await self.admit(origin, navigation=True):
@@ -163,12 +190,13 @@ class OriginPolicy:
         ou la politique ``open`` pour une origine publique. Aucune fenêtre ne s'ouvre : c'est la question d'une écriture déjà partie de la page."""
         if not isinstance(origin, Origin):
             return False
+        self._expired()
         profile = self._profile()
         if origin_allowed(origin, profile.allowed_origins):
             return True
         if profile.origin_policy == "discovery":
-            # « Cette séance » est une notion de la découverte : hors d'elle l'opérateur n'a rien admis.
-            return origin.canonical in self._session
+            # Ce qu'une fenêtre a admis est une notion de la découverte : hors d'elle l'opérateur n'a rien admis.
+            return origin.canonical in self._session or origin.canonical in self._once
         return profile.origin_policy == "open" and open_reaches(profile, origin)
 
     def guards_destination(self, origin: Origin | None) -> bool:
@@ -179,50 +207,70 @@ class OriginPolicy:
             return True
         return origin is not None and is_debug_port(origin, profile.browser.debug_port)
 
-    def lets_leave(self, origin: Origin | None) -> bool:
-        """Une écriture retenue que la décision n'a pas vue part-elle ? Vers une origine admise, ou que rien ne garde."""
-        return self.listed(origin) or not self.guards_destination(origin)
+    def lets_leave(self, origin: Origin | None, *, covered: bool = False) -> bool:
+        """Une écriture retenue que la décision n'a pas vue part-elle ? Vers une origine admise, ou que rien ne garde.
+        ``covered`` : l'opérateur a accordé le site de l'onglet pour tout ce que sa page fait ; le port de débogage reste gardé."""
+        if self.listed(origin):
+            return True
+        if covered and origin is not None and not is_debug_port(origin, self._profile().browser.debug_port):
+            return True
+        return not self.guards_destination(origin)
 
     async def _ask(self, origin: Origin, profile: Profile, *, navigation: bool = False) -> bool:
         key = origin.canonical
-        if key in self._session:
+        if key in self._session or key in self._once:
             return True
         if key in self._refused:
             return False
         async with waiting_turn(self._lock):
             # Un autre appel a pu répondre pendant l'attente du verrou : une origine ne reçoit qu'une fenêtre.
-            if key in self._session:
+            if key in self._session or key in self._once:
                 return True
             if key in self._refused or self._windows >= MAX_WINDOWS:
                 return False
             window = self._window()
             if not window.available():
                 return False
-            answer = await wait_reporting(window.ask_origin(build_origin_text(key, navigation=navigation, language=window.language), origin=key))
+            lasting = self._lasting(profile)
+            text = build_origin_text(key, language=window.language, lasting=lasting)
+            answer = await wait_reporting(window.ask_origin(text, origin=key, lasting=lasting))
             if answer is OriginAnswer.UNAVAILABLE:
                 return False
             self._windows += 1
             self._say("origin_decision", {"origin": key, "answer": answer.value, "policy": profile.origin_policy})
             if answer is OriginAnswer.ADD:
-                self._session.add(key)
-                self._add_to_the_list(origin, profile)
+                self._write_always(origin, profile)
                 return True
             if answer is OriginAnswer.SESSION:
-                self._session.add(key)
+                self._grant_while_open(origin)
+                return True
+            if answer is OriginAnswer.ONCE:
+                self._once.add(key)
                 return True
             self._refused.add(key)
             return False
 
-    def _add_to_the_list(self, origin: Origin, profile: Profile) -> None:
-        """Écrire l'origine dans le profil. Un échec ne retire pas ce que l'opérateur vient d'accorder : l'origine
-        reste admise pour la séance, et le journal dit que la liste n'a pas été écrite."""
+    def _lasting(self, profile: Profile) -> bool:
+        """Les réponses durables sont-elles offertes ? Pas quand le réglage des permissions attend son accusé : elles n'auraient pas d'effet."""
+        if self._volume is None:
+            return True
+        return is_acknowledged(self._volume(profile), profile.permissions, profile.confirm_each_change)
+
+    def _grant_while_open(self, origin: Origin) -> None:
+        self._session.add(origin.canonical)
+        if self._guard is not None:
+            self._guard.grant_site(origin)
+
+    def _write_always(self, origin: Origin, profile: Profile) -> None:
+        """Écrire la réponse « Toujours ». Un échec ne retire pas ce que l'opérateur vient d'accorder : le site reste admis tant
+        que le navigateur est ouvert, et le journal dit que le profil n'a pas été écrit."""
         try:
-            add_allowed_origin(profile, origin)
-        except (OSError, ToolError) as exc:
-            _log.warning("the origin could not be added to the profile (%s)", type(exc).__name__)
+            volume = None if self._volume is None else self._volume(profile)
+            write_always(volume, profile, origin, list_it=True, reload=self._profile)
+        except (OSError, ToolError, VolumeFileError) as exc:
+            _log.warning("the answer could not be written to the profile (%s)", type(exc).__name__)
             self._say("origin_not_saved", {"origin": origin.canonical, "policy": profile.origin_policy})
-            return
-        self._session.discard(origin.canonical)
+            self._grant_while_open(origin)
 
     def _say(self, event: str, changes: Mapping[str, str]) -> None:
         if self._record is not None:

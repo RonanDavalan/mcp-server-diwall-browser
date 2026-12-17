@@ -60,8 +60,9 @@ Liste nicht enthält, wird vom Modell weder geöffnet noch geladen, und von dies
 was der Server mit einem solchen Ursprung tut:
 
 - `strict` (der Standard, auch wenn der Schlüssel fehlt): Der Ursprung wird abgelehnt, und nur der Ursprung wird zurückgegeben.
-- `discovery`: Der Server fragt Sie in einem Fenster, einmal je Ursprung, bevor das Modell dorthin geht oder ihn liest: `Refuse` (die
-  Standardantwort, die für die Sitzung gilt), `This session` oder `Add to the list`, was genau diesen Ursprung in Ihr Profil schreibt.
+- `discovery`: Der Server fragt Sie in einem Fenster, einmal je Ursprung, bevor das Modell dorthin geht oder ihn liest: `Do not allow` (nicht erlauben, die
+  Standardantwort, die für die Sitzung gilt), `This time only` (nur dieses Mal), `While the browser is open` (solange der Browser offen ist)
+  oder `Always` (immer), was genau diesen Ursprung und seine Regel in Ihr Profil schreibt.
 - `open`: Jede öffentliche Website wird geöffnet, gelesen und darauf gehandelt, und ihr Inhalt geht an den Anbieter des Modells; lokale Adressen und Namen
   bleiben auf der Liste. Es ist die freieste Richtlinie und die riskanteste, und die Wahl liegt bei Ihnen.
 
@@ -301,7 +302,9 @@ Getestet:
   `confirmation_channel: native`, die Anzeige erreichte also den Server.
 - Der Serverprozess über Standardeingabe und Standardausgabe: Er schreibt nichts außer dem Protokoll auf seine
   Standardausgabe, hält keinen lauschenden Socket und läuft mit einer Core-Datei-Grenze von null.
-- Das Bestätigungsfenster mit seinen drei Antworten, gezeigt von den echten `kdialog` 25.04.0 und `zenity` 4.1.90 in
+- Das Bestätigungsfenster mit seinen vier Antworten, gezeigt von den echten `kdialog` und `zenity` in einem virtuellen
+  Bildschirm in den fünf Sprachen: Jede Antwort und Escape ergaben die erwartete Entscheidung, mit Tasten, die ein Programm sendet.
+- Das Bestätigungsfenster mit seinen drei Antworten (Version 0.0.2), gezeigt von den echten `kdialog` 25.04.0 und `zenity` 4.1.90 in
   einem virtuellen Bildschirm: seine erste Zeile in großer Schrift, ein Elementname mit Auszeichnung so gezeigt, wie er
   geschrieben ist; Eingabe, Escape und der Schließen-Button gaben `Cancel`, und die Tasten des Leitfadens (Abschnitt 9)
   gaben `No` und `Yes`; eine Wartezeit `permissions.wait_s` von 5 Sekunden lief nach 5,0 s
@@ -324,7 +327,7 @@ Getestet:
 
 Nicht getestet:
 
-- Die vierte Antwort des Fensters und das Fenster `Permissions setting`, beantwortet von einer Person an einem Desktop: Sie wurden nur von falschen Fensterprogrammen gezeigt.
+- Die vier Antworten des Fensters und das Fenster `Your settings`, beantwortet von einer Person an einem Desktop: Sie wurden mit Tasten beantwortet, die ein Programm sendet.
 - Eine andere 64-Bit-ARM-Maschine als dieser Raspberry Pi 4 (ein Raspberry Pi 5, eine andere Distribution), eine Wayland-Sitzung auf einem Monitor und eine Person, die dort das Bestätigungsfenster beantwortet: Die dort gegebenen Antworten waren Tasten, die ein Programm sendete.
 - Der Einrichtungsassistent auf einem Rechner mit Auslagerungsspeicher (sein Bericht ist an einer simulierten Liste
   erprobt) und sein Befehl `browser` mit Brave, Chromium oder Opera.

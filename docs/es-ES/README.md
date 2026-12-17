@@ -58,8 +58,9 @@ La lista de sitios del perfil del operador limita lo que el modelo lee, en lo qu
 contiene no la abre ni la carga el modelo, y nada se pide a ese sitio. La clave `origin_policy` elige lo que hace el servidor con un origen así:
 
 - `strict` (el valor por defecto, también cuando falta la clave): el origen se rechaza, y solo se devuelve el origen.
-- `discovery`: el servidor le pregunta en una ventana, una vez por origen, antes de que el modelo vaya o lo lea: `Refuse` (la respuesta por
-  defecto, que vale para la sesión), `This session` o `Add to the list`, que escribe ese origen exacto en su perfil.
+- `discovery`: el servidor le pregunta en una ventana, una vez por origen, antes de que el modelo vaya o lo lea: `Do not allow` (no permitir, la respuesta por
+  defecto, que vale para la sesión), `This time only` (solo esta vez), `While the browser is open` (mientras el navegador esté abierto)
+  o `Always` (siempre), que escribe ese origen exacto y su regla en su perfil.
 - `open`: todo sitio público se abre, se lee y se actúa en él, y su contenido va al proveedor del modelo; las direcciones y los nombres locales siguen en
   la lista. Es la política más libre y la más arriesgada, y la elección es suya.
 
@@ -294,7 +295,9 @@ Probado:
   `confirmation_channel: native`, de modo que la pantalla llegó al servidor.
 - El proceso del servidor por la entrada y la salida estándar: no escribe nada más que el protocolo en su salida
   estándar, no mantiene ningún socket a la escucha y se ejecuta con un límite de archivo core de cero.
-- La ventana de confirmación con sus tres respuestas, mostrada por los `kdialog` 25.04.0 y `zenity` 4.1.90 reales en una
+- La ventana de confirmación con sus cuatro respuestas, mostrada por los `kdialog` y `zenity` reales en una pantalla virtual
+  en los cinco idiomas: cada respuesta y Escape dieron la decisión esperada, con teclas que envía un programa.
+- La ventana de confirmación con sus tres respuestas (versión 0.0.2), mostrada por los `kdialog` 25.04.0 y `zenity` 4.1.90 reales en una
   pantalla virtual: su primera línea en letra grande, un nombre de elemento con marcado mostrado tal como está escrito;
   Intro, Escape y el botón de cierre dieron `Cancel`, y las teclas de la guía (sección 9) dieron `No` y
   `Yes`; una espera `permissions.wait_s` de 5 segundos caducó a los 5,0 s. Claude Code 2.1.322 y OpenCode
@@ -316,7 +319,7 @@ Probado:
 
 No probado:
 
-- La cuarta respuesta de la ventana y la ventana `Permissions setting`, respondidas por una persona en un escritorio: solo las mostraron programas de ventana falsos.
+- Las cuatro respuestas de la ventana y la ventana `Your settings`, respondidas por una persona en un escritorio: se respondieron con teclas que envía un programa.
 - Un equipo ARM de 64 bits distinto de esa Raspberry Pi 4 (una Raspberry Pi 5, otra distribución), una sesión Wayland en un monitor y una persona que responda a la ventana de confirmación en ese equipo: las respuestas dadas allí fueron teclas enviadas por un programa.
 - El asistente de instalación en una máquina con área de intercambio (su informe se probó sobre una lista simulada), y
   su comando `browser` con Brave, Chromium u Opera.

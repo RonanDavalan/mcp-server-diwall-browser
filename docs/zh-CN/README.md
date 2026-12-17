@@ -40,7 +40,7 @@ https://github.com/user-attachments/assets/2e7f579f-5466-4bb2-b78d-9c617ebdbfc9
 操作者配置文件中的网站列表限定了模型能读什么、能在哪里操作、能去哪里：列表中没有的网站，模型既不会打开也不会加载它的地址，也不会向该网站发出任何请求。键 `origin_policy` 决定服务器如何处理这样的来源（origin）：
 
 - `strict`（默认值，缺少该键时也是如此）：该来源被拒绝，只返回来源本身。
-- `discovery`：在模型前往或读取它之前，服务器在一个窗口中询问您，每个来源只问一次：`Refuse`（默认回答，在本次会话内有效）、`This session`，或 `Add to the list`（把这个确切的来源写入您的配置文件）。
+- `discovery`：在模型前往或读取它之前，服务器在一个窗口中询问您，每个来源只问一次：`Do not allow`（不允许，默认回答，在本次会话内有效）、`This time only`（仅这一次）、`While the browser is open`（浏览器打开期间），或 `Always`（始终，把这个确切的来源及其规则写入您的配置文件）。
 - `open`：任何公开网站都可以打开、读取和操作，其内容会发给模型提供商；本地地址和本地名称仍受列表限制。这是最自由、风险也最大的策略，由您自己选择。
 
 页面自己发起的跳转（重定向或链接）不会被拦下；模型能读到所到页面的什么内容，仍遵循同一规则。付款、不可撤销的删除和机密变更默认仍需您确认；在三种策略下，凭据只会在与它绑定的确切来源上输入，也只会发往该来源。锁定这些操作的词语有五种语言（法语、英语、德语、西班牙语、中文）；指向账户恢复的字段（`recovery`、`récupération`、`secours`、`Wiederherstellung`、`recuperación`、`恢复`）会弹出机密变更窗口，因为网站会自行保存它，没有可锁定的按钮（见指南第 9 节和第 12 节）。细节见 [docs/zh-CN/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md) 第 5 节。
@@ -149,16 +149,17 @@ EOF
 - 迁移旧凭据文件的命令（见操作指南）：在测试套件的文件上、模拟卷中，每条出口各测过一种拒绝，打印内容中不含任何值。没有在真实的 gocryptfs 卷上试过。
 - 一个真实的 gocryptfs 2.5.1 卷（为此检查创建的一次性卷，并非操作者自己的），挂载在 Debian 上：`status` 显示 `mounted` 和 `profile_encrypted: true`，服务器在其中写入日志并创建了 `downloads/`。Opera 136（Chromium 152）用该卷中的配置文件、回环接口上的调试端口启动后被连接；服务器打开了一个公开购物网站的页面，填写搜索框、按回车并观察到结果。输入的文字没有出现在日志中。
 - 来源策略（`strict`、`discovery`、`open`）：`tests/test_origin_policy.py` 和 `tests/test_origin_policy_server.py` 使用模拟浏览器；`tests/test_origin_policy_integration.py` 12 项，从入口点启动服务器，对接 Google Chrome 155.0.8059.84，使用假的窗口程序：链接到第二个来源的门户、重定向到未知来源、窗口的三种回答（`Add to the list` 后回读配置文件）、`open` 下本地名称被拒绝、付款仍弹出窗口，以及不重启即修改配置文件中的策略。真实 `kdialog` 和 `zenity` 的窗口在虚拟屏幕上显示并用按键回答（回车和 Esc 表示拒绝）；也有人亲自回答过（见下一条）。
+- 带四种回答的确认窗口，由真实的 `kdialog` 和 `zenity` 在虚拟屏幕上以五种语言显示：每种回答和 Esc 都给出预期的决定，按键由程序发送。
 - 确认窗口，在操作者的电脑上显示并由真人回答，操作者自己的 gocryptfs 卷已挂载，页面为本地付款页，使用 Opera 138.0.6044.24，分别用 `kdialog` 25.04.0 和 `zenity` 4.1.90 各一次（服务器只找到该工具）：两者均如此——拒绝返回 `confirmation_denied`，页面什么都没收到；接受后点击完成，页面收到一个请求；无人回答且等待 90 秒时，请求在 90.4 秒后过期（`confirmation_expired`），页面什么都没收到。日志中这六个请求各有一行 `requested` 和一行结果。
 - 从桌面终端启动的 Claude Code：通过 Claude Code 调用 `status` 读到 `confirmation_channel: native`，说明显示环境传到了服务器。
 - 标准输入输出上的服务器进程：标准输出上除协议外不写任何内容，不持有监听套接字，运行时核心转储上限为零。
-- 带三种回答的确认窗口，由真实的 `kdialog` 25.04.0 和 `zenity` 4.1.90 在虚拟屏幕上显示：首行大字，带标记语言的元素名称原样显示；回车、Esc 和关闭按钮给出 `Cancel`，指南（第 9 节）中的按键给出 `No` 和 `Yes`；5 秒的 `permissions.wait_s` 在 5.0 秒过期。Claude Code 2.1.322 和 OpenCode 2.2.7 面对无人回答的窗口，在十分钟的测量期间一直保持调用；把它们自己的超时设为 45 秒后，各自在 45 秒放弃调用，窗口关闭，什么都没做，日志记为 `abandoned`；客户端关闭服务器输入时，服务器在一秒内停止，窗口关闭。一位使用 Wayland 桌面的人对 `kdialog` 窗口的每种回答各答一次：`Cancel` 和 `No` 什么都没执行，页面什么都没收到；`Yes` 完成了点击，页面收到一个请求；`permissions.wait_s` 设为 30 秒时，无人触碰的窗口 30 秒后过期；日志依次把 `executed` 写为 `false`、`false`、`true`、`false`。
+- 带三种回答的确认窗口（0.0.2 版本），由真实的 `kdialog` 25.04.0 和 `zenity` 4.1.90 在虚拟屏幕上显示：首行大字，带标记语言的元素名称原样显示；回车、Esc 和关闭按钮给出 `Cancel`，指南（第 9 节）中的按键给出 `No` 和 `Yes`；5 秒的 `permissions.wait_s` 在 5.0 秒过期。Claude Code 2.1.322 和 OpenCode 2.2.7 面对无人回答的窗口，在十分钟的测量期间一直保持调用；把它们自己的超时设为 45 秒后，各自在 45 秒放弃调用，窗口关闭，什么都没做，日志记为 `abandoned`；客户端关闭服务器输入时，服务器在一秒内停止，窗口关闭。一位使用 Wayland 桌面的人对 `kdialog` 窗口的每种回答各答一次：`Cancel` 和 `No` 什么都没执行，页面什么都没收到；`Yes` 完成了点击，页面收到一个请求；`permissions.wait_s` 设为 30 秒时，无人触碰的窗口 30 秒后过期；日志依次把 `executed` 写为 `false`、`false`、`true`、`false`。
 - 写入守卫（操作让页面发出什么）：`tests/test_write_guard.py` 使用模拟浏览器（暂停调用的顺序、被扣住后放行或失败的请求、无法设置的暂停）；`tests/test_write_guard_integration.py` 使用真实浏览器（`Continuer` 之后以 `POST` 发出的 `fetch` 被扣住并拒绝、表单、beacon、延迟 300 毫秒的写入、不停写入的页面、在 `accept_submits` 和 `bypass` 下写向列表外网站、上限、请求被扣住时标签页关闭或页面崩溃）。
 - 权限模式：`tests/test_permissions.py`（六种模式逐格对照表、规则、通配符、最严格者优先、确认、结构定义）、`tests/test_permissions_server.py`（服务器在本地页面上运行，使用假窗口程序：`read_only` 拒绝填写但放行只读点击，`accept_submits` 让声明过的发送不弹窗放行、付款仍需询问，`session` 及其第四种回答，`dont_ask`，`bypass` 在未确认和已确认两种情况及其两张截图，每小时上限，无法写入的日志使任何模式下除 `status` 外的所有工具被拒绝）以及 `tests/test_setup_permissions.py`（安装助手）；安装助手也在伪终端中、在一次性主目录和卷上实际运行过。
 
 未测试：
 
-- 确认窗口的第四种回答以及 `Permissions setting` 窗口由真人在桌面上回答：它们只由假窗口程序展示过。
+- 确认窗口的四种回答以及 `Your settings` 窗口由真人在桌面上回答：它们只接受过程序发送的按键。
 - 除该 Raspberry Pi 4 之外的 64 位 ARM 机器（Raspberry Pi 5、其他发行版）、接显示器的 Wayland 会话，以及有人在那里回答确认窗口：那里给出的回答是程序发送的按键。
 - 在有交换分区的机器上运行安装助手（其报告在模拟列表上测过），以及它的 `browser` 命令配合 Brave、Chromium 或 Opera。
 - 本项目测试台之外的 Brave（测试台用 Brave 157.1.99.57 整体通过），以及操作者运行过的版本之外的 Google Chrome 版本。

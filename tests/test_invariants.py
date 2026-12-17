@@ -187,8 +187,9 @@ SETUP_MODULE = "setup.py"
 # de la politique ``discovery``, est la seule écriture que le serveur y fait ; la langue ne s'écrit que par la commande
 # que l'opérateur tape. Les deux passent par une fonction nommée.
 PROFILE_MODULE = "operator_profile.py"
-# Une seule fonction écrit le profil (``_write_updated``, que ``add_allowed_origin`` et ``set_language`` appellent) ; ``_sync_directory`` ne fait que vider le disque.
-PROFILE_WRITERS = {"_write_updated", "_sync_directory"}
+# Une seule fonction écrit le profil (``_write_updated``, que ``add_allowed_origin``, ``grant_site_always`` et ``set_language`` appellent) ;
+# ``backup_profile`` n'écrit que sa sauvegarde, et ``_sync_directory`` ne fait que vider le disque.
+PROFILE_WRITERS = {"_write_updated", "_sync_directory", "backup_profile"}
 
 
 def _names_in(node: ast.AST) -> set[str]:

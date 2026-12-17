@@ -90,14 +90,12 @@ OTHER_ENCRYPTED_TYPES = {"ecryptfs": "ecryptfs", "fuse.encfs": "encfs", "fuse.cr
 DEVICE_MAPPER_LABEL = "device-mapper (LUKS)"
 PLASMA_VAULT_DIR = (".local", "share", "plasma-vault")
 MEMORY_TYPES = ("tmpfs", "ramfs")
-# Les modes que l'assistant propose, dans l'ordre du menu, avec le nom que l'opérateur lit et ce que chacun fait.
+# Les trois réglages que l'assistant propose, dans l'ordre du menu, avec ce que chacun fait ; et le nom que l'opérateur lit pour
+# chaque mode qu'un profil peut porter, les autres se posant par le profil ou par ``--mode``.
 PERMISSION_MENU = (
-    ("read_only", "perm_mode_read_only", "menu_summary_read_only"),
-    ("manual", "perm_mode_manual", "menu_summary_manual"),
-    ("accept_submits", "perm_mode_accept_submits", "menu_summary_accept_submits"),
-    ("session", "perm_mode_session", "menu_summary_session"),
-    ("dont_ask", "perm_mode_dont_ask", "menu_summary_dont_ask"),
-    ("bypass", "perm_mode_bypass", "menu_summary_bypass"),
+    ("bypass", "menu_summary_bypass"),
+    ("manual", "menu_summary_manual"),
+    ("read_only", "menu_summary_read_only"),
 )
 TIGHTENING_MODES = ("manual", "read_only", "dont_ask")
 # Les deux modes qu'une commande sans terminal peut poser, pour un seul site : l'accusé reste à l'opérateur.
@@ -1194,12 +1192,12 @@ def _volume_mounted(env: Environment, profile: operator_profile.Profile) -> bool
 
 
 def _mode_name(mode: str) -> str:
-    return next(i18n.say(name) for key, name, _summary in PERMISSION_MENU if key == mode)
+    return i18n.say(f"perm_mode_{mode}")
 
 
 def _tell_permissions(profile: operator_profile.Profile, out: TextIO) -> None:
     setting = profile.permissions
-    out.write(i18n.say("report_general_mode", mode_name=_mode_name(setting.mode), mode=setting.mode))
+    out.write(i18n.say("report_general_mode", mode_name=_mode_name(setting.mode)))
     for line in permissions.describe(setting, profile.confirm_each_change, i18n.current()):
         out.write(f"- {line}\n")
 
@@ -1227,16 +1225,41 @@ def _permissions_show(env: Environment, profile: operator_profile.Profile, out: 
     out.write(_acknowledgement_line(env, profile) + "\n")
 
 
-def _replace_permissions(env: Environment, new: dict[str, Any]) -> operator_profile.Profile:
-    """Écrire le profil avec ces permissions, par remplacement atomique, et le relire comme le serveur le lit."""
+def _replace_permissions(env: Environment, new: dict[str, Any], *, free: bool = False) -> operator_profile.Profile:
+    """Écrire le profil avec ces permissions, par remplacement atomique, et le relire comme le serveur le lit. ``free`` : le
+    choix « Libre » écrit aussi les autres clés d'un profil neuf."""
     target = _profile_target(env)
     try:
         document: dict[str, Any] = json.loads(target.read_text())
     except (OSError, ValueError):
         raise Refused("profile_invalid", i18n.say("err_profile_not_reread_modify")) from None
+    if free:
+        document = _free_document(document)
     document["permissions"] = new
     _write_profile(env, document)
     return _load_profile(env)
+
+
+def _free_document(document: dict[str, Any]) -> dict[str, Any]:
+    """Le profil avec les clés qu'une installation neuve écrit, hors ``permissions`` ; les autres plafonds restent."""
+    freed = dict(document)
+    for key, value in NEW_PROFILE_SETTINGS.items():
+        if key == "limits":
+            freed[key] = {**freed.get(key, {}), **value}
+        elif key != "permissions":
+            freed[key] = value
+    return freed
+
+
+def _is_free(env: Environment) -> bool:
+    """Le profil porte-t-il déjà tout ce que le choix « Libre » écrit ?"""
+    try:
+        document = json.loads(_profile_target(env).read_text())
+    except (OSError, ValueError):
+        return False
+    current = document.get("permissions", {})
+    wanted = NEW_PROFILE_SETTINGS["permissions"]
+    return _free_document(document) == document and all(current.get(key) == value for key, value in wanted.items())
 
 
 def _current_permissions(env: Environment) -> dict[str, Any]:
@@ -1278,7 +1301,7 @@ def _permissions_tighten(options: argparse.Namespace, env: Environment, profile:
 
 
 def _ask_menu_choice(env: Environment, out: TextIO, question: str, *, like_the_rest: bool) -> str | None:
-    """Un chiffre du menu : le mode choisi, ``None`` pour « comme le reste » (ou garder, selon la question)."""
+    """Un chiffre du menu : le mode choisi, ou ``"rest"`` pour « comme le reste » ; ``None`` pour ne rien changer."""
     while True:
         try:
             answer = env.prompt(question).strip()
@@ -1287,7 +1310,7 @@ def _ask_menu_choice(env: Environment, out: TextIO, question: str, *, like_the_r
         if answer == "":
             return None
         if like_the_rest and answer == "0":
-            return None
+            return "rest"
         if answer.isdigit() and 1 <= int(answer) <= len(PERMISSION_MENU):
             return PERMISSION_MENU[int(answer) - 1][0]
         out.write(i18n.say("notice_answer_not_understood", value='0' if like_the_rest else '1', len=len(PERMISSION_MENU)))
@@ -1301,15 +1324,16 @@ def _ask_text(env: Environment, question: str) -> str:
 
 
 def _write_menu(out: TextIO, *, like_the_rest: bool) -> None:
-    for number, (_mode, name, summary) in enumerate(PERMISSION_MENU, start=1):
-        out.write(i18n.say("menu_line", number=number, name=i18n.say(name), summary=i18n.say(summary)))
+    for number, (mode, summary) in enumerate(PERMISSION_MENU, start=1):
+        out.write(i18n.say("menu_line", number=number, name=_mode_name(mode), summary=i18n.say(summary)))
     if like_the_rest:
         out.write(i18n.say("menu_like_the_rest"))
 
 
 def _site_rule_index(rules: list[Any], site: str) -> int | None:
+    """La règle que l'assistant ou la réponse « Toujours » a écrite pour ce site seul ; une règle plus riche reste intacte."""
     for index, rule in enumerate(rules):
-        if isinstance(rule, dict) and set(rule) == {"origins", "mode"} and rule["origins"] == [site]:
+        if isinstance(rule, dict) and set(rule) in ({"origins", "mode"}, {"origins", "always"}) and rule["origins"] == [site]:
             return index
     return None
 
@@ -1327,10 +1351,11 @@ def _permissions_interactive(env: Environment, profile: operator_profile.Profile
     current = _current_permissions(env)
     chosen = _ask_menu_choice(env, out, i18n.say("ask_general_mode", mode_name=_mode_name(profile.permissions.mode)), like_the_rest=False)
     new = dict(current)
-    if chosen is not None:
-        new["mode"] = chosen
-        if chosen != "bypass":
-            new = _without_the_waiver(new)
+    free = chosen == "bypass"
+    if free:
+        new.update(NEW_PROFILE_SETTINGS["permissions"])
+    elif chosen is not None:
+        new = _without_the_waiver({**new, "mode": chosen})
     rules = list(new.get("rules", []))
     out.write(i18n.say("menu_site_intro"))
     while True:
@@ -1346,8 +1371,11 @@ def _permissions_interactive(env: Environment, profile: operator_profile.Profile
         site_mode = _ask_menu_choice(env, out, i18n.say("ask_site_mode", text=text), like_the_rest=True)
         index = _site_rule_index(rules, text)
         if site_mode is None:
-            if index is not None:
+            continue
+        if site_mode == "rest":
+            while index is not None:
                 del rules[index]
+                index = _site_rule_index(rules, text)
         elif index is None:
             rules.append({"origins": [text], "mode": site_mode})
         else:
@@ -1362,7 +1390,7 @@ def _permissions_interactive(env: Environment, profile: operator_profile.Profile
     except ValueError:
         raise Refused("profile_invalid", i18n.say("err_setting_unreadable")) from None
     opens = permissions.opens_up(after, profile.confirm_each_change)
-    if before == after:
+    if before == after and (not free or _is_free(env)):
         out.write(i18n.say("notice_nothing_to_change"))
         written = profile
     else:
@@ -1371,8 +1399,9 @@ def _permissions_interactive(env: Environment, profile: operator_profile.Profile
                 "volume_not_mounted",
                 i18n.say("err_setting_removes_windows", SETUP_COMMAND=SETUP_COMMAND),
             )
-        written = _replace_permissions(env, new)
-        out.write(i18n.say("done_profile_written_blank", shown=_shown(env, written.source)))
+        saved = _backup_profile(env)
+        written = _replace_permissions(env, new, free=free)
+        out.write(i18n.say("done_backup_and_profile_blank", shown=_shown(env, saved), shown2=_shown(env, written.source)))
     _tell_permissions(written, out)
     _tell_what_passes(env, written, out)
     if not opens:
@@ -1411,23 +1440,11 @@ def _exact_site(sites: list[str]) -> str:
 
 
 def _backup_profile(env: Environment) -> Path:
-    """Copier le profil tel qu'il est vers ``<profil>.bak-<date>`` (droits 600), sans jamais écraser une sauvegarde."""
-    target = _profile_target(env)
-    stamp = time.strftime("%Y-%m-%d")
-    candidates = [target.with_name(f"{target.name}.bak-{stamp}")]
-    candidates.extend(target.with_name(f"{target.name}.bak-{stamp}-{time.strftime('%H%M%S')}-{n}") for n in range(1, 100))
-    content = target.read_bytes()
-    for destination in candidates:
-        try:
-            fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
-        except FileExistsError:
-            continue
-        with os.fdopen(fd, "wb") as handle:
-            handle.write(content)
-            handle.flush()
-            os.fsync(handle.fileno())
-        return destination
-    raise Refused("backup_failed", i18n.say("err_backup_not_written"))
+    """La sauvegarde du profil avant qu'une commande l'écrive (``operator_profile.backup_profile``)."""
+    try:
+        return operator_profile.backup_profile(_profile_target(env))
+    except OSError:
+        raise Refused("backup_failed", i18n.say("err_backup_not_written")) from None
 
 
 def _permissions_site(options: argparse.Namespace, env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:

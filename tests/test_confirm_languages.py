@@ -25,7 +25,7 @@ from mcp_server_diwall_browser.confirm import (
 from mcp_server_diwall_browser.operator_profile import Permissions
 
 LANGUAGES = i18n.LANGUAGES
-FRENCH_MARKS = ("L'assistant veut", "Cela ", "Site :", "Données envoyées", "Montant lu", "Plus tard")
+FRENCH_MARKS = ("L'assistant veut", "Cela ", "Il va", "La page envoie", "Somme affichée", "Toujours")
 
 
 def native(tools: FakeTools, language: str, **kwargs: Any) -> NativeDialogChannel:
@@ -40,11 +40,14 @@ def native(tools: FakeTools, language: str, **kwargs: Any) -> NativeDialogChanne
 def test_the_window_of_a_payment_is_entirely_in_the_language_asked(language: str) -> None:
     window = build_window(request(label="pro"), language)
     assert window.title == f"Diwall MCP — {i18n.text('category_payment', language)} — pro"
-    assert window.headline == i18n.text("headline_click", language, name="Payer maintenant")
-    assert window.lines[0] == i18n.text("consequence_payment", language)
-    assert window.lines[1] == i18n.text("line_site", language, site="shop.example.test")
-    assert i18n.text("line_sent_to", language, host="pay.example.test") in window.lines
-    assert i18n.text("line_amounts", language, amounts="49,90 €") in window.lines
+    assert window.headline == i18n.text("headline_site", language, site="shop.example.test")
+    assert list(window.lines) == [
+        i18n.text("target_click", language, name="Payer maintenant"),
+        i18n.text("consequence_payment", language),
+        i18n.text("line_sends_elsewhere", language),
+        i18n.text("line_amounts", language, amounts="49,90 €"),
+        i18n.text("line_lasting", language),
+    ]
 
 
 @pytest.mark.parametrize("language", [language for language in LANGUAGES if language != "fr"])
@@ -54,19 +57,19 @@ def test_no_french_sentence_is_left_in_another_language(language: str) -> None:
 
 
 def test_each_language_reads_in_its_own_script_and_words() -> None:
-    assert "The assistant wants to click" in build_text(request(), "en")
-    assert "L'assistant veut cliquer sur" in build_text(request(), "fr")
+    assert "The assistant wants to act on" in build_text(request(), "en")
+    assert "L'assistant veut agir sur" in build_text(request(), "fr")
     assert "Der Assistent möchte" in build_text(request(), "de")
-    assert "El asistente quiere hacer clic" in build_text(request(), "es")
-    assert "助手想要点击" in build_text(request(), "zh")
+    assert "El asistente quiere actuar en" in build_text(request(), "es")
+    assert "助手想在" in build_text(request(), "zh")
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
 @pytest.mark.parametrize("gesture", ["click", "key", "enter_key", "space_key", "dialog_accept", "fill", "select_option", "upload_file"])
-def test_every_gesture_has_its_headline_in_every_language(gesture: str, language: str) -> None:
+def test_every_gesture_is_said_in_every_language(gesture: str, language: str) -> None:
     extra: dict[str, Any] = {"file_name": "a.pdf", "file_size": 12, "file_digest": "ab" * 32} if gesture == "upload_file" else {}
     window = build_window(request(gesture=gesture, element_name="Valider", **extra), language)
-    assert window.headline == i18n.text(f"headline_{gesture}", language, name="Valider")
+    assert window.lines[0] == i18n.text(f"target_{gesture}", language, name="Valider")
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -82,13 +85,13 @@ def test_every_category_has_its_title_and_its_consequence_in_every_language(cate
         overrides["categories"] = ("submit",) if category == "submit" else ()
     window = build_window(request(**overrides), language)
     assert window.title.startswith(f"Diwall MCP — {i18n.text(f'category_{category}', language)}")
-    assert window.lines[0] == i18n.text(f"consequence_{category}", language)
+    assert window.lines[1] == i18n.text(f"consequence_{category}", language)
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_a_payment_armed_by_a_card_field_alone_says_so_in_every_language(language: str) -> None:
     window = build_window(request(signals=("card_field_on_page",)), language)
-    assert window.lines[0] == i18n.text("consequence_payment_by_field", language)
+    assert window.lines[1] == i18n.text("consequence_payment_by_field", language)
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -120,38 +123,38 @@ async def test_the_alert_environment_is_the_same_in_every_language(tools: FakeTo
 # --- les boutons de kdialog et de zenity -------------------------------------------------------------
 
 
+BUTTONS = ("button_deny", "button_once", "button_while_open", "button_always")
+
+
 @pytest.mark.parametrize("language", LANGUAGES)
 async def test_kdialog_buttons_are_in_the_language(tools: FakeTools, language: str) -> None:
     tools.install("kdialog")
-    await native(tools, language).ask(build_window(request(), language), offer_session=True)
+    await native(tools, language).ask(build_window(request(), language))
     [call] = tools.calls()
-    assert call["args"][4:] == [
-        "cancel", i18n.text("button_later", language), "on",
-        "deny", i18n.text("button_no", language), "off",
-        "grant", i18n.text("button_yes", language), "off",
-        "grant_session", i18n.text("button_yes_session", language), "off",
-    ]
+    deny, once, while_open, always = (i18n.text(key, language) for key in BUTTONS)
+    assert call["args"][4:] == ["deny", deny, "on", "grant", once, "off", "grant_session", while_open, "off", "grant_always", always, "off"]
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
 async def test_zenity_buttons_are_in_the_language_and_each_answer_is_read_back(tools: FakeTools, language: str) -> None:
-    tools.install("zenity", code=1, output=i18n.text("button_yes", language) + "\n")
-    channel = native(tools, language)
-    assert await channel.ask(build_window(request(), language)) is ConfirmationDecision.GRANTED
-    [call] = tools.calls()
-    assert f"--ok-label={i18n.text('button_no', language)}" in call["args"]
-    assert f"--cancel-label={i18n.text('button_later', language)}" in call["args"]
-    assert f"--extra-button={i18n.text('button_yes', language)}" in call["args"]
+    deny, once, while_open, always = (i18n.text(key, language) for key in BUTTONS)
+    for code, output, expected in (
+        (1, "", ConfirmationDecision.DENIED),
+        (0, "", ConfirmationDecision.GRANTED),
+        (1, while_open + "\n", ConfirmationDecision.GRANTED_SESSION),
+        (1, always + "\n", ConfirmationDecision.GRANTED_ALWAYS),
+    ):
+        tools.install("zenity", code=code, output=output)
+        assert await native(tools, language).ask(build_window(request(), language)) is expected
+    args = tools.calls()[-1]["args"]
+    assert f"--ok-label={once}" in args and f"--cancel-label={deny}" in args
+    assert f"--extra-button={while_open}" in args and f"--extra-button={always}" in args
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_the_labels_of_a_window_are_all_different_so_that_an_answer_is_never_ambiguous(language: str) -> None:
-    labels = [i18n.text(key, language) for key in ("button_later", "button_no", "button_yes", "button_yes_session")]
-    assert len(set(labels)) == 4
-    origin = [i18n.text(key, language) for key in ("button_refuse", "button_session", "button_add")]
-    assert len(set(origin)) == 3
-    acknowledgement = [i18n.text(key, language) for key in ("button_ack_refuse", "button_ack_accept")]
-    assert len(set(acknowledgement)) == 2
+    assert len({i18n.text(key, language) for key in BUTTONS}) == 4
+    assert len({i18n.text(key, language) for key in ("button_ack_refuse", "button_ack_accept")}) == 2
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -162,24 +165,17 @@ async def test_the_origin_window_has_its_buttons_and_its_title_in_the_language(t
     assert answer is OriginAnswer.SESSION
     [call] = tools.calls()
     assert call["args"][1] == f"Diwall MCP — {i18n.text('title_origin', language)} — pro"
-    assert call["args"][4:] == [
-        "refuse", i18n.text("button_refuse", language), "on",
-        "session", i18n.text("button_session", language), "off",
-        "add", i18n.text("button_add", language), "off",
-    ]
+    deny, once, while_open, always = (i18n.text(key, language) for key in BUTTONS)
+    assert call["args"][4:] == ["refuse", deny, "on", "once", once, "off", "session", while_open, "off", "add", always, "off"]
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
-def test_the_origin_text_says_who_wants_what_and_what_each_answer_keeps(language: str) -> None:
-    reading = build_origin_text("https://other.example.test/x", language=language).split("\n")
-    assert reading == [
-        i18n.text("origin_headline_read", language, host="other.example.test/x"),
+def test_the_origin_text_asks_the_same_question_as_a_gesture(language: str) -> None:
+    assert build_origin_text("https://other.example.test/x", language=language).split("\n") == [
+        i18n.text("headline_site", language, site="other.example.test/x"),
         i18n.text("origin_not_listed", language),
-        i18n.text("origin_answers", language),
+        i18n.text("line_lasting", language),
     ]
-    assert reading[2].startswith(i18n.text("button_session", language))
-    opening = build_origin_text("https://other.example.test", navigation=True, language=language).split("\n")[0]
-    assert opening == i18n.text("origin_headline_open", language, host="other.example.test")
 
 
 # --- la fenêtre de réglage et le réglage dit en langue courante --------------------------------------
@@ -233,7 +229,6 @@ def test_the_two_ways_to_name_every_site_and_a_rule_are_in_the_language(language
 def test_where_submissions_leave_without_a_window_the_like_and_the_publication_are_said_to_be_the_same_write(language: str) -> None:
     lines = permissions.open_lines(accept_submits(), (), language)
     assert lines[1] == i18n.text("perm_same_write", language, lead=i18n.text("perm_everywhere", language))
-    assert i18n.text("perm_mode_session", language) in lines[1]
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
@@ -261,7 +256,7 @@ async def test_the_confirmation_text_follows_the_language_of_the_channel(tools: 
     tools.install("kdialog")
     await request_confirmation(native(tools, "de"), request())
     [call] = tools.calls()
-    assert "Der Assistent möchte „Payer maintenant“ anklicken" in call["args"][3]
+    assert i18n.text("target_click", "de", name="Payer maintenant") in call["args"][3]
     assert call["args"][1] == "Diwall MCP — Zahlung"
 
 
@@ -270,7 +265,7 @@ async def test_the_chinese_window_without_a_font_is_the_english_window(tools: Fa
     channel = NativeDialogChannel(which=tools.which, environ=DISPLAY, language="zh", font_check=lambda: False)
     await request_confirmation(channel, request())
     [call] = tools.calls()
-    assert "The assistant wants to click" in call["args"][3]
+    assert "The assistant wants to act on" in call["args"][3]
     assert not any("一" <= char <= "鿿" for argument in call["args"] for char in argument)
 
 
@@ -278,7 +273,7 @@ async def test_the_chinese_window_with_a_font_is_chinese(tools: FakeTools) -> No
     tools.install("kdialog")
     await request_confirmation(native(tools, "zh"), request())
     [call] = tools.calls()
-    assert "助手想要点击“Payer maintenant”" in call["args"][3] and call["args"][1] == "Diwall MCP — 付款"
+    assert i18n.text("target_click", "zh", name="Payer maintenant") in call["args"][3] and call["args"][1] == "Diwall MCP — 付款"
 
 
 async def test_the_acknowledgement_window_follows_the_language_of_the_channel(tools: FakeTools) -> None:
@@ -289,7 +284,7 @@ async def test_the_acknowledgement_window_follows_the_language_of_the_channel(to
     window = acknowledgement_window(permissions.open_lines(accept_submits(), (), channel.language), None, channel.language)
     assert await request_acknowledgement(channel, window) is AcknowledgementAnswer.REFUSED
     [call] = tools.calls()
-    assert "--title=Diwall MCP — Ajuste de permisos" in call["args"]
+    assert "--title=Diwall MCP — Sus ajustes" in call["args"]
 
 
 def test_the_elicitation_channel_follows_the_locale_and_the_unavailable_channel_has_a_language() -> None:
@@ -323,8 +318,8 @@ HOSTILE_NAMES = [
 @pytest.mark.parametrize("name", HOSTILE_NAMES)
 def test_a_name_that_writes_a_quotation_mark_of_any_language_cannot_close_the_citation(name: str, language: str) -> None:
     window = build_window(request(element_name=name), language)
-    marks = [char for char in window.headline or "" if char in i18n.QUOTE_MARKS]
-    template = i18n.text("headline_click", language, name="x")
+    marks = [char for char in window.lines[0] if char in i18n.QUOTE_MARKS]
+    template = i18n.text("target_click", language, name="x")
     assert marks == [char for char in template if char in i18n.QUOTE_MARKS]
 
 
@@ -332,21 +327,21 @@ def test_a_name_that_writes_a_quotation_mark_of_any_language_cannot_close_the_ci
 def test_no_quotation_mark_of_the_list_survives_in_a_page_name_whatever_the_language(mark: str) -> None:
     for language in LANGUAGES:
         window = build_window(request(element_name=f"a{mark}b"), language)
-        assert i18n.text("headline_click", language, name="ab") == window.headline
+        assert i18n.text("target_click", language, name="ab") == window.lines[0]
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_a_name_of_wide_characters_is_bounded_by_its_displayed_width_not_by_its_length(language: str) -> None:
     for name in ("你" * 100, "Ｗ" * 100, "あ" * 100, "한" * 100):
         window = build_window(request(element_name=name), language)
-        shown = (window.headline or "").split(i18n.text("headline_click", language, name="\0").split("\0")[0], 1)[1]
-        shown = shown.rstrip(i18n.text("headline_click", language, name="\0").split("\0")[1])
+        before, after = i18n.text("target_click", language, name="\0").split("\0")
+        shown = window.lines[0].removeprefix(before).removesuffix(after)
         assert i18n.display_width(shown) <= 61 and shown.endswith("…")
 
 
 def test_a_name_of_sixty_columns_is_shown_whole_and_one_of_sixty_one_is_cut() -> None:
-    assert i18n.text("headline_click", "zh", name="你" * 30) == build_window(request(element_name="你" * 30), "zh").headline
-    assert build_window(request(element_name="你" * 31), "zh").headline == i18n.text("headline_click", "zh", name="你" * 30 + "…")
+    assert i18n.text("target_click", "zh", name="你" * 30) == build_window(request(element_name="你" * 30), "zh").lines[0]
+    assert build_window(request(element_name="你" * 31), "zh").lines[0] == i18n.text("target_click", "zh", name="你" * 30 + "…")
 
 
 @pytest.mark.parametrize("language", LANGUAGES)

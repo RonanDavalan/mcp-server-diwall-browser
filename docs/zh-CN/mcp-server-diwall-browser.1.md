@@ -148,7 +148,7 @@ mcp-server-diwall-browser - 一个 MCP 服务器，让语言模型在操作者�
 :   服务器读取、操作和访问的网站：来源，或诸如 `https://*.example.invalid` 的子域通配符。在 `strict` 策略下，不打开其他任何地址，其他页面只返回其来源。
 
 `origin_policy`
-:   `strict`（默认）、`discovery`（操作者对列表中没有的每个来源回答一个窗口：`Refuse`、`This session` 或 `Add to the list`）或 `open`（所有公网网站；本地地址和名称仍以列表为准）。在 `discovery` 下，窗口出现在模型访问某地址之前，拒绝在整个会话内有效。其他任何值都会被拒绝。
+:   `strict`（默认）、`discovery`（操作者对列表中没有的每个来源回答一个窗口：`Do not allow`、`This time only`、`While the browser is open` 或 `Always`）或 `open`（所有公网网站；本地地址和名称仍以列表为准）。在 `discovery` 下，窗口出现在模型访问某地址之前，拒绝在整个会话内有效。其他任何值都会被拒绝。
 
 `confirm_each_change`
 :   `allowed_origins` 中每次改动都需要确认的来源。
@@ -169,15 +169,15 @@ mcp-server-diwall-browser - 一个 MCP 服务器，让语言模型在操作者�
 :   配置文件的名称，1 到 24 个小写字母、数字或 `-`，出现在每个窗口标题末尾以及拒绝信息和 **status** 中（可选）。
 
 `permissions`
-:   `mode`：服务器对检测到的操作如何处理：`read_only`、`manual`（默认）、`accept_submits`、`session`、`dont_ask` 或 `bypass`；`rules`：最多五十条规则，让某个网站使用自己的模式（`origins`，然后是 `mode`，或类别列表 `allow`、`ask`、`ask_once` 和 `deny`）；去掉窗口的设置只有在操作者知情确认之后才生效（指南第 5 节）；`wait_s`：确认窗口等待时间，0 到 86400 秒（默认 0：一直等到操作者回答）；`notify_command`：窗口打开时启动的程序，写成列表且第一项为绝对路径（可选）。该程序必须属于操作者或 root，程序及其目录都不得允许组或其他用户写入。
+:   `mode`：服务器对检测到的操作如何处理：`read_only`、`manual`（默认）、`accept_submits`、`session`、`dont_ask` 或 `bypass`；`rules`：若干规则，让某个网站使用自己的模式（`origins`，然后是 `mode`，或类别列表 `allow`、`ask`、`ask_once` 和 `deny`）；去掉窗口的设置只有在操作者知情确认之后才生效（指南第 5 节）；`wait_s`：确认窗口等待时间，0 到 86400 秒（默认 0：一直等到操作者回答）；`notify_command`：窗口打开时启动的程序，写成列表且第一项为绝对路径（可选）。该程序必须属于操作者或 root，程序及其目录都不得允许组或其他用户写入。
 
 试图配置锁定操作（付款、删除）的键会被拒绝：什么被锁定只由代码决定。完整示例见操作指南。
 
 # 确认
 
-在付款、不可撤销删除或机密变更之前，在模型声明的发送（`submit`）之前，在 **upload_file** 发送的每个文件之前，以及在 `confirm_each_change` 某个来源上的每次改动之前，服务器用 **kdialog** 或 **zenity** 打开一个标题为 `Diwall MCP` 加类别（以及配置文件 `label`）的窗口。第一行写明类别、元素类型和名称。回答选项为 `Later`（默认：回车、Escape、关闭窗口；`confirmation_cancelled`）、`No`（`confirmation_denied`）和 `Yes`。窗口一直等到操作者回答，或在配置文件设置了 `permissions.wait_s` 时等待相应秒数（`confirmation_expired`）；客户端放弃的调用会关闭它。`Yes, and for this site until the server stops` 是第四个回答，仅在决定为 `ask_once`（`session` 模式或某条规则）时提供。除第四个回答外，一次回答只覆盖一个操作。某种模式或规则可以让一个操作不经窗口通过，或不经窗口拒绝（`permission_denied`）；各模式见操作指南。窗口打开时启动 `permissions.notify_command`，带 `DIWALL_MCP_LABEL`、`DIWALL_MCP_ORIGIN`、`DIWALL_MCP_CATEGORY` 和 `DIWALL_MCP_WAIT_S`。服务器环境中需要有显示器（`DISPLAY` 或 `WAYLAND_DISPLAY`）；**status** 在 `confirmation_channel` 中报告该通道。
+在付款、不可撤销删除或机密变更之前，在模型声明的发送（`submit`）之前，在 **upload_file** 发送的每个文件之前，以及在 `confirm_each_change` 某个来源上的每次改动之前，服务器用 **kdialog** 或 **zenity** 打开一个标题为 `Diwall MCP` 加类别（以及配置文件 `label`）的窗口。第一行写明类别、元素类型和名称。回答选项为 `Do not allow`（不允许，默认：回车、Escape、关闭窗口；`confirmation_denied`）、`This time only`（仅这一次）、`While the browser is open`（浏览器打开期间：该网站上的一切操作都不再弹窗，直到浏览器或服务器停止）和 `Always`（始终：服务器先备份配置文件，再写入该网站的规则 `{"origins": ["…"], "always": true}`；模型调用的任何工具都不会写它）。当某条规则的 `ask` 列表或 `confirm_each_change` 要求保留窗口、达到每小时上限、设置仍在等待知情确认，以及使用客户端自己的表单时，只提供前两个回答。窗口一直等到操作者回答，或在配置文件设置了 `permissions.wait_s` 时等待相应秒数（`confirmation_expired`）；客户端放弃的调用会关闭它。某种模式或规则可以让一个操作不经窗口通过，或不经窗口拒绝（`permission_denied`）；各模式见操作指南。窗口打开时启动 `permissions.notify_command`，带 `DIWALL_MCP_LABEL`、`DIWALL_MCP_ORIGIN`、`DIWALL_MCP_CATEGORY` 和 `DIWALL_MCP_WAIT_S`。服务器环境中需要有显示器（`DISPLAY` 或 `WAYLAND_DISPLAY`）；**status** 在 `confirmation_channel` 中报告该通道。
 
-此外，从点击、按键、选择选项或回答对话框之前的瞬间起，直到页面静默半秒之后（最长三秒），服务器扣住发出写入的请求（除 **GET**、**HEAD** 和 **OPTIONS** 以外的任何方法、信标请求、以 POST 提交的表单）：无论模型是否声明，它们都作为一次声明的发送（`submit`）接受该操作的一次决定；操作者拒绝时，它们在浏览器端失败。写往 `allowed_origins` 之外来源的请求在任何模式下都会弹出窗口，包括 `bypass`（`Data sent to: <origin> — a site you have not authorized`）。结果和审计日志带有 `write_detected`、`write_to_unlisted_origin` 和 `declared_category_contradicted`，以及给出写入去向的 `destinations`（`unlisted`、`listed`、`more`：仅来源，最多四个，其余计数），**status** 的 `permissions.last_request` 下也有。**GET** 请求不被扣住，只做读取的 **POST** 请求（页面声明并发往自身来源的查询）也不被扣住；**fill**、**scroll** 和 **wait** 同样不被扣住。操作结果说明它是否到达页面（`executed`），到达时还说明什么离开了浏览器（`effect`：`sent`、`not_sent`、`partial`、`unknown` 或 `none_seen`）；`write_detail` 每一行末尾是其请求的状态：`sent`、`failed` 或 `interrupted`。
+此外，从点击、按键、选择选项或回答对话框之前的瞬间起，直到页面静默半秒之后（最长三秒），服务器扣住发出写入的请求（除 **GET**、**HEAD** 和 **OPTIONS** 以外的任何方法、信标请求、以 POST 提交的表单）：无论模型是否声明，它们都作为一次声明的发送（`submit`）接受该操作的一次决定；操作者拒绝时，它们在浏览器端失败。写往 `allowed_origins` 之外来源的请求在任何模式下都会弹出窗口，包括 `bypass`（`The page also sends information to other sites.`；操作者对某网站回答过 `While the browser is open` 或 `Always` 时，以及 `check_destinations` 为 `false` 时除外）。结果和审计日志带有 `write_detected`、`write_to_unlisted_origin` 和 `declared_category_contradicted`，以及给出写入去向的 `destinations`（`unlisted`、`listed`、`more`：仅来源，最多四个，其余计数），**status** 的 `permissions.last_request` 下也有。**GET** 请求不被扣住，只做读取的 **POST** 请求（页面声明并发往自身来源的查询）也不被扣住；**fill**、**scroll** 和 **wait** 同样不被扣住。操作结果说明它是否到达页面（`executed`），到达时还说明什么离开了浏览器（`effect`：`sent`、`not_sent`、`partial`、`unknown` 或 `none_seen`）；`write_detail` 每一行末尾是其请求的状态：`sent`、`failed` 或 `interrupted`。
 
 # 凭据导入
 

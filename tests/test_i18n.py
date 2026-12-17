@@ -65,7 +65,7 @@ def test_a_phrase_that_is_a_sentence_is_translated_not_copied_from_english(langu
 
 def test_the_chinese_catalogue_is_written_in_chinese() -> None:
     for key, template in i18n.catalogue("zh").items():
-        if key.startswith(("limit_", "consequence_", "headline_", "category_")):
+        if key.startswith(("limit_", "consequence_", "headline_", "target_", "category_")):
             assert re.search(r"[一-鿿]", template), key
 
 
@@ -75,12 +75,12 @@ def test_an_unknown_language_or_key_is_an_error() -> None:
     with pytest.raises(KeyError):
         i18n.text("no_such_key", "en")
     with pytest.raises(KeyError):
-        i18n.text("line_site", "en")
+        i18n.text("headline_site", "en")
 
 
 def test_text_fills_the_fields() -> None:
-    assert i18n.text("line_site", "fr", site="a.example.test") == "Site : a.example.test"
-    assert i18n.text("line_site", "zh", site="a.example.test") == "网站：a.example.test"
+    assert i18n.text("headline_site", "fr", site="a.example.test") == "L'assistant veut agir sur a.example.test."
+    assert i18n.text("headline_site", "zh", site="a.example.test") == "助手想在 a.example.test 上操作。"
 
 
 def test_every_key_the_code_asks_for_by_name_exists() -> None:
@@ -194,7 +194,7 @@ def test_a_spaced_language_wraps_at_spaces() -> None:
 def test_every_mark_the_catalogue_uses_around_a_name_is_a_mark_the_page_cannot_write() -> None:
     for language in i18n.LANGUAGES:
         for key, template in i18n.catalogue(language).items():
-            if key.startswith("headline_"):
+            if key.startswith("target_") and key not in ("target_file", "target_role_mark"):
                 around = re.search(r"(\S)\s?\{name\}\s?(\S)", template)
                 assert around is not None, (language, key)
                 assert around.group(1) in i18n.QUOTE_MARKS and around.group(2) in i18n.QUOTE_MARKS, (language, key)

@@ -60,8 +60,9 @@ ne contient pas n'est ni ouverte ni chargée par le modèle, et rien n'est deman
 serveur d'une telle origine :
 
 - `strict` (le défaut, aussi quand la clé manque) : l'origine est refusée, et seule l'origine est rendue.
-- `discovery` : le serveur vous interroge dans une fenêtre, une fois par origine, avant que le modèle y aille ou la lise : `Refuse` (la
-  réponse par défaut, qui vaut pour la séance), `This session` ou `Add to the list`, qui écrit cette origine exacte dans votre profil.
+- `discovery` : le serveur vous interroge dans une fenêtre, une fois par origine, avant que le modèle y aille ou la lise : `Do not allow` (ne pas autoriser, la
+  réponse par défaut, qui vaut pour la séance), `This time only` (cette fois seulement), `While the browser is open` (tant que le navigateur est
+  ouvert) ou `Always` (toujours), qui écrit cette origine exacte et sa règle dans votre profil.
 - `open` : tout site public est ouvert, lu et agi, et son contenu part chez le fournisseur du modèle ; les adresses et les noms locaux restent
   sur la liste. C'est la politique la plus libre et la plus risquée, et le choix vous appartient.
 
@@ -301,7 +302,9 @@ Testé :
   `confirmation_channel: native`, donc l'affichage atteignait le serveur.
 - Le processus du serveur sur l'entrée et la sortie standard : il n'écrit que le protocole sur sa sortie
   standard, ne tient aucune socket d'écoute et s'exécute avec une limite de fichier core à zéro.
-- La fenêtre de confirmation et ses trois réponses, montrée par les vrais `kdialog` 25.04.0 et `zenity` 4.1.90 dans un
+- La fenêtre de confirmation et ses quatre réponses, montrée par les vrais `kdialog` et `zenity` dans un écran virtuel dans
+  les cinq langues : chaque réponse et Échap ont rendu la décision attendue, par des touches qu'envoie un programme.
+- La fenêtre de confirmation et ses trois réponses (version 0.0.2), montrée par les vrais `kdialog` 25.04.0 et `zenity` 4.1.90 dans un
   écran virtuel : sa première ligne en grand, un nom d'élément balisé montré tel qu'il est écrit ; Entrée, Échap et le
   bouton de fermeture ont donné `Cancel`, et les touches du guide (section 9) ont donné `No` et
   `Yes` ; une attente `permissions.wait_s` de 5 secondes a expiré à 5,0 s. Claude Code 2.1.322 et
@@ -323,7 +326,7 @@ Testé :
 
 Non testé :
 
-- La quatrième réponse de la fenêtre et la fenêtre `Permissions setting`, auxquelles une personne répond sur un bureau : elles n'ont été montrées que par de faux programmes de fenêtre.
+- Les quatre réponses de la fenêtre et la fenêtre `Your settings`, auxquelles une personne répond sur un bureau : elles ont reçu des touches qu'envoie un programme.
 - Une machine ARM 64 bits autre que ce Raspberry Pi 4 (un Raspberry Pi 5, une autre distribution), une session Wayland sur un moniteur, et une personne qui répond à la fenêtre de confirmation sur ce poste : les réponses données là-bas étaient des touches envoyées par un programme.
 - L'assistant d'installation sur une machine qui a un espace d'échange (son rapport est essayé sur une liste simulée), et
   sa commande `browser` avec Brave, Chromium ou Opera.

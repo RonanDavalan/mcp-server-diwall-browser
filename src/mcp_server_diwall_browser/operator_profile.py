@@ -14,6 +14,7 @@ import json
 import os
 import stat
 import tempfile
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -115,6 +116,9 @@ class PermissionRule(_Strict):
     ask: tuple[PermissionCategory, ...] = ()
     ask_once: tuple[PermissionCategory, ...] = ()
     deny: tuple[PermissionCategory, ...] = ()
+    # Vrai : la réponse « Toujours » de l'opérateur. Sur ces origines, rien ne se demande, envois à d'autres sites compris ; ses
+    # listes ``ask`` et ``deny`` et ``confirm_each_change`` gardent leur effet.
+    always: StrictBool = False
 
     @field_validator("origins", "allow", "ask", "ask_once", "deny", mode="before")
     @classmethod
@@ -144,7 +148,7 @@ class PermissionRule(_Strict):
 
     @model_validator(mode="after")
     def _does_something(self) -> PermissionRule:
-        if self.mode is None and not (self.allow or self.ask or self.ask_once or self.deny):
+        if self.mode is None and not (self.always or self.allow or self.ask or self.ask_once or self.deny):
             raise ValueError("rule_empty")
         return self
 
@@ -320,6 +324,52 @@ def add_allowed_origin(profile: Profile, origin: Origin, *, euid: int | None = N
         return False
     _write_updated(profile, {**data, "allowed_origins": [*data["allowed_origins"], origin.canonical]}, standard)
     return True
+
+
+def grant_site_always(profile: Profile, origin: Origin, *, list_it: bool, euid: int | None = None) -> bool:
+    """Écrire la réponse « Toujours » : la règle du site, et l'origine dans ``allowed_origins`` quand ``list_it``. Faux quand
+    tout y était déjà. Appelée seulement par la réponse de l'opérateur dans une fenêtre du serveur.
+
+    Le profil est sauvegardé avant d'être remplacé ; mêmes contrôles et même écriture que ``add_allowed_origin``.
+    """
+    standard = standard_profile_path()
+    data = _read_json(profile.source, standard, os.geteuid() if euid is None else euid)
+    _reject_redlist_keys(data)
+    if not isinstance(data, dict) or not isinstance(data.get("allowed_origins"), list):
+        _invalid(i18n.say("err_profile_needs_allowed_origins"), "schema")
+    updated = dict(data)
+    if list_it and origin.canonical not in data["allowed_origins"]:
+        updated["allowed_origins"] = [*data["allowed_origins"], origin.canonical]
+    setting = dict(data.get("permissions") or {})
+    rules = list(setting.get("rules") or [])
+    rule = {"origins": [origin.canonical], "always": True}
+    if rule not in rules:
+        setting["rules"] = [*rules, rule]
+        updated["permissions"] = setting
+    if updated == data:
+        return False
+    backup_profile(profile.source)
+    _write_updated(profile, updated, standard)
+    return True
+
+
+def backup_profile(source: Path) -> Path:
+    """Copier le profil tel qu'il est vers ``<profil>.bak-<date>`` (droits 600), sans jamais écraser une sauvegarde."""
+    stamp = time.strftime("%Y-%m-%d")
+    candidates = [source.with_name(f"{source.name}.bak-{stamp}")]
+    candidates.extend(source.with_name(f"{source.name}.bak-{stamp}-{time.strftime('%H%M%S')}-{n}") for n in range(1, 100))
+    content = source.read_bytes()
+    for destination in candidates:
+        try:
+            fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        except FileExistsError:
+            continue
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        return destination
+    raise OSError("no free backup name")
 
 
 def set_language(profile: Profile, language: str, *, euid: int | None = None) -> bool:

@@ -274,16 +274,16 @@ def test_a_damaged_acknowledgement_is_no_acknowledgement(tmp_path: Path) -> None
 
 def test_the_setting_is_told_in_plain_words() -> None:
     lines = permissions.describe(config("bypass"), (), "fr")
-    assert lines == ["Partout : rien n'est demandé, paiements, suppressions et changements de secret compris."]
+    assert lines == ["Partout : il ne vous demande rien, même pour payer, effacer ou changer un mot de passe."]
     site = permissions.describe(config("manual", [{"origins": [SITE], "mode": "accept_submits"}]), (), "fr")
-    assert "Sur https://chat.example.invalid : les envois à un tiers" in " ".join(site) and "partent sans fenêtre" in " ".join(site)
+    assert "Sur https://chat.example.invalid : les envois" in " ".join(site) and "sans vous demander" in " ".join(site)
     assert any(line.startswith("Partout : ") for line in site)
 
 
 def test_what_passes_without_a_window_is_told_apart_from_the_rest() -> None:
     lines = permissions.open_lines(config("manual", [{"origins": [SITE], "mode": "accept_submits"}, {"origins": [OTHER], "mode": "read_only"}]), (), "fr")
     assert len(lines) == 2 and lines[0].startswith("Sur https://chat.example.invalid : ")
-    assert lines[1].startswith("Sur https://chat.example.invalid, un « j'aime » et une publication partent de la même façon")
+    assert lines[1].startswith("Sur https://chat.example.invalid, un « j'aime » et un message publié partent de la même façon")
     assert permissions.open_lines(config("manual"), (), "fr") == []
 
 
@@ -291,9 +291,9 @@ def test_the_site_sentence_is_said_only_where_the_sends_leave_without_a_window()
     session = permissions.open_lines(config("manual", [{"origins": [SITE], "mode": "session"}]), (), "fr")
     assert len(session) == 1 and "j'aime" not in session[0]
     everywhere = permissions.open_lines(config("accept_submits"), (), "fr")
-    assert len(everywhere) == 2 and everywhere[1].startswith("Partout, un « j'aime » et une publication")
+    assert len(everywhere) == 2 and everywhere[1].startswith("Partout, un « j'aime » et un message publié")
     named = permissions.open_lines(config("manual", [{"origins": [SITE], "allow": ["submit"]}]), (), "fr")
-    assert len(named) == 2 and "ne les distingue pas" in named[1]
+    assert len(named) == 2 and "ne peut pas les distinguer" in named[1]
 
 
 # --- le plafond des gestes sans fenêtre et les accords de séance --------------------------------
@@ -320,15 +320,15 @@ def test_the_ceiling_counts_the_unprompted_gestures_of_the_last_hour() -> None:
     assert guard.ceiling_reached(3) is False and guard.unprompted_count() == 0
 
 
-def test_a_session_grant_is_for_one_site_and_one_category() -> None:
+def test_a_grant_is_for_one_site_and_ends_with_the_browser() -> None:
     guard = PermissionGuard()
     site, other = parse_origin(SITE), parse_origin(OTHER)
-    assert guard.has_session_grant(site, "payment") is False
-    guard.grant_session(site, ("payment",))
-    assert guard.has_session_grant(site, "payment") is True
-    assert guard.has_session_grant(site, "deletion") is False
-    assert guard.has_session_grant(other, "payment") is False
-    assert guard.session_grants() == [{"origin": SITE, "category": "payment"}]
+    assert guard.has_site_grant(site) is False
+    guard.grant_site(site)
+    assert guard.has_site_grant(site) is True and guard.has_site_grant(other) is False
+    assert guard.session_grants() == [{"origin": SITE, "category": category} for category in permissions.CATEGORIES]
+    guard.forget_browser_grants()
+    assert guard.has_site_grant(site) is False and guard.session_grants() == []
 
 
 def test_a_refused_acknowledgement_is_remembered_for_the_process() -> None:
@@ -443,3 +443,41 @@ def test_a_write_to_an_unlisted_site_asks_at_least_and_a_refusal_stays_a_refusal
     assert chosen.decision == expected
     assert chosen.mode == "bypass" and chosen.category == "submit"
     assert chosen.rule == (SOURCE_UNLISTED if decision in ("allow", "ask_once") else "mode")
+
+
+# --- la réponse « Toujours » : ce qu'elle ouvre, et ce qu'elle n'ouvre pas ------------------------
+
+
+@pytest.mark.parametrize("mode", ["manual", "session", "accept_submits"])
+def test_always_opens_every_category_of_one_site_and_no_other(mode: str) -> None:
+    setting = config(mode, [{"origins": [SITE], "always": True}])
+    for category in permissions.CATEGORIES:
+        choice = decide(setting, (), parse_origin(SITE), category, acknowledged=True)
+        assert (choice.decision, choice.held) == ("allow", False), category
+    assert decide(setting, (), parse_origin(OTHER), "payment", acknowledged=True).decision != "allow"
+
+
+def test_always_lifts_no_refusal_and_no_window_the_operator_wrote() -> None:
+    site = parse_origin(SITE)
+    rules = [{"origins": [SITE], "always": True}, {"origins": [SITE], "deny": ["deletion"], "ask": ["payment"]}]
+    setting = config("manual", rules)
+    assert decide(setting, (), site, "deletion", acknowledged=True).decision == "deny"
+    paid = decide(setting, (), site, "payment", acknowledged=True)
+    assert (paid.decision, paid.held) == ("ask", True)
+    watched = decide(config("manual", rules[:1]), (parse_origin_pattern(SITE),), site, "submit", acknowledged=True)
+    assert (watched.decision, watched.held) == ("ask", True)
+    assert decide(config("read_only", rules[:1]), (), site, "submit", acknowledged=True).decision == "deny"
+
+
+def test_always_counts_as_an_opening_setting_and_changes_the_digest() -> None:
+    plain, always = config("manual"), config("manual", [{"origins": [SITE], "always": True}])
+    assert permissions.opens_up(always, ()) and not permissions.opens_up(plain, ())
+    assert permissions.digest(plain, ()) != permissions.digest(always, ())
+    assert decide(always, (), parse_origin(SITE), "payment", acknowledged=False).decision == "ask"
+    assert permissions.describe(always, (), "fr")[1] == f"Sur {SITE} : il ne vous demande rien, même pour payer, effacer ou changer un mot de passe."
+
+
+def test_a_window_of_several_categories_is_held_when_one_of_those_that_ask_is() -> None:
+    free = Choice("ask", "manual", "mode", "submit")
+    held = Choice("ask", "manual", "rules[0]", "payment", True)
+    assert permissions.combine([free, held]).held is True and permissions.combine([free]).held is False

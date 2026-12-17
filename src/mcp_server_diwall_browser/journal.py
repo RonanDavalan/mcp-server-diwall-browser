@@ -38,7 +38,7 @@ TYPED_MARKER = "<typed>"
 # l'appel, ou fermé la connexion, pendant que la fenêtre attendait ; "rule" : un mode ou une règle de l'opérateur a décidé
 # sans fenêtre ; "session" : un accord « jusqu'à l'arrêt du serveur » donné plus tôt a couvert le geste.
 CONFIRMATION_STATES = frozenset(
-    {"none", "requested", "granted", "granted_session", "denied", "cancelled", "expired", "unavailable", "abandoned", "rule", "session"}
+    {"none", "requested", "granted", "granted_session", "granted_always", "denied", "cancelled", "expired", "unavailable", "abandoned", "rule", "session"}
 )
 # Ce que le journal dit de la décision d'un geste : la catégorie, ce qui a été décidé, le mode en vigueur et ce qui l'a donnée.
 DECISIONS = frozenset({"allow", "ask", "ask_once", "deny"})

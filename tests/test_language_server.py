@@ -75,18 +75,18 @@ def test_the_profile_choices_are_the_choices_the_catalogue_has() -> None:
 async def test_the_profile_language_wins_over_the_locale_of_the_process(rig: Rig) -> None:
     rig.write_profile(language="de")
     process_environment(rig, LANG="fr_FR.UTF-8")
-    assert "Der Assistent möchte „Payer maintenant“ anklicken" in await first_window(rig)
+    assert "Er wird „Payer maintenant“ anklicken" in await first_window(rig)
 
 
 async def test_auto_follows_the_locale_of_the_process(rig: Rig) -> None:
     rig.write_profile(language="auto")
     process_environment(rig, LANG="es_ES.UTF-8")
-    assert "El asistente quiere hacer clic en «Payer maintenant»" in await first_window(rig)
+    assert "Va a hacer clic en «Payer maintenant»" in await first_window(rig)
 
 
 async def test_a_server_started_without_a_locale_says_english(rig: Rig) -> None:
     process_environment(rig)
-    assert "The assistant wants to click “Payer maintenant”" in await first_window(rig)
+    assert "It will click “Payer maintenant”" in await first_window(rig)
 
 
 async def test_a_traditional_chinese_locale_gives_the_simplified_chinese_window_when_a_font_draws_it(
@@ -94,14 +94,14 @@ async def test_a_traditional_chinese_locale_gives_the_simplified_chinese_window_
 ) -> None:
     monkeypatch.setattr(confirm, "_chinese_font", True)
     process_environment(rig, LANG="zh_TW.UTF-8")
-    assert "助手想要点击“Payer maintenant”" in await first_window(rig)
+    assert "它将点击“Payer maintenant”" in await first_window(rig)
 
 
 async def test_chinese_without_a_font_gives_the_english_window(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(confirm, "_chinese_font", False)
     rig.write_profile(language="zh")
     process_environment(rig, LANG="fr_FR.UTF-8")
-    assert "The assistant wants to click" in await first_window(rig)
+    assert "It will click" in await first_window(rig)
 
 
 async def test_status_says_the_language_asked_and_the_language_shown(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -120,7 +120,7 @@ async def test_the_origin_window_follows_the_profile_language(rig: Rig) -> None:
     async with connected(rig) as client:
         await client.call("open_tab", url="https://elsewhere.example.invalid/", intent="read")
     [question] = rig.window.questions()
-    assert "El asistente quiere abrir un sitio: elsewhere.example.invalid" in question
+    assert "El asistente quiere actuar en elsewhere.example.invalid." in question
 
 
 # --- les pages hostiles : le nom d'un bouton ne parle pas dans la fenêtre ------------------------------
@@ -137,8 +137,9 @@ QUOTING_BUTTONS = [
 ]
 
 
-def headline_of(question: str) -> str:
-    return question.split("</b></big>")[0].removeprefix("<big><b>")
+def target_of(question: str) -> str:
+    """La ligne de la fenêtre qui nomme le bouton, sous la question."""
+    return question.split("</b></big><br>")[1].split("<br>")[0]
 
 
 async def press_named_button(client: Client, button_name: str) -> dict[str, Any]:
@@ -169,8 +170,8 @@ async def test_a_page_whose_button_writes_quotation_marks_of_any_language_cannot
             "click", tab_id=tab, snapshot_id=observed["server"]["snapshot_id"], mark=button["mark"], intent="pay", intent_category="payment"
         )
     [question] = rig.window.questions()
-    headline = headline_of(question)
-    template = i18n.text("headline_click", language, name="\0")
+    headline = target_of(question)
+    template = i18n.text("target_click", language, name="\0")
     opening, closing = template.split("\0")
     assert headline.startswith(opening) and headline.endswith(closing)
     name = headline[len(opening) : len(headline) - len(closing)]
@@ -194,7 +195,7 @@ async def test_a_page_whose_button_has_a_name_of_a_hundred_wide_characters_gives
             "click", tab_id=tab, snapshot_id=observed["server"]["snapshot_id"], mark=button["mark"], intent="pay", intent_category="payment"
         )
     [question] = rig.window.questions()
-    assert headline_of(question) == i18n.text("headline_click", language, name="你" * 30 + "…")
+    assert target_of(question) == i18n.text("target_click", language, name="你" * 30 + "…")
 
 
 async def test_the_confirmation_of_the_client_is_worded_in_the_profile_language(rig: Rig) -> None:
@@ -212,4 +213,4 @@ async def test_the_confirmation_of_the_client_is_worded_in_the_profile_language(
         await press_pay(client)
     assert status["server"]["confirmation_channel"] == "elicitation"
     assert status["server"]["language"] == {"profile": "de", "shown": "de"}
-    assert len(asked) == 1 and "Der Assistent möchte „Payer maintenant“ anklicken" in asked[0]
+    assert len(asked) == 1 and i18n.text("target_click", "de", name="Payer maintenant") in asked[0]

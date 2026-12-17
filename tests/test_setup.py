@@ -516,7 +516,7 @@ def test_create_asks_gocryptfs_for_xchacha_on_a_processor_without_aes_and_says_s
     crypt, mount_dir = poste.tmp / "Main.enc", poste.tmp / "Main"
     out, init = _create_calls(poste, "--crypt-dir", str(crypt), "--mount-dir", str(mount_dir))
     assert init == ["gocryptfs", "-init", "-xchacha", str(crypt)]
-    assert "AES" in out and "-xchacha" in out and out.index("-xchacha") < out.index("mot de passe")
+    assert "AES" in out and "-xchacha" in out and out.index("-xchacha") < out.index("Vous allez choisir un mot de passe")
 
 
 def test_the_temporary_session_asks_for_xchacha_on_a_processor_without_aes_and_says_so(poste: Poste) -> None:
@@ -560,7 +560,7 @@ def test_the_temporary_session_lives_in_memory_and_says_what_it_costs_before_it_
     session = poste.runtime / SESSION_DIR
     assert poste.calls == [["gocryptfs", "-init", "-q", str(session / "crypt")], ["gocryptfs", str(session / "crypt"), str(session / "mount")]]
     cost = out[: out.index("mcp-server-diwall-browser-setup browser")]
-    for words in ("sessions", "journal", "preuves", "perdu", "espace d'échange", "non déterminé", "create`"):
+    for words in ("connexions aux sites", "journal", "preuves", "perdu", "recopier une partie de sa mémoire", "ne savons pas", "create`"):
         assert words in cost, words
     profile = load(poste)
     assert profile.secrets_dir == session / "mount" and profile.secrets_crypt_dir == session / "crypt"
@@ -729,7 +729,7 @@ def test_the_browser_waits_for_its_port_and_says_when_it_answers(poste: Poste) -
     code, out, err = play(poste, "browser")
     assert code == 0, err
     assert poste.waited and poste.waited[0][0] == 9222
-    assert "Le navigateur répond sur le port 9222 : le serveur peut s'y attacher." in out
+    assert "Le navigateur est prêt (port 9222)." in out
 
 
 def test_a_new_google_chrome_profile_says_the_windows_before_it_waits_and_waits_longer(poste: Poste) -> None:
@@ -737,7 +737,7 @@ def test_a_new_google_chrome_profile_says_the_windows_before_it_waits_and_waits_
     code, out, _err = play(poste, "browser")
     assert code == 0
     assert all(words in out for words in FIRST_START_WORDS)
-    assert out.index("Conditions d'utilisation supplémentaires") < out.index("Le navigateur répond")
+    assert out.index("Conditions d'utilisation supplémentaires") < out.index("Le navigateur est prêt")
     assert "le serveur ne le fait jamais" in out
     assert poste.waited == [(9222, 40.0)]
 
@@ -769,8 +769,8 @@ def test_a_port_that_stays_closed_is_said_with_its_likely_cause_and_the_command_
     poste.port_opens = False
     code, out, err = play(poste, "browser")
     assert code == 0, err
-    assert "Le port 9222 ne répond pas encore" in out
-    assert "fenêtre de premier lancement" in out and "check" in out
+    assert "ne répond pas encore (port 9222)" in out
+    assert "fenêtre de premier démarrage" in out and "check" in out
     assert "Le navigateur répond" not in out
     assert "Il reste deux étapes" not in out
 
@@ -865,7 +865,7 @@ def test_allow_adds_one_site_to_the_list_and_changes_nothing_else(poste: Poste) 
     after = json.loads(profile_path(poste).read_text())
     assert after["allowed_origins"] == ["https://example.invalid"]
     assert {k: v for k, v in after.items() if k != "allowed_origins"} == {k: v for k, v in before.items() if k != "allowed_origins"}
-    assert "https://example.invalid" in out and "sans redémarrer" in out
+    assert "https://example.invalid" in out and "sans rien relancer" in out
     assert oct(profile_path(poste).stat().st_mode & 0o777) == "0o600"
     assert sorted(p.name for p in profile_path(poste).parent.iterdir()) == ["profile.json"]
     assert load(poste).allowed_origins
@@ -876,7 +876,7 @@ def test_allow_reduces_an_address_to_its_origin_and_says_so(poste: Poste) -> Non
     code, out, err = play(poste, "allow", "https://example.invalid/compte/ouvrir?x=1#haut")
     assert code == 0, err
     assert allowed_origins_of(poste) == ["https://example.invalid"]
-    assert "réduite à son origine" in out
+    assert "Seul le site est gardé" in out
 
 
 def test_allow_keeps_a_port_and_a_local_address(poste: Poste) -> None:
@@ -890,7 +890,7 @@ def test_allow_does_not_write_a_site_twice(poste: Poste) -> None:
     play(poste, "allow", "https://example.invalid")
     first = profile_path(poste).read_bytes()
     code, out, _err = play(poste, "allow", "https://example.invalid/autre")
-    assert code == 0 and "déjà admis" in out
+    assert code == 0 and "déjà autorisé" in out
     assert profile_path(poste).read_bytes() == first
 
 
@@ -995,7 +995,7 @@ def test_close_stops_the_updater_that_opera_starts_when_it_exits_before_it_unmou
     code, out, err = play(poste, "close")
     assert code == 0, err
     assert poste.events == ["stop_browser", "stop_updater", "fusermount3"]
-    assert not poste.updaters and "assistant de mise à jour" in out
+    assert not poste.updaters and "programme de mise à jour" in out
     assert poste.calls[-1] == ["fusermount3", "-u", str(mount_dir)]
 
 

@@ -456,15 +456,18 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 | `discovery` | 在任何内容发出之前，服务器弹窗询问您，每个来源一次 | 您列出的网站以及您在弹窗中放行的网站 |
 | `open` | 打开、读取并操作，本机及本地网络除外 | 模型访问的所有公网网站 |
 
-**`discovery`。** 当模型要求打开列表中没有的来源地址，或服务器遇到这样的来源要读取或操作它（经由链接或重定向）时，它用 `kdialog` 或 `zenity` 在您屏幕上打开一个窗口；对于地址，窗口出现在任何请求发出之前。窗口属于服务器：客户端和模型无法回答它。窗口只包含来源和三句固定文字，不含页面或模型写的任何内容，包括所要求的地址。三个回答：
+**`discovery`。** 当模型要求打开列表中没有的来源地址，或服务器遇到这样的来源要读取或操作它（经由链接或重定向）时，它用 `kdialog` 或 `zenity` 在您屏幕上打开一个窗口；对于地址，窗口出现在任何请求发出之前。窗口属于服务器：客户端和模型无法回答它。窗口只包含来源和三句固定文字，不含页面或模型写的任何内容，包括所要求的地址。四个回答：
 
-- `Refuse`（拒绝）：默认回答，关闭窗口也等于它；该来源的任何内容都不打开、不读取，拒绝信息说明该来源在本次会话中被拒绝。
-- `This session`（本次会话）：该来源被读取和操作，直到服务器停止；什么也不写入。它只在 `discovery` 下成立：如果服务器运行期间您把策略改为 `strict` 或 `open`，本次会话接纳的来源就不再被接纳、读取或导航。
-- `Add to the list`（加入列表）：服务器把这个确切来源（不带通配符）写到 `allowed_origins` 末尾。它通过旁边的一个文件以 600 权限写配置文件，一步到位替换，不改动其他任何内容。
+- `Do not allow`（不允许）：默认回答，回车、Escape 和关闭窗口都给出它；该来源的任何内容都不打开、不读取，拒绝信息说明该来源在本次会话中被拒绝。
+- `This time only`（仅这一次）：模型打开该来源并在其上操作，直到它前往其他网站；下次访问会再次询问。
+- `While the browser is open`（浏览器打开期间）：不写入任何内容；在浏览器或服务器停止之前，该来源可读取、可操作，其上的操作不再弹窗。这样接纳的来源只在 `discovery` 下成立：如果服务器运行期间您把策略改为 `strict` 或 `open`，它就不再被接纳。
+- `Always`（始终）：服务器把这个确切来源（不带通配符）写到 `allowed_origins` 末尾，并在 `permissions.rules` 中写入规则 `{"origins": ["…"], "always": true}`：此后该网站不再询问任何事，包括付款、删除和机密变更。它先把配置文件复制为 `profile.json.bak-<date>`，再通过旁边的一个文件以 600 权限一步到位地写入。模型调用的任何工具都不会写这条规则。
+
+当您的权限设置还在等待您的知情确认，或由客户端代替窗口向您提问时，只提供前两个回答。
 
 拒绝、在您设置了 `permissions.wait_s` 时超时无回答（第 9 节），或窗口无法显示（没有 `kdialog` 或 `zenity`，没有显示器），都使该来源保持被拒绝，直到服务器重启前不再询问同一来源。一个进程最多显示五个窗口：之后未询问过的来源直接拒绝，不弹窗。这样添加的来源不绑定任何凭据（第 6 节）。`status` 在 `session_origins` 中列出本次会话接纳的来源，每次回答在审计日志中记一行 `origin_decision`。来源超过 25 个时，`status` 只列出带特殊设置（`confirm_each_change`、`local_model_only`）的来源，其余计入 `allowed_origins_count`；不在列表中的网站以 `origin_not_allowed` 拒绝，信息中给出该网站。
 
-仍然存在的风险：一个页面或页面里的某段文字，在恰当时刻把模型引向某个来源，就会得到一个窗口，而习惯性地回答就会接纳它。正因如此，默认回答是 `Refuse`，写入的来源是确切的，窗口从不含页面里的任何一个词，且锁定操作在每个已接纳的来源上仍需确认。
+仍然存在的风险：一个页面或页面里的某段文字，在恰当时刻把模型引向某个来源，就会得到一个窗口，而习惯性地回答就会接纳它。正因如此，默认回答是 `Do not allow`，写入的来源是确切的，窗口从不含页面里的任何一个词，且锁定操作在每个已接纳的来源上仍需确认。
 
 **`open`。** 所有 `http` 或 `https` 来源都被打开、读取和操作，包括您从未列出的。这是最自由也风险最大的策略，由您选择：模型访问的每个页面的内容都会发给模型的提供商，页面还可能带有写给模型看的文字。即便如此，仍以列表为准的是：本机及其网络，即 `localhost`、不带点的名称、以 `.local`、`.localhost`、`.lan`、`.home.arpa`、`.internal`、`.corp`、`.localdomain`、`.intranet`、`.home` 或 `.private` 结尾的名称，以及互联网上不可路由的数字地址（本机、专用网络、链路本地地址、共享地址、文档用地址）。解析到专用地址的公网名称检测不出来。`status` 在 `origin_policy_note` 中说明每个页面都会发给提供商。
 
@@ -474,7 +477,7 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 
 ### 来源列表变更留下什么
 
-由于每次调用都重新读取配置文件，任何能写该文件的人都能向 `allowed_origins` 添加网站；当您在 `discovery` 策略的窗口中回答 `Add to the list` 时，服务器也会这么做。服务器无法阻止前者；它在两种情况下都事后留下痕迹。当 `allowed_origins`、`confirm_each_change`、`local_model_origins` 或 `origin_policy` 与服务器上一次调用时看到的不同，或在首次调用时与上次运行保存的不同时，会向 `journal/operations.jsonl` 添加一行，`status` 在 `server.notices` 中带有同样的变更：
+由于每次调用都重新读取配置文件，任何能写该文件的人都能向 `allowed_origins` 添加网站；当您在 `discovery` 策略的窗口中回答 `Always` 时，服务器也会这么做。服务器无法阻止前者；它在两种情况下都事后留下痕迹。当 `allowed_origins`、`confirm_each_change`、`local_model_origins` 或 `origin_policy` 与服务器上一次调用时看到的不同，或在首次调用时与上次运行保存的不同时，会向 `journal/operations.jsonl` 添加一行，`status` 在 `server.notices` 中带有同样的变更：
 
 ```
 {"ts":"2026-10-15T14:02:11.482+02:00","event":"profile_changed","changes":{"allowed_origins":{"added":["https://shop.example.invalid"],"removed":[]}},"client":{"name":"opencode","version":"2.0.29"},"host":"workstation","user":"operator"}
@@ -504,7 +507,7 @@ grep profile_changed ~/Vaults/Main/mcp-server-diwall-browser/journal/operations.
 
 ### 权限模式
 
-服务器能检测什么固定在它的代码中：锁定操作的词汇、银行卡字段和类别不在配置文件中设置。对检测到的操作如何处理，则由您设置。有七类操作需要决定：`edit`（填写字段、选择选项）、`submit`（模型声明的发送）、`dialog`（接受页面的提问）、`upload`（投放目录中的文件）以及三个锁定操作 `payment`、`deletion` 和 `secret_change`。导航、读取、滚动和等待不属于任何一类，从不锁定。四种决定：`allow`（操作通过，审计日志记录）、`ask`（每个操作一个窗口）、`ask_once`（对该网站和该类别第一次弹窗，之后窗口的第四个回答 `Yes, and for this site until the server stops` 持续到服务器停止）和 `deny`（不弹窗拒绝，`permission_denied`）。六种模式为每个类别给出一个决定：
+服务器能检测什么固定在它的代码中：锁定操作的词汇、银行卡字段和类别不在配置文件中设置。对检测到的操作如何处理，则由您设置。有七类操作需要决定：`edit`（填写字段、选择选项）、`submit`（模型声明的发送）、`dialog`（接受页面的提问）、`upload`（投放目录中的文件）以及三个锁定操作 `payment`、`deletion` 和 `secret_change`。导航、读取、滚动和等待不属于任何一类，从不锁定。四种决定：`allow`（操作通过，审计日志记录）、`ask`（每个操作一个窗口）、`ask_once`（对该网站和该类别第一次弹窗，该窗口的回答 `While the browser is open` 对整个网站有效，直到浏览器或服务器停止）和 `deny`（不弹窗拒绝，`permission_denied`）。六种模式为每个类别给出一个决定：
 
 | 模式 | 名称 | `edit` | `submit` | `dialog` | `upload` | `payment`、`deletion`、`secret_change` |
 |-----------------------|--------------|---------|-------------|-------------|-----------|---------------------|
@@ -547,13 +550,13 @@ grep profile_changed ~/Vaults/Main/mcp-server-diwall-browser/journal/operations.
 "permissions": {"mode": "manual", "rules": [{"origins": ["https://shop.example.invalid"], "deny": ["payment", "submit"]}]}
 ```
 
-打开某项设置之前，请了解检测不能保证什么：既无词语、无银行卡字段、模型也未声明提示的付款，在去掉窗口的模式下会作为已接受的发送、不经窗口发出（第 12 节）。在什么都不应发出的地方，请像上面那样拒绝该网站的发送和付款。`Permissions setting`（权限设置）窗口和 `mcp-server-diwall-browser-setup permissions` 会在您接受之前说出这句话。
+打开某项设置之前，请了解检测不能保证什么：既无词语、无银行卡字段、模型也未声明提示的付款，在去掉窗口的模式下会作为已接受的发送、不经窗口发出（第 12 节）。在什么都不应发出的地方，请像上面那样拒绝该网站的发送和付款。`Your settings`（权限设置）窗口和 `mcp-server-diwall-browser-setup permissions` 会在您接受之前说出这句话。
 
-去掉 `manual` 本会打开的窗口的设置（模式 `accept_submits`、`session` 和 `bypass`，规则 `allow` 或 `ask_once`）只有在您知情确认后才生效。服务器对该设置所决定的内容（模式、按顺序排列的规则、`confirm_each_change`；不含 `wait_s` 和 `notify_command`）计算摘要，与加密目录中的 `run/permissions-ack.json`（摘要、日期、渠道）比较。对该设置没有知情确认时，服务器按 `manual` 行事（任何决定都不比 `manual` 宽松，配置文件关闭的内容保持关闭），`status` 显示 `acknowledged: false`。在该设置第一次改变结果的操作上，它打开 `Permissions setting` 窗口，逐个网站说明哪些将不经窗口通过（`Everywhere: nothing is asked, payments, deletions and secret changes included`（中文版：所有地方：不会询问任何内容，包括付款、删除和机密变更）），并给出两个回答：默认的 `Refuse (open nothing)`（拒绝，不放开任何操作）和 `Accept this setting`（接受此设置）。接受则写入知情确认，只有设置改变时才再问；拒绝则直到服务器重启前不再询问。只收紧的设置（`read_only`、`dont_ask`、`ask` 和 `deny` 规则）不需要确认。窗口由您回答，从不由客户端回答：在没有显示器的机器上，知情确认由安装助手给出。
+去掉 `manual` 本会打开的窗口的设置（模式 `accept_submits`、`session` 和 `bypass`，规则 `allow` 或 `ask_once`）只有在您知情确认后才生效。服务器对该设置所决定的内容（模式、按顺序排列的规则、`confirm_each_change`；不含 `wait_s` 和 `notify_command`）计算摘要，与加密目录中的 `run/permissions-ack.json`（摘要、日期、渠道）比较。对该设置没有知情确认时，服务器按 `manual` 行事（任何决定都不比 `manual` 宽松，配置文件关闭的内容保持关闭），`status` 显示 `acknowledged: false`。在该设置第一次改变结果的操作上，它打开 `Your settings` 窗口，逐个网站说明哪些将不经窗口通过（`Everywhere: it asks you nothing, not even to pay, erase or change a password.`（中文版：所有地方：不会询问任何内容，包括付款、删除和机密变更）），并给出两个回答：默认的 `No, keep asking me`（拒绝，不放开任何操作）和 `Yes, accept this setting`（接受此设置）。接受则写入知情确认，只有设置改变时才再问；拒绝则直到服务器重启前不再询问。只收紧的设置（`read_only`、`dont_ask`、`ask` 和 `deny` 规则）不需要确认。窗口由您回答，从不由客户端回答：在没有显示器的机器上，知情确认由安装助手给出。
 
-`mcp-server-diwall-browser-setup permissions` 无需编写 JSON 即可设置以上全部。不带选项时，在终端中它用平实的语言说明当前设置，先让您选择总体模式，再逐个网站选择某种模式或“与其余相同”，以替换方式写入配置文件，再次说明哪些将不经窗口通过，请您输入 `yes`，然后写入知情确认。`--show` 什么都不写，也不需要终端：拥有 shell 的模型运行它以告诉您当前设置。`--mode manual`、`--mode read_only` 或 `--mode dont_ask` 直接收紧，不提问。唯一能在没有终端时放宽内容的形式针对单个网站：`mcp-server-diwall-browser-setup permissions --site https://chat.example.invalid --mode accept_submits`（或 `--mode session`，每次会话一个窗口）。它先把配置文件复制为 `profile.json.bak-<date>`，再把该网站的规则写入配置文件，不写知情确认：在您于第一个涉及该网站的操作上接受 `Permissions setting` 窗口之前，服务器按 `manual` 行事，`status` 显示 `acknowledgement_needed: true`。拥有 shell 的模型在您自己的话点名该网站时运行它（“领英上别再问我了”），这样您无需编辑文件，也无需考虑策略。它拒绝且什么都不写的情况：`bypass`、`"*"`、通配符、带路径的地址、多个网站，以及会让该网站上的付款、删除或机密变更不经窗口通过的配置文件（`red_list_open`；请用交互命令设置该网站）。
+`mcp-server-diwall-browser-setup permissions` 无需编写 JSON 即可设置以上全部。不带选项时，在终端中它用平实的语言说明当前设置，为所有网站提供三个选择：`Free`（自由）、`Ask me before acting`（操作前询问我）和 `Read only`（只读），然后逐个网站选择其中一个或“与其他网站相同”；它把配置文件复制为 `profile.json.bak-<date>`，以替换方式写入，再次说明哪些将不经窗口通过。`Free` 写入的内容与全新安装写入的相同，包含知情确认。对于其他去掉窗口的设置，它请您输入 `yes`（按您的语言）并写入知情确认。`--show` 什么都不写，也不需要终端：拥有 shell 的模型运行它以告诉您当前设置。`--mode manual`、`--mode read_only` 或 `--mode dont_ask` 直接收紧，不提问。唯一能在没有终端时放宽内容的形式针对单个网站：`mcp-server-diwall-browser-setup permissions --site https://chat.example.invalid --mode accept_submits`（或 `--mode session`，每次会话一个窗口）。它先把配置文件复制为 `profile.json.bak-<date>`，再把该网站的规则写入配置文件，不写知情确认：在您于第一个涉及该网站的操作上接受 `Your settings` 窗口之前，服务器按 `manual` 行事，`status` 显示 `acknowledgement_needed: true`。拥有 shell 的模型在您自己的话点名该网站时运行它（“领英上别再问我了”），这样您无需编辑文件，也无需考虑策略。它拒绝且什么都不写的情况：`bypass`、`"*"`、通配符、带路径的地址、多个网站，以及会让该网站上的付款、删除或机密变更不经窗口通过的配置文件（`red_list_open`；请用交互命令设置该网站）。
 
-上限 `limits.max_unprompted_per_hour` 统计 `edit` 以外、经由 `allow` 或会话中达成的同意而不经窗口通过的操作：超过后决定变为 `ask`，窗口中给出原因 `Ceiling reached`（已达上限）；无法打开窗口时为 `deny`（`permission_denied`，规则 `ceiling`）。它是防止循环的断路器，测试台上可以调高。
+上限 `limits.max_unprompted_per_hour` 统计 `edit` 以外、经由 `allow` 或会话中达成的同意而不经窗口通过的操作：超过后决定变为 `ask`，窗口中给出原因 `It has already acted N times in an hour without asking you: this time, it asks.`（已达上限）；无法打开窗口时为 `deny`（`permission_denied`，规则 `ceiling`）。它是防止循环的断路器，测试台上可以调高。
 
 这些模式不能保证什么：
 
@@ -848,7 +851,7 @@ cd ~/mcp-server-diwall-browser
 - 它不展示也不读取您自己打开的标签页；只列出它打开的标签页、它的页面打开的窗口，以及它早先运行遗留的打开标签页。
 - 它不启动或关闭浏览器（安装助手命令在您要求时会做）；服务器停止时它的标签页保持打开，下一次运行可以关闭它们，但不能在其中工作（见下一部分）。
 - 在没有确认的情况下，它从不付款、删除或变更机密，除非您设置了去掉确认的模式或规则并知情确认了该设置（第 5 节）。
-- 它只在一种情况下更改操作者配置文件：在 `discovery` 下，当您回答 `Add to the list` 时，它把那个来源写入 `allowed_origins`。模型调用的任何工具都不更改配置文件。您自己在终端输入的 `allow` 命令写入同样的单个条目。
+- 它只在一种情况下更改操作者配置文件：在 `discovery` 下，当您回答 `Always` 时，它把那个来源写入 `allowed_origins`。模型调用的任何工具都不更改配置文件。您自己在终端输入的 `allow` 命令写入同样的单个条目。
 
 它挡不住的情况：在您账户下拥有 shell 的模型。网站清单、锁定操作和凭据绑定约束只拥有十六个工具的模型。拥有 shell 的模型可以编辑 `profile.json`（这样添加到 `allowed_origins` 的来源会在 `status` 下一次调用时被读到）、从自己的脚本启动服务器，并在加密目录打开时读取凭据文件。三个来源列表、来源策略或权限的变更会在审计日志留下 `profile_changed` 行并在 `status` 中给出提示（第 5 节），这是事后发现的，同一行为者也能编辑审计日志。约束这种模型的是客户端的配置（第 2.1 节）：把工具交给一个 shell 需要询问的智能体。对权限设置的知情确认也挡不住它：它能像编辑配置文件一样写 `run/permissions-ack.json`；把配置文件和卷放到另一账户下的“正常”和“零容忍”级别关闭了这条路径。
 
@@ -900,41 +903,46 @@ cd ~/mcp-server-diwall-browser
 
 本节引用的窗口文字是英文版本。窗口按配置文件 `language` 键（第 5 节）的语言显示，代码中的 `src/mcp_server_diwall_browser/i18n/` 目录保存英语、法语、德语、西班牙语和简体中文版本（中文版回答依次为“稍后”“否”“是”）。
 
-三个回答，设置要求时有第四个：
+四个回答：
 
-- `Later`（稍后）：默认回答，回车、Escape 和关闭窗口都给出它。窗口所问的事不会执行；模型收到 `confirmation_cancelled`，它要求模型说明该操作做什么并等您发话。
-- `No`（否）：窗口所问的事不会执行；模型收到 `confirmation_denied`，不再询问。
-- `Yes`（是）：操作执行一次。
-- `Yes, and for this site until the server stops`（是，并对此网站有效，直到服务器停止）：仅当决定为 `ask_once`（`session` 模式或某条规则）时显示。操作执行，同一网站同一类别的后续操作在服务器停止前不再弹窗；`status` 在 `permissions.session_grants` 下列出它们。
+- `Do not allow`（不允许）：默认回答，回车、Escape 和关闭窗口都给出它。窗口所问的事不会执行；模型收到 `confirmation_denied`，不再询问。
+- `This time only`（仅这一次）：操作执行一次。
+- `While the browser is open`（浏览器打开期间）：操作执行，且该网站上的一切操作都不再弹窗，包括付款、删除和机密变更，直到浏览器或服务器停止；`status` 在 `permissions.session_grants` 下列出它们。
+- `Always`（始终）：操作执行，服务器先把配置文件复制为 `profile.json.bak-<date>`，再把该网站的规则 `{"origins": ["…"], "always": true}` 写入您的配置文件：此后该网站不再询问。模型调用的任何工具都不会写这条规则。要收回它，请删除该规则，或用 `mcp-server-diwall-browser-setup permissions` 重新选择。
 
-在 `zenity` 中回答是按钮，焦点在 `Later`；在 `kdialog` 中是一个短列表，`Later` 处于选中状态（该工具没有默认按钮选项），它自带的 `Cancel` 按钮也取消。在虚拟屏幕上用 `kdialog` 25.04.0 和 `zenity` 4.1.90 实测：回车、Escape 和关闭按钮给出 `Later`；`kdialog` 下按一次向下键再回车为拒绝，两次向下键再回车为授权；`zenity` 下按一次 Tab 再回车为拒绝，两次 Tab 再回车为授权。无法把默认放在 `Later` 上的 `zenity` 不显示窗口，操作被拒绝（`confirmation_unavailable`）。除第四个回答外，一次回答只覆盖一个操作。无论请求什么，一次只开一个窗口：需要另一个窗口的操作等您回答完，它的等待从其窗口打开时开始。
+当您写下的内容要求保留窗口（某条规则的 `ask` 列表、`confirm_each_change`）、当每小时上限要求询问、当您的设置还在等待知情确认，以及由客户端代替窗口提问时，只提供前两个回答。
+
+在 `zenity` 中回答是按钮；在 `kdialog` 中是一个短列表，`Do not allow` 处于选中状态（该工具没有默认按钮选项），它自带的 `Cancel` 按钮同样表示拒绝。无法把默认放在 `Do not allow` 上的 `zenity` 不显示窗口，操作被拒绝（`confirmation_unavailable`）。以工具未声明的方式结束的窗口不算任何人的回答：模型收到 `confirmation_cancelled`。
+
+无论请求什么，一次只开一个窗口：需要另一个窗口的操作等您回答完，它的等待从其窗口打开时开始。
 
 窗口一直等到您回答。`permissions.wait_s` 大于 0（第 5 节）时，这么多秒内无回答则关闭，计为 `confirmation_expired`。在此期间模型的调用保持打开，服务器对要求进度的客户端每十秒告知窗口已等待多久。放弃调用的客户端（它自己的期限，或您停止模型）使服务器关闭窗口：什么也不做，审计日志记 `abandoned`。该操作扣住的写请求失败，调用的任何其他内容都到不了页面。用无人回答的窗口实测：Claude Code 2.1.322 和 OpenCode 2.2.7 默认设置下在测量持续的十分钟内保持调用打开。两者各有以毫秒计的设置：Claude Code 环境中的 `MCP_TOOL_TIMEOUT`，OpenCode 配置中服务器条目的 `"timeout"`；设为 45000 时两者在 45 秒放弃调用，窗口关闭，审计日志记 `abandoned`。此时模型收到的是客户端的错误，而非服务器的消息。如果您设置了这样的期限，请把 `permissions.wait_s` 设得更低：由窗口结束等待，模型收到 `confirmation_expired`。停止的客户端关闭服务器的输入：服务器关闭窗口，什么也不执行，写入 `abandoned` 后停止。
 
-后果一行对付款写 `This may pay.`（这可能会付款）。当页面没有任何内容指明付款、只有银行卡或银行账户字段使操作触发时（带 `Code BIC` 字段的申报表单），它写 `This may pay: a field on the page asks for a card or a bank account.`：第一行与其他操作相同，窗口不把申报称为付款，但红色清单仍会询问。
+后果一行对付款写 `This may make you pay.`（这可能会付款）。当页面没有任何内容指明付款、只有银行卡或银行账户字段使操作触发时（带 `Code BIC` 字段的申报表单），它写 `This may make you pay: the page asks for a card or a bank account.`：第一行与其他操作相同，窗口不把申报称为付款，但红色清单仍会询问。
 
-窗口不显示回答它的按键：按键属于工具及其版本，行为见上面实测。两个工具中回车总是给出安全回答 `Later`。只用键盘回答时优先 `kdialog`，其列表显示选中了哪个回答；`zenity` 在按钮上不显示焦点，请数它的 Tab 次数。
+窗口不显示回答它的按键：按键属于工具及其版本，行为见上面实测。两个工具中回车总是给出安全回答 `Do not allow`。只用键盘回答时优先 `kdialog`，其列表显示选中了哪个回答；`zenity` 在按钮上不显示焦点，请数它的 Tab 次数。
 
 其文字由 `confirm.build_window` 根据服务器当时从浏览器读到的内容构建。点击付款按钮时：
 
 ```
 Diwall MCP — Payment — perso
-The assistant wants to click “Pay now”
-This may pay.
-Site: shop.example.invalid
-Data sent to: pay.example.invalid
-Amount read in the page: 42,00 €
+The assistant wants to act on shop.example.invalid.
+It will click “Pay now”.
+This may make you pay.
+The page also sends information to other sites.
+Amount shown on the page: 42,00 €
+“While the browser is open” and “Always” cover everything done on this site, paying and erasing included.
 ```
 
 回答前要看什么：
 
-- 大字第一行：谁想做什么。`The assistant wants to` 加操作，然后是页面所写的元素名称；恶意页面可能撒谎。名称原样显示，包括标记：`<b>Payer</b>` 显示为 `<b>Payer</b>`，不会加粗。超过 60 个字符的名称截断后跟 `…`。窗口放在引号之间的页面文字（名称、文件名）中的所有引号都被去掉，使名称无法闭合引用并写出一句看似服务器说的话：`Fermer » Rien à payer. « OK` 显示为 `Fermer Rien à payer. OK`。
-- 第二行：操作可能导致什么，一句话（`This may pay.`、`This sends data to a site.`）。
-- `Site`：这是您预期的网站吗？
-- `Data sent to`：仅当数据发往您当前网站之外时显示；未经您授权的网站在同一行注明，应回答 `No`。
-- `Amount read in the page`：启发式在页面上找到的金额，是页面自己的话：可能漏掉或读错。
+- 大字第一行：助手想在哪个网站上操作。这是您预期的网站吗？
+- 下一行：操作以及页面所写的元素名称；恶意页面可能撒谎。名称原样显示，包括标记：`<b>Payer</b>` 显示为 `<b>Payer</b>`，不会加粗。超过 60 个字符的名称截断后跟 `…`。窗口放在引号之间的页面文字（名称、文件名）中的所有引号都被去掉，使名称无法闭合引用并写出一句看似服务器说的话：`Fermer » Rien à payer. « OK` 显示为 `Fermer Rien à payer. OK`。
+- 然后用一句话说明操作可能导致什么（`This may make you pay.`、`This sends information to the site.`）。
+- `The page also sends information to other sites.`：仅在这种情况下显示。地址记录在审计日志和 `status` 中。
+- `Amount shown on the page`：通过启发式方法在页面上找到的金额，即页面自己的文字：可能遗漏或读错。
 
-窗口不显示模型给出的理由、工具或信号：它们在审计日志中。
+窗口不显示模型给出的理由、工具和信号：它们记在审计日志中。
 
 当多个类别适用时，其下那句话点名一个，顺序为：付款、删除、机密变更、文件、发送、对话框、改动。`status` 给出 `label`，并在 `permissions` 下给出设置（见下）、等待时间、是否设置了提醒，以及进程最后一个窗口的 `last_request`：类别、来源、回答、操作是否完成，以及操作发往某处时的 `destinations`（见下）；从不给页面文字。
 
@@ -967,15 +975,15 @@ chmod 700 ~/.local/bin/diwall-alert
 
 ### 模型声明的发送
 
-当模型在向第三方发送内容（申请、消息、表单）的最后一次点击或最后一次回车上声明 `intent_category: submit` 时，服务器打开同样的窗口，标为 `Data submission`，并有一句话说明是模型声明的发送。它不是锁定操作：前后不截图，审计日志中 `gates.red_list` 保持 false。它在服务器已要求的确认之上增加一个，不去掉任何一个：在付款按钮上声明时，保留付款类别并同时说明两者。省略声明的模型并不因此放行：服务器能看到操作让页面发出什么（下一部分）。对无论模型声明什么都要求每次改动弹窗的网站，请把其来源列入 `confirm_each_change`（第 5 节）。您用手势确认，即您自己按下页面按钮或在服务器窗口中点击；模型从不要求您输入一句话。
+当模型在向第三方发送内容（申请、消息、表单）的最后一次点击或最后一次回车上声明 `intent_category: submit` 时，服务器打开同样的窗口，标题为 `Sending`，并带有句子 `This sends information to the site.`。它不是锁定操作：前后不截图，审计日志中 `gates.red_list` 保持 false。它在服务器已要求的确认之上增加一个，不去掉任何一个：在付款按钮上声明时，保留付款类别，窗口说明的是付款。省略声明的模型并不因此放行：服务器能看到操作让页面发出什么（下一部分）。对无论模型声明什么都要求每次改动弹窗的网站，请把其来源列入 `confirm_each_change`（第 5 节）。您用手势确认，即您自己按下页面按钮或在服务器窗口中点击；模型从不要求您输入一句话。
 
 ### 一个操作让页面发出什么
 
 控件随页面意愿给自己命名，页面用表单、脚本或信标发送：按钮上的字说明不了它做什么。因此对点击、按键、选项选择和对话框回答，服务器从操作前一刻起扣住标签页的请求。只做读取的请求（`GET`、`HEAD`、`OPTIONS`）立即放行；写请求（任何其他方法、信标、提交表单）等待决定。页面用 `POST` 只做读取的请求（如 Facebook 和 Instagram 打开菜单或标签页时）不算写请求：经 `XHR` 或 `fetch` 发往页面来源且声明了查询（`query` 类型的 GraphQL 文档，或以 `Query` 结尾且不含 `Mutation` 和 `Subscription` 的操作名 `fb_api_req_friendly_name`、`operationName` 或请求头 `X-FB-Friendly-Name`），或请求一个路由（Meta 网站打开链接用的表单键 `route_url` 或 `route_urls[0]`）时，像 `GET` 一样立即放行。凡未被无疑地声明的仍是写请求：其他来源、表单、缺失、无法读取或大于 256 KiB 的请求体、变更操作、没有声明操作的表单；携带凭据的文档保持严格规则。服务器等页面静默（半秒内无新请求，最长三秒，测试台实测同一操作两次请求间最长间隔 74 ms），然后对该操作的全部写请求一次决定：
 
-- 决定即声明发送的决定（类别 `submit`，第 5 节）：`manual` 下弹窗，`accept_submits` 下不弹，`session` 下每网站一次，`read_only` 和 `dont_ask` 下拒绝。窗口给出请求数、方法和目的来源，从不给内容：`This sends data to a site.`、`Data sent to: <origin>`。您列表不接纳的网站排在前面，最多点名四个来源，其余计数：`Data also sent to N other site(s)`。
+- 决定即声明发送的决定（类别 `submit`，第 5 节）：`manual` 下弹窗，`accept_submits` 下不弹，`session` 下每网站一次，`read_only` 和 `dont_ask` 下拒绝。窗口写 `This sends information to the site.`，当写请求发往其他网站时还写 `The page also sends information to other sites.`；它不点名任何地址，也从不显示内容。方法和来源记在操作结果、审计日志和 `status` 中：您列表不接纳的网站排在前面，最多点名四个来源，其余计数。
 - 已经有决定的操作（声明的发送、锁定操作、页面提问、文件）不为自己的写请求再开第二个窗口，但发往列表不接纳且第一个窗口未点名来源的写请求除外（下一点）。
-- 发往列表不接纳来源的写请求（`open` 策略除外）在每种模式下都打开窗口，包括 `bypass`，并写 `Data sent to: <origin> — a site you have not authorized`（发往该处的表单窗口在操作前就说明，不再开第二个）：任何模式都不会放行该网站。
+- 发往列表不接纳来源的写请求（`open` 策略除外）在每种模式下都打开窗口，包括 `bypass`，除非您对该标签页的网站回答过 `While the browser is open` 或 `Always`，或者配置文件写有 `check_destinations` `false`（全新安装即如此）。窗口写 `The page also sends information to other sites.`（发往该处的表单窗口在操作前就说明，不再开第二个）：任何模式都不会放行该网站。
 - 接受则请求继续；拒绝、取消、超时或放弃则在浏览器端失败，页面什么也收不到，模型收到窗口的代码（`confirmation_denied` 等）。
 - 写请求不经窗口发出的操作（模式、规则或会话同意）计入上限 `limits.max_unprompted_per_hour`；什么也没写的点击不计。
 - 结果和审计日志带信号 `write_detected`、`write_to_unlisted_origin`，以及当模型声明过 `read` 或 `edit` 时的 `declared_category_contradicted`，附写请求数（`server.gate.signals`、`server.gate.writes`；审计日志中为 `gates.signals` 和 `gates.writes`），审计日志还加 `gates.write_detail`：每组被扣住的写请求一行，含数量、方法、类型、目的来源和仍算写请求的原因（`no_declaration`、`writing_operation`、`other_origin`、`body_too_large` 等），从不含完整地址或请求体。
@@ -997,19 +1005,20 @@ chmod 700 ~/.local/bin/diwall-alert
 `upload_file` 把您投放目录（加密目录的 `depot/` 目录，`upload_dir` 键，第 5 节）中的一个文件放进页面的一个文件字段。文件由您自己放进去：没有任何工具向其中写入，模型从不读取文件，也从不拿到路径。`status` 在 `upload` 下列出投放目录中文件的名称和大小，最多五十个。每次调用在每个来源上都打开窗口，除非您已知情确认的 `allow` 规则或 `bypass` 模式另有规定：
 
 ```
-Diwall MCP — File upload
-The assistant wants to send a file through “Attach a CV”
-This sends a file from your computer.
-Site: jobs.example.invalid
-Data sent to: apply.example.invalid
-File: cv-example.pdf (123456 bytes), handed to the page of jobs.example.invalid, which can read it and pass it on elsewhere
+Diwall MCP — Sending a file
+The assistant wants to act on jobs.example.invalid.
+It will send a file with “Attach a CV”.
+This sends a file from your computer to the site.
+The page also sends information to other sites.
+File: cv-example.pdf. The site will be able to read it and pass it on.
+“While the browser is open” and “Always” cover everything done on this site, paying and erasing included.
 ```
 
 阅读名称、网站和文件去向，并记住文件被托付给该网站的页面，页面可以读取它并通过任何窗口都扣不住的普通 `GET` 请求把它发到别处（第 12 节）：出现您没预料到的来源就应拒绝。一次回答覆盖一个文件、一次。服务器在构建窗口时计算摘要，在把文件交给浏览器之前再算一次：其间改变的文件被拒绝（`changed`）。在持有该文件的文档上每次操作之前再检查一次：在回答与发送之间被替换或修改的文件使该操作被拒绝（`changed` 或 `link`），什么也不点、什么也不被接收；仍然存在的时间窗口是从最后一次检查到浏览器读取文件之间的几毫秒。
 
 服务器在无窗口、不发出任何字节的情况下拒绝：不是投放目录中文件裸名称的名称、链接（或有多个硬链接的文件）、不是普通文件的文件、超过 10485760 字节的文件（10 MB，代码中的常量）、空文件、不存在的文件，以及关闭的加密目录（第 11 节）。标记应为文件字段，或打开页面文件选择器的可见按钮或标签。对按钮或标签，服务器把文件选择器重定向到自己，按下控件，用该文件应答选择器，无论发生什么都在调用结束时立即撤除重定向；发送表单的按钮和指向另一地址的链接在任何窗口之前立即拒绝且不按下（`unsupported_element`）；没有打开文件选择器的控件仍已被按下；服务器随后寻找该控件服务的隐藏文件字段（其区域内唯一的那个）并把文件放进去；当控件改为打开菜单时，模型点击打开菜单、重新读取条目，然后用 `upload_file` 指向该条目（`menuitem` 或 `option`），它像按钮一样被按下，在同一窗口之后（提示会说明）；一个字段都没有或有多个时，调用被拒绝（`unsupported_element`），消息说明原因：控件已禁用、页面表示忙碌、页面文件字段的数量、标签页被遮住。浏览器在表单发送时读取文件，而不是服务器交给它时（Google Chrome 156.0.8078.79 实测：两次之间变大的文件以新内容到达网站）；投放目录权限 700，没有工具向其中写入，因此模型和页面都不能在窗口与发送之间改变文件。重新执行测量：`.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`。
 
-窗口由真实的 `kdialog` 和 `zenity` 在虚拟屏幕上显示，用按键和关闭按钮回答，如上所述。之后一位坐在桌面前的人对 `kdialog` 窗口每种回答各给一次，并在 30 秒 `permissions.wait_s` 下放置一次：每个结果都与本节描述一致，只有 `Yes` 之后页面收到请求。自动化测试用假程序代替它们。
+窗口由真实的 `kdialog` 和 `zenity` 在虚拟屏幕上显示，用按键和关闭按钮回答，如上所述。之后一位坐在桌面前的人对 `kdialog` 窗口每种回答各给一次，并在 30 秒 `permissions.wait_s` 下放置一次：使用的是 0.0.2 版本提供的三个回答，只有允许的回答之后页面才收到请求。自动化测试用假程序代替它们。
 
 窗口属于服务器而非 MCP 客户端：客户端代表模型行事，可能自行回答，而服务器的窗口由对话之外的人回答。只有当您声明了 `client_does_not_auto_confirm` 且无法显示任何窗口时，服务器才通过客户端询问。
 
@@ -1097,7 +1106,7 @@ File: cv-example.pdf (123456 bytes), handed to the page of jobs.example.invalid,
 
 `confirmation_denied`：`the operator pressed “No”: this gesture is refused, nothing was executed; do not ask again; the rest of the task goes on, or ask the operator what they want`。您拒绝了；模型不再询问。
 
-`confirmation_cancelled`：`the operator did not decide (Later, Esc or window closed): nothing was executed, this is not a refusal; say in the conversation what this gesture does, and ask again only when the operator tells you to`（`action_expected`：`operator_decides`）。在对话中告诉模型是否可以再次询问。
+`confirmation_cancelled`：`the window closed without an answer from the operator: nothing was executed, this is not a refusal; say in the conversation what this gesture does, and ask again only when the operator tells you to`（`action_expected`：`operator_decides`）。在对话中告诉模型是否可以再次询问。
 
 `confirmation_expired`：`nobody answered within the set time (600 s, permissions.wait_s): nothing was executed, this is not a refusal; wait for the operator to come back and tell them what this gesture does`（`action_expected`：`operator_returns`）。在配置文件的 `permissions.wait_s` 内无人回答。
 
@@ -1148,7 +1157,7 @@ File: cv-example.pdf (123456 bytes), handed to the page of jobs.example.invalid,
 
 - 用代码串联工具的客户端可能给该代码自己的网络（OpenCode 2.4.1 中的 `fetch`），不受网站清单、窗口和审计日志约束（第 2.2 节）。两个服务器进程各自维护自己的窗口顺序和标签页。
 - 在实测的 Raspberry Pi 4 上，刚启动的 Chromium 加载首个页面用了 25 秒（九次启动 25.2 到 25.8），之后每页一秒或更短；服务器会说明页面 15 秒内未加载完、内容可能不完整。延迟不来自网络：断网时相同，浏览器没有会话总线时消失。浏览器在等会话总线上一个不应答的密钥服务，用 `browser` 给它的 `--password-store=basic`，首页只需 0.8 到 1.6 秒（十五次启动）。在带虚拟屏幕的 Debian 13 工作站上测得同样延迟（25.3 秒，带该选项 0.6 秒）。您自己不带该选项启动的浏览器可能再现延迟。
-- 在 Raspberry Pi 4 上，服务器在虚拟 X11 屏幕和无显示器的 Wayland 屏幕（`labwc`）上打开了 `zenity` 确认窗口，并由程序发送的按键回答：`Yes` 放行唯一那次请求，`No` 和 `Later` 一个也不放。没有观察过真人在 Raspberry Pi 屏幕上亲手回答，也没有试过 Raspberry Pi 5：在那里和任何地方一样，安装助手按处理器列出的能力选择新卷的加密算法。
+- 在 Raspberry Pi 4 上，服务器在虚拟 X11 屏幕和无显示器的 Wayland 屏幕（`labwc`）上打开了 `zenity` 确认窗口，并由程序发送的按键回答（使用 0.0.2 版本的三个回答）：`Yes` 放行唯一那次请求，`No` 和 `Later` 一个也不放。没有观察过真人在 Raspberry Pi 屏幕上亲手回答，也没有试过 Raspberry Pi 5：在那里和任何地方一样，安装助手按处理器列出的能力选择新卷的加密算法。
 - 两项测量需要客户端背后有模型，仅对 Claude Code 2.1.322 做过：服务器迟答时客户端放弃调用的延迟（12 秒以内保持连接；服务器 40 秒后应答时在 27.3 秒失败）以及它传给服务器的显示变量（收到五个）。OpenCode 2.2.7 未测：没有模型时 `opencode mcp list` 没有可读内容（`--standalone` 时 `No MCP servers configured`）。依赖前请用自己的客户端测量；把 `permissions.wait_s` 设得低于客户端期限即可由窗口决定（第 9 节）。
 - 加密目录的保护程度取决于其密码：有密码者读得到内容，弱密码或重复使用的密码保护很少。
 - 防护措施是在本版本日期、由本文提到的测试和测量所测的那些。比已试模型更新的模型可能找到任何试验都未见过的绕过方法。

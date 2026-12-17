@@ -72,7 +72,7 @@ def test_the_schema_is_read_from_the_models_it_describes() -> None:
     schema = operator_profile.profile_schema()
     assert {"schema_version", "secrets_dir", "allowed_origins", "browser", "permissions"} <= set(schema["profile"])
     assert {"family", "profile_dir", "debug_port"} == set(schema["browser"])
-    assert {"origins", "mode", "allow", "ask", "ask_once", "deny"} == set(schema["permissions.rules[]"])
+    assert {"origins", "mode", "allow", "ask", "ask_once", "deny", "always"} == set(schema["permissions.rules[]"])
     assert {"mode", "rules", "wait_s"} <= set(schema["permissions"])
     assert set(schema["origins"]) == {"allowed_origins", "confirm_each_change", "local_model_origins", "permissions.rules[].origins"}
     assert "*" in schema["origins"]["allowed_origins"] and "*" not in schema["origins"]["local_model_origins"]

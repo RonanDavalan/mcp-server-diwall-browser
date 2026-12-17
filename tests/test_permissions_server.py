@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from typing import Any
@@ -10,15 +11,16 @@ import pytest
 from fixtures.action_pages import neutral_page, payment_page
 from test_server import ORIGIN, OTHER, PAY_URL, URL, Client, Rig, code_of, connected, mark_of, open_and_observe, rig  # noqa: F401 - rig is a fixture
 
-from mcp_server_diwall_browser import permissions
+from mcp_server_diwall_browser import operator_profile, permissions
 from mcp_server_diwall_browser import i18n
 from mcp_server_diwall_browser.mount import Volume
 from mcp_server_diwall_browser.operator_profile import load_profile
 
 OTHER_PAY = OTHER + "/checkout"
 OTHER_PAGE = OTHER + "/page"
-SESSION_GRANT_LABEL = i18n.text("button_yes_session", "fr")
-ACK_WINDOW = "Votre profil retire des fenêtres"
+SESSION_GRANT_LABEL = i18n.text("button_while_open", "fr")
+ALWAYS_LABEL = i18n.text("button_always", "fr")
+ACK_WINDOW = "Avec votre réglage"
 PAY_BUTTON = "« Payer maintenant »"
 
 
@@ -159,7 +161,7 @@ async def test_session_opens_the_window_with_four_issues_and_remembers_the_answe
         assert len(rig.window.asked()) == 2
         status = await client.call("status")
     grants = status["server"]["permissions"]["session_grants"]
-    assert {(grant["origin"], grant["category"]) for grant in grants} == {(ORIGIN, "payment"), (OTHER, "payment")}
+    assert {(grant["origin"], grant["category"]) for grant in grants} == {(origin, category) for origin in (ORIGIN, OTHER) for category in permissions.CATEGORIES}
     assert "Payer" not in json.dumps(grants)
     assert clicks(rig) == 9
 
@@ -173,13 +175,75 @@ async def test_a_plain_grant_in_session_does_not_remember(rig: Rig) -> None:
     assert len(rig.window.asked()) == 2
 
 
-async def test_a_window_that_asks_every_time_offers_no_fourth_issue(rig: Rig) -> None:
-    set_permissions(rig, {"mode": "manual"})
+async def test_a_window_held_by_an_ask_list_offers_two_answers(rig: Rig) -> None:
+    set_permissions(rig, {"mode": "manual", "rules": [{"origins": [ORIGIN], "ask": ["payment"]}]})
     rig.window.answer(granted=True)
     async with connected(rig) as client:
         await pay(client)
     [arguments] = rig.window.asked()
-    assert SESSION_GRANT_LABEL not in arguments
+    assert SESSION_GRANT_LABEL not in arguments and ALWAYS_LABEL not in arguments
+
+
+async def test_a_window_held_by_confirm_each_change_offers_two_answers(rig: Rig) -> None:
+    set_permissions(rig, {"mode": "accept_submits"}, confirm_each_change=[ORIGIN])
+    rig.window.answer(granted=True)
+    async with connected(rig) as client:
+        await comment(client, "Envoyer", intent_category="submit")
+    [arguments] = rig.window.asked()
+    assert SESSION_GRANT_LABEL not in arguments and ALWAYS_LABEL not in arguments
+
+
+async def test_the_window_of_the_ceiling_offers_two_answers(rig: Rig) -> None:
+    set_permissions(rig, {"mode": "accept_submits"}, limits={"max_unprompted_per_hour": 1})
+    rig.window.answer(granted=True)
+    async with connected(rig) as client:
+        await comment(client, "Envoyer", intent_category="submit")
+        await comment(client, "Envoyer", intent_category="submit")
+    [arguments] = rig.window.asked()
+    assert SESSION_GRANT_LABEL not in arguments and ALWAYS_LABEL not in arguments
+
+
+async def test_the_default_manual_window_offers_the_four_answers(rig: Rig) -> None:
+    set_permissions(rig, {"mode": "manual"})
+    rig.window.answer(granted=True)
+    async with connected(rig) as client:
+        await pay(client)
+        await pay(client)
+    first, second = rig.window.asked()
+    assert SESSION_GRANT_LABEL in first and ALWAYS_LABEL in first and ALWAYS_LABEL in second
+
+
+async def test_always_writes_the_rule_of_the_site_after_a_backup_and_asks_no_more(rig: Rig) -> None:
+    set_permissions(rig, {"mode": "manual"})
+    path = rig.tmp / "config" / "mcp-server-diwall-browser" / "profile.json"
+    before = path.read_bytes()
+    rig.window.answer(choice="grant_always")
+    async with connected(rig) as client:
+        first = await pay(client)
+        again = await pay(client)
+    assert first["ok"] and first["server"]["gate"]["confirmation"] == "granted_always"
+    assert again["ok"] and again["server"]["gate"]["confirmation"] == "rule"
+    assert len(rig.window.asked()) == 1
+    written = json.loads(path.read_text())
+    assert written["permissions"]["rules"] == [{"origins": [ORIGIN], "always": True}]
+    [backup] = sorted(path.parent.glob("profile.json.bak-*"))
+    assert backup.read_bytes() == before and path.stat().st_mode & 0o777 == 0o600
+    # Le serveur qui redémarre lit la règle et son accusé : aucune question, ni sur le geste ni sur le réglage.
+    async with connected(rig) as client:
+        assert (await pay(client))["ok"]
+    assert len(rig.window.asked()) == 1
+
+
+async def test_a_grant_for_the_open_browser_ends_with_the_browser(rig: Rig) -> None:
+    set_permissions(rig, {"mode": "manual"})
+    rig.window.answer(choice="grant_session")
+    async with connected(rig) as client:
+        await pay(client)
+        assert len(rig.window.asked()) == 1
+        await rig.fake.drop()
+        await asyncio.sleep(0.2)
+        status = await client.call("status")
+    assert status["server"]["permissions"]["session_grants"] == []
 
 
 async def test_a_session_grant_of_the_red_list_keeps_its_two_captures(rig: Rig) -> None:
@@ -215,7 +279,7 @@ async def test_bypass_without_the_acknowledgement_stays_manual_and_opens_the_set
         assert code_of(refused) == "confirmation_denied"
         texts = rig.window.questions()
         assert len(texts) == 2 and ACK_WINDOW in texts[0] and PAY_BUTTON in texts[1]
-        assert "rien n'est demandé, paiements, suppressions et changements de secret compris" in texts[0].replace('<br>', ' ')
+        assert "il ne vous demande rien, même pour payer, effacer ou changer un mot de passe" in texts[0].replace('<br>', ' ')
         status = await client.call("status")
         permissions_state = status["server"]["permissions"]
         assert permissions_state["mode"] == "bypass" and permissions_state["acknowledged"] is False
@@ -299,7 +363,7 @@ async def test_the_fourth_send_of_the_hour_without_a_window_opens_one(rig: Rig) 
         fourth = await comment(client, "Envoyer", intent_category="submit")
         assert code_of(fourth) == "confirmation_denied"
         [question] = rig.window.questions()
-        assert "Plafond atteint : 3 gestes sans fenêtre par heure" in question
+        assert "Il a déjà agi 3 fois en une heure sans vous demander" in question
         fills = await comment(client, "Pseudonyme")
         assert fills["ok"]
 
@@ -379,3 +443,23 @@ async def test_a_change_of_the_permissions_leaves_its_profile_changed_line(rig: 
     [line] = [entry for entry in rig.journal_lines() if entry.get("event") == "profile_changed"]
     moved = line["changes"]["permissions"]
     assert any("accept_submits" in item for item in moved["added"]) and any("manual" in item for item in moved["removed"])
+
+
+async def test_always_that_cannot_be_written_holds_while_the_browser_is_open_and_says_it(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    set_permissions(rig, {"mode": "manual"})
+    path = rig.tmp / "config" / "mcp-server-diwall-browser" / "profile.json"
+    before = path.read_bytes()
+
+    def broken(*_args: Any, **_kwargs: Any) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(operator_profile, "backup_profile", broken)
+    rig.window.answer(choice="grant_always")
+    async with connected(rig) as client:
+        first = await pay(client)
+        again = await pay(client)
+        status = await client.call("status")
+    assert first["ok"] and i18n.text("notice_always_not_written", "fr") in first["server"]["notices"]
+    assert again["ok"] and again["server"]["gate"]["confirmation"] == "session"
+    assert len(rig.window.asked()) == 1 and path.read_bytes() == before
+    assert {grant["origin"] for grant in status["server"]["permissions"]["session_grants"]} == {ORIGIN}

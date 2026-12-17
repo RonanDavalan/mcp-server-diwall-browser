@@ -59,6 +59,7 @@ def _permissions_state(ctx: ToolContext, profile: Profile) -> dict[str, Any]:
     """Ce que l'opérateur a réglé et ce qui est en vigueur : le mode, l'accusé, les règles telles qu'écrites, les accords de
     séance (site et catégorie), l'attente, le compte de l'heure et la dernière demande. Jamais un texte de page."""
     state = ctx.state
+    state.forget_if_browser_lost()
     setting = profile.permissions
     needs = permissions.opens_up(setting, profile.confirm_each_change)
     acknowledged = permissions.is_acknowledged(state.volume(profile), setting, profile.confirm_each_change)
@@ -67,6 +68,8 @@ def _permissions_state(ctx: ToolContext, profile: Profile) -> dict[str, Any]:
         written: dict[str, Any] = {"origins": list(rule.origins)}
         if rule.mode is not None:
             written["mode"] = rule.mode
+        if rule.always:
+            written["always"] = True
         for name in permissions.LISTS:
             if getattr(rule, name):
                 written[name] = list(getattr(rule, name))

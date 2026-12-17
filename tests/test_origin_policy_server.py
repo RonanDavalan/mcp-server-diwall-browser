@@ -25,8 +25,8 @@ from test_server import rig as rig  # noqa: PLC0414 - the fixture of the in-memo
 
 from mcp_server_diwall_browser import i18n
 
-ORIGIN_DENY_LABEL = i18n.text("button_refuse", "fr")
-SESSION_LABEL = i18n.text("button_session", "fr")
+ORIGIN_DENY_LABEL = i18n.text("button_deny", "fr")
+SESSION_LABEL = i18n.text("button_while_open", "fr")
 
 PUBLIC = "https://public.example.test"
 PUBLIC_PAGE = PUBLIC + "/page"
@@ -172,7 +172,10 @@ async def test_add_to_the_list_rewrites_the_profile_with_the_exact_origin_and_th
     assert read["ok"]
     after = profile_document(rig)
     assert after["allowed_origins"] == [*before["allowed_origins"], OTHER]
-    assert {k: v for k, v in after.items() if k != "allowed_origins"} == {k: v for k, v in before.items() if k != "allowed_origins"}
+    assert after["permissions"]["rules"] == [{"origins": [OTHER], "always": True}]
+    assert {k: v for k, v in after.items() if k not in ("allowed_origins", "permissions")} == {
+        k: v for k, v in before.items() if k != "allowed_origins"
+    }
     assert path.stat().st_mode & 0o777 == 0o600
     assert [entry["origin"] for entry in status["server"]["allowed_origins"]] == [ORIGIN, OTHER]
     assert status["server"]["session_origins"] == []
@@ -251,7 +254,7 @@ async def test_open_still_refuses_a_local_origin_until_it_is_listed(rig: Rig, ur
 async def test_a_payment_on_an_unknown_origin_always_asks_its_own_window(rig: Rig, policy: str) -> None:
     rig.write_profile(origin_policy=policy)
     async with connected(rig) as client:
-        rig.window.answer(choice="session")
+        rig.window.answer(choice="once")
         tab, observed = await open_and_observe(client, PUBLIC + "/checkout")
         rig.window.answer(granted=False)
         refused = await client.call(
@@ -267,6 +270,17 @@ async def test_a_payment_on_an_unknown_origin_always_asks_its_own_window(rig: Ri
     questions = rig.window.questions()
     assert all("« Payer maintenant »" in question for question in questions[-2:])
     assert (len(questions) == 3) is (policy == "discovery")
+
+
+@pytest.mark.parametrize("choice", ["session", "add"])
+async def test_a_lasting_answer_given_at_the_opening_of_a_site_covers_the_payment_that_follows(rig: Rig, choice: str) -> None:
+    rig.write_profile(origin_policy="discovery")
+    rig.window.answer(choice=choice)
+    async with connected(rig) as client:
+        tab, observed = await open_and_observe(client, PUBLIC + "/checkout")
+        paid = await client.call("click", tab_id=tab, snapshot_id=observed["server"]["snapshot_id"], mark=mark_of(observed, "Payer maintenant"))
+    assert paid["ok"] and paid["server"]["gate"]["confirmation"] in ("session", "rule")
+    assert len(rig.window.questions()) == 1
 
 
 # --- a credential is entered on its own origin, in the three modes ----------------------------------------------------------------

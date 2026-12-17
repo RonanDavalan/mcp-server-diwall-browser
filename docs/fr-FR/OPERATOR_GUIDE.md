@@ -574,13 +574,22 @@ chaque appel, et aucun outil du modèle ne le change.
 une telle origine pour la lire ou y agir (après un lien ou une redirection), il ouvre sur votre écran une fenêtre, par `kdialog` ou
 `zenity` ; pour une adresse, la fenêtre précède toute requête. La fenêtre est celle du serveur : le client et le modèle ne peuvent pas
 y répondre. Elle porte l'origine et trois phrases fixes, et rien de ce qu'une page ou le modèle a écrit, l'adresse demandée comprise.
-Trois réponses :
+Quatre réponses :
 
-- `Refuse` : la réponse par défaut, et celle que donne une fenêtre fermée ; rien de l'origine n'est ouvert ni lu, et le refus dit
-  que l'origine est refusée pour la séance.
-- `This session` : l'origine est lue et agie jusqu'à l'arrêt du serveur ; rien n'est écrit. Elle ne vaut que sous `discovery` : si vous changez la politique pour `strict` ou `open` pendant que le serveur tourne, une origine admise pour la séance cesse d'être admise, lue ou navigable.
-- `Add to the list` : le serveur écrit cette origine exacte, sans joker, à la fin de `allowed_origins`. Il écrit le profil en
-  mode 600 par un fichier voisin, mis en place en une seule étape, et n'y change rien d'autre.
+- `Do not allow` (ne pas autoriser) : la réponse par défaut, celle d'Entrée, d'Échap et de la fenêtre fermée ; rien de
+  l'origine n'est ouvert ni lu, et le refus dit que l'origine est refusée pour la séance.
+- `This time only` (cette fois seulement) : le modèle ouvre l'origine et y travaille jusqu'à ce qu'il aille sur un autre
+  site ; la visite suivante redemande.
+- `While the browser is open` (tant que le navigateur est ouvert) : rien n'est écrit ; jusqu'à l'arrêt du navigateur ou du
+  serveur, l'origine est lue, on y agit, et les gestes y passent sans fenêtre. Une origine admise ainsi ne l'est que sous
+  `discovery` : si vous passez la politique à `strict` ou `open` pendant que le serveur tourne, elle cesse de l'être.
+- `Always` (toujours) : le serveur écrit cette origine exacte, sans joker, à la fin de `allowed_origins`, et la règle
+  `{"origins": ["…"], "always": true}` dans `permissions.rules` : ce site ne demande plus rien, paiements, suppressions et
+  changements de secret compris. Il copie d'abord le profil dans `profile.json.bak-<date>`, puis l'écrit en mode 600 par un
+  fichier voisin mis en place d'un seul geste. Aucun outil que le modèle appelle n'écrit cette règle.
+
+Tant que votre réglage attend votre accusé, et quand c'est le client qui pose la question à votre place, la fenêtre
+n'offre que les deux premières réponses.
 
 Un refus, l'absence de réponse dans le délai `permissions.wait_s` quand vous en réglez un (section 9) ou une fenêtre qui ne
 peut pas être montrée (ni `kdialog` ni `zenity`, pas d'affichage) laissent l'origine refusée, et la même origine n'est pas redemandée avant le redémarrage du serveur. Un processus montre au plus
@@ -589,7 +598,7 @@ identifiant (section 6). `status` liste les origines admises pour la séance dan
 `origin_decision` du journal. Au-delà de 25 origines, `status` ne nomme que celles qui ont un régime particulier (`confirm_each_change`, `local_model_only`) et compte les autres dans `allowed_origins_count` ; un site qui n'est pas sur la liste est refusé par `origin_not_allowed`, qui le nomme.
 
 Le risque qui reste : une page, ou un texte dans une page, qui conduit le modèle vers une origine au bon moment obtient une fenêtre,
-et répondre par habitude l'admet. C'est pourquoi la réponse par défaut est `Refuse`, l'origine écrite est exacte, la fenêtre ne porte
+et répondre par habitude l'admet. C'est pourquoi la réponse par défaut est `Do not allow`, l'origine écrite est exacte, la fenêtre ne porte
 jamais un mot d'une page, et les actions verrouillées gardent leur confirmation sur toute origine admise.
 
 **`open`.** Toute origine `http` ou `https` est ouverte, lue et agie, celles que vous n'avez jamais listées comprises. C'est la politique la plus
@@ -609,7 +618,7 @@ l'appel suivant la suit, sans redémarrage.
 
 ### Ce que laisse un changement des listes d'origines
 Comme le profil est relu à chaque appel, quiconque peut écrire le fichier peut ajouter un site à `allowed_origins` ; le serveur
-aussi, quand vous répondez `Add to the list` dans la fenêtre de la politique `discovery`. Le serveur ne peut pas empêcher le premier ;
+aussi, quand vous répondez `Always` dans la fenêtre de la politique `discovery`. Le serveur ne peut pas empêcher le premier ;
 il laisse une trace après coup, dans les deux cas. Quand `allowed_origins`, `confirm_each_change`, `local_model_origins` ou `origin_policy` diffèrent de ce que le serveur a vu à l'appel précédent, ou, à son premier appel, de ce que la
 dernière exécution a enregistré, une ligne est ajoutée à `journal/operations.jsonl` et `status` porte le même changement
 dans `server.notices` :
@@ -668,7 +677,7 @@ règlent pas dans le profil. Ce qu'il fait d'un geste qu'il détecte, c'est à v
 page), `upload` (un fichier du dépôt) et les trois actions verrouillées, `payment`, `deletion` et `secret_change`. La navigation, la lecture, le
 défilement et l'attente n'en sont dans aucune et ne se verrouillent jamais. Quatre décisions : `allow` (le geste part, et le journal le
 dit), `ask` (une fenêtre à chaque geste), `ask_once` (une fenêtre la première fois pour ce site et cette catégorie, puis la
-quatrième réponse de la fenêtre, `Yes, and for this site until the server stops`, vaut jusqu'à l'arrêt du serveur) et `deny` (un
+réponse `While the browser is open` de la fenêtre vaut pour tout le site, jusqu'à l'arrêt du navigateur ou du serveur) et `deny` (un
 refus sans fenêtre, `permission_denied`). Six modes donnent une décision à chaque catégorie :
 
 | Mode | Nom | `edit` | `submit` | `dialog` | `upload` | `payment`, `deletion`, `secret_change` |
@@ -723,7 +732,7 @@ et la lecture reste permise. Le refus couvre aussi un paiement qu'aucun mot ne s
 
 Avant d'ouvrir un réglage, sachez ce que la détection ne promet pas : un paiement que ni un mot, ni un champ de carte, ni la déclaration du
 modèle ne signalent part comme un envoi accepté, sans fenêtre, dans les modes qui la retirent (section 12). Là où rien ne doit
-partir, refusez les envois et les paiements de ce site, comme ci-dessus. La fenêtre `Permissions setting` et `mcp-server-diwall-browser-setup permissions`
+partir, refusez les envois et les paiements de ce site, comme ci-dessus. La fenêtre `Your settings` et `mcp-server-diwall-browser-setup permissions`
 disent cette phrase avant que vous acceptiez.
 
 Un réglage qui retire une fenêtre que `manual` ouvrirait (les modes `accept_submits`, `session` et `bypass`, une règle `allow`
@@ -731,25 +740,22 @@ ou `ask_once`) n'agit qu'après votre accusé. Le serveur calcule un condensat d
 leur ordre, `confirm_each_change` ; ni `wait_s` ni `notify_command`) et le compare à `run/permissions-ack.json` dans
 le répertoire chiffré (le condensat, la date, le canal). Sans accusé de ce réglage, le serveur se conduit comme en `manual` (rien
 n'est décidé moins strictement que par `manual`, et ce que le profil ferme reste fermé) et `status` dit `acknowledged: false`. Au
-premier geste que le réglage change, il ouvre une fenêtre `Permissions setting` qui dit, site par site, ce qui passera sans fenêtre (`Everywhere: nothing is asked, payments, deletions and secret changes included`), avec deux réponses : `Refuse (open nothing)`, la
-réponse par défaut, et `Accept this setting`. Acceptée, l'accusé est écrit et la question ne revient qu'à un changement du
+premier geste que le réglage change, il ouvre une fenêtre `Your settings` qui dit, site par site, ce qui passera sans fenêtre (`Everywhere: it asks you nothing, not even to pay, erase or change a password.`), avec deux réponses : `No, keep asking me`, la
+réponse par défaut, et `Yes, accept this setting`. Acceptée, l'accusé est écrit et la question ne revient qu'à un changement du
 réglage ; refusée, elle n'est pas reposée avant le redémarrage du serveur. Un réglage qui ne fait que resserrer (`read_only`, `dont_ask`, règles `ask` et `deny`)
 n'en demande aucun. La fenêtre est répondue par vous, jamais par le client : sur un poste sans affichage, l'accusé se donne par l'assistant.
 
-`mcp-server-diwall-browser-setup permissions` règle tout cela sans écrire de JSON. Sans option, dans un terminal, il dit le
-réglage en vigueur en langue courante, propose le mode général puis, site par site, un mode ou « comme le reste », écrit le
-profil par remplacement, redit ce qui passera sans fenêtre, vous demande de taper `yes` et écrit l'accusé.
-`--show` n'écrit rien et ne demande pas de terminal : un modèle qui a un shell le lance pour vous dire ce qui est réglé. `--mode manual`, `--mode read_only`
+`mcp-server-diwall-browser-setup permissions` règle tout cela sans écrire de JSON. Sans option, dans un terminal, elle dit le réglage en vigueur en mots simples, propose trois choix pour tous les sites, `Free` (Libre), `Ask me before acting` (Me demander avant d'agir) et `Read only` (Lecture seule), puis, site par site, l'un d'eux ou « comme les autres sites » ; elle copie le profil dans `profile.json.bak-<date>`, l'écrit par remplacement et redit ce qui passera sans fenêtre. `Free` écrit ce qu'écrit une installation neuve, accusé compris. Pour un autre réglage qui retire des fenêtres, elle vous demande de taper `yes` (dans votre langue) et écrit l'accusé. `--show` n'écrit rien et ne demande pas de terminal : un modèle qui a un shell le lance pour vous dire ce qui est réglé. `--mode manual`, `--mode read_only`
 ou `--mode dont_ask` resserre sans question. La seule forme sans terminal qui ouvre quelque chose vaut pour un site :
 `mcp-server-diwall-browser-setup permissions --site https://chat.example.invalid --mode accept_submits` (ou `--mode session`, une fenêtre par séance).
 Elle écrit la règle de ce site dans le profil, après avoir copié le profil vers `profile.json.bak-<date>`, et n'écrit pas l'accusé : tant que vous n'avez pas accepté la fenêtre
-`Permissions setting` au premier geste qui concerne le site, le serveur agit comme en `manual` et `status` dit `acknowledgement_needed: true`.
+`Your settings` au premier geste qui concerne le site, le serveur agit comme en `manual` et `status` dit `acknowledgement_needed: true`.
 Un modèle qui a un shell la lance quand vos propres mots nomment le site (« ne me demande plus pour LinkedIn »), si bien que vous n'éditez aucun fichier et ne réfléchissez à aucune politique.
 Elle refuse, sans rien écrire, `bypass`, `"*"`, un joker, une adresse avec un chemin, plus d'un site, et un profil qui laisserait passer sans fenêtre un paiement, une suppression ou un changement de secret
 sur ce site (`red_list_open` ; la commande interactive règle ce site).
 
 Le plafond `limits.max_unprompted_per_hour` compte les gestes autres que `edit` partis sans fenêtre, par `allow` ou par un
-accord de la séance : au-delà, la décision redevient `ask`, avec la raison `Ceiling reached` dans la fenêtre, et `deny` (`permission_denied`, règle
+accord de la séance : au-delà, la décision redevient `ask`, avec la raison `It has already acted N times in an hour without asking you: this time, it asks.` dans la fenêtre, et `deny` (`permission_denied`, règle
 `ceiling`) quand aucune fenêtre ne peut s'ouvrir. C'est un disjoncteur contre une boucle, que vous relevez pour un banc d'essai.
 
 Ce que ces modes ne promettent pas :
@@ -1304,7 +1310,7 @@ le clic sur le lien est la voie.
   ouverts quand il s'arrête, et l'exécution suivante peut les fermer, pas y travailler (la partie ci-dessous).
 - Il ne paie, ne supprime ni ne change jamais un secret sans confirmation, sauf si vous réglez un mode ou une règle qui la retire et
   que vous avez accusé ce réglage (section 5).
-- Il ne modifie le profil de l'opérateur que dans un cas : avec `discovery`, quand vous répondez `Add to the list`, il écrit cette
+- Il ne modifie le profil de l'opérateur que dans un cas : avec `discovery`, quand vous répondez `Always`, il écrit cette
   seule origine dans `allowed_origins`. Aucun outil que le modèle appelle ne modifie le profil. La commande `allow`, que vous tapez vous-même dans un terminal, écrit la même entrée unique.
 
 Ce qu'il n'arrête pas : un modèle qui a un shell sous votre compte. La liste de sites, les actions verrouillées et la
@@ -1386,22 +1392,27 @@ en a un (section 5) : `Diwall MCP — Payment — perso`. Sa première ligne, e
 
 Les mots de la fenêtre cités dans cette section sont les mots anglais. La fenêtre les dit dans la langue de la clé `language` du profil (section 5), et le dossier `src/mcp_server_diwall_browser/i18n/` du code les tient en anglais, français, allemand, espagnol et chinois simplifié.
 
-Trois réponses, et une quatrième quand votre réglage la demande :
+Quatre réponses :
 
-- `Later` : la réponse par défaut, celle que donnent Entrée, Échap et une fenêtre fermée. Ce que la fenêtre
-  demande n'est pas fait ; le modèle reçoit `confirmation_cancelled`, qui lui dit de dire ce que fait le geste et d'attendre votre parole.
-- `No` : ce que la fenêtre demande n'est pas fait ; le modèle reçoit `confirmation_denied` et ne redemande pas.
-- `Yes` : le geste est fait, une fois.
-- `Yes, and for this site until the server stops` : montrée seulement quand la décision est `ask_once` (le
-  mode `session`, ou une règle). Le geste est fait, et les gestes suivants de la même catégorie sur le même site partent sans
-  fenêtre jusqu'à l'arrêt du serveur ; `status` les liste sous `permissions.session_grants`.
+- `Do not allow` (ne pas autoriser) : la réponse par défaut, celle d'Entrée, d'Échap et de la fenêtre fermée. Ce que la
+  fenêtre demande n'est pas fait ; le modèle reçoit `confirmation_denied` et ne redemande pas.
+- `This time only` (cette fois seulement) : le geste est fait, une fois.
+- `While the browser is open` (tant que le navigateur est ouvert) : le geste est fait, et tout geste sur ce site passe sans
+  fenêtre, paiements, suppressions et changements de secret compris, jusqu'à l'arrêt du navigateur ou du serveur ; `status`
+  les liste sous `permissions.session_grants`.
+- `Always` (toujours) : le geste est fait, et le serveur écrit dans votre profil la règle `{"origins": ["…"], "always": true}`
+  de ce site, après l'avoir copié dans `profile.json.bak-<date>` : ce site ne demande plus rien. Aucun outil que le modèle
+  appelle n'écrit cette règle. Pour la reprendre, retirez la règle ou choisissez de nouveau avec
+  `mcp-server-diwall-browser-setup permissions`.
 
-Avec `zenity`, les réponses sont des boutons et `Later` a le focus ; avec `kdialog`, elles forment une courte liste où
-`Later` est cochée (cet outil n'a pas d'option de bouton par défaut), et son propre bouton `Cancel` annule aussi. Sur un
-écran virtuel, avec `kdialog` 25.04.0 et `zenity` 4.1.90 : Entrée, Échap et le bouton de fermeture ont donné `Later` ; avec
-`kdialog`, Bas puis Entrée a refusé et deux fois Bas puis Entrée a autorisé ; avec `zenity`, Tab puis Entrée a refusé et deux
-fois Tab puis Entrée a autorisé. Un `zenity` qui ne peut pas placer le défaut sur `Later` ne montre aucune fenêtre, et
-l'action est refusée (`confirmation_unavailable`). Une réponse ne couvre qu'une seule action, la quatrième exceptée.
+La fenêtre n'offre que les deux premières réponses quand quelque chose que vous avez écrit la retient (la liste `ask` d'une
+règle, `confirm_each_change`), quand c'est le plafond de l'heure qui demande, tant que votre réglage attend votre accusé, et
+quand c'est le client qui pose la question à votre place.
+
+Avec `zenity`, les réponses sont des boutons ; avec `kdialog`, une courte liste où `Do not allow` est coché (cet outil n'a
+pas d'option de bouton par défaut), et son propre bouton `Cancel` refuse aussi. Un `zenity` qui ne sait pas placer le défaut
+sur `Do not allow` ne montre aucune fenêtre, et l'action est refusée (`confirmation_unavailable`). Une fenêtre qui finit
+d'une façon que son outil n'annonce pas n'est la réponse de personne : le modèle reçoit `confirmation_cancelled`.
 Une seule fenêtre est ouverte à la fois, quoi qu'elle demande : un geste qui en veut une autre attend que vous ayez répondu, et son attente commence quand sa fenêtre s'ouvre.
 
 La fenêtre attend votre réponse. Avec `permissions.wait_s` au-dessus de 0 (section 5), l'absence de réponse pendant ce
@@ -1419,31 +1430,32 @@ délai, réglez `permissions.wait_s` en dessous : c'est alors la fenêtre qui f
 `confirmation_expired`. Un client qui s'arrête ferme l'entrée du serveur : le serveur ferme la fenêtre, n'exécute rien,
 écrit `abandoned` et s'arrête.
 
-La ligne de conséquence dit `This may pay.` pour un paiement. Quand rien dans la page ne nomme un paiement et que seul un champ de carte ou de compte bancaire a armé le geste (un formulaire de déclaration qui porte un champ `Code BIC`), elle dit `This may pay: a field on the page asks for a card or a bank account.` : la première ligne est celle de n'importe quel geste, la fenêtre n'appelle pas paiement une déclaration, et la liste rouge demande quand même.
+La ligne de conséquence dit `This may make you pay.` pour un paiement. Quand rien dans la page ne nomme un paiement et que seul un champ de carte ou de compte bancaire a armé le geste (un formulaire de déclaration qui porte un champ `Code BIC`), elle dit `This may make you pay: the page asks for a card or a bank account.` : la première ligne est celle de n'importe quel geste, la fenêtre n'appelle pas paiement une déclaration, et la liste rouge demande quand même.
 
-La fenêtre n'imprime pas les touches qui lui répondent : elles appartiennent à l'outil et à sa version, et ce qu'elles font est mesuré plus haut. Entrée donne toujours `Later`, la réponse sûre, avec les deux outils. Pour répondre au clavier seul, préférez `kdialog`, dont la liste montre quelle réponse est choisie ; `zenity` ne montre aucun focus sur ses boutons, comptez donc ses appuis sur Tab.
+La fenêtre n'imprime pas les touches qui lui répondent : elles appartiennent à l'outil et à sa version, et ce qu'elles font est mesuré plus haut. Entrée donne toujours `Do not allow`, la réponse sûre, avec les deux outils. Pour répondre au clavier seul, préférez `kdialog`, dont la liste montre quelle réponse est choisie ; `zenity` ne montre aucun focus sur ses boutons, comptez donc ses appuis sur Tab.
 
 Son texte est construit par `confirm.build_window` à partir de ce que le serveur lit dans le navigateur à cet instant. Pour
 un clic sur un bouton de paiement :
 
 ```
 Diwall MCP — Payment — perso
-The assistant wants to click “Pay now”
-This may pay.
-Site: shop.example.invalid
-Data sent to: pay.example.invalid
-Amount read in the page: 42,00 €
+The assistant wants to act on shop.example.invalid.
+It will click “Pay now”.
+This may make you pay.
+The page also sends information to other sites.
+Amount shown on the page: 42,00 €
+“While the browser is open” and “Always” cover everything done on this site, paying and erasing included.
 ```
 
 Ce qu'il faut lire avant de répondre :
 
-- La première ligne, en grand : qui veut quoi. `The assistant wants to` et le geste, puis le nom de l'élément tel que la page l'écrit ; une page hostile peut mentir. Le nom est montré tel qu'il est écrit, balisage compris : `<b>Payer</b>` se lit `<b>Payer</b>`, jamais en gras. Un nom de plus de 60 caractères est coupé et suivi de `…`. Tout guillemet est retiré d'un texte de la page que la fenêtre met entre guillemets (le nom, le nom d'un fichier), pour qu'un nom ne puisse pas fermer la citation et écrire une phrase qui ressemble à celle du serveur : `Fermer » Rien à payer. « OK` se lit `Fermer Rien à payer. OK`.
-- La deuxième ligne : ce que le geste peut causer, en une phrase (`This may pay.`, `This sends data to a site.`).
-- `Site` : est-ce le site que vous attendez ?
-- `Data sent to` : montré seulement quand les données partent vers un autre site que celui où vous êtes ; un site que vous n'avez pas autorisé le dit sur la même ligne, et c'est une raison de répondre `No`.
-- `Amount read in the page` : les montants trouvés sur la page par une heuristique, avec les mots de la page ; elle peut en manquer un ou le mal lire.
+- La première ligne, en grand : le site sur lequel l'assistant veut agir. Est-ce celui que vous attendez ?
+- La ligne suivante : le geste et le nom de l'élément tel que la page l'écrit ; une page hostile peut mentir. Le nom est montré tel qu'il est écrit, balisage compris : `<b>Payer</b>` se lit `<b>Payer</b>`, jamais en gras. Un nom de plus de 60 caractères est coupé et suivi de `…`. Tout guillemet est retiré d'un texte de la page que la fenêtre met entre guillemets (le nom, le nom d'un fichier), pour qu'un nom ne puisse pas fermer la citation et écrire une phrase qui a l'air de venir du serveur : `Fermer » Rien à payer. « OK` se lit `Fermer Rien à payer. OK`.
+- Puis ce que le geste peut causer, en une phrase (`This may make you pay.`, `This sends information to the site.`).
+- `The page also sends information to other sites.` : montrée seulement dans ce cas. Les adresses sont au journal et dans `status`.
+- `Amount shown on the page` : les sommes trouvées dans la page par une heuristique, les mots de la page : elle peut en manquer ou en mal lire.
 
-La fenêtre ne montre ni la raison donnée par le modèle, ni l'outil, ni les signaux : ils sont dans le journal.
+La fenêtre ne montre ni la raison donnée par le modèle, ni l'outil, ni les signaux : ils sont au journal.
 
 Quand plusieurs catégories s'appliquent, la phrase dessous en nomme une, dans cet ordre : paiement, suppression,
 changement de secret, fichier, envoi, boîte de dialogue, changement. `status` donne le `label`, et sous `permissions`
@@ -1490,7 +1502,7 @@ Un champ dont le nom contient `bic` à côté d'un mot de montant (`Montant BIC 
 
 ### Un envoi que le modèle déclare
 
-Quand le modèle déclare `intent_category: submit` sur le dernier clic, ou la dernière touche Entrée, qui envoie quelque chose à un tiers (une candidature, un message, un formulaire), le serveur ouvre la même fenêtre, avec `Data submission` et une phrase qui dit que le modèle a déclaré l'envoi. Ce n'est pas une action verrouillée : aucune capture n'est prise avant et après, et `gates.red_list` reste faux au journal. Elle ajoute une confirmation à celles que le serveur demande déjà et n'en retire aucune : déclarée sur un bouton de paiement, elle garde la catégorie de paiement et dit les deux. Un modèle qui omet la déclaration n'est pas laissé passer pour autant : le serveur voit ce que le geste fait partir de la page (la partie qui suit). Pour un site où vous voulez une fenêtre à chaque changement quoi que le modèle déclare, listez son origine dans `confirm_each_change` (section 5). Vous validez par un geste, le bouton de la page que vous pressez vous-même ou la fenêtre du serveur ; le modèle ne vous demande jamais d'écrire une phrase.
+Quand le modèle déclare `intent_category: submit` sur le dernier clic, ou la dernière touche Entrée, qui envoie quelque chose à un tiers (une candidature, un message, un formulaire), le serveur ouvre la même fenêtre, intitulée `Sending`, avec la phrase `This sends information to the site.`. Ce n'est pas une action verrouillée : aucune capture n'est prise avant et après, et `gates.red_list` reste faux au journal. Elle ajoute une confirmation à celles que le serveur demande déjà et n'en retire aucune : déclarée sur un bouton de paiement, elle garde la catégorie de paiement, et la fenêtre dit le paiement. Un modèle qui omet la déclaration n'est pas laissé passer pour autant : le serveur voit ce que le geste fait partir de la page (la partie qui suit). Pour un site où vous voulez une fenêtre à chaque changement quoi que le modèle déclare, listez son origine dans `confirm_each_change` (section 5). Vous validez par un geste, le bouton de la page que vous pressez vous-même ou la fenêtre du serveur ; le modèle ne vous demande jamais d'écrire une phrase.
 
 ### Ce qu'un geste fait partir de la page
 
@@ -1500,9 +1512,9 @@ option et une réponse à une boîte de dialogue, le serveur retient donc les re
 sans requête nouvelle et trois secondes au plus (mesuré sur le banc d'essai : la plus longue pause entre deux requêtes d'un même geste était de 74 ms), puis décide une fois pour toutes les écritures du geste :
 
 - La décision est celle d'un envoi déclaré (catégorie `submit`, section 5) : une fenêtre en `manual`, aucune en `accept_submits`, une par site en `session`, un refus en `read_only` et en `dont_ask`.
-  La fenêtre dit le nombre de requêtes, leurs méthodes et les origines où elles vont, jamais leur contenu : `This sends data to a site.`, `Data sent to: <origin>`. Les sites que votre liste n'admet pas viennent d'abord, quatre origines au plus sont nommées et les autres sont comptées : `Data also sent to N other site(s)`.
+    La fenêtre dit `This sends information to the site.` et, quand les écritures vont vers un autre site, `The page also sends information to other sites.` ; elle ne nomme aucune adresse et ne montre jamais le contenu. Les méthodes et les origines sont dans le résultat du geste, au journal et dans `status` : les sites que votre liste n'admet pas viennent d'abord, quatre origines au plus sont nommées et les autres sont comptées.
 - Un geste qui a déjà eu sa décision (un envoi déclaré, une action verrouillée, une question de la page, un fichier) n'ouvre pas de seconde fenêtre pour ses propres écritures, sauf pour des écritures vers une origine que votre liste n'admet pas et que la première fenêtre n'a pas nommée (point suivant).
-- Une écriture vers une origine que votre liste n'admet pas (hors de la politique `open`) ouvre une fenêtre dans tous les modes, `bypass` compris, et dit `Data sent to: <origin> — a site you have not authorized` (la fenêtre d'un formulaire qui envoie là le dit avant le geste et n'en ouvre pas de seconde) : aucun mode n'admet un site.
+- Une écriture vers une origine que votre liste n'admet pas (hors de la politique `open`) ouvre une fenêtre dans tous les modes, `bypass` compris, sauf si vous avez répondu `While the browser is open` ou `Always` pour le site de l'onglet, ou si le profil dit `check_destinations` `false`, ce qu'écrit une installation neuve. La fenêtre dit `The page also sends information to other sites.` (la fenêtre d'un formulaire qui envoie là le dit avant le geste et n'en ouvre pas de seconde) : aucun mode n'admet un site.
 - Accordées, les requêtes repartent ; refusées, annulées, expirées ou abandonnées, elles échouent du côté du navigateur, la page ne reçoit rien et le modèle reçoit le code de la fenêtre (`confirmation_denied`…).
 - Un geste dont les écritures sont parties sans fenêtre (un mode, une règle ou un accord de séance) compte dans le plafond `limits.max_unprompted_per_hour` ; un clic qui n'a rien écrit n'y compte pas.
 - Le résultat et le journal portent les signaux `write_detected`, `write_to_unlisted_origin` et, quand le modèle avait déclaré `read` ou `edit`, `declared_category_contradicted`, avec le nombre d'écritures (`server.gate.signals`, `server.gate.writes` ; `gates.signals` et `gates.writes` au journal), et le journal ajoute `gates.write_detail` : une ligne par groupe d'écritures retenues, le nombre, la méthode, le type, l'origine de destination et la raison pour laquelle elle est restée une écriture (`no_declaration`, `writing_operation`, `other_origin`, `body_too_large`…), jamais une adresse entière ni un corps.
@@ -1539,12 +1551,13 @@ mode ou une règle qui a décidé sans fenêtre) et le `mode` ; un geste qu'au
 `upload_file` dépose un fichier de votre dépôt, le répertoire `depot/` du répertoire chiffré (la clé `upload_dir`, section 5), dans un champ de fichier d'une page. Vous y posez vous-même les fichiers : aucun outil n'y écrit, le modèle ne lit jamais un fichier et ne reçoit jamais son chemin. `status` liste sous `upload` les noms et les tailles du dépôt, cinquante au plus. Chaque appel ouvre une fenêtre, sur toute origine, sauf si une règle `allow` ou le mode `bypass`, que vous avez accusé, en dit autrement :
 
 ```
-Diwall MCP — File upload
-The assistant wants to send a file through “Attach a CV”
-This sends a file from your computer.
-Site: jobs.example.invalid
-Data sent to: apply.example.invalid
-File: cv-example.pdf (123456 bytes), handed to the page of jobs.example.invalid, which can read it and pass it on elsewhere
+Diwall MCP — Sending a file
+The assistant wants to act on jobs.example.invalid.
+It will send a file with “Attach a CV”.
+This sends a file from your computer to the site.
+The page also sends information to other sites.
+File: cv-example.pdf. The site will be able to read it and pass it on.
+“While the browser is open” and “Always” cover everything done on this site, paying and erasing included.
 ```
 
 Lisez le nom, le site et l'endroit où le fichier part, et gardez en tête que le fichier est confié à la page de ce site, qui peut le lire et le transmettre ailleurs par une simple requête `GET`, qu'aucune fenêtre ne retient (section 12) : une origine que vous n'attendez pas est une raison de refuser. Une réponse vaut pour un fichier, une fois. Le serveur calcule l'empreinte quand il construit la fenêtre et la calcule de nouveau juste avant de remettre le fichier au navigateur : un fichier qui a changé entre-temps est refusé (`changed`). Le fichier est contrôlé encore une fois avant chaque geste sur le document qui le porte : un fichier remplacé ou modifié entre la réponse et l'envoi fait refuser le geste (`changed` ou `link`), rien n'est cliqué et rien n'est reçu ; ce qui reste ouvert, ce sont les quelques millisecondes entre ce dernier contrôle et l'instant où le navigateur lit le fichier.
@@ -1553,8 +1566,7 @@ Le serveur refuse, sans fenêtre et sans qu'un octet parte : un nom qui n'est p
 
 Les vrais `kdialog` et `zenity` ont montré les fenêtres dans un écran virtuel, et des frappes et le bouton de fermeture
 y ont répondu, comme ci-dessus. Une personne devant un bureau a ensuite donné une fois chaque réponse à la fenêtre
-`kdialog`, et l'a laissée une fois sans réponse avec une attente `permissions.wait_s` de 30 secondes : chaque issue a
-été celle que décrit cette section, et la page n'a reçu une requête qu'après `Yes`. Les tests
+`kdialog`, et l'a laissée une fois sans réponse avec une attente `permissions.wait_s` de 30 secondes : avec les trois réponses qu'offrait la version 0.0.2, la page n'a reçu une requête qu'après la réponse qui l'autorise. Les tests
 automatiques emploient de faux programmes à leur place.
 
 La fenêtre appartient au serveur, pas au client MCP : le client agit pour le modèle et pourrait répondre seul, alors que la
@@ -1737,7 +1749,7 @@ site et le `label` du profil : `payment — button, mark 3 — on https://shop.
 `confirmation_denied` : `the operator pressed “No”: this gesture is refused, nothing was executed; do not ask again; the rest of the task goes on, or ask the operator what they want`.
 Vous avez refusé ; le modèle ne redemande pas.
 
-`confirmation_cancelled` : `the operator did not decide (Later, Esc or window closed): nothing was executed, this is not a refusal; say in the conversation what this gesture does, and ask again only when the operator tells you to`
+`confirmation_cancelled` : `the window closed without an answer from the operator: nothing was executed, this is not a refusal; say in the conversation what this gesture does, and ask again only when the operator tells you to`
 (`action_expected` : `operator_decides`). Dites au modèle, dans la conversation, s'il peut redemander.
 
 `confirmation_expired` : `nobody answered within the set time (600 s, permissions.wait_s): nothing was executed, this is not a refusal; wait for the operator to come back and tell them what this gesture does`
@@ -1816,7 +1828,7 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 
 - Un client qui exécute du code sur les outils peut donner à ce code son propre réseau (`fetch` dans OpenCode 2.4.1), hors de la liste des sites, de la fenêtre et du journal (section 2.2). Deux processus du serveur gardent chacun leur tour de fenêtres et leurs onglets.
 - Sur le Raspberry Pi 4 mesuré, la première page qu'un Chromium qui vient de démarrer a chargée a pris 25 secondes (25,2 à 25,8 en neuf lancements), et les suivantes une seconde ou moins ; le serveur dit alors que la page n'a pas fini de charger en 15 secondes et que son contenu peut être incomplet. Le retard n'est pas celui du réseau : il est le même avec le réseau coupé, et absent quand le navigateur n'a pas de bus de session. Le navigateur attend un service de secrets du bus de session qui ne répond pas, et avec `--password-store=basic`, que `browser` lui donne, la première page a pris 0,8 à 1,6 seconde (quinze lancements). Le même retard a été mesuré sur un poste Debian 13 avec un écran virtuel (25,3 secondes, 0,6 avec l'option). Un navigateur que vous lancez vous-même sans l'option peut montrer de nouveau le retard.
-- Sur le Raspberry Pi 4, la fenêtre de confirmation de `zenity` a été ouverte par le serveur sur un écran X11 virtuel et sur un écran Wayland sans moniteur (`labwc`), et répondue par des touches qu'envoie un programme : `Yes` a laissé passer l'unique requête, `No` et `Later` aucune. Une réponse donnée de la main d'une personne sur l'écran du Raspberry Pi n'a pas été observée, et aucun Raspberry Pi 5 n'a été essayé : là comme partout, l'assistant d'installation choisit le chiffrement d'un volume neuf d'après ce que le processeur liste.
+- Sur le Raspberry Pi 4, la fenêtre de confirmation de `zenity` a été ouverte par le serveur sur un écran X11 virtuel et sur un écran Wayland sans moniteur (`labwc`), et répondue par des touches qu'envoie un programme (avec les trois réponses de la version 0.0.2) : `Yes` a laissé passer l'unique requête, `No` et `Later` aucune. Une réponse donnée de la main d'une personne sur l'écran du Raspberry Pi n'a pas été observée, et aucun Raspberry Pi 5 n'a été essayé : là comme partout, l'assistant d'installation choisit le chiffrement d'un volume neuf d'après ce que le processeur liste.
 - Deux mesures demandent un modèle derrière le client, et n'ont été prises que pour Claude Code 2.1.322 : le délai après lequel un client abandonne un appel auquel le serveur répond tard (connecté jusqu'à 12 secondes ; échec à 27,3 secondes pour un serveur qui répond après 40 secondes) et les variables d'affichage qu'il transmet au serveur (cinq reçues). Pour OpenCode 2.2.7 elles ne sont pas mesurées : sans modèle, `opencode mcp list` ne donne rien à lire (`No MCP servers configured` avec `--standalone`). Mesurez-les avec votre propre client avant de vous y fier ; `permissions.wait_s` sous l'échéance de votre client est ce qui règle la fenêtre (section 9).
 - Le répertoire chiffré protège autant que son mot de passe : qui a le mot de passe en lit le contenu, et un mot de passe faible ou réutilisé protège peu.
 - Les garde-fous sont ceux mesurés à la date de cette version, par les essais et les mesures que ce document nomme. Un modèle plus récent que ceux essayés peut trouver un contournement qu'aucun essai n'a vu.

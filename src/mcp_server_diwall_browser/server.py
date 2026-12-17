@@ -186,7 +186,14 @@ class ServerState:
         # Une seule fenêtre ouverte à la fois, quelle qu'elle soit : les autres attendent leur tour.
         self.window_turn = asyncio.Lock()
         self.pacer = Pacer(self._limits, clock=deps.clock, sleep=deps.sleep)
-        self.origin_policy = OriginPolicy(profile=self.profile, window=self.native_channel, record=self._record_event)
+        self.origin_policy = OriginPolicy(
+            profile=self.profile,
+            window=self.native_channel,
+            record=self._record_event,
+            guard=self.guard,
+            volume=self.volume,
+            expire=self.forget_if_browser_lost,
+        )
 
     @property
     def deps(self) -> Dependencies:
@@ -214,6 +221,12 @@ class ServerState:
             return self.profile().limits
         except ToolError:
             return Limits()
+
+    def forget_if_browser_lost(self) -> None:
+        """Ce qui valait « tant que le navigateur est ouvert » finit avec la connexion au navigateur."""
+        if self._session is not None and not self._session.alive:
+            self.guard.forget_browser_grants()
+            self.origin_policy.forget_browser()
 
     @staticmethod
     def _volume_key(profile: Profile) -> tuple[str, str | None]:
@@ -438,6 +451,7 @@ class ServerState:
             if self._session is not None and self._session.alive:
                 return self._session
             if self._session is not None:
+                self.forget_if_browser_lost()
                 self._stopped_tabs = self._session.registry.tab_ids()
                 await self._close_session()
             profile = self.profile()

@@ -287,5 +287,8 @@ async def test_the_server_adding_an_origin_after_the_window_leaves_its_trace_too
         await client.call("observe", tab_id=opened["server"]["tab_id"])
         status = await client.call("status")
     [line] = changes_in(rig)
-    assert line["changes"] == {"allowed_origins": {"added": ["https://dropped.example.test"], "removed": []}}
+    assert line["changes"] == {
+        "allowed_origins": {"added": ["https://dropped.example.test"], "removed": []},
+        "permissions": {"added": ['rules[0]={"always":true,"origins":["https://dropped.example.test"]}'], "removed": []},
+    }
     assert len(notices_of(status)) == 1

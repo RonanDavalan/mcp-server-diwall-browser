@@ -60,8 +60,9 @@ site that the list does not hold is neither opened nor loaded by the model, and 
 `origin_policy` chooses what the server does with such an origin:
 
 - `strict` (the default, also when the key is missing): the origin is refused, and only the origin is returned.
-- `discovery`: the server asks you in a window, once per origin, before the model goes there or reads it: `Refuse` (the
-  default answer, which holds for the session), `This session` or `Add to the list`, which writes that exact origin in your profile.
+- `discovery`: the server asks you in a window, once per origin, before the model goes there or reads it: `Do not allow` (the
+  default answer, which holds for the session), `This time only`, `While the browser is open` or `Always`, which writes that exact origin
+  and its rule in your profile.
 - `open`: every public site is opened, read and acted on, and its content goes to the provider of the model; local addresses and
   names stay on the list. It is the freest policy and the riskiest, and it is yours to choose.
 
@@ -297,7 +298,9 @@ Tested:
   `confirmation_channel: native`, so the display reached the server.
 - The server process over standard input and output: it writes nothing but the protocol on its
   standard output, holds no listening socket and runs with a core file limit of zero.
-- The confirmation window with its three answers, shown by the real `kdialog` 25.04.0 and `zenity` 4.1.90 in a virtual
+- The confirmation window with its four answers, shown by the real `kdialog` and `zenity` in a virtual screen in the five
+  languages: each answer and Escape gave the expected decision, with keys sent by a program.
+- The confirmation window with its three answers (version 0.0.2), shown by the real `kdialog` 25.04.0 and `zenity` 4.1.90 in a virtual
   screen: its first line in large type, an element name with markup shown as written; Enter, Escape and the close button
   gave `Cancel`, and the keys of the guide (section 9) gave `No` and `Yes`; a 5-second
   `permissions.wait_s` expired at 5.0 s. Claude Code 2.1.322 and OpenCode 2.2.7, facing a window nobody answers, kept
@@ -318,7 +321,7 @@ Tested:
 
 Not tested:
 
-- The fourth answer of the window and the window `Permissions setting`, answered by a person at a desktop: they were shown by fake window programs only.
+- The four answers of the window and the window `Your settings`, answered by a person at a desktop: they were answered by keys sent by a program.
 - A 64-bit ARM machine other than that Raspberry Pi 4 (a Raspberry Pi 5, another distribution), a Wayland session on a monitor, and a person answering the confirmation window there: the answers given there were keys sent by a program.
 - The setup assistant on a machine that has a swap area (its report is tested on a simulated list), and its
   `browser` command with Brave, Chromium or Opera.

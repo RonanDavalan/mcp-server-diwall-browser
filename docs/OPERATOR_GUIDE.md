@@ -610,14 +610,21 @@ every call, and no tool of the model changes it.
 meets such an origin to read it or act on it (after a link or a redirection), it opens a window on your screen
 with `kdialog` or `zenity`; for an address the window comes before any request leaves. The window is the
 server's: the client and the model cannot answer it. It holds the origin and three fixed sentences, and nothing
-that a page or the model wrote, the address asked for included. Three answers:
+that a page or the model wrote, the address asked for included. Four answers:
 
-- `Refuse`: the default answer, and the one a closed window gives; nothing of the origin is opened or read,
-  and the refusal says that the origin is refused for the session.
-- `This session`: the origin is read and acted on until the server stops; nothing is written. It holds only under `discovery`: if you change the policy to `strict` or `open` while the server runs, an origin admitted for the session stops being admitted, read or navigated.
-- `Add to the list`: the server writes that exact origin, with no wildcard, at the end of
-  `allowed_origins`. It writes the profile in mode 600 through a file next to it, put in place in one
-  step, and changes nothing else in it.
+- `Do not allow`: the default answer, the one Enter, Escape and a closed window give; nothing of the origin is
+  opened or read, and the refusal says that the origin is refused for the session.
+- `This time only`: the model opens the origin and works on it until it goes to another site; the next visit asks again.
+- `While the browser is open`: nothing is written; until the browser or the server stops, the origin is read and acted on
+  and the gestures on it go without a window. An origin admitted this way holds only under `discovery`: if you change the
+  policy to `strict` or `open` while the server runs, it stops being admitted.
+- `Always`: the server writes that exact origin, with no wildcard, at the end of `allowed_origins`, and the rule
+  `{"origins": ["…"], "always": true}` in `permissions.rules`: from then on this site asks nothing, payments, deletions
+  and changes of secret included. It first copies the profile to `profile.json.bak-<date>`, then writes it in mode 600
+  through a file next to it, put in place in one step. No tool that the model calls writes that rule.
+
+While your permission setting waits for your acknowledgement, and when the client asks in your place, the window offers
+the first two answers only.
 
 A refusal, no answer within `permissions.wait_s` when you set one (section 9), or a window that cannot be
 shown (no `kdialog` or `zenity`, no display) leaves the origin refused, and the same origin is not asked again until the server restarts.
@@ -626,7 +633,7 @@ window. An origin added this way binds no credential (section 6). `status` lists
 for the session in `session_origins`, and each answer is a line `origin_decision` in the journal. With more than 25 origins, `status` names only those with a particular setting (`confirm_each_change`, `local_model_only`) and counts the others in `allowed_origins_count`; a site that is not on the list is refused with `origin_not_allowed`, which names it.
 
 The risk that remains: a page, or a text in a page, that leads the model to an origin at the right
-moment gets a window, and answering by habit admits it. That is why the default answer is `Refuse`,
+moment gets a window, and answering by habit admits it. That is why the default answer is `Do not allow`,
 the origin written is exact, the window never holds a word of a page, and the locked actions keep
 their confirmation on every admitted origin.
 
@@ -650,7 +657,7 @@ for example `"origin_policy": "discovery"`; the next call follows it, without a 
 ### What a change of the origin lists leaves
 
 Because the profile is read again on every call, anyone who can write the file can add a site to
-`allowed_origins`; so does the server, when you answer `Add to the list` in the window of the
+`allowed_origins`; so does the server, when you answer `Always` in the window of the
 `discovery` policy. The server cannot prevent the first; it leaves a trace after the fact, in both cases. When
 `allowed_origins`, `confirm_each_change`, `local_model_origins` or `origin_policy` differ from what the
 server saw at the previous call, or, at its first call, from what the last run saved, one line is added to
@@ -716,8 +723,8 @@ set in the profile. What it does with a gesture it detects is yours to set. Seve
 decided: `edit` (filling a field, choosing an option), `submit` (a send that the model declares), `dialog` (accepting a question of
 the page), `upload` (a file of the deposit), and the three locked actions, `payment`, `deletion` and `secret_change`. Navigation, reading,
 scrolling and waiting are in none of them and are never locked. Four decisions: `allow` (the gesture goes, and the journal
-says so), `ask` (a window for each gesture), `ask_once` (a window the first time for this site and this category, then the
-fourth answer of the window, `Yes, and for this site until the server stops`, holds until the server stops) and `deny` (a
+says so), `ask` (a window for each gesture), `ask_once` (a window the first time for this site and this category, whose
+answer `While the browser is open` holds for the whole site until the browser or the server stops) and `deny` (a
 refusal without a window, `permission_denied`). Six modes give a decision to each category:
 
 | Mode | Name | `edit` | `submit` | `dialog` | `upload` | `payment`, `deletion`, `secret_change` |
@@ -772,7 +779,7 @@ and reading stays allowed. The refusal covers a payment that no word signals too
 
 Before you open a setting, know what the detection does not promise: a payment that neither a word, nor a card field, nor the
 model's declaration signals goes out as an accepted send, without a window, in the modes that remove it (section 12). Where nothing
-must leave, refuse the sends and the payments of that site, as above. The window `Permissions setting` and `mcp-server-diwall-browser-setup permissions`
+must leave, refuse the sends and the payments of that site, as above. The window `Your settings` and `mcp-server-diwall-browser-setup permissions`
 say this sentence before you accept.
 
 A setting that removes a window that `manual` would open (the modes `accept_submits`, `session` and `bypass`, a rule `allow`
@@ -780,25 +787,22 @@ or `ask_once`) acts only after you acknowledge it. The server computes a digest 
 their order, `confirm_each_change`; not `wait_s` nor `notify_command`) and compares it with `run/permissions-ack.json` in
 the encrypted directory (the digest, the date, the channel). With no acknowledgement of that setting, the server acts as in `manual` (nothing
 is decided less strictly than `manual`, and what the profile closes stays closed) and `status` says `acknowledged: false`. At the
-first gesture that the setting changes, it opens a window `Permissions setting` that says, site by site, what will pass without a window (`Everywhere: nothing is asked, payments, deletions and secret changes included`), with two answers: `Refuse (open nothing)`, the
-default, and `Accept this setting`. Accepted, the acknowledgement is written and the question comes back only when
+first gesture that the setting changes, it opens a window `Your settings` that says, site by site, what will pass without a window (`Everywhere: it asks you nothing, not even to pay, erase or change a password.`), with two answers: `No, keep asking me`, the
+default, and `Yes, accept this setting`. Accepted, the acknowledgement is written and the question comes back only when
 the setting changes; refused, it is not asked again until the server restarts. A setting that only tightens (`read_only`, `dont_ask`, rules `ask` and `deny`)
 needs none. The window is answered by you, never by the client: on a machine with no display, the acknowledgement is given by the assistant.
 
-`mcp-server-diwall-browser-setup permissions` sets all this without writing JSON. Without an option, in a terminal, it says the
-setting in force in plain words, offers the general mode and then, site by site, a mode or "like the rest", writes the
-profile by replacement, says again what will pass without a window, asks you to type `yes` and writes the acknowledgement.
-`--show` writes nothing and needs no terminal: a model that has a shell runs it to tell you what is set. `--mode manual`, `--mode read_only`
+`mcp-server-diwall-browser-setup permissions` sets all this without writing JSON. Without an option, in a terminal, it says the setting in force in plain words, offers three choices for all sites, `Free`, `Ask me before acting` and `Read only`, and then site by site, one of them or "like the other sites"; it copies the profile to `profile.json.bak-<date>`, writes it by replacement and says again what will pass without a window. `Free` writes what a new installation writes, acknowledgement included. For another setting that removes windows, it asks you to type `yes` and writes the acknowledgement. `--show` writes nothing and needs no terminal: a model that has a shell runs it to tell you what is set. `--mode manual`, `--mode read_only`
 or `--mode dont_ask` tightens without a question. The one form without a terminal that opens anything is
 for one site: `mcp-server-diwall-browser-setup permissions --site https://chat.example.invalid --mode accept_submits` (or `--mode session`, one window per session).
 It writes that site's rule in the profile, after copying the profile to `profile.json.bak-<date>`, and writes no acknowledgement: until you accept the window
-`Permissions setting` at the first gesture that concerns the site, the server acts as in `manual` and `status` says `acknowledgement_needed: true`.
+`Your settings` at the first gesture that concerns the site, the server acts as in `manual` and `status` says `acknowledgement_needed: true`.
 A model that has a shell runs it when your own words name the site ("don't ask me anymore for LinkedIn"), so that you edit no file and think of no policy.
 It refuses, and writes nothing, `bypass`, `"*"`, a wildcard, an address with a path, more than one site, and a profile that would let a payment, a deletion or a change of secret through
 without a window on that site (`red_list_open`; the interactive command sets that site).
 
 The ceiling `limits.max_unprompted_per_hour` counts the gestures other than `edit` that went through without a window, by `allow` or by an
-accord of the session: past it, the decision becomes `ask`, with the reason `Ceiling reached` in the window, and `deny` (`permission_denied`, rule
+accord of the session: past it, the decision becomes `ask`, with the reason `It has already acted N times in an hour without asking you: this time, it asks.` in the window, and `deny` (`permission_denied`, rule
 `ceiling`) when no window can open. It is a circuit breaker against a loop that you raise for a test bench.
 
 What these modes do not promise:
@@ -1375,7 +1379,7 @@ link is the way.
   when it stops, and the next run can close them, not work in them (the part below).
 - It never pays, deletes or changes a secret without a confirmation, unless you set a mode or a rule that removes it and
   acknowledged that setting (section 5).
-- It changes the operator profile in one case only: under `discovery`, when you answer `Add to the list`,
+- It changes the operator profile in one case only: under `discovery`, when you answer `Always`,
   it writes that one origin in `allowed_origins`. No tool that the model calls changes the profile. The command `allow`, which you type yourself in a terminal, writes the same single entry.
 
 What it does not stop: a model that has a shell under your account. The list of sites, the locked
@@ -1460,22 +1464,26 @@ when it has one (section 5): `Diwall MCP — Payment — perso`. Its first line,
 
 The words of the window quoted in this section are the English ones. The window says them in the language of the `language` key of the profile (section 5), and the folder `src/mcp_server_diwall_browser/i18n/` of the code holds them in English, French, German, Spanish and simplified Chinese.
 
-Three answers, and a fourth when your setting asks for it:
+Four answers:
 
-- `Later`: the default answer, the one Enter, Escape and a closed window give. What the window asks is not done;
-  the model receives `confirmation_cancelled`, which tells it to say what the gesture does and to wait for your word.
-- `No`: what the window asks is not done; the model receives `confirmation_denied` and does not ask again.
-- `Yes`: the gesture is done, once.
-- `Yes, and for this site until the server stops`: shown only when the decision is `ask_once` (the
-  mode `session`, or a rule). The gesture is done, and the next gestures of the same category on the same site go without a
-  window until the server stops; `status` lists them under `permissions.session_grants`.
+- `Do not allow`: the default answer, the one Enter, Escape and a closed window give. What the window asks is not done;
+  the model receives `confirmation_denied` and does not ask again.
+- `This time only`: the gesture is done, once.
+- `While the browser is open`: the gesture is done, and every gesture on that site goes without a window, payments,
+  deletions and changes of secret included, until the browser or the server stops; `status` lists them under
+  `permissions.session_grants`.
+- `Always`: the gesture is done, and the server writes the rule `{"origins": ["…"], "always": true}` of that site in your
+  profile, after copying it to `profile.json.bak-<date>`: that site asks nothing from then on. No tool that the model calls
+  writes that rule. To take it back, remove the rule or choose again with `mcp-server-diwall-browser-setup permissions`.
 
-With `zenity` the answers are buttons and `Later` has the focus; with `kdialog` they are a short list where `Later` is
-checked (that tool has no option for a default button), and its own `Cancel` button cancels too. On a virtual screen,
-with `kdialog` 25.04.0 and `zenity` 4.1.90: Enter, Escape and the close button gave `Later`; with `kdialog`, Down then
-Enter refused and Down twice then Enter authorized; with `zenity`, Tab then Enter refused and Tab twice then Enter
-authorized. A `zenity` that cannot put the default on `Later` shows no window, and the action is refused
-(`confirmation_unavailable`). One answer covers one action only, the fourth excepted.
+The window offers the first two answers only when something you wrote keeps it (an `ask` list of a rule,
+`confirm_each_change`), when the hourly ceiling asks, while your setting waits for your acknowledgement, and when the client
+asks in your place.
+
+With `zenity` the answers are buttons; with `kdialog` they are a short list where `Do not allow` is checked (that tool has
+no option for a default button), and its own `Cancel` button refuses too. A `zenity` that cannot put the default on
+`Do not allow` shows no window, and the action is refused (`confirmation_unavailable`). A window that ends in a way its tool
+does not announce is nobody's answer: the model receives `confirmation_cancelled`.
 One window is open at a time, whatever it asks: a gesture that needs another one waits until you have answered, and its wait starts when its window opens.
 
 The window waits until you answer. With `permissions.wait_s` above 0 (section 5), no answer within that many seconds
@@ -1491,29 +1499,30 @@ the client, not a message of the server. If you set such a deadline, set `permis
 ends the wait, and the model receives `confirmation_expired`. A client that stops closes the input of the server: the
 server closes the window, runs nothing, writes `abandoned` and stops.
 
-The consequence line says `This may pay.` for a payment. When nothing in the page names a payment and only a card or bank-account field armed the gesture (a declaration form with a `Code BIC` field), it reads `This may pay: a field on the page asks for a card or a bank account.`: the first line is that of any gesture and the window does not call a declaration a payment, while the red list still asks.
+The consequence line says `This may make you pay.` for a payment. When nothing in the page names a payment and only a card or bank-account field armed the gesture (a declaration form with a `Code BIC` field), it reads `This may make you pay: the page asks for a card or a bank account.`: the first line is that of any gesture and the window does not call a declaration a payment, while the red list still asks.
 
-The window does not print the keys that answer it: they belong to the tool and to its version, and what they do is measured above. Enter always gives `Later`, the safe answer, with both tools. To answer by keyboard alone, prefer `kdialog`, whose list shows which answer is selected; `zenity` shows no focus on its buttons, so count its Tab presses.
+The window does not print the keys that answer it: they belong to the tool and to its version, and what they do is measured above. Enter always gives `Do not allow`, the safe answer, with both tools. To answer by keyboard alone, prefer `kdialog`, whose list shows which answer is selected; `zenity` shows no focus on its buttons, so count its Tab presses.
 
 Its text is built by `confirm.build_window` from what the server reads in the browser at that moment. For a click on a
 payment button:
 
 ```
 Diwall MCP — Payment — perso
-The assistant wants to click “Pay now”
-This may pay.
-Site: shop.example.invalid
-Data sent to: pay.example.invalid
-Amount read in the page: 42,00 €
+The assistant wants to act on shop.example.invalid.
+It will click “Pay now”.
+This may make you pay.
+The page also sends information to other sites.
+Amount shown on the page: 42,00 €
+“While the browser is open” and “Always” cover everything done on this site, paying and erasing included.
 ```
 
 What to read before answering:
 
-- The first line, in large type: who wants what. `The assistant wants to` and the gesture, then the name of the element as the page writes it; a hostile page can lie. The name is shown as written, markup included: `<b>Payer</b>` reads `<b>Payer</b>`, never bold. A name of more than 60 characters is cut and followed by `…`. Every quotation mark is removed from a text of the page that the window puts between quotation marks (the name, the name of a file), so that a name cannot close the quote and write a sentence that looks like the server's: `Fermer » Rien à payer. « OK` reads `Fermer Rien à payer. OK`.
-- The second line: what the gesture can cause, in one sentence (`This may pay.`, `This sends data to a site.`).
-- `Site`: is it the site you expect?
-- `Data sent to`: shown only when the data goes to another site than the one you are on; a site you have not authorized says so on the same line, and is a reason to answer `No`.
-- `Amount read in the page`: amounts found on the page by a heuristic, the page's own words: it can miss or misread one.
+- The first line, in large type: the site the assistant wants to act on. Is it the one you expect?
+- The next line: the gesture and the name of the element as the page writes it; a hostile page can lie. The name is shown as written, markup included: `<b>Payer</b>` reads `<b>Payer</b>`, never bold. A name of more than 60 characters is cut and followed by `…`. Every quotation mark is removed from a text of the page that the window puts between quotation marks (the name, the name of a file), so that a name cannot close the quote and write a sentence that looks like the server's: `Fermer » Rien à payer. « OK` reads `Fermer Rien à payer. OK`.
+- Then what the gesture can cause, in one sentence (`This may make you pay.`, `This sends information to the site.`).
+- `The page also sends information to other sites.`: shown only then. The addresses are in the journal and in `status`.
+- `Amount shown on the page`: amounts found on the page by a heuristic, the page's own words: it can miss or misread one.
 
 The window shows neither the reason the model gave, nor the tool, nor the signals: they are in the journal.
 
@@ -1562,10 +1571,10 @@ A field whose name holds `bic` next to a word of amount (`Montant BIC prestation
 ### A send that the model declares
 
 When the model declares `intent_category: submit` on the last click, or the last Enter key, that sends something to a
-third party (an application, a message, a form), the server opens the same window, with `Data submission` and a
-sentence that says the model declared the send. It is not a locked action: no capture is taken before and after, and
+third party (an application, a message, a form), the server opens the same window, titled `Sending`, with the
+sentence `This sends information to the site.` It is not a locked action: no capture is taken before and after, and
 `gates.red_list` stays false in the journal. It adds a confirmation to the ones the server already asks and removes
-none: declared on a payment button, it keeps the payment category and says both. A model that leaves the declaration out is not let through for that:
+none: declared on a payment button, it keeps the payment category, and the window says the payment. A model that leaves the declaration out is not let through for that:
 the server sees what the gesture makes the page send (the next part). For a site where you want a window on every change whatever
 the model declares, list its origin in `confirm_each_change` (section 5). You validate by a gesture, the button of the page that
 you press yourself or the window of the server; the model never asks you to type a phrase.
@@ -1579,9 +1588,9 @@ silent, half a second without a new request and three seconds at most (measured 
 was 74 ms), then decides once for all the writes of the gesture:
 
 - The decision is that of a declared send (category `submit`, section 5): a window in `manual`, none in `accept_submits`, one by site in `session`, a refusal in `read_only` and `dont_ask`.
-  The window says the number of requests, their methods and the origins where they go, never their content: `This sends data to a site.`, `Data sent to: <origin>`. The sites your list does not admit come first, four origins at most are named, and the others are counted: `Data also sent to N other site(s)`.
+  The window says `This sends information to the site.` and, when the writes go to another site, `The page also sends information to other sites.`; it names no address and never shows the content. The methods and the origins are in the result of the gesture, the journal and `status`: the sites your list does not admit come first, four origins at most are named, and the others are counted.
 - A gesture that already had its decision (a declared send, a locked action, a question of the page, a file) opens no second window for its own writes, except for writes to an origin that your list does not admit and that the first window has not named (next point).
-- A write to an origin that your list does not admit (outside the policy `open`) opens a window in every mode, `bypass` included, and says `Data sent to: <origin> — a site you have not authorized` (the window of a form that sends there says it before the gesture and opens no second one): no mode admits a site.
+- A write to an origin that your list does not admit (outside the policy `open`) opens a window in every mode, `bypass` included, unless you answered `While the browser is open` or `Always` for the site of the tab, or the profile says `check_destinations` `false`, as a new installation does. The window says `The page also sends information to other sites.` (the window of a form that sends there says it before the gesture and opens no second one): no mode admits a site.
 - Accepted, the requests go on; refused, cancelled, expired or abandoned, they fail on the browser's side, the page receives nothing, and the model receives the code of the window (`confirmation_denied`...).
 - A gesture whose writes went out without a window (mode, rule or accord of the session) counts in the ceiling `limits.max_unprompted_per_hour`; a click that wrote nothing does not.
 - The result and the journal carry the signals `write_detected`, `write_to_unlisted_origin` and, when the model had declared `read` or `edit`, `declared_category_contradicted`, with the number of writes (`server.gate.signals`, `server.gate.writes`; `gates.signals` and `gates.writes` in the journal), and the journal adds `gates.write_detail`: one line per group of held writes, the count, the method, the type, the destination origin and the reason it stayed a write (`no_declaration`, `writing_operation`, `other_origin`, `body_too_large`…), never a full address or a body.
@@ -1621,12 +1630,13 @@ reads a file and never gets its path. `status` lists the names and sizes of the 
 most. Every call opens a window, on every origin, unless a rule `allow` or the mode `bypass`, which you acknowledged, says otherwise:
 
 ```
-Diwall MCP — File upload
-The assistant wants to send a file through “Attach a CV”
-This sends a file from your computer.
-Site: jobs.example.invalid
-Data sent to: apply.example.invalid
-File: cv-example.pdf (123456 bytes), handed to the page of jobs.example.invalid, which can read it and pass it on elsewhere
+Diwall MCP — Sending a file
+The assistant wants to act on jobs.example.invalid.
+It will send a file with “Attach a CV”.
+This sends a file from your computer to the site.
+The page also sends information to other sites.
+File: cv-example.pdf. The site will be able to read it and pass it on.
+“While the browser is open” and “Always” cover everything done on this site, paying and erasing included.
 ```
 
 Read the name, the site and where the file goes, and remember that the file is entrusted to the page of that site, which can read it and send it on elsewhere by a plain `GET` request, which no window holds (section 12): an origin you do not expect is a reason to refuse. An answer
@@ -1647,8 +1657,8 @@ file between the window and the send. To replay the measures: `.venv/bin/python 
 
 The windows were shown by the real `kdialog` and `zenity` in a virtual screen and answered by keystrokes and by the
 close button, as above. A person at a desktop then answered the `kdialog` window once with each answer, and left it
-alone once with a 30-second `permissions.wait_s`: each outcome was the one this section describes, and the page received
-a request only after `Yes`. The automated tests use fake programs in their place.
+alone once with a 30-second `permissions.wait_s`: with the three answers that version 0.0.2 offered, the page received
+a request only after the answer that allows it. The automated tests use fake programs in their place.
 
 The window belongs to the server, not to the MCP client: the client acts for the model and could
 answer by itself, while the server's window is answered by a person, outside the conversation. The
@@ -1852,7 +1862,7 @@ site and the `label` of the profile: `payment — button, mark 3 — on https://
 `confirmation_denied`: `the operator pressed “No”: this gesture is refused, nothing was executed; do not ask again; the rest of the task goes on, or ask the operator what they want`.
 You refused; the model does not ask again.
 
-`confirmation_cancelled`: `the operator did not decide (Later, Esc or window closed): nothing was executed, this is not a refusal; say in the conversation what this gesture does, and ask again only when the operator tells you to`
+`confirmation_cancelled`: `the window closed without an answer from the operator: nothing was executed, this is not a refusal; say in the conversation what this gesture does, and ask again only when the operator tells you to`
 (`action_expected`: `operator_decides`). Tell the model in the conversation whether it may ask again.
 
 `confirmation_expired`: `nobody answered within the set time (600 s, permissions.wait_s): nothing was executed, this is not a refusal; wait for the operator to come back and tell them what this gesture does`
@@ -1956,7 +1966,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 
 - A client that runs code over the tools may give that code a network of its own (`fetch` in OpenCode 2.4.1), outside the list of sites, the window and the journal (section 2.2). Two server processes each keep their own turn of windows and their own tabs.
 - On the Raspberry Pi 4 measured, the first page that a freshly started Chromium loaded took 25 seconds (25.2 to 25.8 in nine launches), and the following ones a second or less; the server then says that the page did not finish loading in 15 seconds and that its content may be incomplete. The delay is not the network's: it is the same with the network cut off, and absent when the browser has no session bus. The browser waits for a secrets service on the session bus that does not answer, and with `--password-store=basic`, which `browser` gives it, the first page took 0.8 to 1.6 second (fifteen launches). The same delay was measured on a Debian 13 workstation with a virtual screen (25.3 seconds, 0.6 with the option). A browser you start yourself without the option can show the delay again.
-- On the Raspberry Pi 4, the confirmation window of `zenity` was opened by the server on a virtual X11 screen and on a Wayland screen without a monitor (`labwc`), and answered by keys sent by a program: `Yes` let the one request through, `No` and `Later` let none. An answer given by a person's hand on the screen of the Raspberry Pi has not been observed, and no Raspberry Pi 5 was tried: there, as everywhere, the setup assistant chooses the cipher of a new volume from what the processor lists.
+- On the Raspberry Pi 4, the confirmation window of `zenity` was opened by the server on a virtual X11 screen and on a Wayland screen without a monitor (`labwc`), and answered by keys sent by a program (with the three answers of version 0.0.2): `Yes` let the one request through, `No` and `Later` let none. An answer given by a person's hand on the screen of the Raspberry Pi has not been observed, and no Raspberry Pi 5 was tried: there, as everywhere, the setup assistant chooses the cipher of a new volume from what the processor lists.
 - Two measures need a model behind the client, and were taken for Claude Code 2.1.322 only: the delay after which a client gives up a call that the server answers late (connected up to 12 seconds; failure at 27.3 seconds for a server that answers after 40 seconds) and the display variables it passes to the server (five received). For OpenCode 2.2.7 they are not measured: without a model, `opencode mcp list` gives nothing to read (`No MCP servers configured` with `--standalone`). Measure them with your own client before relying on them; `permissions.wait_s` below the deadline of your client is what settles the window (section 9).
 - The encrypted directory protects as much as its password does: whoever has the password reads its content, and a weak or reused password protects little.
 - The safeguards are those measured on the date of this version, by the tests and measurements this document names. A model more recent than the ones tried can find a way around them that no trial has seen.
