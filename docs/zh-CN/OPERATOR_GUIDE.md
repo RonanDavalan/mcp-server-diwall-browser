@@ -198,7 +198,7 @@ python3 -m venv .venv
 本版本代码用 Python 3.12.11 的输出（其中 917 个测试需要浏览器）：
 
 ```
-4808 passed, 1 skipped, 917 deselected, 1 warning in 732.05s (0:12:12)
+4809 passed, 1 skipped, 917 deselected, 1 warning in 736.05s (0:12:16)
 ```
 
 那条警告是 MCP SDK 所用库 `pydantic_settings` 的 `IncompleteFieldDefinitionWarning`；带着它所有测试都能通过。跳过的测试会更改文件所有者，这需要 root（`tests/test_credentials.py`）。
@@ -220,10 +220,10 @@ result: conforming
 
 `tab origin` 中的端口每次运行都不同：演示页面在 `127.0.0.1` 的某个空闲端口上提供。冒烟测试按顺序在您的 `PATH` 中查找 `google-chrome`、`google-chrome-stable`、`chromium`、`chromium-browser` 和 `brave-browser`。一个都找不到时，它打印 `smoke test: no Chromium-family browser found (looked for: google-chrome, google-chrome-stable, chromium, chromium-browser, brave-browser)` 并返回 3（缺少 `gocryptfs` 或 `fusermount3` 时有单独的消息并返回 4）。结果符合预期时返回 0，不符时返回 1（不同的行以 `<- not as expected` 结尾）。加密目录一行显示 `mounted`：没有可写审计日志的加密目录，服务器不对任何页面操作，因此冒烟测试用 `gocryptfs` 自建一个，在测试期间挂载，结束时卸载；您的目录不受影响。`--save-image ~/observe.png` 写出模型收到的图像。
 
-当 `PATH` 中有浏览器时，`.venv/bin/python -m pytest -q` 还会运行 917 个浏览器测试；每个测试以无头方式在空白临时配置文件上启动浏览器。在 `PATH` 中找到 Google Chrome 159.0.8154.112、使用不带 git 历史的代码树副本时（跳过读取受跟踪文件清单的两个测试）：
+当 `PATH` 中有浏览器时，`.venv/bin/python -m pytest -q` 还会运行 917 个浏览器测试；每个测试以无头方式在空白临时配置文件上启动浏览器。在 `PATH` 中找到 Google Chrome 159.0.8154.112：
 
 ```
-5723 passed, 3 skipped, 1 warning in 3852.90s (1:04:12)
+5726 passed, 1 skipped, 1 warning in 2075.08s (0:34:35)
 ```
 
 然后按下一部分把服务器接到您的 MCP 客户端。

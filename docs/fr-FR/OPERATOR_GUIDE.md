@@ -222,7 +222,7 @@ des deux ne touche à votre navigateur, à votre répertoire chiffré ni à votr
 Sortie sur le code de cette révision, avec Python 3.12.11 (917 tests exigent un navigateur) :
 
 ```
-4808 passed, 1 skipped, 917 deselected, 1 warning in 732.05s (0:12:12)
+4809 passed, 1 skipped, 917 deselected, 1 warning in 736.05s (0:12:16)
 ```
 
 L'avertissement est un `IncompleteFieldDefinitionWarning` de `pydantic_settings`, une bibliothèque que le SDK MCP
@@ -252,10 +252,10 @@ et rend 3 (et 4, avec un message à lui, quand `gocryptfs` ou `fusermount3` manq
 `<- not as expected`). La ligne du répertoire chiffré lit `mounted` : le serveur n'agit sur aucune page sans répertoire chiffré où écrire son journal, si bien que le test de fumée en crée un à lui avec `gocryptfs`, le monte le temps du test et le démonte à la fin ; le vôtre n'est pas touché. `--save-image ~/observe.png` écrit l'image que le modèle a reçue.
 
 Avec un navigateur dans votre `PATH`, `.venv/bin/python -m pytest -q` lance aussi les 917 tests de navigateur ; chacun
-démarre le navigateur sans interface sur un profil temporaire vierge. Avec Google Chrome 159.0.8154.112 trouvé dans le `PATH`, sur une copie de l'arbre sans historique git (elle saute les deux tests qui lisent la liste des fichiers suivis) :
+démarre le navigateur sans interface sur un profil temporaire vierge. Avec Google Chrome 159.0.8154.112 trouvé dans le `PATH` :
 
 ```
-5723 passed, 3 skipped, 1 warning in 3852.90s (1:04:12)
+5726 passed, 1 skipped, 1 warning in 2075.08s (0:34:35)
 ```
 
 Branchez ensuite le serveur à votre client MCP, comme le décrit la partie suivante.

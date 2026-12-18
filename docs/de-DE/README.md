@@ -205,7 +205,7 @@ zeigt. Die Einzelheiten stehen in den Abschnitten 6, 7 und 9 von [docs/OPERATOR_
 Getestet:
 
 - Die vollständige Suite unter Debian 13 mit Python 3.12.11 und den Abhängigkeiten aus `requirements.lock`: ohne
-  Browser bestehen 4808 Tests, 1 wird übersprungen (ein Test, der nur als root läuft) und die 917, die einen Browser brauchen, sind abgewählt; mit Google Chrome 159.0.8154.112 (ohne Oberfläche, leeres temporäres Profil) bestehen auf einer Kopie des Baums ohne git-Verlauf und mit Python 3.13.5 5723 Tests und 3 werden übersprungen (der Test, der nur als root läuft, und die zwei, die die Liste der verfolgten Dateien lesen und ein git-Depot brauchen), ohne erwarteten Fehlschlag.
+  Browser bestehen 4809 Tests, 1 wird übersprungen (ein Test, der nur als root läuft) und die 917, die einen Browser brauchen, sind abgewählt; mit Google Chrome 159.0.8154.112 (ohne Oberfläche, leeres temporäres Profil) bestehen 5726 Tests und 1 wird übersprungen (der Test, der nur als root läuft), ohne erwarteten Fehlschlag.
 - Download-Tests: Zwei scheiterten zufällig, 7- und 8-mal in je 30 Einzelläufen, weil der Server die
   Download-Einstellung schloss, bevor der Browser entschieden hatte, was er mit dem Download tut. Nach der
   Änderung scheiterten sie 3- und 1-mal in je 130 Einzelläufen; die 3 waren ein Lesen, im Test selbst, einer

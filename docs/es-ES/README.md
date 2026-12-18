@@ -201,7 +201,7 @@ una contraseña generada que no muestra en ningún sitio. El detalle está en la
 Probado:
 
 - La batería completa, en Debian 13 con Python 3.12.11 y las dependencias de `requirements.lock`: sin navegador
-  pasan 4808 pruebas, 1 se omite (una prueba que solo se ejecuta como root) y las 917 que necesitan un navegador quedan deseleccionadas; con Google Chrome 159.0.8154.112 (sin interfaz, perfil temporal vacío) pasan, sobre una copia del árbol sin historial git y con Python 3.13.5, 5723 pruebas y 3 se omiten (la prueba que solo se ejecuta como root y las dos que leen la lista de archivos seguidos, que necesitan un repositorio git), sin fallo esperado.
+  pasan 4809 pruebas, 1 se omite (una prueba que solo se ejecuta como root) y las 917 que necesitan un navegador quedan deseleccionadas; con Google Chrome 159.0.8154.112 (sin interfaz, perfil temporal vacío) pasan 5726 pruebas y 1 se omite (la prueba que solo se ejecuta como root), sin fallo esperado.
 - Pruebas de descarga: dos fallaban al azar, 7 y 8 veces en 30 ejecuciones de cada una por separado, porque el
   servidor cerraba el ajuste de descarga antes de que el navegador hubiera elegido qué hacer con la descarga.
   Tras el cambio fallaron 3 y 1 veces en 130 ejecuciones de cada una por separado; las 3 eran una lectura, en la

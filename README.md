@@ -205,7 +205,7 @@ nowhere. The details are in sections 6, 7 and 9 of [docs/OPERATOR_GUIDE.md](docs
 Tested:
 
 - The full suite, on Debian 13 with Python 3.12.11 and the dependencies of `requirements.lock`: without a
-  browser, 4808 tests pass, 1 is skipped (a test that runs as root only) and the 917 that need a browser are deselected; with Google Chrome 159.0.8154.112 (headless, blank temporary profile), on a copy of the tree without git history and with Python 3.13.5, 5723 tests pass and 3 are skipped (the test that runs as root only and the two that read the list of tracked files, which need a git repository), with no expected failure.
+  browser, 4809 tests pass, 1 is skipped (a test that runs as root only) and the 917 that need a browser are deselected; with Google Chrome 159.0.8154.112 (headless, blank temporary profile), 5726 tests pass and 1 is skipped (the test that runs as root only), with no expected failure.
 - Download tests: two failed at random, 7 and 8 times in 30 runs of each alone, because the server
   closed the download setting before the browser had chosen what to do with the download. After the
   change they failed 3 and 1 times in 130 runs of each alone; the 3 were a read, in the test itself, of

@@ -230,7 +230,7 @@ Verzeichnis oder Ihr Bedienerprofil.
 Ausgabe auf dem Code dieser Revision, mit Python 3.12.11 (917 Tests brauchen einen Browser):
 
 ```
-4808 passed, 1 skipped, 917 deselected, 1 warning in 732.05s (0:12:12)
+4809 passed, 1 skipped, 917 deselected, 1 warning in 736.05s (0:12:16)
 ```
 
 Die Warnung ist eine `IncompleteFieldDefinitionWarning` von `pydantic_settings`, einer Bibliothek,
@@ -261,10 +261,10 @@ aus und liefert 3 (und 4 mit eigener Meldung, wenn `gocryptfs` oder `fusermount3
 abweichende Zeile endet auf `<- not as expected`). Die Zeile des verschlüsselten Verzeichnisses lautet
 `mounted`: Der Server handelt auf keiner Seite ohne ein verschlüsseltes Verzeichnis für sein Journal, daher legt der Smoke-Test mit `gocryptfs` ein eigenes an, hängt es für die Dauer des Tests ein und am Ende wieder aus; Ihres bleibt unberührt. `--save-image ~/observe.png` schreibt das Bild, das das Modell erhalten hat.
 
-Mit einem Browser auf Ihrem `PATH` führt `.venv/bin/python -m pytest -q` auch die 917 Browser-Tests aus; jeder startet den Browser ohne Oberfläche auf einem leeren temporären Profil. Mit Google Chrome 159.0.8154.112 auf dem `PATH`, auf einer Kopie des Baums ohne git-Verlauf (sie überspringt die zwei Tests, die die Liste der verfolgten Dateien lesen):
+Mit einem Browser auf Ihrem `PATH` führt `.venv/bin/python -m pytest -q` auch die 917 Browser-Tests aus; jeder startet den Browser ohne Oberfläche auf einem leeren temporären Profil. Mit Google Chrome 159.0.8154.112 auf dem `PATH`:
 
 ```
-5723 passed, 3 skipped, 1 warning in 3852.90s (1:04:12)
+5726 passed, 1 skipped, 1 warning in 2075.08s (0:34:35)
 ```
 
 Verbinden Sie den Server dann mit Ihrem MCP-Client, wie der nächste Teil beschreibt.
