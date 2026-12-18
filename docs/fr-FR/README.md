@@ -2,7 +2,7 @@
 
 [English](../../README.md) | **Français** | [Deutsch](../de-DE/README.md) | [Español](../es-ES/README.md) | [简体中文](../zh-CN/README.md)
 
-[![Version](https://img.shields.io/badge/version-0.0.2-blue)](https://github.com/RonanDavalan/mcp-server-diwall-browser/releases)
+[![Version](https://img.shields.io/badge/version-0.0.3-blue)](https://github.com/RonanDavalan/mcp-server-diwall-browser/releases)
 [![Licence](https://img.shields.io/badge/license-MIT-green)](../../LICENSE)
 [![Plateforme](https://img.shields.io/badge/platform-Linux-black)](https://mcp-diwall.davalan.fr/fr/guides/installer/)
 [![RonanDavalan/mcp-server-diwall-browser MCP server](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser/badges/score.svg)](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser)
@@ -18,9 +18,15 @@ les téléchargements et les fichiers que le modèle peut joindre à un formulai
 
 ## La démonstration en 34 secondes
 
-Un modèle qui pilote votre navigateur lit ce que la page affiche, numéro de carte compris. Avec Diwall MCP, les champs sensibles sont masqués dans l'image que le modèle reçoit, un mot de passe ne se tape jamais en clair, et une fenêtre s'ouvre sur votre écran avant un paiement : elle attend votre réponse, et rien n'est envoyé avant elle. Sélectionnez l'image pour lire le film (34 s, sans son, sous-titres en [SRT](../media/demonstration-diwall-mcp-fr.srt) et [WebVTT](../media/demonstration-diwall-mcp-fr.vtt) ; une copie [WebM](../media/demonstration-diwall-mcp-fr.webm) est à côté).
+Un modèle qui pilote votre navigateur lit ce que la page affiche, numéro de carte compris. Avec Diwall MCP, les champs sensibles sont masqués dans l'image que le modèle reçoit, un mot de passe ne se tape jamais en clair, et, avec un réglage qui demande, une fenêtre s'ouvre sur votre écran avant un paiement : elle attend votre réponse, et rien n'est envoyé avant elle. Sélectionnez l'image pour lire le film (34 s, sans son, sous-titres en [SRT](../media/demonstration-diwall-mcp-fr.srt) et [WebVTT](../media/demonstration-diwall-mcp-fr.vtt) ; une copie [WebM](../media/demonstration-diwall-mcp-fr.webm) est à côté). Le film a été tourné avec la version 0.0.2, avec un réglage qui demande.
 
 [![Démonstration de Diwall MCP : le numéro de carte, les champs masqués, la fenêtre de confirmation](../media/demonstration-diwall-mcp-fr-apercu.png)](../media/demonstration-diwall-mcp-fr.mp4)
+
+## Libre à l'installation, bridé comme un navigateur
+
+À partir de la version 0.0.3, une installation neuve est libre : le modèle ouvre tout site, cet ordinateur et son réseau compris, et agit sans vous demander. Vous le bridez comme vous bridez un navigateur : `mcp-server-diwall-browser-setup permissions` propose `Free` (Libre), `Ask me before acting` (Me demander avant d'agir) et `Read only` (Lecture seule), et le profil de l'opérateur peut limiter les sites. Quand une fenêtre s'ouvre, elle offre quatre réponses : `Do not allow`, `This time only`, `While the browser is open` et `Always`. Des profils d'exemple complets sont dans [docs/examples/](../examples/) et, avec un paquet, dans `/usr/share/doc/mcp-server-diwall-browser/examples/`. Une mise à jour ne change rien à une installation en place.
+
+Une page peut porter un texte écrit pour le modèle, et sur une installation libre aucune fenêtre ne se tient entre ce texte et un paiement ou une suppression : choisissez `Ask me before acting`, ou donnez au modèle un compte à lui (section 5 du [guide](OPERATOR_GUIDE.md)).
 
 ## Avant le premier usage
 
@@ -42,7 +48,7 @@ simplifié. Ils suivent la langue de votre session, ou la clé `language` du pro
   et arrêtent les deux. `browser` attend le port du navigateur et vous dit ce qu'un profil neuf de Google Chrome vous demande d'abord (une fenêtre de conditions d'utilisation à accepter vous-même).
 - `mcp-server-diwall-browser-setup normal` met le niveau normal en place depuis le poste de départ (un compte pour le serveur, son répertoire chiffré, le pont, la règle du port de débogage) après votre accord, une étape annoncée à la fois, et `normal --retirer` le retire ; le menu des applications l'offre sous « Diwall MCP : sécuriser mon poste » ;
 
-- `mcp-server-diwall-browser-setup allow https://example.invalid` ajoute un site à la liste des sites que le modèle peut ouvrir, sans éditer de JSON ;
+- `mcp-server-diwall-browser-setup allow https://example.invalid` ajoute un site à la liste des sites que le modèle peut ouvrir avec les politiques `strict` et `discovery`, sans éditer de JSON ;
 - `mcp-server-diwall-browser-setup permissions` dit le réglage des permissions en vigueur, le pose site par site et l'accuse, et avec `--site` règle un site sur vos mots ;
   `--show` ne fait que lire, `--mode manual` resserre sans question.
 
@@ -59,27 +65,27 @@ La liste des sites du profil de l'opérateur borne ce que le modèle lit, ce sur
 ne contient pas n'est ni ouverte ni chargée par le modèle, et rien n'est demandé à ce site. La clé `origin_policy` choisit ce que fait le
 serveur d'une telle origine :
 
-- `strict` (le défaut, aussi quand la clé manque) : l'origine est refusée, et seule l'origine est rendue.
-- `discovery` : le serveur vous interroge dans une fenêtre, une fois par origine, avant que le modèle y aille ou la lise : `Refuse` (la
-  réponse par défaut, qui vaut pour la séance), `This session` ou `Add to the list`, qui écrit cette origine exacte dans votre profil.
-- `open` : tout site public est ouvert, lu et agi, et son contenu part chez le fournisseur du modèle ; les adresses et les noms locaux restent
-  sur la liste. C'est la politique la plus libre et la plus risquée, et le choix vous appartient.
+- `strict` (ce que fait un profil sans la clé) : l'origine est refusée, et seule l'origine est rendue.
+- `discovery` : le serveur vous interroge dans une fenêtre, une fois par origine, avant que le modèle y aille ou la lise : `Do not allow` (ne pas autoriser, la
+  réponse par défaut, qui vaut pour la séance), `This time only` (cette fois seulement), `While the browser is open` (tant que le navigateur est
+  ouvert) ou `Always` (toujours), qui écrit cette origine exacte et sa règle dans votre profil.
+- `open` : tout site public est ouvert, lu et agi, et son contenu part chez le fournisseur du modèle ; les adresses et les noms locaux restent sur la liste sauf si `open_local` vaut `true`, comme l'écrit une installation neuve. C'est la politique la plus libre et la plus risquée, et le choix vous appartient.
 
 Une navigation que la page lance elle-même, une redirection ou un lien, n'est pas arrêtée ; ce que le modèle lit de la page atteinte suit la
-même règle. Les paiements, les suppressions irréversibles et les changements de secret gardent leur confirmation par défaut, et un identifiant
+même règle. Les paiements, les suppressions irréversibles et les changements de secret suivent votre réglage de permissions, et un identifiant
 n'est saisi que sur l'origine exacte à laquelle il est lié et ne part que vers cette origine, dans les trois politiques. Les mots qui les verrouillent sont dans cinq langues (français, anglais, allemand,
 espagnol, chinois), et un champ qui nomme la récupération du compte (`recovery`, `récupération`, `secours`, `Wiederherstellung`, `recuperación`, `恢复`) demande la fenêtre
 d'un changement de secret, puisqu'un site l'enregistre seul et ne laisse aucun bouton à verrouiller (sections 9 et 12 du guide). Le détail est dans la
 section 5 de [docs/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
 Ce que le serveur fait d'un geste qu'il détecte, c'est à vous de le régler, pour tous les sites ou un à un : six modes de permission, de `read_only` à `bypass`.
-`manual`, une fenêtre pour chaque geste qui en demande une, est le défaut, et ce que fait un profil sans la clé. Un réglage qui retire des fenêtres
-n'agit qu'après votre accusé, et `mcp-server-diwall-browser-setup permissions` le règle et l'accuse sans écrire de JSON. Un modèle qui a un shell écrit la règle d'un site quand vos propres mots nomment ce site (`permissions --site … --mode accept_submits`) ; une fenêtre demande alors votre accusé avant que rien ne s'ouvre. Sur un réseau social, un « j'aime » et une publication sont la même écriture : ouvrir les envois d'un site ouvre les deux. `bypass` laisse partir
+`manual`, une fenêtre pour chaque geste qui en demande une, est ce que fait un profil sans la clé ; une installation neuve écrit `bypass`. Un réglage qui retire des fenêtres
+n'agit qu'après votre accusé (sauf si le profil dit `require_ack: false`), et `mcp-server-diwall-browser-setup permissions` le règle et l'accuse sans écrire de JSON. Un modèle qui a un shell écrit la règle d'un site quand vos propres mots nomment ce site (`permissions --site … --mode accept_submits`) ; une fenêtre demande alors votre accusé avant que rien ne s'ouvre. Sur un réseau social, un « j'aime » et une publication sont la même écriture : ouvrir les envois d'un site ouvre les deux. `bypass` laisse partir
 paiements, suppressions et changements de secret sans fenêtre ; il est fait pour un conteneur, une machine virtuelle, un banc d'essai, ou un site que vous avez
 pesé (section 5 du guide).
 
 Le serveur ne croit pas un bouton sur parole. Pour un clic, une touche, un choix et une réponse à une boîte de dialogue, il retient les requêtes d'écriture de la page
-jusqu'à la décision du geste, une fois pour toutes, que le modèle ait déclaré un envoi ou non : une écriture vers un site hors de votre liste demande une fenêtre dans tous les modes,
+jusqu'à la décision du geste, une fois pour toutes, que le modèle ait déclaré un envoi ou non : sauf si `check_destinations` vaut `false`, une écriture vers un site hors de votre liste demande une fenêtre dans tous les modes,
 `bypass` compris (la première requête d'une fenêtre que la page ouvre elle-même part avant que le serveur connaisse cette fenêtre : section 12 du guide), et le résultat, le journal et `status` nomment ce site (`destinations`). La limite se dit avant d'ouvrir un réglage : un paiement qu'aucun mot, aucun champ de carte et aucune déclaration ne signalent part avec les envois
 acceptés dans les modes qui retirent la fenêtre ; refusez donc les envois et les paiements d'un site où rien ne doit partir (sections 5, 9 et 12 du guide).
 
@@ -95,19 +101,20 @@ qui le contient :
 
 | Système | Commande |
 |---|---|
-| Debian 13, Ubuntu 24.04 et 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.0.2-3_all.deb` |
-| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.0.2-3.fc44.noarch.rpm` |
-| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.2-3.leap160.noarch.rpm` |
-| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.2-3-any.pkg.tar.zst` |
+| Debian 12, 13 et 14, Ubuntu 24.04 et 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb` |
+| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.0.3-1.fc44.noarch.rpm` |
+| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.3-1.leap160.noarch.rpm` |
+| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.3-1-any.pkg.tar.zst` |
 
-L'installation, le démarrage du serveur par un compte ordinaire et le retrait sont validés en conteneur sur
-ces systèmes. Un conteneur ne montre ni la fenêtre de confirmation, ni le montage du répertoire chiffré, ni
-un navigateur. Debian 12 et Ubuntu 22.04 ne sont pas pris en charge : leur Python est plus ancien que 3.12.
+Le paquet de cette version a été installé et essayé dans une machine virtuelle avec son bureau sous Debian 12, 13
+et 14, Fedora 44, openSUSE Leap 16.0 et Arch Linux, et sur un Raspberry Pi 4 (ARM 64 bits, Debian 13) ; sous Ubuntu
+24.04 et 26.04, l'installation et le retrait sont contrôlés en conteneur. Ubuntu 22.04 n'est pas pris en charge : son
+Python est plus ancien que 3.11.
 L'installation demande une connexion au réseau : le paquet crée un environnement virtuel Python et y installe
 les dépendances, aux versions que le projet a testées. La page de manuel est `man mcp-server-diwall-browser`.
 Pour installer depuis un clone du dépôt, suivez [docs/fr-FR/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
-Une machine ARM 64 bits prend le même `.deb`, puisque le paquet ne dépend pas de l'architecture : un Raspberry Pi 4 sous Debian 13 a été essayé avec le paquet de la première version publiée (voir « Ce qui est testé, ce qui ne l'est pas »). Le navigateur y est le Chromium de la distribution.
+Une machine ARM 64 bits prend le même `.deb`, puisque le paquet ne dépend pas de l'architecture : un Raspberry Pi 4 sous Debian 13 a été essayé avec le paquet de cette version (voir « Ce qui est testé, ce qui ne l'est pas »). Le navigateur y est le Chromium de la distribution.
 
 ## Le brancher à un client MCP
 
@@ -118,7 +125,7 @@ Le serveur parle MCP sur l'entrée et la sortie standard. Avec un paquet install
 claude mcp add --scope user diwall-browser -- mcp-server-diwall-browser
 ```
 
-Pour un autre client MCP, avec un paquet installé, le bloc `mcpServers` n'a pas besoin de `env` :
+Pour un autre client MCP, avec un paquet installé, le bloc `mcpServers` n'a pas besoin de `env` :
 
 ```json
 {
@@ -170,7 +177,7 @@ d'opérateur) est dans [docs/fr-FR/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md). Le fon
 dans [docs/fr-FR/ARCHITECTURE.md](ARCHITECTURE.md).
 
 Certains clients laissent le modèle écrire un code qui appelle les outils (Code Mode). Le serveur n'exécute aucun
-code et n'ajoute aucun outil pour cela : chaque résultat arrive aussi en contenu structuré, un seul geste court à la
+code et n'ajoute aucun outil pour cela : chaque résultat arrive aussi en contenu structuré, un seul geste court à la
 fois dans un onglet, une seule fenêtre est ouverte à la fois, et un appel que le client abandonne ne fait plus rien.
 Le bac de code d'un client peut avoir son propre réseau, que le serveur ne voit pas (section 2.2 du guide).
 
@@ -198,7 +205,7 @@ d'identifiants avec un mot de passe généré qu'il ne montre nulle part. Le dé
 Testé :
 
 - La suite complète, sous Debian 13 avec Python 3.12.11 et les dépendances de `requirements.lock` : sans
-  navigateur, 4 692 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 915 qui exigent un navigateur sont désélectionnés ; avec Google Chrome 158.0.8127.88 (sans interface, profil temporaire vierge), sur une copie de l'arbre sans historique git et avec Python 3.13.5, 5 605 tests passent et 3 sont ignorés (le test qui ne s'exécute qu'en root et les deux qui lisent la liste des fichiers suivis, qui exigent un dépôt git), sans échec attendu.
+  navigateur, 4 808 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 917 qui exigent un navigateur sont désélectionnés ; avec Google Chrome 159.0.8154.112 (sans interface, profil temporaire vierge), sur une copie de l'arbre sans historique git et avec Python 3.13.5, 5 723 tests passent et 3 sont ignorés (le test qui ne s'exécute qu'en root et les deux qui lisent la liste des fichiers suivis, qui exigent un dépôt git), sans échec attendu.
 - Tests de téléchargement : deux échouaient au hasard, 7 et 8 fois sur 30 exécutions de chacun seul, parce
   que le serveur refermait le réglage de téléchargement avant que le navigateur ait choisi quoi faire du
   téléchargement. Après la modification, ils ont échoué 3 et 1 fois sur 130 exécutions de chacun seul ; les 3
@@ -301,7 +308,9 @@ Testé :
   `confirmation_channel: native`, donc l'affichage atteignait le serveur.
 - Le processus du serveur sur l'entrée et la sortie standard : il n'écrit que le protocole sur sa sortie
   standard, ne tient aucune socket d'écoute et s'exécute avec une limite de fichier core à zéro.
-- La fenêtre de confirmation et ses trois réponses, montrée par les vrais `kdialog` 25.04.0 et `zenity` 4.1.90 dans un
+- La fenêtre de confirmation et ses quatre réponses, montrée par les vrais `kdialog` et `zenity` dans un écran virtuel dans
+  les cinq langues : chaque réponse et Échap ont rendu la décision attendue, par des touches qu'envoie un programme.
+- La fenêtre de confirmation et ses trois réponses (version 0.0.2), montrée par les vrais `kdialog` 25.04.0 et `zenity` 4.1.90 dans un
   écran virtuel : sa première ligne en grand, un nom d'élément balisé montré tel qu'il est écrit ; Entrée, Échap et le
   bouton de fermeture ont donné `Cancel`, et les touches du guide (section 9) ont donné `No` et
   `Yes` ; une attente `permissions.wait_s` de 5 secondes a expiré à 5,0 s. Claude Code 2.1.322 et
@@ -323,7 +332,7 @@ Testé :
 
 Non testé :
 
-- La quatrième réponse de la fenêtre et la fenêtre `Permissions setting`, auxquelles une personne répond sur un bureau : elles n'ont été montrées que par de faux programmes de fenêtre.
+- Les quatre réponses de la fenêtre et la fenêtre `Your settings`, auxquelles une personne répond sur un bureau : elles ont reçu des touches qu'envoie un programme.
 - Une machine ARM 64 bits autre que ce Raspberry Pi 4 (un Raspberry Pi 5, une autre distribution), une session Wayland sur un moniteur, et une personne qui répond à la fenêtre de confirmation sur ce poste : les réponses données là-bas étaient des touches envoyées par un programme.
 - L'assistant d'installation sur une machine qui a un espace d'échange (son rapport est essayé sur une liste simulée), et
   sa commande `browser` avec Brave, Chromium ou Opera.
@@ -392,7 +401,7 @@ tels qu'ils ont été réellement tenus ; la liste complète est dans [CONTRIB
 - **Claude Opus 5.5 (Anthropic, par Claude Code)** : deux audits de sécurité indépendants, chacun sur une session vierge, dans une famille de modèles qui est celle de l'auteur du code, avec des reproductions sur un navigateur sans écran : du code publié (onze de ses douze constats ont été confirmés au tri et corrigés), puis du code corrigé (treize de ses dix-sept constats ont été confirmés au tri et corrigés).
 - **DeepSeek V4.1 Flash 1017 (DeepSeek, par OpenCode)** : l'emblème en 3D « le D de verre », dessiné dans Blender sur le poste de travail, en deux variantes de pupille (une pupille ronde et un pointeur) ; il est l'œil de la scène qui illustre la première version ; il a aussi joué le client qui a mesuré combien de temps OpenCode garde un appel ouvert pendant que la fenêtre de confirmation attend. Il a aussi joué la vérification du candidat 0.0.2 sur un poste Debian et sur un Raspberry Pi 4 : trente-quatre missions de test, huit missions de sécurité, quatre navigateurs, l'installation du paquet et la fenêtre de confirmation répondue sur des écrans virtuels.
 - **Gemini (Google)** : conseiller d'architecture et synthétiseur ; a donné son nom au projet, **Diwall**, « digue » en breton.
-- **Gemini 4 Hydrogen (Google, par AI Studio)** : relecture du chinois simplifié : vingt-deux remarques, chacune vérifiée contre l'anglais et appliquée. Puis le manuel PDF chinois : vingt remarques, appliquées, dont plusieurs ont aussi corrigé le guide anglais et ses autres traductions.
+- **Gemini 4 Hydrogen (Google, par AI Studio)** : relecture du chinois simplifié : vingt-deux remarques, chacune vérifiée contre l'anglais et appliquée. Puis le manuel PDF chinois : vingt remarques, appliquées, dont plusieurs ont aussi corrigé le guide anglais et ses autres traductions.
 - **DeepSeek (DeepSeek, par un échange en ligne)** : conseil sur la séparation des comptes ; trois de ses idées sont dans les niveaux d'isolation : une commande que l'utilisateur lance pour vérifier la séparation, un guide qui montre les comptes et ce que chacun peut lire, et un inventaire des portes latérales (port de débogage, écran, `sudo`, montage, `/proc`).
 - **gemini-3.5-flash (Google, par OpenCode)** : a testé le branchement par un agent dédié : les outils n'atteignent que cet agent, et son shell demande avant d'exécuter.
 - **deepseek-v4.1-flash-free (DeepSeek, par OpenCode)** : a utilisé le serveur depuis un compte à lui, sans administration ni accès à l'écran : il s'est connecté à une page locale avec des identifiants que le serveur a tapés, et a laissé un paiement d'essai à la fenêtre de confirmation, qui a expiré.

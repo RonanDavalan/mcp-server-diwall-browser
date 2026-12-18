@@ -742,9 +742,10 @@ async def test_a_ceiling_of_zero_means_no_ceiling_for_actions_and_pages() -> Non
     assert counters["unlimited"] == ["actions", "pages"]
 
 
-def test_the_ceiling_of_gestures_without_a_window_is_never_lifted() -> None:
+def test_the_ceiling_of_gestures_without_a_window_is_lifted_only_by_a_written_zero() -> None:
+    assert Limits().max_unprompted_per_hour == 30 and Limits(max_unprompted_per_hour=0).max_unprompted_per_hour == 0
     with pytest.raises(ValueError):
-        Limits(max_unprompted_per_hour=0)
+        Limits(max_unprompted_per_hour=-1)
     assert Limits(max_text_chars=2_000_000).max_text_chars == 2_000_000
 
 

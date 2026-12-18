@@ -64,7 +64,7 @@ from .gate import (
     write_signals,
 )
 from .journal import Journal, JournalEntry, call_fields
-from .mount import Volume, safe_name
+from .mount import Volume, VolumeFileError, safe_name
 from . import permissions
 from .operator_profile import Profile
 from .origin import Origin, OriginError, form_target_origin, origin_of_url
@@ -148,8 +148,8 @@ ARRIVAL_TOOLS = frozenset({"click", "press_key"})
 
 
 # Les états de ``gate["confirmation"]`` après lesquels le geste a lieu : une fenêtre l'a autorisé, ou un réglage l'a laissé passer.
-PASSED = frozenset({"granted", "granted_session", "rule", "session"})
-WINDOW_GRANTS = frozenset({"granted", "granted_session"})
+PASSED = frozenset({"granted", "granted_session", "granted_always", "rule", "session"})
+WINDOW_GRANTS = frozenset({"granted", "granted_session", "granted_always"})
 
 
 @dataclass(frozen=True)
@@ -503,7 +503,7 @@ class Actions:
                 raise
             return await self._finish(run, tab, mark=mark)
         finally:
-            await context.downloads.forbid()
+            await context.downloads.forbid_after_gesture()
 
     async def _with_cause(self, run: _Run, tab: Tab, refusal: ToolError, snapshot: Snapshot) -> ToolError:
         """Le même refus, avec la cause que le navigateur dit : onglet derrière, élément qui recouvre, page qui a bougé.
@@ -1242,7 +1242,7 @@ class Actions:
             )
             return await self._finish(run, tab, mark=mark)
         finally:
-            await context.downloads.forbid()
+            await context.downloads.forbid_after_gesture()
 
     @contextlib.asynccontextmanager
     async def _typing(
@@ -1775,14 +1775,15 @@ class Actions:
         """
         context = self._context
         setting, confirm = profile.permissions, profile.confirm_each_change
-        # Un accord pour la séance couvre les gestes qui attendaient pendant qu'il se donnait : ceux qui peuvent en demander un
-        # passent un à la fois, et chacun relit la décision à son tour.
-        asks_once = any(
-            permissions.decide(setting, confirm, origin, category, acknowledged=True).decision == "ask_once"
-            and not context.guard.has_session_grant(origin, category)
+        # Un accord pour le site couvre les gestes qui attendaient pendant qu'il se donnait : ceux qui peuvent en demander un
+        # passent un à la fois, et chacun relit le profil et la décision à son tour.
+        may_ask = not context.guard.has_site_grant(origin) and any(
+            permissions.decide(setting, confirm, origin, category, acknowledged=True).decision in ("ask", "ask_once")
             for category in categories
         )
-        async with waiting_turn(context.guard.session_turn) if asks_once else contextlib.nullcontext():
+        async with waiting_turn(context.guard.session_turn) if may_ask else contextlib.nullcontext():
+            if may_ask:
+                profile = context.profile()
             await self._apply_decision(
                 run, tab, profile, origin, categories, red_list=red_list, held=held, make_request=make_request, floor_window=floor_window
             )
@@ -1814,7 +1815,7 @@ class Actions:
             effective = []
             for category in categories:
                 choice = permissions.decide(setting, confirm, origin, category, acknowledged=acknowledged)
-                if choice.decision == "ask_once" and guard.has_session_grant(origin, category):
+                if choice.decision in ("ask", "ask_once") and not choice.held and guard.has_site_grant(origin):
                     choice = Choice("allow", choice.mode, "session", category)
                 effective.append(choice)
             final = permissions.combine(effective)
@@ -1833,7 +1834,7 @@ class Actions:
         if unprompted and guard.ceiling_reached(profile.limits.max_unprompted_per_hour):
             ceiling = profile.limits.max_unprompted_per_hour
             if context.channel.available():
-                final = Choice("ask", final.mode, permissions.SOURCE_CEILING, primary)
+                final = Choice("ask", final.mode, permissions.SOURCE_CEILING, primary, True)
             else:
                 final = Choice("deny", final.mode, permissions.SOURCE_CEILING, primary)
         if final.decision == "deny":
@@ -1867,12 +1868,34 @@ class Actions:
             run.covered_categories.update(names)
             return
         request = await make_request(ceiling, True)
-        offer_session = final.decision == "ask_once"
-        granted = await self._ask(run, tab, request, red_list=red_list, offer_session=offer_session, final=final, primary=primary)
+        # Les réponses durables ne s'offrent que si elles auraient un effet : rien d'écrit ne retient la fenêtre, et le réglage a son accusé.
+        lasting = origin is not None and not final.held and permissions.is_acknowledged(context.volume, setting, confirm)
+        granted = await self._ask(run, tab, request, red_list=red_list, lasting=lasting, final=final, primary=primary)
         if granted is ConfirmationDecision.GRANTED_SESSION and origin is not None:
-            guard.grant_session(origin, [choice.category for choice in effective if choice.decision == "ask_once"])
+            guard.grant_site(origin)
+        if granted is ConfirmationDecision.GRANTED_ALWAYS and origin is not None:
+            try:
+                permissions.write_always(context.volume, profile, origin, list_it=False, reload=context.profile)
+            except (OSError, ToolError, VolumeFileError):
+                guard.grant_site(origin)
+                run.notices.append(i18n.say("notice_always_not_written"))
         run.covered = run.covered or sending
         run.covered_categories.update(names)
+
+    def _site_covered(self, origin: Origin | None) -> bool:
+        """L'opérateur a-t-il accordé ce site pour tout ce que sa page fait, envois à d'autres sites compris ?"""
+        context = self._context
+        if context.guard.has_site_grant(origin):
+            return True
+        profile = context.profile()
+        setting = profile.permissions
+        return permissions.always_rule(setting, origin) is not None and permissions.is_acknowledged(
+            context.volume, setting, profile.confirm_each_change
+        )
+
+    def _lets_leave(self, origin: Origin | None) -> Callable[[Origin | None], bool]:
+        """Ce qui décide d'une écriture retenue après la décision, lu au moment où elle part : un accord donné entre-temps vaut."""
+        return lambda destination: self._context.origin_policy.lets_leave(destination, covered=self._site_covered(origin))
 
     # --- la garde des envois ------------------------------------------------------------------
 
@@ -1937,7 +1960,7 @@ class Actions:
                     raise
             if not (others and not typing):
                 # Aucune écriture retenue : la décision est « rien », et une écriture qui arrive ensuite se juge sur la liste seule.
-                watch.freeze(context.origin_policy.listed)
+                watch.freeze(self._lets_leave(origin))
             await watch.release(True)
             if others and not typing:
                 # La décision des écritures est venue après le geste : leur départ est ce que ``status`` dit de la demande.
@@ -2030,7 +2053,7 @@ class Actions:
     ) -> None:
         """Une seule décision pour les écritures d'un geste : la catégorie ``submit`` suit le mode et les règles comme un envoi
         déclaré, sauf si le geste a déjà reçu sa décision ; une écriture vers un site hors de la liste demande une fenêtre dans
-        tous les modes. Refusée, la décision lève l'erreur de la fenêtre ou du réglage, et les écritures échouent."""
+        tous les modes, sauf quand ``check_destinations`` est faux. Refusée, la décision lève l'erreur de la fenêtre ou du réglage, et les écritures échouent."""
         context = self._context
         summary = summarize_writes(watch.writes, context.origin_policy.listed)
         # Un lien dont le libellé dit « payer » a été laissé à la navigation parce qu'un lien fait un ``GET`` : une écriture qui part
@@ -2042,8 +2065,11 @@ class Actions:
         run.writes = summary.count
         run.write_detail = summary.detail
         run.places.update(places_of(summary))
-        watch.freeze(context.origin_policy.listed)
-        unlisted = any(destination not in run.announced_unlisted for destination in summary.unlisted)
+        lets_leave = self._lets_leave(origin)
+        watch.freeze(lets_leave)
+        # Le compte rendu nomme les destinations hors de la liste ; la fenêtre ne porte que sur celles que la politique garde.
+        held = summarize_writes(watch.writes, lets_leave).unlisted
+        unlisted = any(destination not in run.announced_unlisted for destination in held)
         if run.covered and not unlisted and not pays:
             return
 
@@ -2162,7 +2188,7 @@ class Actions:
         request: ConfirmRequest,
         *,
         red_list: bool,
-        offer_session: bool = False,
+        lasting: bool = True,
         final: Choice | None = None,
         primary: str | None = None,
     ) -> ConfirmationDecision:
@@ -2177,7 +2203,7 @@ class Actions:
         fields = call_fields()
         started = time.monotonic()
         try:
-            decision = await request_confirmation(context.channel, request, offer_session=offer_session)
+            decision = await request_confirmation(context.channel, request, lasting=lasting)
         except BaseException:
             # Le client a annulé l'appel ou fermé la connexion : la fenêtre est fermée, rien n'est exécuté, le journal le dit.
             waited = _elapsed_ms(started)
@@ -2202,7 +2228,7 @@ class Actions:
             raise
         fields["wait_ms"] = _elapsed_ms(started)
         context.requests.decided(entry, decision)
-        if decision not in (ConfirmationDecision.GRANTED, ConfirmationDecision.GRANTED_SESSION):
+        if decision.value not in WINDOW_GRANTS:
             run.gate = {"red_list": red_list, "confirmation": decision.value}
             raise refusal(
                 decision, request=request, mark=run.mark, wait_s=context.wait_s, extra_server={"gate": run.gate_report()}, reached=run.dispatched

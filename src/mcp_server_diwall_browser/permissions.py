@@ -17,14 +17,14 @@ import hashlib
 import json
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any
 
 from . import i18n
 from .mount import Volume, VolumeFileError
 from .gate import CATEGORIES as GATE_CATEGORIES
-from .operator_profile import ALL_ORIGINS, PERMISSION_CATEGORIES, PermissionRule, Permissions
+from .operator_profile import ALL_ORIGINS, PERMISSION_CATEGORIES, PermissionRule, Permissions, Profile, grant_site_always
 from .origin import Origin, OriginEntry, origin_allowed, parse_origin_pattern
 from .output import ToolError
 
@@ -78,12 +78,14 @@ def limit_sentence(language: str) -> str:
 @dataclass(frozen=True)
 class Choice:
     """La décision pour un geste d'une catégorie sur une origine, le mode en vigueur et ce qui l'a donnée (``mode``,
-    ``rules[i]``, ``confirm_each_change``, ``unacknowledged``, ``ceiling``)."""
+    ``rules[i]``, ``confirm_each_change``, ``unacknowledged``, ``ceiling``). ``held`` : une liste écrite par l'opérateur ou un
+    garde-fou retient la fenêtre, qu'aucun accord pour le site ne supprime et qui n'offre donc que « non » et « cette fois »."""
 
     decision: str
     mode: str
     rule: str
     category: str = ""
+    held: bool = False
 
 
 @functools.lru_cache(maxsize=256)
@@ -129,13 +131,24 @@ def decide(
                 named = (name, f"rules[{index}]")
     if named is not None:
         decision, source = named
-    if category in FLOOR_CATEGORIES and RANK[decision] < RANK["ask"] and origin_allowed(origin, confirm_each_change):
-        decision, source = "ask", SOURCE_FLOOR
+    held = named is not None and named[0] == "ask"
+    always = always_rule(setting, origin)
+    if always is not None and not held and decision in ("ask", "ask_once"):
+        decision, source = "allow", f"rules[{always}]"
+    if category in FLOOR_CATEGORIES and origin_allowed(origin, confirm_each_change):
+        held = True
+        if RANK[decision] < RANK["ask"]:
+            decision, source = "ask", SOURCE_FLOOR
     if not acknowledged and opens_up(setting, ()):
         if RANK[decision] < RANK[MANUAL[category]]:
             decision, source = MANUAL[category], SOURCE_UNACKNOWLEDGED
         mode = unacknowledged_mode(mode)
-    return Choice(decision, mode, source, category)
+    return Choice(decision, mode, source, category, held)
+
+
+def always_rule(setting: Permissions, origin: Origin | None) -> int | None:
+    """Le rang de la règle « Toujours » qui couvre cette origine, ou ``None``."""
+    return next((index for index, rule in enumerate(setting.rules) if rule.always and _covers(rule, origin)), None)
 
 
 def unacknowledged_mode(mode: str) -> str:
@@ -150,7 +163,7 @@ def require_window(choice: Choice) -> Choice:
     aucun mode n'ouvre un site (PRM-04). Un refus reste un refus."""
     if RANK[choice.decision] >= RANK["ask"]:
         return choice
-    return Choice("ask", choice.mode, SOURCE_UNLISTED, choice.category)
+    return Choice("ask", choice.mode, SOURCE_UNLISTED, choice.category, choice.held)
 
 
 def primary(categories: Iterable[str]) -> str:
@@ -166,20 +179,24 @@ def uncategorised(
     origine : une fenêtre, dans tous les modes. ``None`` quand il n'est pas retenu."""
     if not origin_allowed(origin, confirm_each_change):
         return None
-    return Choice("ask", decide(setting, (), origin, "edit", acknowledged=acknowledged).mode, SOURCE_FLOOR, "edit")
+    return Choice("ask", decide(setting, (), origin, "edit", acknowledged=acknowledged).mode, SOURCE_FLOOR, "edit", True)
 
 
 def combine(choices: Sequence[Choice]) -> Choice:
-    """La plus restrictive des décisions d'un geste qui relève de plusieurs catégories ; à égalité, la première."""
+    """La plus restrictive des décisions d'un geste qui relève de plusieurs catégories ; à égalité, la première. Elle est
+    retenue (``held``) dès qu'une des catégories qui demandent l'est."""
     chosen = choices[0]
     for choice in choices[1:]:
         if RANK[choice.decision] > RANK[chosen.decision]:
             chosen = choice
-    return chosen
+    held = any(choice.held and choice.decision != "allow" for choice in choices)
+    return replace(chosen, held=held) if held != chosen.held else chosen
 
 
 def opens_up(setting: Permissions, confirm_each_change: Iterable[OriginEntry]) -> bool:
     """Le réglage retire-t-il une fenêtre que ``manual`` ouvrirait ? Seul un tel réglage demande l'accusé de l'opérateur."""
+    if any(rule.always for rule in setting.rules):
+        return True
     modes = [setting.mode, *(rule.mode for rule in setting.rules if rule.mode is not None)]
     if any(RANK[MODE_TABLE[mode][category]] < RANK[MANUAL[category]] for mode in modes for category in CATEGORIES):
         return True
@@ -212,6 +229,8 @@ def canonical_rule(rule: PermissionRule) -> dict[str, Any]:
     item: dict[str, Any] = {"origins": sorted({_origin_text(text) for text in rule.origins})}
     if rule.mode is not None:
         item["mode"] = rule.mode
+    if rule.always:
+        item["always"] = True
     for name in LISTS:
         if getattr(rule, name):
             item[name] = sorted(set(getattr(rule, name)))
@@ -224,10 +243,10 @@ def digest(setting: Permissions, confirm_each_change: Iterable[OriginEntry]) -> 
 
 
 def is_acknowledged(volume: Volume, setting: Permissions, confirm_each_change: Iterable[OriginEntry]) -> bool:
-    """Vrai quand le réglage n'ouvre rien, ou quand l'accusé du volume est celui de ce réglage. Un volume fermé, un accusé
-    absent ou abîmé : faux."""
+    """Vrai quand le réglage n'ouvre rien, quand le profil ne demande pas d'accusé (``require_ack`` faux), ou quand
+    l'accusé du volume est celui de ce réglage. Un volume fermé, un accusé absent ou abîmé : faux."""
     entries = tuple(confirm_each_change)
-    if not opens_up(setting, entries):
+    if not setting.require_ack or not opens_up(setting, entries):
         return True
     try:
         stored = volume.read_file(ACK_DIR, ACK_FILE, max_bytes=ACK_MAX_BYTES)
@@ -248,6 +267,20 @@ def acknowledge(volume: Volume, setting: Permissions, confirm_each_change: Itera
     volume.replace_file(ACK_DIR, ACK_FILE, data=(json.dumps(record, ensure_ascii=True, indent=2) + "\n").encode("ascii"))
 
 
+def write_always(
+    volume: Volume | None, profile: Profile, origin: Origin, *, list_it: bool, reload: Callable[[], Profile]
+) -> None:
+    """La réponse « Toujours » de l'opérateur : la règle du site dans le profil, puis l'accusé du réglage ainsi complété quand le
+    réglage d'avant l'avait. ``list_it`` : le site entre aussi dans ``allowed_origins``. Lève quand le profil ne s'écrit pas."""
+    accused = volume is not None and is_acknowledged(volume, profile.permissions, profile.confirm_each_change)
+    grant_site_always(profile, origin, list_it=list_it)
+    if volume is None or not accused:
+        return
+    written = reload()
+    if not is_acknowledged(volume, written.permissions, written.confirm_each_change):
+        acknowledge(volume, written.permissions, written.confirm_each_change, channel="window")
+
+
 # --- le réglage dit en langue courante -----------------------------------------------------------
 
 
@@ -266,6 +299,8 @@ def _decisions_of(setting: Permissions, rule: PermissionRule | None) -> dict[str
             named = [name for name in LISTS if category in getattr(rule, name)]
             if named:
                 decisions[category] = max(named, key=lambda name: RANK[name])
+            if rule.always and decisions[category] != "deny" and "ask" not in named:
+                decisions[category] = "allow"
     return decisions
 
 
@@ -338,12 +373,13 @@ def open_lines(setting: Permissions, confirm_each_change: Iterable[OriginEntry],
 
 
 class PermissionGuard:
-    """Ce que le serveur retient d'un appel à l'autre, pour ce processus : les accords « jusqu'à l'arrêt du serveur », les
-    gestes sans fenêtre de l'heure, l'accusé refusé. Rien de cela n'est écrit : l'arrêt du serveur l'efface."""
+    """Ce que le serveur retient d'un appel à l'autre, pour ce processus : les sites accordés « tant que le navigateur est
+    ouvert », les gestes sans fenêtre de l'heure, l'accusé refusé. Rien de cela n'est écrit : l'arrêt du serveur l'efface, et la
+    perte du navigateur efface les accords."""
 
     def __init__(self, *, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
-        self._grants: dict[tuple[str, str], None] = {}
+        self._grants: dict[str, None] = {}
         self._unprompted: collections.deque[float] = collections.deque()
         self._refused: set[str] = set()
         # Une seule fenêtre de réglage à la fois : deux gestes en vol ne la posent pas deux fois.
@@ -351,15 +387,19 @@ class PermissionGuard:
         # Les gestes qui peuvent demander un accord pour la séance passent un à la fois.
         self.session_turn = asyncio.Lock()
 
-    def has_session_grant(self, origin: Origin | None, category: str) -> bool:
-        return origin is not None and (origin.canonical, category) in self._grants
+    def has_site_grant(self, origin: Origin | None) -> bool:
+        return origin is not None and origin.canonical in self._grants
 
-    def grant_session(self, origin: Origin, categories: Iterable[str]) -> None:
-        for category in categories:
-            self._grants[(origin.canonical, category)] = None
+    def grant_site(self, origin: Origin) -> None:
+        self._grants[origin.canonical] = None
+
+    def forget_browser_grants(self) -> None:
+        """Le navigateur est parti : ce qui valait tant qu'il était ouvert ne vaut plus."""
+        self._grants.clear()
 
     def session_grants(self) -> list[dict[str, str]]:
-        return [{"origin": origin, "category": category} for origin, category in self._grants]
+        """Un accord vaut pour tout le site : chaque catégorie de gestes y figure."""
+        return [{"origin": origin, "category": category} for origin in self._grants for category in CATEGORIES]
 
     def unprompted_count(self) -> int:
         horizon = self._clock() - HOUR_S
@@ -371,7 +411,7 @@ class PermissionGuard:
         self._unprompted.append(self._clock())
 
     def ceiling_reached(self, limit: int) -> bool:
-        return self.unprompted_count() >= limit
+        return limit > 0 and self.unprompted_count() >= limit
 
     def acknowledgement_refused(self, digest_text: str) -> bool:
         return digest_text in self._refused

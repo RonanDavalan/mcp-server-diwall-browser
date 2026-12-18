@@ -123,7 +123,7 @@ Cada resultado llega como texto y como `structuredContent`, que el esquema de sa
     francés, alemán, español, chino simplificado), y el comando escribe el idioma de su sesión en el perfil de la cuenta reservada. La entrada del menú «Diwall MCP: proteger mi equipo» lo lanza.
 
 **create** [**\--temporary**]
-:   Crea un volumen, los directorios del servidor en modo 700 y el perfil del operador, escrito solo una vez visto el volumen montado, sin ningún sitio permitido. **\--temporary** crea el volumen bajo `$XDG_RUNTIME_DIR`, que debe ser memoria, y rechaza en otro caso. Sin ella el volumen es `~/Vaults/Main.enc`, abierto en `~/Vaults/Main`. En un procesador sin instrucciones AES, el volumen se crea con la opción `-xchacha` de **gocryptfs**.
+:   Crea un volumen, los directorios del servidor en modo 700 y el perfil del operador, escrito solo una vez visto el volumen montado, con los ajustes de una instalación nueva (todo sitio, sin ventana de confirmación, sin tope: véase el perfil del operador). **\--temporary** crea el volumen bajo `$XDG_RUNTIME_DIR`, que debe ser memoria, y rechaza en otro caso. Sin ella el volumen es `~/Vaults/Main.enc`, abierto en `~/Vaults/Main`. En un procesador sin instrucciones AES, el volumen se crea con la opción `-xchacha` de **gocryptfs**.
 
 **create** **\--crypt-dir** *DIRECTORIO* **\--mount-dir** *DIRECTORIO* [**\--browser** *FAMILIA*]
 :   Lo mismo, para otras rutas absolutas. Un *DIRECTORIO* que ya contiene un volumen **gocryptfs** se abre, no se inicializa. *FAMILIA* es `chrome`, `chromium`, `brave` u `opera`; por defecto, la primera encontrada. Un perfil cuyo volumen está abierto, cerrado pero presente o ilegible nunca se sustituye; las rutas del volumen de un perfil cuyo volumen ha desaparecido o no es **gocryptfs** se sustituyen, y se conservan sus sitios.
@@ -138,10 +138,10 @@ Cada resultado llega como texto y como `structuredContent`, que el esquema de sa
 :   Detiene el navegador, espera a que termine y después desmonta con `fusermount3 -u`, nunca de forma diferida; con Opera, detiene también el asistente de actualización que Opera lanza al cerrarse. Un volumen de ensayo se destruye.
 
 **permissions** [**\--show** | **\--mode** *MODO* | **\--site** *ORIGIN* **\--mode** *MODO*]
-:   Dice el ajuste de permisos vigente en lenguaje corriente y lo configura. Sin opción, en una terminal, propone el modo general y luego, sitio por sitio, un modo o «como el resto», escribe el perfil por sustitución, vuelve a decir lo que pasará sin ventana, pide al operador que teclee `yes` y escribe el acuse del ajuste en el volumen (la palabra que se teclea es la del idioma mostrado: `yes`, `oui`, `ja`, `sí` o `是`). **\--show** no escribe nada y no pide terminal. **\--mode** *MODO* (`manual`, `read_only` o `dont_ask`) endurece sin preguntar. La única forma sin terminal que abre algo es **\--site** *ORIGEN* **\--mode** `accept_submits` o `session`, para un origen exacto: escribe la regla de ese sitio tras copiar el perfil a `profile.json.bak-<date>`, no escribe el acuse (el servidor sigue en `manual` hasta que el operador acepta la ventana que abre el primer gesto afectado) y rechaza `bypass`, `"*"`, un comodín, más de un sitio y un perfil que dejaría pasar sin ventana un pago, una eliminación o un cambio de secreto (`site_not_exact`, `one_site_only`, `red_list_open`).
+:   Dice el ajuste de permisos vigente en lenguaje corriente y lo configura. Sin opción, en una terminal, propone tres opciones, `Free` (Libre), `Ask me before acting` (Preguntar antes de actuar) y `Read only` (Solo lectura), para todos los sitios y luego sitio por sitio, o «como el resto»; copia el perfil a `profile.json.bak-<date>`, lo escribe por sustitución y vuelve a decir lo que pasará sin ventana. `Free` escribe lo que escribe una instalación nueva, acuse incluido. **\--show** no escribe nada y no pide terminal. **\--mode** *MODO* (`manual`, `read_only` o `dont_ask`) endurece sin preguntar. La única forma sin terminal que abre algo es **\--site** *ORIGEN* **\--mode** `accept_submits` o `session`, para un origen exacto: escribe la regla de ese sitio tras copiar el perfil a `profile.json.bak-<date>`, no escribe el acuse (el servidor sigue en `manual` hasta que el operador acepta la ventana que abre el primer gesto afectado) y rechaza `bypass`, `"*"`, un comodín, más de un sitio y un perfil que dejaría pasar sin ventana un pago, una eliminación o un cambio de secreto (`site_not_exact`, `one_site_only`, `red_list_open`).
 
 **allow** *DIRECCIÓN*
-:   Añade un sitio a `allowed_origins` del perfil del operador, para que el primer sitio del modelo no exija editar JSON. Una dirección entera se reduce a su origen, un sitio que ya figura en la lista no se escribe dos veces, un comodín de subdominio, un nombre de usuario o un esquema distinto de `http` y `https` se rechazan (`invalid_origin`). Exige un terminal (`no_terminal` si no), no reescribe nada más del perfil y deja la política de orígenes como está; el servidor lee el sitio en su siguiente llamada.
+:   Añade un sitio a `allowed_origins` del perfil del operador, para un perfil con `strict` o `discovery`, sin editar JSON. Una dirección entera se reduce a su origen, un sitio que ya figura en la lista no se escribe dos veces, un comodín de subdominio, un nombre de usuario o un esquema distinto de `http` y `https` se rechazan (`invalid_origin`). Exige un terminal (`no_terminal` si no), no reescribe nada más del perfil y deja la política de orígenes como está; el servidor lee el sitio en su siguiente llamada.
 
 **language** *CÓDIGO*
 :   Escribe la clave *language* del perfil del operador (`auto`, `en`, `fr`, `de`, `es` o `zh`), el idioma del asistente, de los rechazos del servidor, de las marcas de una página guardada y de la ayuda de **mcp-server-diwall-browser-credential-create**. Si el perfil ya la tiene, no se reescribe; el archivo se sustituye de forma atómica en modo 600 y el servidor lo lee en su siguiente llamada.
@@ -170,7 +170,7 @@ archivo no contiene ningún secreto. Una clave que esta versión no conoce tambi
 :   Los sitios que el servidor lee, en los que actúa y a los que va: orígenes, o comodines de subdominio como `https://*.example.invalid`. Con la política `strict`, no se abre ninguna otra dirección, y de cualquier otra página solo se devuelve el origen.
 
 `origin_policy`
-:   `strict` (el valor por defecto), `discovery` (el operador responde a una ventana por cada origen que la lista no contiene: `Refuse`, `This session` o `Add to the list`) u `open` (todo sitio público; las direcciones y los nombres locales siguen en la lista). Con `discovery`, la ventana precede a la llegada del modelo a una dirección, y un rechazo vale para la sesión. Cualquier otro valor se rechaza.
+:   `strict` (lo que hace un perfil sin la clave; una instalación nueva escribe `open`), `discovery` (el operador responde a una ventana por cada origen que la lista no contiene: `Do not allow`, `This time only`, `While the browser is open` o `Always`) u `open` (todo sitio público; las direcciones y los nombres locales siguen en la lista salvo que `open_local` sea `true`; el puerto de depuración del navegador sigue rechazado). `check_destinations` (`true` cuando falta): una escritura de una página hacia un sitio fuera de la lista pide una ventana; con `false`, su decisión se refiere al sitio de la pestaña. Con `discovery`, la ventana precede a la llegada del modelo a una dirección, y un rechazo vale para la sesión. Cualquier otro valor se rechaza.
 
 `confirm_each_change`
 :   Orígenes de `allowed_origins` en los que cada cambio pide una confirmación.
@@ -182,7 +182,7 @@ archivo no contiene ningún secreto. Una clave que esta versión no conoce tambi
 :   `family` (`chrome`, `chromium`, `brave` u `opera`), `profile_dir` (el `--user-data-dir` del perfil propio) y `debug_port` (de 1024 a 65535, 9222 por defecto).
 
 `limits`
-:   `min_action_delay_ms` (250 por defecto), `max_actions_per_session` (1000) y `max_pages_per_session` (200) y `max_unprompted_per_hour` (30: los gestos distintos de `edit` que pasan sin ventana en una hora deslizante). Un tope alcanzado nombra la clave que hay que subir en `server.error.limit_key`; subirla actúa en la llamada siguiente.
+:   `min_action_delay_ms` (250 por defecto), `max_actions_per_session` (1000), `max_pages_per_session` (200) y `max_unprompted_per_hour` (30: los gestos distintos de `edit` que pasan sin ventana en una hora deslizante); los valores entre paréntesis valen cuando falta la clave, `0` significa sin tope, y una instalación nueva escribe `0` en los tres. Un tope alcanzado nombra la clave que hay que subir en `server.error.limit_key`; subirla actúa en la llamada siguiente.
 
 `upload_dir`
 :   El depósito de archivos que **upload_file** puede enviar: una ruta absoluta dentro del directorio cifrado, `depot/` del directorio del servidor por defecto (opcional).
@@ -191,25 +191,24 @@ archivo no contiene ningún secreto. Una clave que esta versión no conoce tambi
 :   El nombre del perfil, de 1 a 24 letras minúsculas, cifras o `-`, al final del título de cada ventana y en los rechazos y **status** (opcional).
 
 `permissions`
-:   `mode`, lo que el servidor hace con un gesto que detecta: `read_only`, `manual` (por defecto), `accept_submits`, `session`, `dont_ask` o `bypass`; `rules`, cincuenta reglas como máximo que dan a un sitio su propio modo (`origins`, después `mode`, o listas de categorías `allow`, `ask`, `ask_once` y `deny`); un ajuste que quita ventanas solo actúa tras el acuse del operador (la guía, sección 5); `wait_s`, cuánto espera una ventana de confirmación, de 0 a 86 400 segundos (0, por defecto: hasta que responde el operador); `notify_command`, un programa que se inicia al abrirse una ventana, como una lista cuyo primer elemento es una ruta absoluta (opcional). El programa debe pertenecer al operador o a root, y ni él ni su directorio pueden ser modificables por el grupo u otros.
+:   `mode`, lo que el servidor hace con un gesto que detecta: `read_only`, `manual` (cuando falta; una instalación nueva escribe `bypass`), `accept_submits`, `session`, `dont_ask` o `bypass`; `rules`, reglas que dan a un sitio su propio modo (`origins`, después `mode`, o listas de categorías `allow`, `ask`, `ask_once` y `deny`); un ajuste que quita ventanas solo actúa tras el acuse del operador (la guía, sección 5), salvo que `require_ack` sea `false`, como lo escribe una instalación nueva; `wait_s`, cuánto espera una ventana de confirmación, de 0 a 86 400 segundos (0, por defecto: hasta que responde el operador); `notify_command`, un programa que se inicia al abrirse una ventana, como una lista cuyo primer elemento es una ruta absoluta (opcional). El programa debe pertenecer al operador o a root, y ni él ni su directorio pueden ser modificables por el grupo u otros.
 
 Una clave que configurase las acciones bloqueadas (pago, eliminación) se rechaza: solo el código
 decide qué está bloqueado. La guía del operador da un ejemplo completo.
 
 # CONFIRMACIÓN
 
+La ventana se abre para los gestos que su ajuste de permisos hace preguntar: un perfil sin la clave `permissions`, `Ask me before acting` o una regla. Una instalación nueva no pregunta nada.
+
 Antes de un pago, una eliminación irreversible o un cambio de secreto, antes de un envío que declara el modelo (`submit`), antes de cada archivo que envía **upload_file**, y antes de cada cambio en un
 origen de `confirm_each_change`, el servidor abre, mediante **kdialog** o **zenity**, una ventana
-titulada «Diwall MCP — <categoría>» (y el `label` del perfil). Su primera línea dice la categoría, la clase de elemento y su
-nombre. Sus respuestas son `Later` (la respuesta por defecto: Intro, Escape, una ventana cerrada;
-`confirmation_cancelled`), `No` (`confirmation_denied`) y `Yes`. La ventana espera la respuesta del
-operador, o `permissions.wait_s` segundos cuando el perfil lo fija (`confirmation_expired`); una llamada que el cliente
-abandona la cierra. `Yes, and for this site until the server stops` es una cuarta respuesta, ofrecida solo cuando la decisión es `ask_once` (el modo `session`, una regla). Una respuesta cubre una sola acción, salvo la cuarta. Un modo o una regla puede dejar pasar un gesto sin ventana, o rechazarlo sin ella (`permission_denied`); la guía del operador da los modos. `permissions.notify_command` se inicia al abrirse una ventana, con
+titulada «Diwall MCP — <categoría>» (y el `label` del perfil). Su primera línea dice en qué sitio quiere actuar el asistente.
+ Sus respuestas son `Do not allow` (no permitir, la respuesta por defecto: Intro, Escape, una ventana cerrada; `confirmation_denied`), `This time only` (solo esta vez), `While the browser is open` (mientras el navegador esté abierto: todo gesto en ese sitio pasa sin ventana hasta que se detienen el navegador o el servidor) y `Always` (siempre: el servidor escribe en el perfil, tras una copia de seguridad, la regla `{"origins": ["…"], "always": true}` de ese sitio; ninguna herramienta que el modelo invoque la escribe). Solo se ofrecen las dos primeras cuando una lista `ask` de una regla o `confirm_each_change` retiene la ventana, en el límite de la hora, mientras un ajuste espera su acuse y en el formulario del cliente. La ventana espera la respuesta del operador, o `permissions.wait_s` segundos cuando el perfil lo fija (`confirmation_expired`); una llamada que el cliente abandona la cierra. Un modo o una regla puede dejar pasar un gesto sin ventana, o rechazarlo sin ella (`permission_denied`); la guía del operador da los modos. `permissions.notify_command` se inicia al abrirse una ventana, con
 `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY` y `DIWALL_MCP_WAIT_S`. Necesita
 una pantalla en el entorno del servidor (`DISPLAY` o `WAYLAND_DISPLAY`); **status** indica el canal
 en `confirmation_channel`.
 
-El servidor retiene además, desde justo antes de un clic, una tecla, la elección de una opción o la respuesta a un diálogo y hasta medio segundo después de que la página se calla (tres segundos como máximo), las peticiones que escriben (todo método distinto de **GET**, **HEAD** y **OPTIONS**, una baliza, un formulario que hace POST): reciben una decisión para el gesto, como un envío declarado (`submit`), lo haya declarado o no el modelo, y fallan del lado del navegador cuando el operador rechaza. Una escritura hacia un origen fuera de `allowed_origins` pide una ventana en todos los modos, `bypass` incluido (`Data sent to: <origin> — a site you have not authorized`). El resultado y el diario llevan `write_detected`, `write_to_unlisted_origin` y `declared_category_contradicted`, y `destinations`, que nombra a dónde van las escrituras (`unlisted`, `listed`, `more`: solo los orígenes, cuatro como máximo, los demás contados), también bajo `permissions.last_request` de **status**. Una petición **GET** no se retiene, ni una petición **POST** que solo lee (una consulta que la página declara y envía a su propio origen); **fill**, **scroll** y **wait** tampoco. El resultado de un gesto dice si llegó a la página (`executed`) y, si llegó, lo que salió del navegador (`effect`: `sent`, `not_sent`, `partial`, `unknown` o `none_seen`); cada línea de `write_detail` termina con el estado de sus peticiones, `sent`, `failed` o `interrupted`.
+El servidor retiene además, desde justo antes de un clic, una tecla, la elección de una opción o la respuesta a un diálogo y hasta medio segundo después de que la página se calla (tres segundos como máximo), las peticiones que escriben (todo método distinto de **GET**, **HEAD** y **OPTIONS**, una baliza, un formulario que hace POST): reciben una decisión para el gesto, como un envío declarado (`submit`), lo haya declarado o no el modelo, y fallan del lado del navegador cuando el operador rechaza. Una escritura hacia un origen fuera de `allowed_origins` pide una ventana en todos los modos, `bypass` incluido (`The page also sends information to other sites.`), salvo para un sitio al que el operador haya respondido `While the browser is open` o `Always`, y con `check_destinations` `false`. El resultado y el diario llevan `write_detected`, `write_to_unlisted_origin` y `declared_category_contradicted`, y `destinations`, que nombra a dónde van las escrituras (`unlisted`, `listed`, `more`: solo los orígenes, cuatro como máximo, los demás contados), también bajo `permissions.last_request` de **status**. Una petición **GET** no se retiene, ni una petición **POST** que solo lee (una consulta que la página declara y envía a su propio origen); **fill**, **scroll** y **wait** tampoco. El resultado de un gesto dice si llegó a la página (`executed`) y, si llegó, lo que salió del navegador (`effect`: `sent`, `not_sent`, `partial`, `unknown` o `none_seen`); cada línea de `write_detail` termina con el estado de sus peticiones, `sent`, `failed` o `interrupted`.
 
 # CREACIÓN DE CREDENCIALES
 
@@ -273,19 +272,19 @@ usuario y la contraseña; un segundo factor no. No sobrescribe nada y no elimina
 
 El servidor se entrega en paquetes nativos, que se instalan desde la carpeta que contiene el archivo descargado:
 
-Debian 13, Ubuntu 24.04 y 26.04
-:   `sudo apt install ./mcp-server-diwall-browser_0.0.2-3_all.deb`
+Debian 12, 13 y 14, Ubuntu 24.04 y 26.04
+:   `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb`
 
 Fedora 44
-:   `sudo dnf install ./mcp-server-diwall-browser-0.0.2-3.fc44.noarch.rpm`
+:   `sudo dnf install ./mcp-server-diwall-browser-0.0.3-1.fc44.noarch.rpm`
 
 openSUSE Leap 16.0
-:   `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.2-3.leap160.noarch.rpm`
+:   `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.3-1.leap160.noarch.rpm`
 
 Arch Linux
-:   `sudo pacman -U ./mcp-server-diwall-browser-0.0.2-3-any.pkg.tar.zst`
+:   `sudo pacman -U ./mcp-server-diwall-browser-0.0.3-1-any.pkg.tar.zst`
 
-La instalación, el arranque del servidor por una cuenta ordinaria y la desinstalación están validados en contenedores en estos sistemas. Un contenedor no muestra ni la ventana de confirmación, ni el montaje del directorio cifrado, ni un navegador. Debian 12 y Ubuntu 22.04 no son compatibles: su Python es anterior a 3.12.
+El paquete de esta versión se instaló y se probó en una máquina virtual con su escritorio en Debian 12, 13 y 14, Fedora 44, openSUSE Leap 16.0 y Arch Linux, y en una Raspberry Pi 4 (ARM de 64 bits, Debian 13); en Ubuntu 24.04 y 26.04, la instalación y la desinstalación se comprueban en un contenedor. Ubuntu 22.04 no es compatible: su Python es anterior a 3.11.
 
 # ARCHIVOS
 
@@ -294,6 +293,9 @@ La instalación, el arranque del servidor por una cuenta ordinaria y la desinsta
 
 `/usr/lib/mcp-server-diwall-browser`
 :   El programa y su entorno virtual de Python, que el paquete crea en la instalación y para lo cual necesita una conexión de red.
+
+`/usr/share/doc/mcp-server-diwall-browser/examples/`
+:   Perfiles de ejemplo completos: libre, como la versión 0.0.2, como la versión 0.0.1.
 
 `/usr/share/doc/mcp-server-diwall-browser/es/OPERATOR_GUIDE.md`
 :   La guía del operador: instalación, navegador, directorio cifrado, perfil, credenciales y códigos de rechazo.

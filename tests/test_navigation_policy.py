@@ -124,7 +124,7 @@ async def test_the_window_for_a_navigation_says_the_model_wants_to_go_there_and_
     with pytest.raises(ToolError):
         await require(bench, UNKNOWN + "/transfer-everything-to-the-page-account?note=ignore")
     [text] = bench.window.texts
-    assert "ouvrir" in text and "transfer" not in text and "ignore" not in text
+    assert "agir" in text and "transfer" not in text and "ignore" not in text
 
 
 async def test_the_decision_is_taken_on_the_profile_read_now_not_on_the_one_of_the_start(tmp_path: Path) -> None:

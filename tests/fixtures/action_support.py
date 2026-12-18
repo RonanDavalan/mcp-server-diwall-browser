@@ -31,12 +31,14 @@ class FakeChannel:
         self.decision = decision
         self.is_available = available
         self.texts: list[str] = []
+        self.lasting: list[bool] = []
         self.on_ask: Callable[[], Any] | None = None
 
     def available(self) -> bool:
         return self.is_available
 
-    async def ask(self, text: Any, *, offer_session: bool = False) -> ConfirmationDecision:
+    async def ask(self, text: Any, *, lasting: bool = True) -> ConfirmationDecision:
+        self.lasting.append(lasting)
         self.texts.append(str(text))
         if self.on_ask is not None:
             outcome = self.on_ask()
@@ -188,12 +190,14 @@ class FakeOriginWindow:
         self.answers = list(answers)
         self.is_available = available
         self.texts: list[str] = []
+        self.lasting: list[bool] = []
         self.on_ask: Callable[[], Any] | None = None
 
     def available(self) -> bool:
         return self.is_available
 
-    async def ask_origin(self, text: str, origin: str = "") -> OriginAnswer:
+    async def ask_origin(self, text: str, origin: str = "", *, lasting: bool = True) -> OriginAnswer:
+        self.lasting.append(lasting)
         self.texts.append(text)
         if self.on_ask is not None:
             outcome = self.on_ask()

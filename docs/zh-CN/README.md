@@ -2,7 +2,7 @@
 
 [English](../../README.md) | [Français](../fr-FR/README.md) | [Deutsch](../de-DE/README.md) | [Español](../es-ES/README.md) | **简体中文**
 
-[![版本](https://img.shields.io/badge/version-0.0.2-blue)](https://github.com/RonanDavalan/mcp-server-diwall-browser/releases)
+[![版本](https://img.shields.io/badge/version-0.0.3-blue)](https://github.com/RonanDavalan/mcp-server-diwall-browser/releases)
 [![许可证](https://img.shields.io/badge/license-MIT-green)](../../LICENSE)
 [![平台](https://img.shields.io/badge/platform-Linux-black)](https://mcp-diwall.davalan.fr/zh-cn/guides/install/)
 [![RonanDavalan/mcp-server-diwall-browser MCP server](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser/badges/score.svg)](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser)
@@ -13,9 +13,15 @@ https://github.com/user-attachments/assets/2e7f579f-5466-4bb2-b78d-9c617ebdbfc9
 
 ## 34 秒演示
 
-驱动您浏览器的模型能看到页面显示的一切，包括银行卡号。使用 Diwall MCP 时，敏感字段在模型收到的图像中被遮盖，密码从不以明文输入，付款之前您的屏幕上会弹出一个窗口：窗口一直等您回答，在此之前什么都不会发出。点击图片播放短片（34 秒，无声，画面文字和字幕为中文：[SRT](../media/demonstration-diwall-mcp-zh-cn.srt) 与 [WebVTT](../media/demonstration-diwall-mcp-zh-cn.vtt)；旁边还有一份 [WebM](../media/demonstration-diwall-mcp-zh-cn.webm)）。
+驱动您浏览器的模型能看到页面显示的一切，包括银行卡号。使用 Diwall MCP 时，敏感字段在模型收到的图像中被遮盖，密码从不以明文输入；在要求询问的设置下，付款之前您的屏幕上会弹出一个窗口：窗口一直等您回答，在此之前什么都不会发出。点击图片播放短片（34 秒，无声，画面文字和字幕为中文：[SRT](../media/demonstration-diwall-mcp-zh-cn.srt) 与 [WebVTT](../media/demonstration-diwall-mcp-zh-cn.vtt)；旁边还有一份 [WebM](../media/demonstration-diwall-mcp-zh-cn.webm)）。短片用 0.0.2 版本、在要求询问的设置下录制。
 
 [![Diwall MCP 演示：银行卡号、被遮盖的字段、确认窗口](../media/demonstration-diwall-mcp-zh-cn-apercu.png)](../media/demonstration-diwall-mcp-zh-cn.mp4)
+
+## 安装即自由，像浏览器一样限制
+
+从 0.0.3 版本起，全新安装是自由的：模型打开任何网站，包括本机及其网络，并且不询问您就行动。您像限制浏览器一样限制它：`mcp-server-diwall-browser-setup permissions` 提供 `Free`（自由）、`Ask me before acting`（操作前询问我）和 `Read only`（只读），操作者配置文件还可以限制网站。窗口打开时提供四个回答：`Do not allow`、`This time only`、`While the browser is open` 和 `Always`。完整的示例配置文件在 [docs/examples/](../examples/)，使用软件包安装时位于 `/usr/share/doc/mcp-server-diwall-browser/examples/`。更新不会改变已有安装。
+
+页面可能带有写给模型看的文字，在自由安装上，这样的文字与付款或删除之间没有任何窗口：请选择 `Ask me before acting`，或给模型一个单独的账户（[指南](OPERATOR_GUIDE.md)第 5 节）。
 
 ## 首次使用之前
 
@@ -28,7 +34,7 @@ https://github.com/user-attachments/assets/2e7f579f-5466-4bb2-b78d-9c617ebdbfc9
 - `mcp-server-diwall-browser-setup open`、`browser` 和 `close` 分别打开卷、用该卷上的配置文件启动浏览器、把两者停掉。`browser` 会等待浏览器的端口，并告诉您全新的 Google Chrome 配置文件首先要求您做什么（有一个使用条款窗口，需要您本人接受）。
 - `mcp-server-diwall-browser-setup normal` 在您同意之后，从初始状态的电脑开始逐步建立“正常”级别（服务器专用账户、它的加密目录、连接桥、调试端口的规则），每一步都先说明；`normal --retirer` 把它撤销；应用程序菜单中对应的条目是“Diwall MCP：保护我的电脑”；
 
-- `mcp-server-diwall-browser-setup allow https://example.invalid` 把一个网站加入模型可以打开的网站列表，无需编辑 JSON；
+- `mcp-server-diwall-browser-setup allow https://example.invalid` 把一个网站加入模型可以打开的网站列表（用于 `strict` 和 `discovery` 策略），无需编辑 JSON；
 - `mcp-server-diwall-browser-setup permissions` 说明当前生效的权限设置，按网站进行设置并确认；加 `--site` 时按您的话设置单个网站；`--show` 只读取，`--mode manual` 收紧权限时不提问。
 
 密码由您本人在 `gocryptfs` 的提示处输入；安装助手从不读取它。您在它启动的浏览器里亲自登录各个网站。把服务器添加到您的 MCP 客户端之后，请重启客户端：已经打开的会话看不到它。步骤、拒绝情形和手动做法见 [docs/zh-CN/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md) 的 “First launch” 一节（英文）。
@@ -39,19 +45,19 @@ https://github.com/user-attachments/assets/2e7f579f-5466-4bb2-b78d-9c617ebdbfc9
 
 操作者配置文件中的网站列表限定了模型能读什么、能在哪里操作、能去哪里：列表中没有的网站，模型既不会打开也不会加载它的地址，也不会向该网站发出任何请求。键 `origin_policy` 决定服务器如何处理这样的来源（origin）：
 
-- `strict`（默认值，缺少该键时也是如此）：该来源被拒绝，只返回来源本身。
-- `discovery`：在模型前往或读取它之前，服务器在一个窗口中询问您，每个来源只问一次：`Refuse`（默认回答，在本次会话内有效）、`This session`，或 `Add to the list`（把这个确切的来源写入您的配置文件）。
-- `open`：任何公开网站都可以打开、读取和操作，其内容会发给模型提供商；本地地址和本地名称仍受列表限制。这是最自由、风险也最大的策略，由您自己选择。
+- `strict`（配置文件缺该键时即如此）：该来源被拒绝，只返回来源本身。
+- `discovery`：在模型前往或读取它之前，服务器在一个窗口中询问您，每个来源只问一次：`Do not allow`（不允许，默认回答，在本次会话内有效）、`This time only`（仅这一次）、`While the browser is open`（浏览器打开期间），或 `Always`（始终，把这个确切的来源及其规则写入您的配置文件）。
+- `open`：任何公开网站都可以打开、读取和操作，其内容会发给模型提供商；本地地址和本地名称仍受列表限制，除非 `open_local` 为 `true`（全新安装即如此写入）。这是最自由、风险也最大的策略，由您自己选择。
 
-页面自己发起的跳转（重定向或链接）不会被拦下；模型能读到所到页面的什么内容，仍遵循同一规则。付款、不可撤销的删除和机密变更默认仍需您确认；在三种策略下，凭据只会在与它绑定的确切来源上输入，也只会发往该来源。锁定这些操作的词语有五种语言（法语、英语、德语、西班牙语、中文）；指向账户恢复的字段（`recovery`、`récupération`、`secours`、`Wiederherstellung`、`recuperación`、`恢复`）会弹出机密变更窗口，因为网站会自行保存它，没有可锁定的按钮（见指南第 9 节和第 12 节）。细节见 [docs/zh-CN/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md) 第 5 节。
+页面自己发起的跳转（重定向或链接）不会被拦下；模型能读到所到页面的什么内容，仍遵循同一规则。付款、不可撤销的删除和机密变更按您的权限设置处理；在三种策略下，凭据只会在与它绑定的确切来源上输入，也只会发往该来源。锁定这些操作的词语有五种语言（法语、英语、德语、西班牙语、中文）；指向账户恢复的字段（`recovery`、`récupération`、`secours`、`Wiederherstellung`、`recuperación`、`恢复`）会弹出机密变更窗口，因为网站会自行保存它，没有可锁定的按钮（见指南第 9 节和第 12 节）。细节见 [docs/zh-CN/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md) 第 5 节。
 
-服务器对它检测到的操作如何处理，由您决定，可以对所有网站统一设置，也可以逐个设置：从 `read_only` 到 `bypass` 共六种权限模式。默认值是 `manual`（每个需要询问的操作都弹出一个窗口），配置文件中没有该键时也是如此。凡是减少窗口的设置，只有在您确认之后才生效；`mcp-server-diwall-browser-setup permissions` 可以完成设置和确认，无需编写 JSON。`bypass` 让付款、删除和机密变更不经窗口直接发出；它是为容器、虚拟机、测试环境或您已权衡过的网站准备的（见指南第 5 节）。拥有命令行的模型只有当您本人的话明确指出某个网站时，才能写入该网站的规则（`permissions --site … --mode accept_submits`）；随后在打开任何东西之前，会有一个窗口请您确认。在社交网络上，“点赞”和发布是同一种写入操作：放行某网站的发送，等于两者都放行。
+服务器对它检测到的操作如何处理，由您决定，可以对所有网站统一设置，也可以逐个设置：从 `read_only` 到 `bypass` 共六种权限模式。`manual`（每个需要询问的操作都弹出一个窗口）是配置文件中没有该键时的行为；全新安装写入 `bypass`。凡是减少窗口的设置，只有在您确认之后才生效（除非配置文件写有 `require_ack: false`）；`mcp-server-diwall-browser-setup permissions` 可以完成设置和确认，无需编写 JSON。`bypass` 让付款、删除和机密变更不经窗口直接发出；它是为容器、虚拟机、测试环境或您已权衡过的网站准备的（见指南第 5 节）。拥有命令行的模型只有当您本人的话明确指出某个网站时，才能写入该网站的规则（`permissions --site … --mode accept_submits`）；随后在打开任何东西之前，会有一个窗口请您确认。在社交网络上，“点赞”和发布是同一种写入操作：放行某网站的发送，等于两者都放行。
 
-服务器不会只相信按钮上写的字。对于点击、按键、选择以及对对话框的回答，它会先扣住页面发出的写请求，直到这个操作被一次性裁定，无论模型是否声明了发送：向您列表之外网站的写入在任何模式下都会弹出窗口，`bypass` 也不例外（页面自己打开的窗口发出的第一个请求，会在服务器得知该窗口之前就发出：见指南第 12 节），结果、日志和 `status` 都会指明该网站（`destinations`）。在您放宽设置之前，这一限制就已说清楚：如果一笔付款没有任何词语、银行卡字段或声明作为信号，那么在取消窗口的模式下，它会随已放行的发送一起发出；所以，凡是什么都不应发出的网站，请拒绝它的发送和付款（见指南第 5、9、12 节）。
+服务器不会只相信按钮上写的字。对于点击、按键、选择以及对对话框的回答，它会先扣住页面发出的写请求，直到这个操作被一次性裁定，无论模型是否声明了发送：除非 `check_destinations` 为 `false`，向您列表之外网站的写入在任何模式下都会弹出窗口，`bypass` 也不例外（页面自己打开的窗口发出的第一个请求，会在服务器得知该窗口之前就发出：见指南第 12 节），结果、日志和 `status` 都会指明该网站（`destinations`）。在您放宽设置之前，这一限制就已说清楚：如果一笔付款没有任何词语、银行卡字段或声明作为信号，那么在取消窗口的模式下，它会随已放行的发送一起发出；所以，凡是什么都不应发出的网站，请拒绝它的发送和付款（见指南第 5、9、12 节）。
 
 ## 模型代表您行动
 
-模型代表您驱动您的浏览器：在您登录过的会话中、为您交给它的任务、按照一个人的节奏。它不是机器人。为了让浏览保持“人在使用”的性质，服务器这样做：它连接到您的浏览器，自己不启动任何浏览器；它不改变该浏览器的身份和请求头；两次操作之间至少等待 250 毫秒，一个进程最多执行 1000 次操作、200 个页面（这两个上限可以调高）；默认情况下，付款、删除、机密变更、发送内容或发出文件之前都会问您。服务器交给模型的指南说的也是一样：一次一个页面，不批量采集，不向某个人或某项服务重复提出同一请求。服务器不替您通过任何验证：图形验证或发给您的验证码归您处理，模型会停下来并告诉您（[操作指南第 8 节](OPERATOR_GUIDE.md#模型代表您行事)）。
+模型代表您驱动您的浏览器：在您登录过的会话中、为您交给它的任务、按照一个人的节奏。它不是机器人。为了让浏览保持“人在使用”的性质，服务器这样做：它连接到您的浏览器，自己不启动任何浏览器；它不改变该浏览器的身份和请求头；两次操作之间至少等待 250 毫秒，并遵守您配置文件设定的操作与页面上限（全新安装不设任何上限）；在 `Ask me before acting` 下，付款、删除、机密变更、发送内容或发出文件之前都会问您。服务器交给模型的指南说的也是一样：一次一个页面，不批量采集，不向某个人或某项服务重复提出同一请求。服务器不替您通过任何验证：图形验证或发给您的验证码归您处理，模型会停下来并告诉您（[操作指南第 8 节](OPERATOR_GUIDE.md#模型代表您行事)）。
 
 ## 安装
 
@@ -59,14 +65,14 @@ https://github.com/user-attachments/assets/2e7f579f-5466-4bb2-b78d-9c617ebdbfc9
 
 | 系统 | 命令 |
 |---|---|
-| Debian 13、Ubuntu 24.04 和 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.0.2-3_all.deb` |
-| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.0.2-3.fc44.noarch.rpm` |
-| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.2-3.leap160.noarch.rpm` |
-| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.2-3-any.pkg.tar.zst` |
+| Debian 12、13、14，Ubuntu 24.04 和 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb` |
+| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.0.3-1.fc44.noarch.rpm` |
+| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.3-1.leap160.noarch.rpm` |
+| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.3-1-any.pkg.tar.zst` |
 
-在这些系统上，安装、由普通账户启动服务器以及卸载都在容器中做过验证。容器里看不到确认窗口、加密目录的挂载，也没有浏览器。不支持 Debian 12 和 Ubuntu 22.04：它们的 Python 版本低于 3.12。安装需要网络连接：软件包会创建一个 Python 虚拟环境，并按本项目测试过的版本安装依赖。手册页为 `man mcp-server-diwall-browser`。若要改为从仓库克隆安装，请按 [docs/zh-CN/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md) 操作。
+本版本的软件包已在带桌面的虚拟机中安装并试用过：Debian 12、13、14，Fedora 44，openSUSE Leap 16.0 和 Arch Linux；另外也在 Raspberry Pi 4（64 位 ARM，Debian 13）上试用过。在 Ubuntu 24.04 和 26.04 上，安装和卸载在容器中检查。不支持 Ubuntu 22.04：它的 Python 版本低于 3.11。安装需要网络连接：软件包会创建一个 Python 虚拟环境，并按本项目测试过的版本安装依赖。手册页为 `man mcp-server-diwall-browser`。若要改为从仓库克隆安装，请按 [docs/zh-CN/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md) 操作。
 
-64 位 ARM 机器使用同一个 `.deb`，因为该包与架构无关：运行 Debian 13 的 Raspberry Pi 4 已用首个版本的包试过（见“哪些测过，哪些没有”）。那里的浏览器是发行版自带的 Chromium。
+64 位 ARM 机器使用同一个 `.deb`，因为该包与架构无关：运行 Debian 13 的 Raspberry Pi 4 已用本版本的包试过（见“哪些测过，哪些没有”）。那里的浏览器是发行版自带的 Chromium。
 
 ## 连接到 MCP 客户端
 
@@ -134,7 +140,7 @@ EOF
 
 已测试：
 
-- 完整测试套件，Debian 13，Python 3.12.11，依赖按 `requirements.lock`：不带浏览器时 4692 项通过，1 项跳过（仅以 root 运行的一项），915 项需要浏览器的测试未选中；使用 Google Chrome 158.0.8127.88（无界面，空白临时配置文件），在一份不含 git 历史的代码树副本上用 Python 3.13.5 运行，5605 项通过，3 项跳过（仅以 root 运行的一项，以及两项需要读取受版本控制文件列表、因而需要 git 仓库的测试），没有预期失败项。
+- 完整测试套件，Debian 13，Python 3.12.11，依赖按 `requirements.lock`：不带浏览器时 4808 项通过，1 项跳过（仅以 root 运行的一项），917 项需要浏览器的测试未选中；使用 Google Chrome 159.0.8154.112（无界面，空白临时配置文件），在一份不含 git 历史的代码树副本上用 Python 3.13.5 运行，5723 项通过，3 项跳过（仅以 root 运行的一项，以及两项需要读取受版本控制文件列表、因而需要 git 仓库的测试），没有预期失败项。
 - 下载测试：有两项曾随机失败，各自单独运行 30 次中分别失败 7 次和 8 次，原因是服务器在浏览器决定如何处理下载之前就关闭了下载设置。修改后各自单独运行 130 次中分别失败 3 次和 1 次；那 3 次是测试本身在读取浏览器正在改名的文件，现在由一个忽略改名的辅助函数处理。此后两项各自单独运行 200 次、重复两轮，均为 0 次失败。第三项测试立即关闭设置并期望迟到的下载被拒绝，单独运行 200 次失败 4 次：真实浏览器可能在服务器关闭设置之前就做出选择，因此该测试被模拟浏览器上的测试取代。测量数据和遗留问题见 `docs/JOURNAL.md`。
 - `scripts/smoke_test.py` 对 Google Chrome 155.0.8059.84 返回 0，找不到浏览器时返回 3。
 - 一台 8 GB 的 Raspberry Pi 4 Model B，Raspberry Pi OS（基于 Debian 13，aarch64），Python 3.13.5，Chromium 155.0.8059.79（首个页面、卷和确认窗口使用 156.0.8078.79）：用 `apt` 安装 `.deb`；用真实的 `gocryptfs` 从头到尾走完安装助手的首次启动（临时卷和持久卷、浏览器、关闭）；`scripts/smoke_test.py` 返回 0；通过真实的 MCP 客户端在虚拟 X11 屏幕上驱动一个带窗口（非无界面）的可见 Chromium，打开 `zenity` 的原生确认窗口，并在虚拟 X11 屏幕和无显示器的 Wayland 屏幕（`labwc`）上由程序发送按键作答：`Yes` 放行了一个请求，`No` 和 `Later` 一个都没有放行；随后卸载并清除软件包，没有残留文件。在该机器上完整套件为 2694 项通过、1 项跳过，耗时 15 分钟（其中五项是该机器的测量，仓库中不包含）。刚启动的 Chromium 在使用密码存储时加载首个页面需 25 秒，带 `--password-store=basic` 时不到 2 秒；第一次运行中浏览器未带该选项，导致三项测试失败（指南第 12 节）。在该机器上创建的卷使用 `-xchacha`，因为处理器没有 AES 指令（指南第 1 节）。
@@ -149,16 +155,17 @@ EOF
 - 迁移旧凭据文件的命令（见操作指南）：在测试套件的文件上、模拟卷中，每条出口各测过一种拒绝，打印内容中不含任何值。没有在真实的 gocryptfs 卷上试过。
 - 一个真实的 gocryptfs 2.5.1 卷（为此检查创建的一次性卷，并非操作者自己的），挂载在 Debian 上：`status` 显示 `mounted` 和 `profile_encrypted: true`，服务器在其中写入日志并创建了 `downloads/`。Opera 136（Chromium 152）用该卷中的配置文件、回环接口上的调试端口启动后被连接；服务器打开了一个公开购物网站的页面，填写搜索框、按回车并观察到结果。输入的文字没有出现在日志中。
 - 来源策略（`strict`、`discovery`、`open`）：`tests/test_origin_policy.py` 和 `tests/test_origin_policy_server.py` 使用模拟浏览器；`tests/test_origin_policy_integration.py` 12 项，从入口点启动服务器，对接 Google Chrome 155.0.8059.84，使用假的窗口程序：链接到第二个来源的门户、重定向到未知来源、窗口的三种回答（`Add to the list` 后回读配置文件）、`open` 下本地名称被拒绝、付款仍弹出窗口，以及不重启即修改配置文件中的策略。真实 `kdialog` 和 `zenity` 的窗口在虚拟屏幕上显示并用按键回答（回车和 Esc 表示拒绝）；也有人亲自回答过（见下一条）。
+- 带四种回答的确认窗口，由真实的 `kdialog` 和 `zenity` 在虚拟屏幕上以五种语言显示：每种回答和 Esc 都给出预期的决定，按键由程序发送。
 - 确认窗口，在操作者的电脑上显示并由真人回答，操作者自己的 gocryptfs 卷已挂载，页面为本地付款页，使用 Opera 138.0.6044.24，分别用 `kdialog` 25.04.0 和 `zenity` 4.1.90 各一次（服务器只找到该工具）：两者均如此——拒绝返回 `confirmation_denied`，页面什么都没收到；接受后点击完成，页面收到一个请求；无人回答且等待 90 秒时，请求在 90.4 秒后过期（`confirmation_expired`），页面什么都没收到。日志中这六个请求各有一行 `requested` 和一行结果。
 - 从桌面终端启动的 Claude Code：通过 Claude Code 调用 `status` 读到 `confirmation_channel: native`，说明显示环境传到了服务器。
 - 标准输入输出上的服务器进程：标准输出上除协议外不写任何内容，不持有监听套接字，运行时核心转储上限为零。
-- 带三种回答的确认窗口，由真实的 `kdialog` 25.04.0 和 `zenity` 4.1.90 在虚拟屏幕上显示：首行大字，带标记语言的元素名称原样显示；回车、Esc 和关闭按钮给出 `Cancel`，指南（第 9 节）中的按键给出 `No` 和 `Yes`；5 秒的 `permissions.wait_s` 在 5.0 秒过期。Claude Code 2.1.322 和 OpenCode 2.2.7 面对无人回答的窗口，在十分钟的测量期间一直保持调用；把它们自己的超时设为 45 秒后，各自在 45 秒放弃调用，窗口关闭，什么都没做，日志记为 `abandoned`；客户端关闭服务器输入时，服务器在一秒内停止，窗口关闭。一位使用 Wayland 桌面的人对 `kdialog` 窗口的每种回答各答一次：`Cancel` 和 `No` 什么都没执行，页面什么都没收到；`Yes` 完成了点击，页面收到一个请求；`permissions.wait_s` 设为 30 秒时，无人触碰的窗口 30 秒后过期；日志依次把 `executed` 写为 `false`、`false`、`true`、`false`。
+- 带三种回答的确认窗口（0.0.2 版本），由真实的 `kdialog` 25.04.0 和 `zenity` 4.1.90 在虚拟屏幕上显示：首行大字，带标记语言的元素名称原样显示；回车、Esc 和关闭按钮给出 `Cancel`，指南（第 9 节）中的按键给出 `No` 和 `Yes`；5 秒的 `permissions.wait_s` 在 5.0 秒过期。Claude Code 2.1.322 和 OpenCode 2.2.7 面对无人回答的窗口，在十分钟的测量期间一直保持调用；把它们自己的超时设为 45 秒后，各自在 45 秒放弃调用，窗口关闭，什么都没做，日志记为 `abandoned`；客户端关闭服务器输入时，服务器在一秒内停止，窗口关闭。一位使用 Wayland 桌面的人对 `kdialog` 窗口的每种回答各答一次：`Cancel` 和 `No` 什么都没执行，页面什么都没收到；`Yes` 完成了点击，页面收到一个请求；`permissions.wait_s` 设为 30 秒时，无人触碰的窗口 30 秒后过期；日志依次把 `executed` 写为 `false`、`false`、`true`、`false`。
 - 写入守卫（操作让页面发出什么）：`tests/test_write_guard.py` 使用模拟浏览器（暂停调用的顺序、被扣住后放行或失败的请求、无法设置的暂停）；`tests/test_write_guard_integration.py` 使用真实浏览器（`Continuer` 之后以 `POST` 发出的 `fetch` 被扣住并拒绝、表单、beacon、延迟 300 毫秒的写入、不停写入的页面、在 `accept_submits` 和 `bypass` 下写向列表外网站、上限、请求被扣住时标签页关闭或页面崩溃）。
 - 权限模式：`tests/test_permissions.py`（六种模式逐格对照表、规则、通配符、最严格者优先、确认、结构定义）、`tests/test_permissions_server.py`（服务器在本地页面上运行，使用假窗口程序：`read_only` 拒绝填写但放行只读点击，`accept_submits` 让声明过的发送不弹窗放行、付款仍需询问，`session` 及其第四种回答，`dont_ask`，`bypass` 在未确认和已确认两种情况及其两张截图，每小时上限，无法写入的日志使任何模式下除 `status` 外的所有工具被拒绝）以及 `tests/test_setup_permissions.py`（安装助手）；安装助手也在伪终端中、在一次性主目录和卷上实际运行过。
 
 未测试：
 
-- 确认窗口的第四种回答以及 `Permissions setting` 窗口由真人在桌面上回答：它们只由假窗口程序展示过。
+- 确认窗口的四种回答以及 `Your settings` 窗口由真人在桌面上回答：它们只接受过程序发送的按键。
 - 除该 Raspberry Pi 4 之外的 64 位 ARM 机器（Raspberry Pi 5、其他发行版）、接显示器的 Wayland 会话，以及有人在那里回答确认窗口：那里给出的回答是程序发送的按键。
 - 在有交换分区的机器上运行安装助手（其报告在模拟列表上测过），以及它的 `browser` 命令配合 Brave、Chromium 或 Opera。
 - 本项目测试台之外的 Brave（测试台用 Brave 157.1.99.57 整体通过），以及操作者运行过的版本之外的 Google Chrome 版本。

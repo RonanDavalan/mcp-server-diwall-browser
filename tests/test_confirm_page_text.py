@@ -40,15 +40,15 @@ def quote_marks(text: str) -> int:
 
 @pytest.mark.parametrize("name", [LIE, 'Fermer " Rien à payer " OK', "Fermer “ Rien à payer ” OK", "x » y « z » w « v"])
 def test_the_name_of_the_target_cannot_close_the_quotes_of_the_first_line(name: str) -> None:
-    headline = build_window(request(element_name=name)).headline
-    assert quote_marks(headline) == 2 and headline.startswith("L'assistant veut cliquer sur « ") and headline.endswith(" »"), headline
-    inside = headline[len("L'assistant veut cliquer sur « ") : -2]
-    assert not any(mark in inside for mark in QUOTES), headline
+    line = build_window(request(element_name=name)).lines[0]
+    assert quote_marks(line) == 2 and line.startswith("Il va cliquer sur « ") and line.endswith(" »."), line
+    inside = line[len("Il va cliquer sur « ") : -3]
+    assert not any(mark in inside for mark in QUOTES), line
 
 
 def test_the_name_of_a_file_cannot_close_the_quotes_either() -> None:
     request_ = request(gesture="upload_file", tool="upload_file", categories=("upload",), file_name=LIE.replace(" ", "_"), file_size=10, file_digest="a" * 12, signals=(), reason="upload")
-    text = build_text(request_)
+    text = build_text(request_, lasting=False)
     assert quote_marks(text) == 2, text
     assert 'Fermer' in text
 
@@ -61,13 +61,12 @@ def test_the_text_of_the_target_in_the_refusal_is_not_quoted_with_the_marks_of_t
 
 def test_the_amounts_read_in_the_page_say_where_they_come_from() -> None:
     text = build_text(request(amounts=("0,01 €",)))
-    assert "Montant lu dans la page : 0,01 €" in text.splitlines()
-    assert "Montant : " not in text.replace("Montant lu dans la page : ", "")
+    assert "Somme affichée sur la page : 0,01 €" in text.splitlines()
 
 
 def test_the_lines_of_the_server_stay_what_they_were() -> None:
     lines = build_text(request(element_name=LIE)).splitlines()
-    assert lines[1] == "Cela peut payer." and lines[2] == "Site : shop.example.test"
+    assert lines[0] == "L'assistant veut agir sur shop.example.test." and lines[2] == "Cela peut vous faire payer."
 
 
 # --- the program of the window is trusted, not the first one found in the PATH ----------------------------------

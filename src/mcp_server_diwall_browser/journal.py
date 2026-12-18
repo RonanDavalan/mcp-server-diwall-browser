@@ -38,13 +38,13 @@ TYPED_MARKER = "<typed>"
 # l'appel, ou fermé la connexion, pendant que la fenêtre attendait ; "rule" : un mode ou une règle de l'opérateur a décidé
 # sans fenêtre ; "session" : un accord « jusqu'à l'arrêt du serveur » donné plus tôt a couvert le geste.
 CONFIRMATION_STATES = frozenset(
-    {"none", "requested", "granted", "granted_session", "denied", "cancelled", "expired", "unavailable", "abandoned", "rule", "session"}
+    {"none", "requested", "granted", "granted_session", "granted_always", "denied", "cancelled", "expired", "unavailable", "abandoned", "rule", "session"}
 )
 # Ce que le journal dit de la décision d'un geste : la catégorie, ce qui a été décidé, le mode en vigueur et ce qui l'a donnée.
 DECISIONS = frozenset({"allow", "ask", "ask_once", "deny"})
 DECISION_CATEGORIES = frozenset(PERMISSION_CATEGORIES)
 DECISION_MODES = frozenset(PERMISSION_MODES)
-_DECISION_RULE_RE = re.compile(r"mode|confirm_each_change|unacknowledged|ceiling|unlisted_origin|rules\[[0-9]{1,2}\]")
+_DECISION_RULE_RE = re.compile(r"mode|confirm_each_change|unacknowledged|ceiling|unlisted_origin|rules\[[0-9]+\]")
 # Les noms de touche que ``press_key`` connaît ; tout autre nom s'écrit ``other``.
 KEY_NAMES = frozenset({"Enter", "Space", "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"})
 # Les rôles d'accessibilité qu'une ligne du journal peut nommer ; tout autre rôle s'écrit ``other``.

@@ -133,7 +133,7 @@ class WriteWatch:
 
     def freeze(self, listed: Callable[[Origin | None], bool]) -> frozenset[str]:
         """Fixer ce que la décision porte : les écritures retenues maintenant. Une écriture qui arrive pendant la fenêtre et que
-        la décision n'a pas vue est jugée à part : elle part si son origine est admise, sinon elle échoue."""
+        la décision n'a pas vue est jugée à part : elle part si la politique laisse partir vers son origine, sinon elle échoue."""
         self._listed = listed
         self._decided = frozenset(self._held)
         return self._decided
@@ -233,7 +233,7 @@ class WriteWatch:
         return not credentials.allows(self._bound, write.destination)
 
     def _decided_is_open(self, write: WriteRequest) -> bool:
-        """Une écriture que la décision n'a pas vue part seulement vers une origine que la liste admet ; sans décision fixée, aucune ne part."""
+        """Une écriture que la décision n'a pas vue part seulement vers une origine que la politique laisse partir ; sans décision fixée, aucune ne part."""
         return self._listed is not None and self._listed(write.destination)
 
     async def _continue(self, request_id: str) -> bool:

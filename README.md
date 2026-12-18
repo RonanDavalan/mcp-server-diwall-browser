@@ -2,7 +2,7 @@
 
 **English** | [Français](docs/fr-FR/README.md) | [Deutsch](docs/de-DE/README.md) | [Español](docs/es-ES/README.md) | [简体中文](docs/zh-CN/README.md)
 
-[![Version](https://img.shields.io/badge/version-0.0.2-blue)](https://github.com/RonanDavalan/mcp-server-diwall-browser/releases)
+[![Version](https://img.shields.io/badge/version-0.0.3-blue)](https://github.com/RonanDavalan/mcp-server-diwall-browser/releases)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux-black)](https://mcp-diwall.davalan.fr/guides/install/)
 [![RonanDavalan/mcp-server-diwall-browser MCP server](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser/badges/score.svg)](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser)
@@ -18,9 +18,15 @@ downloads and the files the model may attach to a form.
 
 ## The demonstration in 34 seconds
 
-A model that drives your browser sees what the page shows, card number included. With Diwall MCP the sensitive fields are masked in the image the model receives, a password is never typed in clear, and a window opens on your screen before a payment: it waits for your answer, and nothing is sent until you give it. Select the picture to play the film (34 s, no sound, subtitles in [SRT](docs/media/demonstration-diwall-mcp-en.srt) and [WebVTT](docs/media/demonstration-diwall-mcp-en.vtt); a [WebM](docs/media/demonstration-diwall-mcp-en.webm) copy is next to it).
+A model that drives your browser sees what the page shows, card number included. With Diwall MCP the sensitive fields are masked in the image the model receives, a password is never typed in clear, and, with a setting that asks, a window opens on your screen before a payment: it waits for your answer, and nothing is sent until you give it. Select the picture to play the film (34 s, no sound, subtitles in [SRT](docs/media/demonstration-diwall-mcp-en.srt) and [WebVTT](docs/media/demonstration-diwall-mcp-en.vtt); a [WebM](docs/media/demonstration-diwall-mcp-en.webm) copy is next to it). The film was made with version 0.0.2, with a setting that asks.
 
 [![Diwall MCP demonstration: the card number, the masked fields, the confirmation window](docs/media/demonstration-diwall-mcp-en-apercu.png)](docs/media/demonstration-diwall-mcp-en.mp4)
+
+## Free at install, restrained like a browser
+
+From version 0.0.3 a new installation is free: the model opens any site, this computer and its network included, and acts without asking you. You restrain it the way you restrain a browser: `mcp-server-diwall-browser-setup permissions` offers `Free`, `Ask me before acting` and `Read only`, and the operator profile can limit the sites. When a window does open, it offers four answers: `Do not allow`, `This time only`, `While the browser is open` and `Always`. Complete example profiles are in [docs/examples/](docs/examples/) and, with a package, in `/usr/share/doc/mcp-server-diwall-browser/examples/`. An update changes nothing in an installation in place.
+
+A page can carry a text written for the model, and on a free installation no window stands between that text and a payment or a deletion: choose `Ask me before acting`, or give the model an account of its own (section 5 of the [guide](docs/OPERATOR_GUIDE.md)).
 
 ## Before the first use
 
@@ -42,7 +48,7 @@ Chinese. They follow the language of your session, or the `language` key of the 
   and stop both. `browser` waits for the port of the browser and tells you what a new Google Chrome profile asks of you first (a window of terms of use to accept yourself).
 - `mcp-server-diwall-browser-setup normal` puts the normal level in place from the starting workstation (an account for the server, its encrypted directory, the bridge, the rule of the debugging port) after your agreement, one announced step at a time, and `normal --retirer` takes it away; the applications menu offers it as “Diwall MCP: secure my workstation”;
 
-- `mcp-server-diwall-browser-setup allow https://example.invalid` adds one site to the list of sites the model may open, without editing JSON;
+- `mcp-server-diwall-browser-setup allow https://example.invalid` adds one site to the list of sites the model may open under the `strict` and `discovery` policies, without editing JSON;
 - `mcp-server-diwall-browser-setup permissions` says the permission setting in force, sets it site by site and acknowledges it, and with `--site` sets one site on your words;
   `--show` only reads, `--mode manual` tightens without a question.
 
@@ -59,33 +65,34 @@ The list of sites in the operator profile bounds what the model reads, what it a
 site that the list does not hold is neither opened nor loaded by the model, and nothing is requested from that site. The key
 `origin_policy` chooses what the server does with such an origin:
 
-- `strict` (the default, also when the key is missing): the origin is refused, and only the origin is returned.
-- `discovery`: the server asks you in a window, once per origin, before the model goes there or reads it: `Refuse` (the
-  default answer, which holds for the session), `This session` or `Add to the list`, which writes that exact origin in your profile.
+- `strict` (what a profile without the key does): the origin is refused, and only the origin is returned.
+- `discovery`: the server asks you in a window, once per origin, before the model goes there or reads it: `Do not allow` (the
+  default answer, which holds for the session), `This time only`, `While the browser is open` or `Always`, which writes that exact origin
+  and its rule in your profile.
 - `open`: every public site is opened, read and acted on, and its content goes to the provider of the model; local addresses and
-  names stay on the list. It is the freest policy and the riskiest, and it is yours to choose.
+  names stay on the list unless `open_local` is `true`, as a new installation writes. It is the freest policy and the riskiest, and it is yours to choose.
 
 A navigation that a page starts itself, a redirection or a link, is not stopped; what the model reads of the page it reaches follows
-the same rule. Payments, irreversible deletions and secret changes keep their confirmation by default, and a credential is typed only on the exact
+the same rule. Payments, irreversible deletions and secret changes follow your permission setting, and a credential is typed only on the exact
 origin it is bound to and leaves only toward that origin, in the three policies. The words that lock them are in five languages (French,
 English, German, Spanish, Chinese), and a field that names the recovery of the account (`recovery`, `récupération`, `secours`, `Wiederherstellung`,
 `recuperación`, `恢复`) asks for the window of a change of secret, since a site saves it by itself and leaves no button to lock (sections 9 and 12 of
 the guide). The details are in section 5 of [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).
 
 What the server does with a gesture it detects is yours to set, for every site or one by one: six permission modes, from `read_only` to `bypass`.
-`manual`, a window for each gesture that asks for one, is the default, and what a profile without the key does. A setting that removes windows
-acts only after you acknowledge it, and `mcp-server-diwall-browser-setup permissions` sets and acknowledges it without writing JSON. `bypass` lets
+`manual`, a window for each gesture that asks for one, is what a profile without the key does; a new installation writes `bypass`. A setting that removes windows
+acts only after you acknowledge it (unless the profile says `require_ack: false`), and `mcp-server-diwall-browser-setup permissions` sets and acknowledges it without writing JSON. `bypass` lets
 payments, deletions and changes of secret leave without a window; it is made for a container, a virtual machine, a test bench, or a site you have
 weighed (section 5 of the guide). A model that has a shell writes one site's rule when your own words name that site (`permissions --site … --mode accept_submits`); a window then asks for your acknowledgement before anything opens. On a social network, a "like" and a publication are the same write: opening the sends of a site opens both.
 
 The server does not take a button's word for what it does. For a click, a key, a choice and an answer to a dialog, it holds the page's writing requests
-until the gesture is decided, once for all of them, whether or not the model declared a send: a write to a site outside your list asks for a window in every mode,
+until the gesture is decided, once for all of them, whether or not the model declared a send: unless `check_destinations` is `false`, a write to a site outside your list asks for a window in every mode,
 `bypass` included (the first request of a window that the page itself opens leaves before the server knows that window: section 12 of the guide), and the result, the journal and `status` name that site (`destinations`). The limit is said before you open a setting: a payment that no word, no card field and no declaration signals goes out with the accepted
 sends in the modes that remove the window, so refuse the sends and the payments of a site where nothing must leave (sections 5, 9 and 12 of the guide).
 
 ## The model acts for you
 
-The model drives your browser on your behalf: in the sessions you signed in to, on the task you gave it, at the pace of a person. It is not a robot. What the server does so that the navigation stays a person's: it attaches to your browser and starts none of its own; it changes neither the identity nor the headers of that browser; it waits at least 250 ms between two actions and stops a process at 1000 actions and 200 pages, ceilings you can raise; by default it asks you before a payment, a deletion, a change of secret, a send or a file that leaves. The guide that the server gives the model says the same: one page at a time, nothing collected in bulk, no request repeated to a person or a service. The server passes no check for you: a visual challenge or a code sent to you is yours, and the model stops and says so ([section 8 of the operator guide](docs/OPERATOR_GUIDE.md#the-model-acts-for-you)).
+The model drives your browser on your behalf: in the sessions you signed in to, on the task you gave it, at the pace of a person. It is not a robot. What the server does so that the navigation stays a person's: it attaches to your browser and starts none of its own; it changes neither the identity nor the headers of that browser; it waits at least 250 ms between two actions and keeps the ceilings on actions and pages that your profile sets (a new installation sets none); under `Ask me before acting` it asks you before a payment, a deletion, a change of secret, a send or a file that leaves. The guide that the server gives the model says the same: one page at a time, nothing collected in bulk, no request repeated to a person or a service. The server passes no check for you: a visual challenge or a code sent to you is yours, and the model stops and says so ([section 8 of the operator guide](docs/OPERATOR_GUIDE.md#the-model-acts-for-you)).
 
 ## Install
 
@@ -95,19 +102,19 @@ folder that holds it:
 
 | System | Command |
 |---|---|
-| Debian 13, Ubuntu 24.04 and 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.0.2-3_all.deb` |
-| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.0.2-3.fc44.noarch.rpm` |
-| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.2-3.leap160.noarch.rpm` |
-| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.2-3-any.pkg.tar.zst` |
+| Debian 12, 13 and 14, Ubuntu 24.04 and 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb` |
+| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.0.3-1.fc44.noarch.rpm` |
+| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.3-1.leap160.noarch.rpm` |
+| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.3-1-any.pkg.tar.zst` |
 
-Installation, the start of the server by an ordinary account and removal are validated in containers on
-these systems. A container shows neither the confirmation window, nor the mounting of the encrypted
-directory, nor a browser. Debian 12 and Ubuntu 22.04 are not supported: their Python is older than 3.12.
+The package of this version was installed and tried in a virtual machine with its desktop on Debian 12, 13 and 14,
+Fedora 44, openSUSE Leap 16.0 and Arch Linux, and on a Raspberry Pi 4 (64-bit ARM, Debian 13); on Ubuntu 24.04 and
+26.04, installation and removal are checked in a container. Ubuntu 22.04 is not supported: its Python is older than 3.11.
 The installation needs a network connection: the package creates a Python virtual environment and
 installs the dependencies, at the versions the project tested. The manual page is `man mcp-server-diwall-browser`.
 To install from a clone of the repository instead, follow [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).
 
-A 64-bit ARM machine takes the same `.deb`, since the package does not depend on the architecture: a Raspberry Pi 4 under Debian 13 was tried with the package of the first release (see "What is tested, what is not"). The browser there is the distribution's Chromium.
+A 64-bit ARM machine takes the same `.deb`, since the package does not depend on the architecture: a Raspberry Pi 4 under Debian 13 was tried with the package of this version (see "What is tested, what is not"). The browser there is the distribution's Chromium.
 
 ## Connect it to an MCP client
 
@@ -198,7 +205,7 @@ nowhere. The details are in sections 6, 7 and 9 of [docs/OPERATOR_GUIDE.md](docs
 Tested:
 
 - The full suite, on Debian 13 with Python 3.12.11 and the dependencies of `requirements.lock`: without a
-  browser, 4692 tests pass, 1 is skipped (a test that runs as root only) and the 915 that need a browser are deselected; with Google Chrome 158.0.8127.88 (headless, blank temporary profile), on a copy of the tree without git history and with Python 3.13.5, 5605 tests pass and 3 are skipped (the test that runs as root only and the two that read the list of tracked files, which need a git repository), with no expected failure.
+  browser, 4808 tests pass, 1 is skipped (a test that runs as root only) and the 917 that need a browser are deselected; with Google Chrome 159.0.8154.112 (headless, blank temporary profile), on a copy of the tree without git history and with Python 3.13.5, 5723 tests pass and 3 are skipped (the test that runs as root only and the two that read the list of tracked files, which need a git repository), with no expected failure.
 - Download tests: two failed at random, 7 and 8 times in 30 runs of each alone, because the server
   closed the download setting before the browser had chosen what to do with the download. After the
   change they failed 3 and 1 times in 130 runs of each alone; the 3 were a read, in the test itself, of
@@ -297,7 +304,9 @@ Tested:
   `confirmation_channel: native`, so the display reached the server.
 - The server process over standard input and output: it writes nothing but the protocol on its
   standard output, holds no listening socket and runs with a core file limit of zero.
-- The confirmation window with its three answers, shown by the real `kdialog` 25.04.0 and `zenity` 4.1.90 in a virtual
+- The confirmation window with its four answers, shown by the real `kdialog` and `zenity` in a virtual screen in the five
+  languages: each answer and Escape gave the expected decision, with keys sent by a program.
+- The confirmation window with its three answers (version 0.0.2), shown by the real `kdialog` 25.04.0 and `zenity` 4.1.90 in a virtual
   screen: its first line in large type, an element name with markup shown as written; Enter, Escape and the close button
   gave `Cancel`, and the keys of the guide (section 9) gave `No` and `Yes`; a 5-second
   `permissions.wait_s` expired at 5.0 s. Claude Code 2.1.322 and OpenCode 2.2.7, facing a window nobody answers, kept
@@ -318,7 +327,7 @@ Tested:
 
 Not tested:
 
-- The fourth answer of the window and the window `Permissions setting`, answered by a person at a desktop: they were shown by fake window programs only.
+- The four answers of the window and the window `Your settings`, answered by a person at a desktop: they were answered by keys sent by a program.
 - A 64-bit ARM machine other than that Raspberry Pi 4 (a Raspberry Pi 5, another distribution), a Wayland session on a monitor, and a person answering the confirmation window there: the answers given there were keys sent by a program.
 - The setup assistant on a machine that has a swap area (its report is tested on a simulated list), and its
   `browser` command with Brave, Chromium or Opera.

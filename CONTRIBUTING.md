@@ -7,7 +7,7 @@ can be compared with the code.
 
 ## Prepare the environment
 
-You need Python 3.12 or later and `git`. From a clone of the repository:
+You need Python 3.11 or later and `git`. From a clone of the repository:
 
 ```
 python3 -m venv .venv

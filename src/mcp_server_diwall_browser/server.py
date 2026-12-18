@@ -41,11 +41,11 @@ from .gate import GESTURE_TOOLS, Pacer
 from .gestures import Activations
 from .journal import CALL_FIELDS, CONFIRMATION_STATES, INTENT_LIMIT, CallFields, ClientInfo, Journal, JournalEntry
 from .mount import MountChecker, Volume
-from .operator_profile import DEFAULT_ORIGIN_POLICY, Limits, Profile, load_profile
+from .operator_profile import DEFAULT_ORIGIN_POLICY, Limits, Profile, load_profile, profile_prefix
 from .version import server_version  # noqa: F401 - ré-exporté : status le lit d'ici
 from .origin_policy import OriginPolicy
 from .permissions import PermissionGuard
-from .output import BEFORE_CALL, CURRENT_CALL, EXIT_POINT_ATTRIBUTE, Abandonment, ToolError, ToolOutput, ToolResult, bounded_text, failed_call, new_operation_id, tool
+from .output import BEFORE_CALL, CURRENT_CALL, EXIT_POINT_ATTRIBUTE, Abandonment, ToolError, ToolOutput, ToolResult, bounded_text, designate_profile, failed_call, new_operation_id, tool
 from .perception import MaskDrawer, Perception, draw_mask
 from .profile_watch import ProfileTrace
 from .tab_state import TabState
@@ -167,6 +167,7 @@ class ServerState:
 
     def __init__(self, deps: Dependencies) -> None:
         self._deps = deps
+        designate_profile(profile_prefix(deps.environ))
         self._session: BrowserSession | None = None
         self._volumes: dict[tuple[str, str | None], Volume] = {}
         self._journals: dict[tuple[str, str | None], Journal] = {}
@@ -186,7 +187,14 @@ class ServerState:
         # Une seule fenêtre ouverte à la fois, quelle qu'elle soit : les autres attendent leur tour.
         self.window_turn = asyncio.Lock()
         self.pacer = Pacer(self._limits, clock=deps.clock, sleep=deps.sleep)
-        self.origin_policy = OriginPolicy(profile=self.profile, window=self.native_channel, record=self._record_event)
+        self.origin_policy = OriginPolicy(
+            profile=self.profile,
+            window=self.native_channel,
+            record=self._record_event,
+            guard=self.guard,
+            volume=self.volume,
+            expire=self.forget_if_browser_lost,
+        )
 
     @property
     def deps(self) -> Dependencies:
@@ -214,6 +222,12 @@ class ServerState:
             return self.profile().limits
         except ToolError:
             return Limits()
+
+    def forget_if_browser_lost(self) -> None:
+        """Ce qui valait « tant que le navigateur est ouvert » finit avec la connexion au navigateur."""
+        if self._session is not None and not self._session.alive:
+            self.guard.forget_browser_grants()
+            self.origin_policy.forget_browser()
 
     @staticmethod
     def _volume_key(profile: Profile) -> tuple[str, str | None]:
@@ -438,6 +452,7 @@ class ServerState:
             if self._session is not None and self._session.alive:
                 return self._session
             if self._session is not None:
+                self.forget_if_browser_lost()
                 self._stopped_tabs = self._session.registry.tab_ids()
                 await self._close_session()
             profile = self.profile()
@@ -454,7 +469,9 @@ class ServerState:
                 raise
             volume = self.volume(profile)
             downloads = DownloadManager(
-                volume, attachment.connection, ceiling=lambda: self.profile().limits.download_max_bytes, listed=self.origin_policy.listed
+                volume, attachment.connection, ceiling=lambda: self.profile().limits.download_max_bytes,
+                listed=self.origin_policy.listed,
+                window_ms=lambda: self.profile().limits.download_window_ms,
             )
             # Tant qu'un geste ne l'ouvre pas, le réglage de téléchargement est fermé : un téléchargement de page
             # entre le rattachement et la première action irait là où les réglages propres du navigateur le disent,

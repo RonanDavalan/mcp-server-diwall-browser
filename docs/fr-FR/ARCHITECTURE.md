@@ -29,7 +29,7 @@ du jugement du modèle.
 4. Le serveur compte l'action dans les plafonds, trouve le nœud du navigateur derrière le repère, vérifie que c'est le même
    nœud, toujours dans la page, au point qu'il touchera, et que la page est sur une origine que la politique d'origines admet. Le garde-fou décide
    si l'action est verrouillée (paiement, suppression, changement de secret). Une action verrouillée est d'abord consignée
-   au journal et capturée, puis la fenêtre de confirmation interroge l'opérateur ; l'identité est vérifiée de nouveau, le
+   au journal et capturée, puis, quand le réglage des permissions de l'opérateur le demande, la fenêtre de confirmation interroge l'opérateur ; l'identité est vérifiée de nouveau, le
    geste est fait, le serveur attend le chargement qu'il a lancé, et capture de nouveau.
 5. Le résultat sort par le point de sortie unique, qui l'expurge et sépare ce que le serveur affirme (`server`) de ce que la
    page contient (`page_content`). Il part en texte et en `structuredContent`, que le schéma de
@@ -92,16 +92,16 @@ tests vérifient cela, et qu'aucun outil ne contourne le point de sortie.
   annonce une adresse de débogage sur ce même port de la boucle locale.
 - Origines autorisées et politique d'origines : avec `strict`, une adresse hors de la liste n'est pas ouverte, et une page hors de la liste n'est ni lue ni touchée par une action ; seule
   son origine est rendue. Avec `discovery`, l'opérateur répond à une fenêtre pour chaque origine nouvelle, et avec `open` toute origine
-  publique est admise, adresses et noms locaux exceptés. Une
+  publique est admise, les adresses et les noms locaux seulement avec `open_local`. Une installation neuve écrit `open` avec `open_local`, le mode `bypass` et aucun plafond ; un profil sans ces clés se conduit comme `strict` et `manual`. Une
   entrée est une origine ou un joker de sous-domaine (`https://*.example.invalid`), écrit par l'opérateur ; un joker élargit
   la lecture et l'action, jamais la saisie. Un identifiant n'est saisi que sur l'origine exacte que nomme son fichier, et un
   fichier qui liste un joker est refusé.
 - Actions verrouillées : le paiement, la suppression irréversible et le changement de secret sont détectés à partir d'un
   vocabulaire écrit dans le code en cinq langues, dont le chinois, et à partir de champs de carte. Les heuristiques et l'`intent_category` du modèle ne
   peuvent qu'ajouter un verrou ; rien n'en retire, et le profil de l'opérateur ne peut pas les configurer.
-- Confirmation : une action verrouillée attend la réponse de l'opérateur dans une fenêtre que le serveur ouvre.
+- Confirmation : quand le réglage des permissions demande, une action attend la réponse de l'opérateur dans une fenêtre que le serveur ouvre.
 - Saisie : le temps d'un texte, d'un mot de passe ou d'une touche Entrée, les cadres du document sont cachés par `display: none` puis montrés comme ils étaient, et une entrée qu'aucun écouteur du document n'a vue arriver dans son champ est refusée par `element_obscured`, jamais répondue `ok`.
-- Fichiers : `upload_file` n'envoie un fichier que depuis un dépôt que l'opérateur remplit dans le répertoire chiffré, un fichier par appel, après une fenêtre qui nomme le fichier et le site ; le modèle ne lit jamais le fichier et ne reçoit jamais son chemin.
+- Fichiers : `upload_file` n'envoie un fichier que depuis un dépôt que l'opérateur remplit dans le répertoire chiffré, un fichier par appel, après la fenêtre que le réglage des permissions demande, qui nomme le fichier et le site ; le modèle ne lit jamais le fichier et ne reçoit jamais son chemin.
 - Échec fermé : une table des montages illisible, un masque qui ne peut pas être dessiné ou un journal qui ne peut pas être
   écrit aboutit à un refus, jamais à un contrôle plus faible.
 - Entre les appels, ce qui compte quand un client exécute du code sur les outils : un seul geste à la fois dans un onglet, une seule fenêtre ouverte à la fois, un appel que le client abandonne ne fait plus rien, et un clic ou une touche qui a pu envoyer quelque chose ne se refait pas avant que l'onglet soit observé.
@@ -143,8 +143,7 @@ sous une ligne de couche. Les couches se reconnaissent à partir du seul instant
 
 Le client MCP agit pour le modèle et peut répondre seul à une demande. Une fenêtre `kdialog` ou `zenity`, lancée par le
 serveur sans shell, montre l'état lu dans le navigateur à cet instant et reçoit la réponse d'une personne. Sa première ligne
-dit ce qui est validé ; sa réponse par défaut, donnée par Entrée, Échap et une fenêtre fermée, est de décider plus tard, ce
-qui ne fait rien ; elle attend la réponse sauf si le profil de l'opérateur fixe un délai, et un appel que le client
+dit ce qui est validé ; sa réponse par défaut, donnée par Entrée, Échap et une fenêtre fermée, est `Do not allow`, qui ne fait rien ; elle attend la réponse sauf si le profil de l'opérateur fixe un délai, et un appel que le client
 abandonne la ferme. La demande propre au client
 (élicitation) n'est employée que quand l'opérateur déclare que le client n'y répond jamais seul.
 

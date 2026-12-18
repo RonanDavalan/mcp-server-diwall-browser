@@ -59,13 +59,15 @@ Next step: `mcp-server-diwall-browser-setup create --temporary`
 
 试用卷位于 `$XDG_RUNTIME_DIR` 之下，那是内存，安装助手拒绝在任何非内存位置创建它：磁盘上不写任何东西。`close`、关机或会话结束都会销毁它，连同您在浏览器中打开的网站会话、审计日志和证据。有交换分区的机器可能把内存写到交换分区上：报告会指出这一点，并说明该交换分区是否加密无法判定。不带该选项的 `create` 创建持久卷，保留以上全部内容。
 
-`create` 要求输入两次密码以作确认，再输入一次以打开新卷。对于持久卷，`gocryptfs` 随后会在您的终端上打印一次主密钥：请写在纸上或保存在密码管理器中，绝不要存放在本机磁盘的文件里；忘记密码时它是唯一的恢复手段。`--crypt-dir` 和 `--mount-dir`（绝对路径）可选择其他位置。当 `--crypt-dir` 指向一个已经存在的卷（从另一台机器复制来的，或由 Plasma Vault 创建的）时，`create` 不会初始化它：它用您的密码打开它并写入配置文件。只有看到卷已挂载之后才写入配置文件，且不允许任何网站：让模型在网站上工作之前，请把您的网站加入 `allowed_origins`（第 5 节）。它从不替换您能打开的卷或它无法读取的配置文件；只替换卷已不存在（结束了的试用）或不是 `gocryptfs` 卷的配置文件中的卷路径，并保留您的网站。
+`create` 要求输入两次密码以作确认，再输入一次以打开新卷。对于持久卷，`gocryptfs` 随后会在您的终端上打印一次主密钥：请写在纸上或保存在密码管理器中，绝不要存放在本机磁盘的文件里；忘记密码时它是唯一的恢复手段。`--crypt-dir` 和 `--mount-dir`（绝对路径）可选择其他位置。当 `--crypt-dir` 指向一个已经存在的卷（从另一台机器复制来的，或由 Plasma Vault 创建的）时，`create` 不会初始化它：它用您的密码打开它并写入配置文件。只有看到卷已挂载之后才写入配置文件。全新安装的配置文件是自由的：任何网站（包括本机及其网络），没有确认窗口，也没有上限（第 5 节“全新安装、更新与示例”）。它从不替换您能打开的卷或它无法读取的配置文件；只替换卷已不存在（结束了的试用）或不是 `gocryptfs` 卷的配置文件中的卷路径，并保留您的网站和设置。
 
-`browser` 只有在卷打开时才启动浏览器，与终端分离以便比终端存活得久，使用卷中配置文件的 `--user-data-dir` 和操作者配置文件所定端口上的 `--remote-debugging-port`。请自己在该浏览器中登录您的网站：打开会话是您的事。`close` 先停止浏览器（因为它在卷中写入），等它结束，再用 `fusermount3 -u` 卸载，从不使用 `-z`。对于 Opera，它还会在卸载之前停止 Opera 退出时启动的更新辅助程序：若放任不管，该辅助程序会在卷关闭后写入挂载点。启动浏览器后，安装助手会等待调试端口（十秒，Google Chrome 新配置文件为四十秒）并说明何时应答；若未应答，命令说明可能的原因，但仍算成功，因为浏览器已经启动。在新配置文件上，Google Chrome 会打开两个需要您回答的窗口：先是使用条款（“Google Chrome and ChromeOS Additional Terms of Service”），在您接受之前调试端口保持关闭；然后是欢迎窗口，其中两个复选框（把 Chrome 设为默认浏览器、向 Google 发送使用统计和崩溃报告）已经勾选：取消您不想要的。安装助手在等待之前会先告知，服务器绝不代您接受任何东西；Debian 13 的 Chromium 156 两个窗口都没有显示。浏览器以 `--password-store=basic` 启动，使其首个页面不必等待桌面的密钥服务（第 12 节）。输出最后给出剩下的两个步骤：把服务器添加到您的 MCP 客户端并重启客户端，以及给模型第一个网站（下面的 `allow`）。
+`browser` 只有在卷打开时才启动浏览器，与终端分离以便比终端存活得久，使用卷中配置文件的 `--user-data-dir` 和操作者配置文件所定端口上的 `--remote-debugging-port`。请自己在该浏览器中登录您的网站：打开会话是您的事。`close` 先停止浏览器（因为它在卷中写入），等它结束，再用 `fusermount3 -u` 卸载，从不使用 `-z`。对于 Opera，它还会在卸载之前停止 Opera 退出时启动的更新辅助程序：若放任不管，该辅助程序会在卷关闭后写入挂载点。启动浏览器后，安装助手会等待调试端口（十秒，Google Chrome 新配置文件为四十秒）并说明何时应答；若未应答，命令说明可能的原因，但仍算成功，因为浏览器已经启动。在新配置文件上，Google Chrome 会打开两个需要您回答的窗口：先是使用条款（“Google Chrome and ChromeOS Additional Terms of Service”），在您接受之前调试端口保持关闭；然后是欢迎窗口，其中两个复选框（把 Chrome 设为默认浏览器、向 Google 发送使用统计和崩溃报告）已经勾选：取消您不想要的。安装助手在等待之前会先告知，服务器绝不代您接受任何东西；Debian 13 的 Chromium 156 两个窗口都没有显示。浏览器以 `--password-store=basic` 启动，使其首个页面不必等待桌面的密钥服务（第 12 节）。输出最后给出剩下的步骤：把服务器添加到您的 MCP 客户端，重启客户端，以及在您的设置限制网站时添加网站（下面的 `allow`）。
 
-`allow ADDRESS` 向 `allowed_origins` 添加一个网站，使您无需编辑 `profile.json` 就能给模型第一个网站：`mcp-server-diwall-browser-setup allow https://example.invalid`。完整地址（`https://example.invalid/account/open`）会截取为其来源（协议、名称、端口），命令会说明这一点；已在列表中的网站不会写两次；子域通配符、带用户名的地址以及任何非 `http`、`https` 的内容都会被拒绝（`invalid_origin`），通配符要写在配置文件里（第 5 节）。与 `create` 一样，该命令要求终端，因为配置文件是一项安全设置，应由您亲手输入的命令写入：shell 没有终端的模型会被拒绝（`no_terminal`）。自行打开伪终端的模型能通过这道关卡，`create` 亦然；在“正常”和“零容忍”级别，您账户的配置文件不在模型账户的触及范围内。该命令不改写配置文件的其他内容，来源策略（除非您另有选择，否则为 `strict`）和其他网站都不变；服务器在下一次调用时读取新网站，无需重启。
+`allow ADDRESS` 用于 `origin_policy` 为 `strict` 或 `discovery` 的配置文件（全新安装为 `open`，不需要任何清单）。它向 `allowed_origins` 添加一个网站，使您无需编辑 `profile.json`：`mcp-server-diwall-browser-setup allow https://example.invalid`。完整地址（`https://example.invalid/account/open`）会截取为其来源（协议、名称、端口），命令会说明这一点；已在列表中的网站不会写两次；子域通配符、带用户名的地址以及任何非 `http`、`https` 的内容都会被拒绝（`invalid_origin`），通配符要写在配置文件里（第 5 节）。与 `create` 一样，该命令要求终端，因为配置文件是一项安全设置，应由您亲手输入的命令写入：shell 没有终端的模型会被拒绝（`no_terminal`）。自行打开伪终端的模型能通过这道关卡，`create` 亦然；在“正常”和“零容忍”级别，您账户的配置文件不在模型账户的触及范围内。该命令不改写配置文件的其他内容，来源策略和其他网站都不变；服务器在下一次调用时读取新网站，无需重启。
 
 `status` 由模型调用，说明什么在阻塞，并在 `next_command` 中给出能解除阻塞的子命令：目录阻塞时位于 `encrypted_directory` 下，浏览器不应答时位于 `browser` 下，某项去掉窗口的设置尚未确认时位于 `permissions` 下（`mcp-server-diwall-browser-setup permissions`），没有配置文件或无法读取时位于 `server` 顶部（原因在 `profile_error` 中；`mcp-server-diwall-browser-setup check` 指出错在哪里）。把服务器添加到 MCP 客户端后，请重启客户端：已经打开的会话看不到新的服务器。
+
+当服务器读取的是由 `MCP_DIWALL_BROWSER_PROFILE` 指定、且不是标准配置文件时，它给出的每条命令都以该赋值开头（`MCP_DIWALL_BROWSER_PROFILE=… mcp-server-diwall-browser-setup browser`）：shell 没有服务器的环境变量，不带赋值的命令会作用于标准配置文件，也就是另一个浏览器和另一个加密卷。当该配置文件上已有浏览器在运行而端口尚未打开时，`browser` 也不会再打开第二个窗口，而是等待端口。
 
 本节给出的电脑状态是“鲁莽（不推荐）”级别：模型与加密目录共用您的账户。项目网站上的 [“选择您的级别”](https://mcp-diwall.davalan.fr/zh-cn/guides/choose-your-level/) 页面列出三个级别和各自的步骤。
 
@@ -106,8 +108,8 @@ Next step: `mcp-server-diwall-browser-setup create --temporary`
 ## 1. 您需要什么
 
 - Linux。本指南针对 Debian 13 编写，项目的测试在该系统上运行。
-- Python 3.12 或更新版本。
-- Chromium 系浏览器：Google Chrome、Chromium、Brave 或 Opera。服务器不检查浏览器版本。Chrome 136 及以后版本在浏览器默认配置文件上忽略调试端口，这是服务器需要专用配置文件的原因之一（项目未测量过这一行为；无论如何服务器都拒绝默认配置文件）。测试在项目环境的 Chromium 141 和操作者机器上的 Chrome 154 上运行过；完整测试套件（含 915 个浏览器测试）在 Google Chrome 158.0.8127.88 上通过，早先版本的 536 个浏览器测试也在 Chromium 155.0.8059.39（Debian 13）上单独通过。那里没有 Chromium 154。使用 Brave 157.1.99.57 和 Chromium 156.0.8078.79 时，项目的测试台整体通过：17 项页面读取检查、84 项安全检查和七个操作场景。
+- Python 3.11 或更新版本。
+- Chromium 系浏览器：Google Chrome、Chromium、Brave 或 Opera。服务器不检查浏览器版本。Chrome 136 及以后版本在浏览器默认配置文件上忽略调试端口，这是服务器需要专用配置文件的原因之一（项目未测量过这一行为；无论如何服务器都拒绝默认配置文件）。测试在项目环境的 Chromium 141 和操作者机器上的 Chrome 154 上运行过；完整测试套件（含 917 个浏览器测试）在 Google Chrome 159.0.8154.112 上通过，早先版本的 536 个浏览器测试也在 Chromium 155.0.8059.39（Debian 13）上单独通过。那里没有 Chromium 154。使用 Brave 157.1.99.57 和 Chromium 156.0.8078.79 时，项目的测试台整体通过：17 项页面读取检查、84 项安全检查和七个操作场景。
 - 在 64 位 ARM 机器上，使用同一个软件包和同样的命令，浏览器用发行版提供的（Raspberry Pi OS 上为 `chromium`，版本 155.0.8059.79）。在 8 GB 内存的 Raspberry Pi 4 Model B 上做过测量：安装、首次启动、冒烟测试和完整测试套件，其中 2694 个测试通过、1 个跳过（其中五个测试是该机器的测量，仓库中不包含）。Raspberry Pi 4 的处理器没有 AES 指令，`gocryptfs` 在创建卷时会提示：它建议使用 `-xchacha` 选项。在不支持 AES 指令的处理器上，安装助手自行添加该选项，并在询问密码之前说明；有 AES 指令时保留 `gocryptfs` 的默认值，因为那种情况下默认值至少同样快。在 Raspberry Pi 4 内存中的卷上，`-xchacha` 写入 4000 个小文件（106 MB，相当于一个浏览器配置文件的大小）用时 5.0 秒而非 6.7 秒，读回用时 3.0 秒而非 4.4 秒；写入 200 MiB 文件的速度为 104 MB/s 而非 59，读取为 135 而非 67；同样的工作量，`gocryptfs` 消耗处理器时间 12 秒而非 21 秒。在卷中打开 Chromium 配置文件两种方式用时相同（0.6 到 0.7 秒）：收益体现在服务器读写的文件上，以及给小型机器上其他服务留下的负载上。密码和主密钥的使用方式相同。用 `-xchacha` 创建的卷只能用 `gocryptfs` 2.x 打开，已存在的卷不会改变。
 - 加密目录需要 `fuse3` 和 `gocryptfs`。
 - 确认窗口需要 `kdialog` 或 `zenity`，由您的发行版安装：服务器在 `PATH` 中查找它们，只运行位于他人无法写入的目录（`/usr/bin`、`/bin`、软件包管理器的存储区）中且属于 `root` 的程序。放在 `~/.local/bin` 或您账户任何目录中的程序会被跳过，此时 `setup check` 显示没有 `confirmation_window` 工具。
@@ -132,7 +134,7 @@ iproute2:
 git:
   Candidate: 1:2.47.3-0+deb13u1
 chromium:
-  Candidate: 156.0.8078.114-1~deb13u1
+  Candidate: 156.0.8078.149-1~deb13u1
 ```
 
 安装命令，已在干净的 Debian 13 容器和干净的 Ubuntu 24.04 容器中重新执行过：
@@ -158,7 +160,7 @@ sudo apt install ./google-chrome-stable_current_amd64.deb
 
 ## 2. 安装
 
-**从软件包安装。** 在 Debian、Ubuntu、Fedora、openSUSE Leap 和 Arch Linux 上，原生软件包取代下面的克隆、虚拟环境和安装步骤（在 Debian 13 和 Ubuntu 24.04 上，安装命令是 `sudo apt install ./mcp-server-diwall-browser_0.0.2-3_all.deb`，在存放该文件的目录中运行；其他发行版的命令见 `README.md`）。它把服务器安装到 `/usr/lib/mcp-server-diwall-browser`，带自己的虚拟环境，并把三条命令放进 `PATH`：`mcp-server-diwall-browser`（服务器）、第 6 节的命令 `mcp-server-diwall-browser-credential-import`，以及首次启动的命令 `mcp-server-diwall-browser-setup`。在 `README.md` 和第 2.1 节的连接配置块中，命令相应地是不带参数的 `mcp-server-diwall-browser`；在第 6 节中，`mcp-server-diwall-browser-credential-import` 取代 `.venv/bin/python -m mcp_server_diwall_browser.credential_import`，安装助手命令取代 `.venv/bin/python -m mcp_server_diwall_browser.setup`。软件包在安装结束时打印达到“正常”级别的两种方式（菜单条目和 `mcp-server-diwall-browser-setup normal`）以及试用服务器的第一条命令。测试和冒烟测试属于克隆版本：软件包不附带它们。第 3 节起的内容完全相同。
+**从软件包安装。** 在 Debian、Ubuntu、Fedora、openSUSE Leap 和 Arch Linux 上，原生软件包取代下面的克隆、虚拟环境和安装步骤（在 Debian 13 和 Ubuntu 24.04 上，安装命令是 `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb`，在存放该文件的目录中运行；其他发行版的命令见 `README.md`）。它把服务器安装到 `/usr/lib/mcp-server-diwall-browser`，带自己的虚拟环境，并把三条命令放进 `PATH`：`mcp-server-diwall-browser`（服务器）、第 6 节的命令 `mcp-server-diwall-browser-credential-import`，以及首次启动的命令 `mcp-server-diwall-browser-setup`。在 `README.md` 和第 2.1 节的连接配置块中，命令相应地是不带参数的 `mcp-server-diwall-browser`；在第 6 节中，`mcp-server-diwall-browser-credential-import` 取代 `.venv/bin/python -m mcp_server_diwall_browser.credential_import`，安装助手命令取代 `.venv/bin/python -m mcp_server_diwall_browser.setup`。软件包在安装结束时打印达到“正常”级别的两种方式（菜单条目和 `mcp-server-diwall-browser-setup normal`）以及试用服务器的第一条命令。测试和冒烟测试属于克隆版本：软件包不附带它们。第 3 节起的内容完全相同。
 
 本节余下部分是从克隆安装。
 
@@ -175,7 +177,7 @@ cd ~/mcp-server-diwall-browser
 python3 --version
 ```
 
-它应打印 `Python 3.12` 或更高版本。如果打印出更旧的版本，请在下一条命令中用带版本号的解释器名称，例如用 `python3.12` 或 `python3.13` 代替 `python3`。
+它应打印 `Python 3.11` 或更高版本。如果打印出更旧的版本，请在下一条命令中用带版本号的解释器名称，例如用 `python3.11` 或 `python3.13` 代替 `python3`。
 
 创建虚拟环境，安装服务器及其测试工具：
 
@@ -193,17 +195,17 @@ python3 -m venv .venv
 .venv/bin/python scripts/smoke_test.py
 ```
 
-本版本代码用 Python 3.12.11 的输出（其中 915 个测试需要浏览器）：
+本版本代码用 Python 3.12.11 的输出（其中 917 个测试需要浏览器）：
 
 ```
-4692 passed, 1 skipped, 915 deselected, 1 warning in 719.85s (0:11:59)
+4808 passed, 1 skipped, 917 deselected, 1 warning in 732.05s (0:12:12)
 ```
 
 那条警告是 MCP SDK 所用库 `pydantic_settings` 的 `IncompleteFieldDefinitionWarning`；带着它所有测试都能通过。跳过的测试会更改文件所有者，这需要 root（`tests/test_credentials.py`）。
 
 ```
 browser executable: google-chrome (Chrome/158.0.8127.88)
-server                        0.0.2, configured: True
+server                        0.0.3, configured: True
 browser                       Chrome/158.0.8127.88, attached: True
 encrypted directory           mounted (no code), action expected: none
 tab origin                    http://127.0.0.1:34407
@@ -218,10 +220,10 @@ result: conforming
 
 `tab origin` 中的端口每次运行都不同：演示页面在 `127.0.0.1` 的某个空闲端口上提供。冒烟测试按顺序在您的 `PATH` 中查找 `google-chrome`、`google-chrome-stable`、`chromium`、`chromium-browser` 和 `brave-browser`。一个都找不到时，它打印 `smoke test: no Chromium-family browser found (looked for: google-chrome, google-chrome-stable, chromium, chromium-browser, brave-browser)` 并返回 3（缺少 `gocryptfs` 或 `fusermount3` 时有单独的消息并返回 4）。结果符合预期时返回 0，不符时返回 1（不同的行以 `<- not as expected` 结尾）。加密目录一行显示 `mounted`：没有可写审计日志的加密目录，服务器不对任何页面操作，因此冒烟测试用 `gocryptfs` 自建一个，在测试期间挂载，结束时卸载；您的目录不受影响。`--save-image ~/observe.png` 写出模型收到的图像。
 
-当 `PATH` 中有浏览器时，`.venv/bin/python -m pytest -q` 还会运行 915 个浏览器测试；每个测试以无头方式在空白临时配置文件上启动浏览器。在 `PATH` 中找到 Google Chrome 158.0.8127.88、使用不带 git 历史的代码树副本时（跳过读取受跟踪文件清单的两个测试）：
+当 `PATH` 中有浏览器时，`.venv/bin/python -m pytest -q` 还会运行 917 个浏览器测试；每个测试以无头方式在空白临时配置文件上启动浏览器。在 `PATH` 中找到 Google Chrome 159.0.8154.112、使用不带 git 历史的代码树副本时（跳过读取受跟踪文件清单的两个测试）：
 
 ```
-5605 passed, 3 skipped, 1 warning in 3954.60s (1:05:54)
+5723 passed, 3 skipped, 1 warning in 3852.90s (1:04:12)
 ```
 
 然后按下一部分把服务器接到您的 MCP 客户端。
@@ -384,9 +386,23 @@ rmdir ~/Vaults/Main
 
 ## 5. 操作者配置文件
 
+### 全新安装、更新与示例
+
+服务器安装时就是自由的，您像限制浏览器一样限制它。
+
+- 全新安装：`create` 写入 `"origin_policy": "open"`、`"open_local": true`、`"check_destinations": false`，把 `limits` 的三个上限设为 `0`（`max_unprompted_per_hour`、`max_actions_per_session`、`max_pages_per_session`），并写入 `"permissions": {"mode": "bypass", "require_ack": false}`。模型打开任何网站（包括本机及其网络），并且不询问您就行动，付款、删除和机密变更也是如此。
+- 更新不会改变已有安装：服务器不改写您的配置文件，配置文件中没有的键保持原来的含义。
+- 限制的方法：`mcp-server-diwall-browser-setup permissions` 提供 `Free`（自由）、`Ask me before acting`（操作前询问我）和 `Read only`（只读），可用于所有网站或逐个网站；`origin_policy` 限制网站（见下文）。
+- 让已有安装变为自由：从随附的 `profile-free.json` 中取上述键写入您的 `profile.json`，或在 `permissions` 中选择 `Free`，它会写入这些键。
+- 示例是完整的配置文件：随软件包安装在 `/usr/share/doc/mcp-server-diwall-browser/examples/`，在仓库中位于 `docs/examples/`：`profile-free.json`、`profile-like-0.0.2.json` 和 `profile-like-0.0.1.json`，附有说明需要替换什么的 `README.md`。
+
+页面可能带有写给模型看的文字，而在自由设置下，这样的文字与付款或删除之间没有任何窗口。要保护自己，请选择 `Ask me before acting`，在 `strict` 或 `discovery` 下列出您的网站，或给模型一个单独的账户（[选择您的级别](https://mcp-diwall.davalan.fr/zh-cn/guides/choose-your-level/)）。
+
+### 配置文件
+
 服务器从 `~/.config/mcp-server-diwall-browser/profile.json`（设置了 `XDG_CONFIG_HOME` 时为 `$XDG_CONFIG_HOME/mcp-server-diwall-browser/profile.json`）读取操作者配置文件，或从环境变量 `MCP_DIWALL_BROWSER_PROFILE`（`README.md` 的连接配置块设置它）给出的绝对路径读取。服务器在每次调用时重新读取：改动无需重启即可生效。
 
-`mcp-server-diwall-browser-setup create` 写出该文件，带卷路径且不允许任何网站；本节余下部分用于添加网站和手动编写该文件。服务器要求绝对路径，不展开 `~` 或 `$HOME`：下面的命令让 shell 把您的主目录写进文件。它是包含所有键的完整示例，服务器接受它写出的文件。把来源和浏览器换成您自己的，值有变化时再用编辑器修改文件：
+`mcp-server-diwall-browser-setup create` 写出该文件，带卷路径和下面的自由设置；本节余下部分用于添加网站和手动编写该文件。服务器要求绝对路径，不展开 `~` 或 `$HOME`：下面的命令让 shell 把您的主目录写进文件。它是一个受限配置文件的完整示例（只限列出的网站，每个需要确认的操作之前弹出确认窗口），服务器接受它写出的文件。把来源和浏览器换成您自己的，值有变化时再用编辑器修改文件：
 
 ```
 mkdir -p -m 700 ~/.config/mcp-server-diwall-browser
@@ -418,8 +434,10 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `schema_version`：始终为 `1`。
 - `secrets_dir`：加密目录打开的位置（绝对路径）。
 - `secrets_crypt_dir`（可选）：磁盘上的加密目录。有了它，服务器能区分已关闭的加密目录和从未创建过的目录；没有它时，已关闭的目录显示为 `closed_or_absent`。
-- `allowed_origins`：服务器读取和操作的网站，每项是一个来源（协议、主机、端口）或一个子域通配符（见下），最多 200 项。在 `strict` 策略下，其他任何页面只返回其来源；另外两种策略接纳得更多（见下）。
-- `origin_policy`（可选）：`strict`、`discovery` 或 `open`；缺省为 `strict`。任何其他值都会被拒绝（`profile_invalid`），绝不当作三者之一读取。各自的作用见下文“来源策略”。
+- `allowed_origins`：服务器读取和操作的网站，每项是一个来源（协议、主机、端口）或一个子域通配符（见下）。在 `strict` 策略下，其他任何页面只返回其来源；另外两种策略接纳得更多（见下）。
+- `origin_policy`（可选）：`strict`、`discovery` 或 `open`；缺省为 `strict`，全新安装的配置文件为 `open`。任何其他值都会被拒绝（`profile_invalid`），绝不当作三者之一读取。各自的作用见下文“来源策略”。
+- `open_local`（可选）：仅在 `open` 下生效，同时开放本机及其网络；缺省为 `false`。浏览器的调试端口仍被拒绝。
+- `check_destinations`（可选）：缺省为 `true`：页面向您的列表不接纳的网站发起的写请求会要求窗口。设为 `false` 时，您的决定针对标签页的网站，而不是其页面请求发往何处；凭据仍只发往其自身的来源。
 - `confirm_each_change`：`allowed_origins` 中的来源或通配符，在这些来源上每个 `click`、`fill`、`select_option`、回车键和已接受的对话框都要求确认，而不仅是付款、删除和机密变更。
 - `local_model_origins`：确切来源，从不用通配符，是您希望由本机运行的模型处理的来源。服务器在 `status`（`local_model_only`）中显示它们，除此之外不做任何事：它无法知道模型在哪里运行。
 - `declarations.local_model_client`：您声明 MCP 客户端在本机运行其模型。
@@ -429,16 +447,18 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `browser.profile_dir`：专用配置文件的 `--user-data-dir`（绝对路径）。`status` 在 `profile_encrypted` 中说明该路径是否位于打开的加密目录内；那是配置文件的声明，并不表明浏览器把数据保存在哪里。
 - `browser.debug_port`：`--remote-debugging-port`，1024 到 65535（默认 `9222`）。
 - `limits.min_action_delay_ms`：两个操作之间的最短时间，0 到 60000（默认 250）。
-- `limits.max_actions_per_session`：一个服务器进程允许的操作数，1 到 100000（默认 1000）；`0` 表示无上限，此时 `status` 在 `counters.unlimited` 下列出 `actions`。该上限是防止循环的断路器：除非您希望会话永不停止，否则请保留。
-- `limits.max_pages_per_session`：一个服务器进程打开或导航到的页面数，1 到 100000（默认 200）；`0` 表示无上限，同上。
-- `limits.max_unprompted_per_hour`：一个服务器进程在滑动一小时内不经窗口放行的、`edit` 以外类别的操作数，1 到 100000（默认 30）；超过后窗口重新打开（见下文“权限模式”）。
+- `limits.max_actions_per_session`：一个服务器进程允许的操作数（默认 1000）；`0` 表示无上限，此时 `status` 在 `counters.unlimited` 下列出 `actions`。该上限是防止循环的断路器：除非您希望会话永不停止，否则请保留。
+- `limits.max_pages_per_session`：一个服务器进程打开或导航到的页面数（默认 200）；`0` 表示无上限，同上。
+- `limits.max_unprompted_per_hour`：一个服务器进程在滑动一小时内不经窗口放行的、`edit` 以外类别的操作数（默认 30；`0` 表示无上限）；超过后窗口重新打开（见下文“权限模式”）。
 - `limits.max_text_chars`：`observe` 带 `include: ["text"]` 时返回整页文字的上限，1000 到 2000000 字符（默认 20000）；文字被截断时会告知模型（第 7 节“读取页面的全部文字”）。
 - `limits.download_max_bytes`：单次下载上限，1048576（1 MiB）到 10737418240（10 GiB），默认 104857600（100 MiB）。浏览器截断超过上限的下载，结果会说明；上限还会被压低到加密目录所在磁盘的剩余空间减去 64 MiB，剩余空间更少的磁盘不接受任何下载。
+- `limits.download_window_ms`：点击或按键之后，页面发起的下载在多长时间内仍可进入加密目录，0 到 120000 ms（默认 0：该设置随操作一起关闭）。先准备文件的网站（付款后生成的凭证）会在点击几秒后才发起下载；设为 30000 可让它进入。该下载不在已经返回的操作结果中：`status` 会列出它。下一个操作会提前关闭该时间窗。
 - `upload_dir`（可选）：`upload_file` 可发送文件的投放目录（第 9 节）：加密目录内的绝对路径，解析链接后判断；缺省为 `<secrets_dir>/mcp-server-diwall-browser/depot`。卷外路径，或服务器自己写入的目录之一（`credentials`、`journal`、`evidence`、`downloads`、`run`、`browser-profile`），会被拒绝（`profile_invalid`）。
 - `label`（可选）：本配置文件的名称，1 到 24 个小写字母、数字或 `-`。它出现在每个窗口标题末尾（`Diwall MCP — Payment — perso`），给模型的拒绝信息和 `status` 也带有它：一个桌面上有两个配置文件时，您能看出是哪个在询问。
 - `language`（可选）：服务器打开的每个窗口以及描述权限设置的文字所用语言，取 `auto`、`en`、`fr`、`de`、`es` 和 `zh`（简体中文）之一；默认 `auto` 跟随服务器进程的区域设置（依次 `LC_ALL`、`LC_MESSAGES`、`LANG`，所有 `zh*` 区域设置都给中文），若都不指向这五种语言则用英语。由服务管理器启动的服务器没有区域设置：请在此写明语言。机器上没有能显示中文的字体（`fc-list :lang=zh-cn` 为空）时，中文窗口改用英语显示，而不是显示空白方框。`status` 给出 `language`：该键值和实际显示的语言。任何其他值都被拒绝（`profile_invalid`）。`mcp-server-diwall-browser-setup language CODE` 写入该键，`mcp-server-diwall-browser-setup normal` 会把您会话的语言写进专用账户的配置文件（该账户的服务器没有区域设置）。安装助手、`server.error` 的拒绝信息、保存页面的标记以及 `mcp-server-diwall-browser-credential-create` 的帮助使用同一语言。`permissions` 知情确认要求您输入的词就是该语言的词（`yes`、`oui`、`ja`、`sí`、`是`）。无论语言为何，`gocryptfs` 的提示（`Password:`、`Repeat:`）是它自己的英文提示。
-- `permissions.mode`（可选）：服务器对检测到的操作如何处理，取 `read_only`、`manual`、`accept_submits`、`session`、`dont_ask` 和 `bypass` 之一；缺省为 `manual`。任何其他值被拒绝（`profile_invalid`）。各模式的作用见下文“权限模式”。
-- `permissions.rules`（可选）：最多五十条规则，让某个网站使用自己的模式，或对某个类别使用自己的决定，见下文“权限模式”。
+- `permissions.mode`（可选）：服务器对检测到的操作如何处理，取 `read_only`、`manual`、`accept_submits`、`session`、`dont_ask` 和 `bypass` 之一；缺省为 `manual`，全新安装的配置文件为 `bypass`。任何其他值被拒绝（`profile_invalid`）。各模式的作用见下文“权限模式”。
+- `permissions.rules`（可选）：规则，让某个网站使用自己的模式，或对某个类别使用自己的决定，见下文“权限模式”。
+- `permissions.require_ack`（可选）：缺省为 `true`：去掉窗口的设置只有在您知情确认后才生效。全新安装的配置文件为 `false`。`permissions` 在写入 `bypass` 以外的模式时会去掉 `false`。
 - `permissions.wait_s`（可选）：确认窗口等待时间，0 到 86400 秒；默认 `0`，一直等到您回答（第 9 节）。
 - `permissions.notify_command`（可选）：每次打开窗口时启动的程序，写成最多 16 个元素的列表，第一个是绝对路径，其余是参数；默认为空，什么也不启动（第 9 节）。
 
@@ -452,29 +472,32 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 
 | 策略 | 不在列表中的来源 | 暴露什么 |
 |---|---|---|
-| `strict`（默认，配置文件缺该键时也是如此） | 不打开、不读取：`origin_not_allowed` | 只有您列出的网站 |
+| `strict`（配置文件缺该键时即如此） | 不打开、不读取：`origin_not_allowed` | 只有您列出的网站 |
 | `discovery` | 在任何内容发出之前，服务器弹窗询问您，每个来源一次 | 您列出的网站以及您在弹窗中放行的网站 |
-| `open` | 打开、读取并操作，本机及本地网络除外 | 模型访问的所有公网网站 |
+| `open` | 打开、读取并操作；本机及本地网络仅在 `open_local` 时 | 模型访问的所有公网网站 |
 
-**`discovery`。** 当模型要求打开列表中没有的来源地址，或服务器遇到这样的来源要读取或操作它（经由链接或重定向）时，它用 `kdialog` 或 `zenity` 在您屏幕上打开一个窗口；对于地址，窗口出现在任何请求发出之前。窗口属于服务器：客户端和模型无法回答它。窗口只包含来源和三句固定文字，不含页面或模型写的任何内容，包括所要求的地址。三个回答：
+**`discovery`。** 当模型要求打开列表中没有的来源地址，或服务器遇到这样的来源要读取或操作它（经由链接或重定向）时，它用 `kdialog` 或 `zenity` 在您屏幕上打开一个窗口；对于地址，窗口出现在任何请求发出之前。窗口属于服务器：客户端和模型无法回答它。窗口只包含来源和三句固定文字，不含页面或模型写的任何内容，包括所要求的地址。四个回答：
 
-- `Refuse`（拒绝）：默认回答，关闭窗口也等于它；该来源的任何内容都不打开、不读取，拒绝信息说明该来源在本次会话中被拒绝。
-- `This session`（本次会话）：该来源被读取和操作，直到服务器停止；什么也不写入。它只在 `discovery` 下成立：如果服务器运行期间您把策略改为 `strict` 或 `open`，本次会话接纳的来源就不再被接纳、读取或导航。
-- `Add to the list`（加入列表）：服务器把这个确切来源（不带通配符）写到 `allowed_origins` 末尾。它通过旁边的一个文件以 600 权限写配置文件，一步到位替换，不改动其他任何内容。
+- `Do not allow`（不允许）：默认回答，回车、Escape 和关闭窗口都给出它；该来源的任何内容都不打开、不读取，拒绝信息说明该来源在本次会话中被拒绝。
+- `This time only`（仅这一次）：模型打开该来源并在其上操作，直到它前往其他网站；下次访问会再次询问。
+- `While the browser is open`（浏览器打开期间）：不写入任何内容；在浏览器或服务器停止之前，该来源可读取、可操作，其上的操作不再弹窗。这样接纳的来源只在 `discovery` 下成立：如果服务器运行期间您把策略改为 `strict` 或 `open`，它就不再被接纳。
+- `Always`（始终）：服务器把这个确切来源（不带通配符）写到 `allowed_origins` 末尾，并在 `permissions.rules` 中写入规则 `{"origins": ["…"], "always": true}`：此后该网站不再询问任何事，包括付款、删除和机密变更。它先把配置文件复制为 `profile.json.bak-<date>`，再通过旁边的一个文件以 600 权限一步到位地写入。模型调用的任何工具都不会写这条规则。
+
+当您的权限设置还在等待您的知情确认，或由客户端代替窗口向您提问时，只提供前两个回答。
 
 拒绝、在您设置了 `permissions.wait_s` 时超时无回答（第 9 节），或窗口无法显示（没有 `kdialog` 或 `zenity`，没有显示器），都使该来源保持被拒绝，直到服务器重启前不再询问同一来源。一个进程最多显示五个窗口：之后未询问过的来源直接拒绝，不弹窗。这样添加的来源不绑定任何凭据（第 6 节）。`status` 在 `session_origins` 中列出本次会话接纳的来源，每次回答在审计日志中记一行 `origin_decision`。来源超过 25 个时，`status` 只列出带特殊设置（`confirm_each_change`、`local_model_only`）的来源，其余计入 `allowed_origins_count`；不在列表中的网站以 `origin_not_allowed` 拒绝，信息中给出该网站。
 
-仍然存在的风险：一个页面或页面里的某段文字，在恰当时刻把模型引向某个来源，就会得到一个窗口，而习惯性地回答就会接纳它。正因如此，默认回答是 `Refuse`，写入的来源是确切的，窗口从不含页面里的任何一个词，且锁定操作在每个已接纳的来源上仍需确认。
+仍然存在的风险：一个页面或页面里的某段文字，在恰当时刻把模型引向某个来源，就会得到一个窗口，而习惯性地回答就会接纳它。正因如此，默认回答是 `Do not allow`，写入的来源是确切的，窗口从不含页面里的任何一个词，且 `This time only` 在下次访问时会再次询问。
 
-**`open`。** 所有 `http` 或 `https` 来源都被打开、读取和操作，包括您从未列出的。这是最自由也风险最大的策略，由您选择：模型访问的每个页面的内容都会发给模型的提供商，页面还可能带有写给模型看的文字。即便如此，仍以列表为准的是：本机及其网络，即 `localhost`、不带点的名称、以 `.local`、`.localhost`、`.lan`、`.home.arpa`、`.internal`、`.corp`、`.localdomain`、`.intranet`、`.home` 或 `.private` 结尾的名称，以及互联网上不可路由的数字地址（本机、专用网络、链路本地地址、共享地址、文档用地址）。解析到专用地址的公网名称检测不出来。`status` 在 `origin_policy_note` 中说明每个页面都会发给提供商。
+**`open`。** 所有 `http` 或 `https` 来源都被打开、读取和操作，包括您从未列出的。这是最自由也风险最大的策略，由您选择：模型访问的每个页面的内容都会发给模型的提供商，页面还可能带有写给模型看的文字。设置 `open_local: true`（全新安装即如此写入）时，本机及其网络也开放，浏览器的调试端口除外。没有该键时，以下仍以列表为准： `localhost`、不带点的名称、以 `.local`、`.localhost`、`.lan`、`.home.arpa`、`.internal`、`.corp`、`.localdomain`、`.intranet`、`.home` 或 `.private` 结尾的名称，以及互联网上不可路由的数字地址（本机、专用网络、链路本地地址、共享地址、文档用地址）。解析到专用地址的公网名称检测不出来。`status` 在 `origin_policy_note` 中说明每个页面都会发给提供商。
 
-在三种策略下：只接纳 `http` 和 `https`（没有 `file:`，没有 `chrome:`）；凭据只在其文件绑定的确切来源上输入（第 6 节）；付款、不可撤销删除和机密变更在每个已接纳来源上仍有确认窗口（第 9 节）；上限依然生效；审计日志每一行都带有策略（`gates.origin_policy`）。
+在三种策略下：只接纳 `http` 和 `https`（没有 `file:`，没有 `chrome:`）；凭据只在其文件绑定的确切来源上输入（第 6 节）；付款、不可撤销删除和机密变更在每个已接纳来源上按您的权限设置处理（第 9 节），上限按您配置文件的设置；审计日志每一行都带有策略（`gates.origin_policy`）。
 
 要不编辑文件就添加一个确切来源，请在终端输入 `mcp-server-diwall-browser-setup allow ADDRESS`（见“首次启动”一节）。手动添加来源时编辑 `profile.json`：把它加入 `allowed_origins`（`"https://account.example.invalid"`），或加一个子域通配符；服务器在下一次调用时读取。要更改策略，写入该键，例如 `"origin_policy": "discovery"`；下一次调用即遵循，无需重启。
 
 ### 来源列表变更留下什么
 
-由于每次调用都重新读取配置文件，任何能写该文件的人都能向 `allowed_origins` 添加网站；当您在 `discovery` 策略的窗口中回答 `Add to the list` 时，服务器也会这么做。服务器无法阻止前者；它在两种情况下都事后留下痕迹。当 `allowed_origins`、`confirm_each_change`、`local_model_origins` 或 `origin_policy` 与服务器上一次调用时看到的不同，或在首次调用时与上次运行保存的不同时，会向 `journal/operations.jsonl` 添加一行，`status` 在 `server.notices` 中带有同样的变更：
+由于每次调用都重新读取配置文件，任何能写该文件的人都能向 `allowed_origins` 添加网站；当您在 `discovery` 策略的窗口中回答 `Always` 时，服务器也会这么做。服务器无法阻止前者；它在两种情况下都事后留下痕迹。当 `allowed_origins`、`confirm_each_change`、`local_model_origins` 或 `origin_policy` 与服务器上一次调用时看到的不同，或在首次调用时与上次运行保存的不同时，会向 `journal/operations.jsonl` 添加一行，`status` 在 `server.notices` 中带有同样的变更：
 
 ```
 {"ts":"2026-10-15T14:02:11.482+02:00","event":"profile_changed","changes":{"allowed_origins":{"added":["https://shop.example.invalid"],"removed":[]}},"client":{"name":"opencode","version":"2.0.29"},"host":"workstation","user":"operator"}
@@ -504,7 +527,7 @@ grep profile_changed ~/Vaults/Main/mcp-server-diwall-browser/journal/operations.
 
 ### 权限模式
 
-服务器能检测什么固定在它的代码中：锁定操作的词汇、银行卡字段和类别不在配置文件中设置。对检测到的操作如何处理，则由您设置。有七类操作需要决定：`edit`（填写字段、选择选项）、`submit`（模型声明的发送）、`dialog`（接受页面的提问）、`upload`（投放目录中的文件）以及三个锁定操作 `payment`、`deletion` 和 `secret_change`。导航、读取、滚动和等待不属于任何一类，从不锁定。四种决定：`allow`（操作通过，审计日志记录）、`ask`（每个操作一个窗口）、`ask_once`（对该网站和该类别第一次弹窗，之后窗口的第四个回答 `Yes, and for this site until the server stops` 持续到服务器停止）和 `deny`（不弹窗拒绝，`permission_denied`）。六种模式为每个类别给出一个决定：
+服务器能检测什么固定在它的代码中：锁定操作的词汇、银行卡字段和类别不在配置文件中设置。对检测到的操作如何处理，则由您设置。有七类操作需要决定：`edit`（填写字段、选择选项）、`submit`（模型声明的发送）、`dialog`（接受页面的提问）、`upload`（投放目录中的文件）以及三个锁定操作 `payment`、`deletion` 和 `secret_change`。导航、读取、滚动和等待不属于任何一类，从不锁定。四种决定：`allow`（操作通过，审计日志记录）、`ask`（每个操作一个窗口）、`ask_once`（对该网站和该类别第一次弹窗，该窗口的回答 `While the browser is open` 对整个网站有效，直到浏览器或服务器停止）和 `deny`（不弹窗拒绝，`permission_denied`）。六种模式为每个类别给出一个决定：
 
 | 模式 | 名称 | `edit` | `submit` | `dialog` | `upload` | `payment`、`deletion`、`secret_change` |
 |-----------------------|--------------|---------|-------------|-------------|-----------|---------------------|
@@ -515,7 +538,7 @@ grep profile_changed ~/Vaults/Main/mcp-server-diwall-browser/journal/operations.
 | `dont_ask` | 不再询问 | `allow` | `deny` | `deny` | `deny` | `deny` |
 | `bypass` | 无锁定 | `allow` | `allow` | `allow` | `allow` | `allow` |
 
-`manual` 是服务器一直以来的行为，也是默认值：没有 `permissions` 键的配置文件表现如旧。`permissions.rules` 让某个网站区别对待。每条规则有 `origins`（按 `allowed_origins` 写法的来源或子域通配符，或表示所有网站的 `"*"`），然后是 `mode`，或名为 `allow`、`ask`、`ask_once`、`deny` 的类别列表，或两者兼有。对某网站上的一个操作：基准取文件顺序中第一条覆盖该网站且带 `mode` 的规则的模式，否则取 `permissions.mode`；如果覆盖该网站的规则在某个列表中点名了该类别，则这些列表中最严格的一个取代基准（`deny` 先于 `ask`，再先于 `ask_once`，再先于 `allow`）；`confirm_each_change` 中的网站对 `edit`、`submit` 和 `dialog` 至少保持 `ask`，无论其他怎么写。因此向配置文件添加一行可以关闭某个操作，却无法打开另一行关闭的内容。文件每次调用都重新读取。
+`manual` 是没有 `permissions` 键的配置文件的行为；全新安装写入 `bypass`。`permissions.rules` 让某个网站区别对待。每条规则有 `origins`（按 `allowed_origins` 写法的来源或子域通配符，或表示所有网站的 `"*"`），然后是 `mode`，或名为 `allow`、`ask`、`ask_once`、`deny` 的类别列表，或两者兼有。对某网站上的一个操作：基准取文件顺序中第一条覆盖该网站且带 `mode` 的规则的模式，否则取 `permissions.mode`；如果覆盖该网站的规则在某个列表中点名了该类别，则这些列表中最严格的一个取代基准（`deny` 先于 `ask`，再先于 `ask_once`，再先于 `allow`）；`confirm_each_change` 中的网站对 `edit`、`submit` 和 `dialog` 至少保持 `ask`，无论其他怎么写。因此向配置文件添加一行可以关闭某个操作，却无法打开另一行关闭的内容。文件每次调用都重新读取。
 
 三个例子。一个聊天网站，提问不弹窗即可发出，其余不变：
 
@@ -547,13 +570,13 @@ grep profile_changed ~/Vaults/Main/mcp-server-diwall-browser/journal/operations.
 "permissions": {"mode": "manual", "rules": [{"origins": ["https://shop.example.invalid"], "deny": ["payment", "submit"]}]}
 ```
 
-打开某项设置之前，请了解检测不能保证什么：既无词语、无银行卡字段、模型也未声明提示的付款，在去掉窗口的模式下会作为已接受的发送、不经窗口发出（第 12 节）。在什么都不应发出的地方，请像上面那样拒绝该网站的发送和付款。`Permissions setting`（权限设置）窗口和 `mcp-server-diwall-browser-setup permissions` 会在您接受之前说出这句话。
+打开某项设置之前，请了解检测不能保证什么：既无词语、无银行卡字段、模型也未声明提示的付款，在去掉窗口的模式下会作为已接受的发送、不经窗口发出（第 12 节）。在什么都不应发出的地方，请像上面那样拒绝该网站的发送和付款。`Your settings`（权限设置）窗口和 `mcp-server-diwall-browser-setup permissions` 会在您接受之前说出这句话。
 
-去掉 `manual` 本会打开的窗口的设置（模式 `accept_submits`、`session` 和 `bypass`，规则 `allow` 或 `ask_once`）只有在您知情确认后才生效。服务器对该设置所决定的内容（模式、按顺序排列的规则、`confirm_each_change`；不含 `wait_s` 和 `notify_command`）计算摘要，与加密目录中的 `run/permissions-ack.json`（摘要、日期、渠道）比较。对该设置没有知情确认时，服务器按 `manual` 行事（任何决定都不比 `manual` 宽松，配置文件关闭的内容保持关闭），`status` 显示 `acknowledged: false`。在该设置第一次改变结果的操作上，它打开 `Permissions setting` 窗口，逐个网站说明哪些将不经窗口通过（`Everywhere: nothing is asked, payments, deletions and secret changes included`（中文版：所有地方：不会询问任何内容，包括付款、删除和机密变更）），并给出两个回答：默认的 `Refuse (open nothing)`（拒绝，不放开任何操作）和 `Accept this setting`（接受此设置）。接受则写入知情确认，只有设置改变时才再问；拒绝则直到服务器重启前不再询问。只收紧的设置（`read_only`、`dont_ask`、`ask` 和 `deny` 规则）不需要确认。窗口由您回答，从不由客户端回答：在没有显示器的机器上，知情确认由安装助手给出。
+去掉 `manual` 本会打开的窗口的设置（模式 `accept_submits`、`session` 和 `bypass`，规则 `allow` 或 `ask_once`）只有在您知情确认后才生效，除非配置文件写有 `require_ack: false`。服务器对该设置所决定的内容（模式、按顺序排列的规则、`confirm_each_change`；不含 `wait_s` 和 `notify_command`）计算摘要，与加密目录中的 `run/permissions-ack.json`（摘要、日期、渠道）比较。对该设置没有知情确认时，服务器按 `manual` 行事（任何决定都不比 `manual` 宽松，配置文件关闭的内容保持关闭），`status` 显示 `acknowledged: false`。在该设置第一次改变结果的操作上，它打开 `Your settings` 窗口，逐个网站说明哪些将不经窗口通过（`Everywhere: it asks you nothing, not even to pay, erase or change a password.`（中文版：所有地方：不会询问任何内容，包括付款、删除和机密变更）），并给出两个回答：默认的 `No, keep asking me`（拒绝，不放开任何操作）和 `Yes, accept this setting`（接受此设置）。接受则写入知情确认，只有设置改变时才再问；拒绝则直到服务器重启前不再询问。只收紧的设置（`read_only`、`dont_ask`、`ask` 和 `deny` 规则）不需要确认。窗口由您回答，从不由客户端回答：在没有显示器的机器上，知情确认由安装助手给出。
 
-`mcp-server-diwall-browser-setup permissions` 无需编写 JSON 即可设置以上全部。不带选项时，在终端中它用平实的语言说明当前设置，先让您选择总体模式，再逐个网站选择某种模式或“与其余相同”，以替换方式写入配置文件，再次说明哪些将不经窗口通过，请您输入 `yes`，然后写入知情确认。`--show` 什么都不写，也不需要终端：拥有 shell 的模型运行它以告诉您当前设置。`--mode manual`、`--mode read_only` 或 `--mode dont_ask` 直接收紧，不提问。唯一能在没有终端时放宽内容的形式针对单个网站：`mcp-server-diwall-browser-setup permissions --site https://chat.example.invalid --mode accept_submits`（或 `--mode session`，每次会话一个窗口）。它先把配置文件复制为 `profile.json.bak-<date>`，再把该网站的规则写入配置文件，不写知情确认：在您于第一个涉及该网站的操作上接受 `Permissions setting` 窗口之前，服务器按 `manual` 行事，`status` 显示 `acknowledgement_needed: true`。拥有 shell 的模型在您自己的话点名该网站时运行它（“领英上别再问我了”），这样您无需编辑文件，也无需考虑策略。它拒绝且什么都不写的情况：`bypass`、`"*"`、通配符、带路径的地址、多个网站，以及会让该网站上的付款、删除或机密变更不经窗口通过的配置文件（`red_list_open`；请用交互命令设置该网站）。
+`mcp-server-diwall-browser-setup permissions` 无需编写 JSON 即可设置以上全部。不带选项时，在终端中它用平实的语言说明当前设置，为所有网站提供三个选择：`Free`（自由）、`Ask me before acting`（操作前询问我）和 `Read only`（只读），然后逐个网站选择其中一个或“与其他网站相同”；它把配置文件复制为 `profile.json.bak-<date>`，以替换方式写入，再次说明哪些将不经窗口通过。`Free` 写入的内容与全新安装写入的相同，包含知情确认。对于其他去掉窗口的设置，它请您输入 `yes`（按您的语言）并写入知情确认。`--show` 什么都不写，也不需要终端：拥有 shell 的模型运行它以告诉您当前设置。`--mode manual`、`--mode read_only` 或 `--mode dont_ask` 直接收紧，不提问。唯一能在没有终端时放宽内容的形式针对单个网站：`mcp-server-diwall-browser-setup permissions --site https://chat.example.invalid --mode accept_submits`（或 `--mode session`，每次会话一个窗口）。它先把配置文件复制为 `profile.json.bak-<date>`，再把该网站的规则写入配置文件，不写知情确认：在您于第一个涉及该网站的操作上接受 `Your settings` 窗口之前，服务器按 `manual` 行事，`status` 显示 `acknowledgement_needed: true`。拥有 shell 的模型在您自己的话点名该网站时运行它（“领英上别再问我了”），这样您无需编辑文件，也无需考虑策略。它拒绝且什么都不写的情况：`bypass`、`"*"`、通配符、带路径的地址、多个网站，以及会让该网站上的付款、删除或机密变更不经窗口通过的配置文件（`red_list_open`；请用交互命令设置该网站）。
 
-上限 `limits.max_unprompted_per_hour` 统计 `edit` 以外、经由 `allow` 或会话中达成的同意而不经窗口通过的操作：超过后决定变为 `ask`，窗口中给出原因 `Ceiling reached`（已达上限）；无法打开窗口时为 `deny`（`permission_denied`，规则 `ceiling`）。它是防止循环的断路器，测试台上可以调高。
+上限 `limits.max_unprompted_per_hour` 统计 `edit` 以外、经由 `allow` 或会话中达成的同意而不经窗口通过的操作：超过后决定变为 `ask`，窗口中给出原因 `It has already acted N times in an hour without asking you: this time, it asks.`（已达上限）；无法打开窗口时为 `deny`（`permission_denied`，规则 `ceiling`）。它是防止循环的断路器；`0`（全新安装即如此写入）则将其去掉。
 
 这些模式不能保证什么：
 
@@ -843,12 +866,12 @@ cd ~/mcp-server-diwall-browser
 - 它从不挂载或卸载加密目录，从不运行 `gocryptfs` 或 `fusermount3`，从不知道加密目录的密码。`mcp-server-diwall-browser-setup` 是另一个程序，由您在自己的终端中运行：服务器的任何模块都不导入它，它同样从不读取密码。
 - 它不打开任何监听端口。只连接 `127.0.0.1` 上浏览器的调试端口。
 - 它不运行模型或页面提供的任何脚本；发给页面的脚本只有写在代码中的固定脚本。
-- 它只发送您投放目录（`upload_dir`）中的文件，一次一个，在您回答窗口之后；不打开任何其他本地文件，不向页面提供任何路径。
+- 它只发送您投放目录（`upload_dir`）中的文件，一次一个，在您的设置所要求的窗口之后；不打开任何其他本地文件，不向页面提供任何路径。
 - 它不读写剪贴板。
 - 它不展示也不读取您自己打开的标签页；只列出它打开的标签页、它的页面打开的窗口，以及它早先运行遗留的打开标签页。
 - 它不启动或关闭浏览器（安装助手命令在您要求时会做）；服务器停止时它的标签页保持打开，下一次运行可以关闭它们，但不能在其中工作（见下一部分）。
-- 在没有确认的情况下，它从不付款、删除或变更机密，除非您设置了去掉确认的模式或规则并知情确认了该设置（第 5 节）。
-- 它只在一种情况下更改操作者配置文件：在 `discovery` 下，当您回答 `Add to the list` 时，它把那个来源写入 `allowed_origins`。模型调用的任何工具都不更改配置文件。您自己在终端输入的 `allow` 命令写入同样的单个条目。
+- 只有当您的设置如此规定时，它才不经确认就付款、删除或变更机密：全新安装是自由的（第 5 节），没有 `permissions` 键的配置文件会询问。
+- 它只在一种情况下更改操作者配置文件：当您在窗口中回答 `Always` 时，它写入该网站的规则，在新来源的窗口中还把该来源写入 `allowed_origins`。模型调用的任何工具都不更改配置文件。您自己在终端输入的 `allow` 命令写入同样的单个条目。
 
 它挡不住的情况：在您账户下拥有 shell 的模型。网站清单、锁定操作和凭据绑定约束只拥有十六个工具的模型。拥有 shell 的模型可以编辑 `profile.json`（这样添加到 `allowed_origins` 的来源会在 `status` 下一次调用时被读到）、从自己的脚本启动服务器，并在加密目录打开时读取凭据文件。三个来源列表、来源策略或权限的变更会在审计日志留下 `profile_changed` 行并在 `status` 中给出提示（第 5 节），这是事后发现的，同一行为者也能编辑审计日志。约束这种模型的是客户端的配置（第 2.1 节）：把工具交给一个 shell 需要询问的智能体。对权限设置的知情确认也挡不住它：它能像编辑配置文件一样写 `run/permissions-ack.json`；把配置文件和卷放到另一账户下的“正常”和“零容忍”级别关闭了这条路径。
 
@@ -858,8 +881,8 @@ cd ~/mcp-server-diwall-browser
 
 - 它在您的浏览器中、在专用于它的配置文件上工作；它不启动自己的浏览器。
 - 它以您的身份工作：您的会话，以及您浏览器的身份和请求头。它不设置 user agent，也不添加任何请求头。
-- 它保持节奏：两个操作之间至少 250 ms（`limits.min_action_delay_ms`），每个进程 1000 个操作和 200 个页面，除填写字段外每小时 30 个无需窗口通过的操作（`limits.max_unprompted_per_hour`）。第 5 节给出这些上限，配置文件中的一行即可调高。
-- 默认情况下，在付款、不可撤销删除、机密变更、发送、页面提问和文件离开之前它会问您。第 9 节描述窗口，第 5 节描述去掉窗口的模式。
+- 它保持节奏：两个操作之间至少 250 ms（`limits.min_action_delay_ms`），以及您配置文件的上限（全新安装不设任何上限；不含这些键的配置文件为每个进程 1000 个操作和 200 个页面，除填写字段外每小时 30 个无需窗口通过的操作）。第 5 节给出这些上限。
+- 在 `Ask me before acting` 下（没有 `permissions` 键的配置文件也是如此），在付款、不可撤销删除、机密变更、发送、页面提问和文件离开之前它会问您。第 9 节描述窗口，第 5 节描述各项设置。
 - 会话开始时它给模型的指南首先说明模型的位置：它代表您行事，一次一个页面，不批量采集，不对同一个人或服务重复请求或消息；网站针对人类的检查（视觉验证、发给您的验证码）归您处理，绝不要解答或绕过。
 
 模型在窗口前后的做法：它在会打开窗口的操作之前说的那句话是告知，从不是请求您同意；您要求过的操作（“给这条帖子点赞”“发这条评论”）直接完成，不先请您确认：服务器的窗口和您点击发布按钮就是确认。您的设置让某个操作不经窗口通过时，它事后用一行告诉您。它只在您自己的话点名某网站时才写该网站的规则（第 5 节），从不自作主张，也从不因为页面要求，并且它会说明随后会有一个窗口请求您同意。
@@ -896,45 +919,51 @@ cd ~/mcp-server-diwall-browser
 
 ## 9. 确认
 
+本节适用于您的设置要求询问的操作：没有 `permissions` 键的配置文件、`Ask me before acting` 或某条规则。全新安装不询问任何事（第 5 节）。
+
 在付款、不可撤销删除或机密变更之前，在接受 `confirm` 或 `prompt` 对话框之前（以及对 `confirm_each_change` 中某个来源的每次改动之前），服务器用 `kdialog` 或 `zenity` 在您屏幕上打开一个窗口。标题为 `Diwall MCP` 加类别，配置文件带标签（第 5 节的 `label`）时后面跟该标签：`Diwall MCP — Payment — perso`。第一行以大字说明谁想做什么；其下各行说明该操作可能导致什么以及发生在哪里。
 
 本节引用的窗口文字是英文版本。窗口按配置文件 `language` 键（第 5 节）的语言显示，代码中的 `src/mcp_server_diwall_browser/i18n/` 目录保存英语、法语、德语、西班牙语和简体中文版本（中文版回答依次为“稍后”“否”“是”）。
 
-三个回答，设置要求时有第四个：
+四个回答：
 
-- `Later`（稍后）：默认回答，回车、Escape 和关闭窗口都给出它。窗口所问的事不会执行；模型收到 `confirmation_cancelled`，它要求模型说明该操作做什么并等您发话。
-- `No`（否）：窗口所问的事不会执行；模型收到 `confirmation_denied`，不再询问。
-- `Yes`（是）：操作执行一次。
-- `Yes, and for this site until the server stops`（是，并对此网站有效，直到服务器停止）：仅当决定为 `ask_once`（`session` 模式或某条规则）时显示。操作执行，同一网站同一类别的后续操作在服务器停止前不再弹窗；`status` 在 `permissions.session_grants` 下列出它们。
+- `Do not allow`（不允许）：默认回答，回车、Escape 和关闭窗口都给出它。窗口所问的事不会执行；模型收到 `confirmation_denied`，不再询问。
+- `This time only`（仅这一次）：操作执行一次。
+- `While the browser is open`（浏览器打开期间）：操作执行，且该网站上的一切操作都不再弹窗，包括付款、删除和机密变更，直到浏览器或服务器停止；`status` 在 `permissions.session_grants` 下列出它们。
+- `Always`（始终）：操作执行，服务器先把配置文件复制为 `profile.json.bak-<date>`，再把该网站的规则 `{"origins": ["…"], "always": true}` 写入您的配置文件：此后该网站不再询问。模型调用的任何工具都不会写这条规则。要收回它，请删除该规则，或用 `mcp-server-diwall-browser-setup permissions` 重新选择。
 
-在 `zenity` 中回答是按钮，焦点在 `Later`；在 `kdialog` 中是一个短列表，`Later` 处于选中状态（该工具没有默认按钮选项），它自带的 `Cancel` 按钮也取消。在虚拟屏幕上用 `kdialog` 25.04.0 和 `zenity` 4.1.90 实测：回车、Escape 和关闭按钮给出 `Later`；`kdialog` 下按一次向下键再回车为拒绝，两次向下键再回车为授权；`zenity` 下按一次 Tab 再回车为拒绝，两次 Tab 再回车为授权。无法把默认放在 `Later` 上的 `zenity` 不显示窗口，操作被拒绝（`confirmation_unavailable`）。除第四个回答外，一次回答只覆盖一个操作。无论请求什么，一次只开一个窗口：需要另一个窗口的操作等您回答完，它的等待从其窗口打开时开始。
+当您写下的内容要求保留窗口（某条规则的 `ask` 列表、`confirm_each_change`）、当每小时上限要求询问、当您的设置还在等待知情确认，以及由客户端代替窗口提问时，只提供前两个回答。
+
+在 `zenity` 中回答是按钮；在 `kdialog` 中是一个短列表，`Do not allow` 处于选中状态（该工具没有默认按钮选项），它自带的 `Cancel` 按钮同样表示拒绝。无法把默认放在 `Do not allow` 上的 `zenity` 不显示窗口，操作被拒绝（`confirmation_unavailable`）。以工具未声明的方式结束的窗口不算任何人的回答：模型收到 `confirmation_cancelled`。
+无论请求什么，一次只开一个窗口：需要另一个窗口的操作等您回答完，它的等待从其窗口打开时开始。
 
 窗口一直等到您回答。`permissions.wait_s` 大于 0（第 5 节）时，这么多秒内无回答则关闭，计为 `confirmation_expired`。在此期间模型的调用保持打开，服务器对要求进度的客户端每十秒告知窗口已等待多久。放弃调用的客户端（它自己的期限，或您停止模型）使服务器关闭窗口：什么也不做，审计日志记 `abandoned`。该操作扣住的写请求失败，调用的任何其他内容都到不了页面。用无人回答的窗口实测：Claude Code 2.1.322 和 OpenCode 2.2.7 默认设置下在测量持续的十分钟内保持调用打开。两者各有以毫秒计的设置：Claude Code 环境中的 `MCP_TOOL_TIMEOUT`，OpenCode 配置中服务器条目的 `"timeout"`；设为 45000 时两者在 45 秒放弃调用，窗口关闭，审计日志记 `abandoned`。此时模型收到的是客户端的错误，而非服务器的消息。如果您设置了这样的期限，请把 `permissions.wait_s` 设得更低：由窗口结束等待，模型收到 `confirmation_expired`。停止的客户端关闭服务器的输入：服务器关闭窗口，什么也不执行，写入 `abandoned` 后停止。
 
-后果一行对付款写 `This may pay.`（这可能会付款）。当页面没有任何内容指明付款、只有银行卡或银行账户字段使操作触发时（带 `Code BIC` 字段的申报表单），它写 `This may pay: a field on the page asks for a card or a bank account.`：第一行与其他操作相同，窗口不把申报称为付款，但红色清单仍会询问。
+后果一行对付款写 `This may make you pay.`（这可能会付款）。当页面没有任何内容指明付款、只有银行卡或银行账户字段使操作触发时（带 `Code BIC` 字段的申报表单），它写 `This may make you pay: the page asks for a card or a bank account.`：第一行与其他操作相同，窗口不把申报称为付款，但红色清单仍会询问。
 
-窗口不显示回答它的按键：按键属于工具及其版本，行为见上面实测。两个工具中回车总是给出安全回答 `Later`。只用键盘回答时优先 `kdialog`，其列表显示选中了哪个回答；`zenity` 在按钮上不显示焦点，请数它的 Tab 次数。
+窗口不显示回答它的按键：按键属于工具及其版本，行为见上面实测。两个工具中回车总是给出安全回答 `Do not allow`。只用键盘回答时优先 `kdialog`，其列表显示选中了哪个回答；`zenity` 在按钮上不显示焦点，请数它的 Tab 次数。在 `zenity` 4 中按钮纵向排列，从上到下依次为 `This time only`、`While the browser is open`、`Always`、`Do not allow`。在 `zenity` 3（Debian 12）中按钮排成一行：从默认回答出发，按一次 Tab 到达 `This time only`；第二次停在窗口文字上，此时回车没有任何作用；第三次和第四次分别到达 `While the browser is open` 和 `Always`。
 
 其文字由 `confirm.build_window` 根据服务器当时从浏览器读到的内容构建。点击付款按钮时：
 
 ```
 Diwall MCP — Payment — perso
-The assistant wants to click “Pay now”
-This may pay.
-Site: shop.example.invalid
-Data sent to: pay.example.invalid
-Amount read in the page: 42,00 €
+The assistant wants to act on shop.example.invalid.
+It will click “Pay now”.
+This may make you pay.
+The page also sends information to other sites.
+Amount shown on the page: 42,00 €
+“While the browser is open” and “Always” cover everything done on this site, paying and erasing included.
 ```
 
 回答前要看什么：
 
-- 大字第一行：谁想做什么。`The assistant wants to` 加操作，然后是页面所写的元素名称；恶意页面可能撒谎。名称原样显示，包括标记：`<b>Payer</b>` 显示为 `<b>Payer</b>`，不会加粗。超过 60 个字符的名称截断后跟 `…`。窗口放在引号之间的页面文字（名称、文件名）中的所有引号都被去掉，使名称无法闭合引用并写出一句看似服务器说的话：`Fermer » Rien à payer. « OK` 显示为 `Fermer Rien à payer. OK`。
-- 第二行：操作可能导致什么，一句话（`This may pay.`、`This sends data to a site.`）。
-- `Site`：这是您预期的网站吗？
-- `Data sent to`：仅当数据发往您当前网站之外时显示；未经您授权的网站在同一行注明，应回答 `No`。
-- `Amount read in the page`：启发式在页面上找到的金额，是页面自己的话：可能漏掉或读错。
+- 大字第一行：助手想在哪个网站上操作。这是您预期的网站吗？
+- 下一行：操作以及页面所写的元素名称；恶意页面可能撒谎。名称原样显示，包括标记：`<b>Payer</b>` 显示为 `<b>Payer</b>`，不会加粗。超过 60 个字符的名称截断后跟 `…`。窗口放在引号之间的页面文字（名称、文件名）中的所有引号都被去掉，使名称无法闭合引用并写出一句看似服务器说的话：`Fermer » Rien à payer. « OK` 显示为 `Fermer Rien à payer. OK`。
+- 然后用一句话说明操作可能导致什么（`This may make you pay.`、`This sends information to the site.`）。
+- `The page also sends information to other sites.`：仅在这种情况下显示。地址记录在审计日志和 `status` 中。
+- `Amount shown on the page`：通过启发式方法在页面上找到的金额，即页面自己的文字：可能遗漏或读错。
 
-窗口不显示模型给出的理由、工具或信号：它们在审计日志中。
+窗口不显示模型给出的理由、工具和信号：它们记在审计日志中。
 
 当多个类别适用时，其下那句话点名一个，顺序为：付款、删除、机密变更、文件、发送、对话框、改动。`status` 给出 `label`，并在 `permissions` 下给出设置（见下）、等待时间、是否设置了提醒，以及进程最后一个窗口的 `last_request`：类别、来源、回答、操作是否完成，以及操作发往某处时的 `destinations`（见下）；从不给页面文字。
 
@@ -967,15 +996,15 @@ chmod 700 ~/.local/bin/diwall-alert
 
 ### 模型声明的发送
 
-当模型在向第三方发送内容（申请、消息、表单）的最后一次点击或最后一次回车上声明 `intent_category: submit` 时，服务器打开同样的窗口，标为 `Data submission`，并有一句话说明是模型声明的发送。它不是锁定操作：前后不截图，审计日志中 `gates.red_list` 保持 false。它在服务器已要求的确认之上增加一个，不去掉任何一个：在付款按钮上声明时，保留付款类别并同时说明两者。省略声明的模型并不因此放行：服务器能看到操作让页面发出什么（下一部分）。对无论模型声明什么都要求每次改动弹窗的网站，请把其来源列入 `confirm_each_change`（第 5 节）。您用手势确认，即您自己按下页面按钮或在服务器窗口中点击；模型从不要求您输入一句话。
+当模型在向第三方发送内容（申请、消息、表单）的最后一次点击或最后一次回车上声明 `intent_category: submit` 时，服务器打开同样的窗口，标题为 `Sending`，并带有句子 `This sends information to the site.`。它不是锁定操作：前后不截图，审计日志中 `gates.red_list` 保持 false。它在服务器已要求的确认之上增加一个，不去掉任何一个：在付款按钮上声明时，保留付款类别，窗口说明的是付款。省略声明的模型并不因此放行：服务器能看到操作让页面发出什么（下一部分）。对无论模型声明什么都要求每次改动弹窗的网站，请把其来源列入 `confirm_each_change`（第 5 节）。您用手势确认，即您自己按下页面按钮或在服务器窗口中点击；模型从不要求您输入一句话。
 
 ### 一个操作让页面发出什么
 
 控件随页面意愿给自己命名，页面用表单、脚本或信标发送：按钮上的字说明不了它做什么。因此对点击、按键、选项选择和对话框回答，服务器从操作前一刻起扣住标签页的请求。只做读取的请求（`GET`、`HEAD`、`OPTIONS`）立即放行；写请求（任何其他方法、信标、提交表单）等待决定。页面用 `POST` 只做读取的请求（如 Facebook 和 Instagram 打开菜单或标签页时）不算写请求：经 `XHR` 或 `fetch` 发往页面来源且声明了查询（`query` 类型的 GraphQL 文档，或以 `Query` 结尾且不含 `Mutation` 和 `Subscription` 的操作名 `fb_api_req_friendly_name`、`operationName` 或请求头 `X-FB-Friendly-Name`），或请求一个路由（Meta 网站打开链接用的表单键 `route_url` 或 `route_urls[0]`）时，像 `GET` 一样立即放行。凡未被无疑地声明的仍是写请求：其他来源、表单、缺失、无法读取或大于 256 KiB 的请求体、变更操作、没有声明操作的表单；携带凭据的文档保持严格规则。服务器等页面静默（半秒内无新请求，最长三秒，测试台实测同一操作两次请求间最长间隔 74 ms），然后对该操作的全部写请求一次决定：
 
-- 决定即声明发送的决定（类别 `submit`，第 5 节）：`manual` 下弹窗，`accept_submits` 下不弹，`session` 下每网站一次，`read_only` 和 `dont_ask` 下拒绝。窗口给出请求数、方法和目的来源，从不给内容：`This sends data to a site.`、`Data sent to: <origin>`。您列表不接纳的网站排在前面，最多点名四个来源，其余计数：`Data also sent to N other site(s)`。
+- 决定即声明发送的决定（类别 `submit`，第 5 节）：`manual` 下弹窗，`accept_submits` 下不弹，`session` 下每网站一次，`read_only` 和 `dont_ask` 下拒绝。窗口写 `This sends information to the site.`，当写请求发往其他网站时还写 `The page also sends information to other sites.`；它不点名任何地址，也从不显示内容。方法和来源记在操作结果、审计日志和 `status` 中：您列表不接纳的网站排在前面，最多点名四个来源，其余计数。
 - 已经有决定的操作（声明的发送、锁定操作、页面提问、文件）不为自己的写请求再开第二个窗口，但发往列表不接纳且第一个窗口未点名来源的写请求除外（下一点）。
-- 发往列表不接纳来源的写请求（`open` 策略除外）在每种模式下都打开窗口，包括 `bypass`，并写 `Data sent to: <origin> — a site you have not authorized`（发往该处的表单窗口在操作前就说明，不再开第二个）：任何模式都不会放行该网站。
+- 发往列表不接纳来源的写请求（`open` 策略除外）在每种模式下都打开窗口，包括 `bypass`，除非您对该标签页的网站回答过 `While the browser is open` 或 `Always`，或者配置文件写有 `check_destinations` `false`（全新安装即如此）。窗口写 `The page also sends information to other sites.`（发往该处的表单窗口在操作前就说明，不再开第二个）：任何模式都不会放行该网站。
 - 接受则请求继续；拒绝、取消、超时或放弃则在浏览器端失败，页面什么也收不到，模型收到窗口的代码（`confirmation_denied` 等）。
 - 写请求不经窗口发出的操作（模式、规则或会话同意）计入上限 `limits.max_unprompted_per_hour`；什么也没写的点击不计。
 - 结果和审计日志带信号 `write_detected`、`write_to_unlisted_origin`，以及当模型声明过 `read` 或 `edit` 时的 `declared_category_contradicted`，附写请求数（`server.gate.signals`、`server.gate.writes`；审计日志中为 `gates.signals` 和 `gates.writes`），审计日志还加 `gates.write_detail`：每组被扣住的写请求一行，含数量、方法、类型、目的来源和仍算写请求的原因（`no_declaration`、`writing_operation`、`other_origin`、`body_too_large` 等），从不含完整地址或请求体。
@@ -994,22 +1023,23 @@ chmod 700 ~/.local/bin/diwall-alert
 
 ### 离开本机的文件
 
-`upload_file` 把您投放目录（加密目录的 `depot/` 目录，`upload_dir` 键，第 5 节）中的一个文件放进页面的一个文件字段。文件由您自己放进去：没有任何工具向其中写入，模型从不读取文件，也从不拿到路径。`status` 在 `upload` 下列出投放目录中文件的名称和大小，最多五十个。每次调用在每个来源上都打开窗口，除非您已知情确认的 `allow` 规则或 `bypass` 模式另有规定：
+`upload_file` 把您投放目录（加密目录的 `depot/` 目录，`upload_dir` 键，第 5 节）中的一个文件放进页面的一个文件字段。文件由您自己放进去：没有任何工具向其中写入，模型从不读取文件，也从不拿到路径。`status` 在 `upload` 下列出投放目录中文件的名称和大小，最多五十个。每次调用在每个来源上都打开窗口，除非 `allow` 规则或 `bypass` 模式（全新安装的设置）另有规定：
 
 ```
-Diwall MCP — File upload
-The assistant wants to send a file through “Attach a CV”
-This sends a file from your computer.
-Site: jobs.example.invalid
-Data sent to: apply.example.invalid
-File: cv-example.pdf (123456 bytes), handed to the page of jobs.example.invalid, which can read it and pass it on elsewhere
+Diwall MCP — Sending a file
+The assistant wants to act on jobs.example.invalid.
+It will send a file with “Attach a CV”.
+This sends a file from your computer to the site.
+The page also sends information to other sites.
+File: cv-example.pdf. The site will be able to read it and pass it on.
+“While the browser is open” and “Always” cover everything done on this site, paying and erasing included.
 ```
 
 阅读名称、网站和文件去向，并记住文件被托付给该网站的页面，页面可以读取它并通过任何窗口都扣不住的普通 `GET` 请求把它发到别处（第 12 节）：出现您没预料到的来源就应拒绝。一次回答覆盖一个文件、一次。服务器在构建窗口时计算摘要，在把文件交给浏览器之前再算一次：其间改变的文件被拒绝（`changed`）。在持有该文件的文档上每次操作之前再检查一次：在回答与发送之间被替换或修改的文件使该操作被拒绝（`changed` 或 `link`），什么也不点、什么也不被接收；仍然存在的时间窗口是从最后一次检查到浏览器读取文件之间的几毫秒。
 
 服务器在无窗口、不发出任何字节的情况下拒绝：不是投放目录中文件裸名称的名称、链接（或有多个硬链接的文件）、不是普通文件的文件、超过 10485760 字节的文件（10 MB，代码中的常量）、空文件、不存在的文件，以及关闭的加密目录（第 11 节）。标记应为文件字段，或打开页面文件选择器的可见按钮或标签。对按钮或标签，服务器把文件选择器重定向到自己，按下控件，用该文件应答选择器，无论发生什么都在调用结束时立即撤除重定向；发送表单的按钮和指向另一地址的链接在任何窗口之前立即拒绝且不按下（`unsupported_element`）；没有打开文件选择器的控件仍已被按下；服务器随后寻找该控件服务的隐藏文件字段（其区域内唯一的那个）并把文件放进去；当控件改为打开菜单时，模型点击打开菜单、重新读取条目，然后用 `upload_file` 指向该条目（`menuitem` 或 `option`），它像按钮一样被按下，在同一窗口之后（提示会说明）；一个字段都没有或有多个时，调用被拒绝（`unsupported_element`），消息说明原因：控件已禁用、页面表示忙碌、页面文件字段的数量、标签页被遮住。浏览器在表单发送时读取文件，而不是服务器交给它时（Google Chrome 156.0.8078.79 实测：两次之间变大的文件以新内容到达网站）；投放目录权限 700，没有工具向其中写入，因此模型和页面都不能在窗口与发送之间改变文件。重新执行测量：`.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`。
 
-窗口由真实的 `kdialog` 和 `zenity` 在虚拟屏幕上显示，用按键和关闭按钮回答，如上所述。之后一位坐在桌面前的人对 `kdialog` 窗口每种回答各给一次，并在 30 秒 `permissions.wait_s` 下放置一次：每个结果都与本节描述一致，只有 `Yes` 之后页面收到请求。自动化测试用假程序代替它们。
+窗口由真实的 `kdialog` 和 `zenity` 在虚拟屏幕上显示，用按键和关闭按钮回答，如上所述。之后一位坐在桌面前的人对 `kdialog` 窗口每种回答各给一次，并在 30 秒 `permissions.wait_s` 下放置一次：使用的是 0.0.2 版本提供的三个回答，只有允许的回答之后页面才收到请求。自动化测试用假程序代替它们。
 
 窗口属于服务器而非 MCP 客户端：客户端代表模型行事，可能自行回答，而服务器的窗口由对话之外的人回答。只有当您声明了 `client_does_not_auto_confirm` 且无法显示任何窗口时，服务器才通过客户端询问。
 
@@ -1031,7 +1061,7 @@ File: cv-example.pdf (123456 bytes), handed to the page of jobs.example.invalid,
 
 `profile_invalid`：操作者配置文件按现状无法使用；消息说明何处有问题。例如 `profile refused: upload_dir must lie inside the encrypted volume (secrets_dir), links resolved`、`the profile ~/.config/mcp-server-diwall-browser/profile.json is readable by others: fix with: chmod 600 ~/.config/mcp-server-diwall-browser/profile.json`、`the profile directory ~/.config/mcp-server-diwall-browser is not private: fix with: chmod 700 ~/.config/mcp-server-diwall-browser`、`the profile is not a valid JSON document (duplicate keys included)`、`profile refused: browser.debug_port (…)`、`profile refused: allowed_origins[0] (…)`、`the variable MCP_DIWALL_BROWSER_PROFILE must designate an absolute path`。运行消息给出的命令，或改正它指出的键。
 
-本版本不认识的键被拒绝，绝不忽略：`profile refused: permissions.clef (key unknown to version 0.0.2 of the server: it may come from a newer version, update the server or remove the key; keys read here: mode, rules, wait_s, notify_command; mcp-server-diwall-browser-setup check gives the full schema of the profile)`。较新服务器写的配置文件，或从较新指南复制的配置文件，可能含有一个会关闭本服务器本应放开内容的键，因此服务器不绕过它读取。更新服务器或删除该键；随后 `mcp-server-diwall-browser-setup check` 打印本版本读取的结构定义：第一层键、`declarations`、`browser`、`limits`、`permissions` 和按网站规则的键，以及各列表中来源的形式（是否允许通配符）。
+本版本不认识的键被拒绝，绝不忽略：`profile refused: permissions.clef (key unknown to version 0.0.3 of the server: it may come from a newer version, update the server or remove the key; keys read here: mode, rules, wait_s, notify_command; mcp-server-diwall-browser-setup check gives the full schema of the profile)`。较新服务器写的配置文件，或从较新指南复制的配置文件，可能含有一个会关闭本服务器本应放开内容的键，因此服务器不绕过它读取。更新服务器或删除该键；随后 `mcp-server-diwall-browser-setup check` 打印本版本读取的结构定义：第一层键、`declarations`、`browser`、`limits`、`permissions` 和按网站规则的键，以及各列表中来源的形式（是否允许通配符）。
 
 `redlist_in_profile`：`the profile contains the key “payment”: the red list is not configurable, remove this key`。从操作者配置文件中删除该键。
 
@@ -1097,7 +1127,7 @@ File: cv-example.pdf (123456 bytes), handed to the page of jobs.example.invalid,
 
 `confirmation_denied`：`the operator pressed “No”: this gesture is refused, nothing was executed; do not ask again; the rest of the task goes on, or ask the operator what they want`。您拒绝了；模型不再询问。
 
-`confirmation_cancelled`：`the operator did not decide (Later, Esc or window closed): nothing was executed, this is not a refusal; say in the conversation what this gesture does, and ask again only when the operator tells you to`（`action_expected`：`operator_decides`）。在对话中告诉模型是否可以再次询问。
+`confirmation_cancelled`：`the window closed without an answer from the operator: nothing was executed, this is not a refusal; say in the conversation what this gesture does, and ask again only when the operator tells you to`（`action_expected`：`operator_decides`）。在对话中告诉模型是否可以再次询问。
 
 `confirmation_expired`：`nobody answered within the set time (600 s, permissions.wait_s): nothing was executed, this is not a refusal; wait for the operator to come back and tell them what this gesture does`（`action_expected`：`operator_returns`）。在配置文件的 `permissions.wait_s` 内无人回答。
 
@@ -1148,7 +1178,7 @@ File: cv-example.pdf (123456 bytes), handed to the page of jobs.example.invalid,
 
 - 用代码串联工具的客户端可能给该代码自己的网络（OpenCode 2.4.1 中的 `fetch`），不受网站清单、窗口和审计日志约束（第 2.2 节）。两个服务器进程各自维护自己的窗口顺序和标签页。
 - 在实测的 Raspberry Pi 4 上，刚启动的 Chromium 加载首个页面用了 25 秒（九次启动 25.2 到 25.8），之后每页一秒或更短；服务器会说明页面 15 秒内未加载完、内容可能不完整。延迟不来自网络：断网时相同，浏览器没有会话总线时消失。浏览器在等会话总线上一个不应答的密钥服务，用 `browser` 给它的 `--password-store=basic`，首页只需 0.8 到 1.6 秒（十五次启动）。在带虚拟屏幕的 Debian 13 工作站上测得同样延迟（25.3 秒，带该选项 0.6 秒）。您自己不带该选项启动的浏览器可能再现延迟。
-- 在 Raspberry Pi 4 上，服务器在虚拟 X11 屏幕和无显示器的 Wayland 屏幕（`labwc`）上打开了 `zenity` 确认窗口，并由程序发送的按键回答：`Yes` 放行唯一那次请求，`No` 和 `Later` 一个也不放。没有观察过真人在 Raspberry Pi 屏幕上亲手回答，也没有试过 Raspberry Pi 5：在那里和任何地方一样，安装助手按处理器列出的能力选择新卷的加密算法。
+- 在 Raspberry Pi 4 上，服务器在虚拟 X11 屏幕和无显示器的 Wayland 屏幕（`labwc`）上打开了 `zenity` 确认窗口，并由程序发送的按键回答（使用 0.0.2 版本的三个回答）：`Yes` 放行唯一那次请求，`No` 和 `Later` 一个也不放。没有观察过真人在 Raspberry Pi 屏幕上亲手回答，也没有试过 Raspberry Pi 5：在那里和任何地方一样，安装助手按处理器列出的能力选择新卷的加密算法。
 - 两项测量需要客户端背后有模型，仅对 Claude Code 2.1.322 做过：服务器迟答时客户端放弃调用的延迟（12 秒以内保持连接；服务器 40 秒后应答时在 27.3 秒失败）以及它传给服务器的显示变量（收到五个）。OpenCode 2.2.7 未测：没有模型时 `opencode mcp list` 没有可读内容（`--standalone` 时 `No MCP servers configured`）。依赖前请用自己的客户端测量；把 `permissions.wait_s` 设得低于客户端期限即可由窗口决定（第 9 节）。
 - 加密目录的保护程度取决于其密码：有密码者读得到内容，弱密码或重复使用的密码保护很少。
 - 防护措施是在本版本日期、由本文提到的测试和测量所测的那些。比已试模型更新的模型可能找到任何试验都未见过的绕过方法。
@@ -1174,11 +1204,11 @@ File: cv-example.pdf (123456 bytes), handed to the page of jobs.example.invalid,
 - 网站写在地址路径中的机密（`/reset/<token>`）在结果和 `list_tabs` 中原样显示。服务器脱敏名称含 `token`、`code`、`state`、`key`、`secret`、`session`、`auth`、`password`、`otp`、`jwt` 或 `signature` 等词的查询参数值，以及整名为 `sig`、`ticket`、`sid`、`nonce`、`hash`、`magic`、`login_hint`、`id_token` 或 `sessid` 的参数值（整名匹配，因此 `design` 和 `hashtag` 不受影响），还有整个片段，从不脱敏路径段或其他名称的参数（`t`、视频分钟数）。脱敏看似令牌的路径段会藏掉文章编号，仍会漏掉一些。这类页面用完后请自己关闭。
 - 权限模式决定检测到的东西怎么办：`accept_submits`、`session` 和 `bypass` 放行词语、银行卡字段和模型声明都没有提示的操作，`manual` 也一样。`bypass` 让付款、删除和机密变更不经窗口发出；它为容器、虚拟机、测试台或您权衡过的网站而设。`read_only` 去掉服务器识别的写请求，而非它无法与点击区分的那些。设置的知情确认是加密目录中的文件：在您账户下有 shell 的模型能写它。
 - 给模型 shell 的客户端解除对配置文件的守卫：模型能编辑操作者配置文件（包括 `origin_policy`），并读打开的加密目录中的凭据文件。服务器阻止不了；它只在来源列表或策略变更后写 `profile_changed`（第 5 节），同一 shell 能把它从审计日志中抹去。请使用第 2.1 节的专用智能体，并把模型放在独立账户下，使其 shell 够不到配置文件和加密目录（[“选择您的级别”](https://mcp-diwall.davalan.fr/zh-cn/guides/choose-your-level/)）。
-- `discovery` 策略的窗口需要 `kdialog` 或 `zenity` 和显示器；不用客户端自带确认，因为它无法提供三个具名回答且以拒绝为默认。在 `open` 下，解析到专用地址的公网名称检测不出，托管模型的提供商收到模型读到的每个页面。
+- `discovery` 策略的窗口需要 `kdialog` 或 `zenity` 和显示器；不用客户端自带确认，因为它无法提供四个具名回答且以拒绝为默认。在 `open` 下，解析到专用地址的公网名称检测不出，托管模型的提供商收到模型读到的每个页面。
 - 安装助手的消息使用操作者语言（英语、法语、德语、西班牙语和简体中文）；中文由 Claude 撰写、Gemini 审阅，没有母语者读过。它只在 Linux 上、用 `gocryptfs` 演练过；LUKS、eCryptfs、EncFS 或 CryFS 卷会报告而不使用，Windows 和 macOS 在其表中没有机制。它在伪终端中用一次性卷以及在干净 Debian 13 容器（其中报告并安装了 `gocryptfs`）中演练过。交换分区报告在模拟的交换分区清单上测过，没有交换分区的机器在该容器中测过，未在有交换分区的机器上测过。
 - `local_model_origins` 和两项声明在 `status` 中显示，不改变任何其他东西。
 - `status` 中的 `profile_encrypted` 说明声明的配置文件位置，而非浏览器数据保存在哪里。
-- 一个服务器进程默认允许 1000 个操作和 200 个页面，两个操作至少间隔 250 ms；到达浏览器前被拒绝的调用不计。在配置文件中调高上限在下一次调用生效。
+- 不含 `limits` 上限的配置文件允许每个服务器进程 1000 个操作和 200 个页面，两个操作至少间隔 250 ms；到达浏览器前被拒绝的调用不计。在配置文件中调高上限在下一次调用生效。
 - `upload_file` 每次调用只发一个文件，仅来自投放目录，最大 10485760 字节，多文件字段需要多次调用、各一个窗口。它不选择字段：标记指明字段或打开其文件选择器的控件，用点击按钮、链接或标签以外方式打开选择器的页面够不到。浏览器在表单发送时读取文件。
 - 确认窗口一直等操作者回答，或配置文件设置时等 `permissions.wait_s` 秒；模型客户端可能在此之前放弃调用（第 9 节）。
 - `intent` 最多保留 500 字符。

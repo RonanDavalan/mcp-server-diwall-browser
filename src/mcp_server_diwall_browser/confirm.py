@@ -20,8 +20,8 @@ import re
 import subprocess
 import stat
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
-from dataclasses import dataclass
-from typing import Any, Protocol
+from dataclasses import dataclass, replace
+from typing import Any, Protocol, TypeVar
 
 from . import i18n
 from .gate import WriteSummary, destinations_of, places_of
@@ -78,6 +78,7 @@ _AMOUNT_RE = re.compile(rf"{_CURRENCY}\s?{_NUMBER}|{_NUMBER}\s?{_CURRENCY}")
 class ConfirmationDecision(enum.Enum):
     GRANTED = "granted"
     GRANTED_SESSION = "granted_session"
+    GRANTED_ALWAYS = "granted_always"
     DENIED = "denied"
     CANCELLED = "cancelled"
     EXPIRED = "expired"
@@ -88,6 +89,7 @@ class OriginAnswer(enum.Enum):
     """La réponse de l'opérateur à la fenêtre d'une origine hors liste (``discovery``)."""
 
     REFUSED = "refused"
+    ONCE = "once"
     SESSION = "session"
     ADD = "add"
     EXPIRED = "expired"
@@ -106,11 +108,12 @@ class AcknowledgementAnswer(enum.Enum):
 @dataclass(frozen=True)
 class Choices:
     """Les réponses d'une fenêtre, dans l'ordre où elle les montre. La première est la réponse par défaut, celle
-    d'Entrée, d'Échap et de la fenêtre fermée ; ``ok`` est celle que zenity place sur son bouton « valider », que zenity montre
-    juste après le bouton par défaut et avant ses boutons supplémentaires : c'est donc la deuxième réponse de la liste."""
+    d'Entrée, d'Échap et de la fenêtre fermée ; ``ok`` est celle que zenity place sur son bouton « valider ». ``stacked`` :
+    zenity empile les boutons et les montre dans l'ordre inverse de la ligne de commande (``for_stacked_buttons``)."""
 
     entries: tuple[tuple[str, str], ...]
     ok: str
+    stacked: bool = False
 
     @property
     def default(self) -> str:
@@ -121,7 +124,16 @@ class Choices:
 
     @property
     def extras(self) -> tuple[tuple[str, str], ...]:
-        return tuple(entry for entry in self.entries[1:] if entry[0] != self.ok)
+        """Les boutons supplémentaires de zenity, dans l'ordre de sa ligne de commande."""
+        extras = tuple(entry for entry in self.entries[1:] if entry[0] != self.ok)
+        return extras[::-1] if self.stacked else extras
+
+    def for_stacked_buttons(self) -> Choices:
+        """À partir de zenity 4, les boutons sont empilés : de haut en bas, les supplémentaires (le dernier donné en premier), le
+        bouton « valider », puis le refus ; une tabulation depuis le refus mène en haut. « Valider » prend donc la réponse la
+        plus large, et les autres se lisent de haut en bas, de la plus étroite à la plus large : aucune tabulation seule ne
+        mène à « Toujours »."""
+        return replace(self, ok=self.entries[-1][0], stacked=True)
 
 
 def ambient_language(setting: str | None = None, environ: Mapping[str, str] | None = None) -> str:
@@ -152,23 +164,24 @@ def _font_known() -> bool:
     return _chinese_font
 
 
-def confirm_choices(*, offer_session: bool = False, language: str | None = None) -> Choices:
-    """Plus tard par défaut, puis non, puis autoriser ; l'accord de séance seulement quand le réglage l'offre."""
+def confirm_choices(*, lasting: bool = True, language: str | None = None) -> Choices:
+    """Ne pas autoriser par défaut, puis cette fois ; « tant que le navigateur est ouvert » et « toujours » quand rien que
+    l'opérateur a écrit ne retient la fenêtre (``lasting``)."""
     language = language or ambient_language()
-    entries = [
-        ("cancel", i18n.text("button_later", language)),
-        ("deny", i18n.text("button_no", language)),
-        ("grant", i18n.text("button_yes", language)),
-    ]
-    if offer_session:
-        entries.append(("grant_session", i18n.text("button_yes_session", language)))
-    return Choices(tuple(entries), ok="deny")
+    entries = [("deny", i18n.text("button_deny", language)), ("grant", i18n.text("button_once", language))]
+    if lasting:
+        entries.append(("grant_session", i18n.text("button_while_open", language)))
+        entries.append(("grant_always", i18n.text("button_always", language)))
+    return Choices(tuple(entries), ok="grant")
 
 
-def origin_choices(language: str | None = None) -> Choices:
+def origin_choices(*, lasting: bool = True, language: str | None = None) -> Choices:
+    """Les mêmes réponses pour un site que la liste n'admet pas."""
     language = language or ambient_language()
-    entries = (("refuse", "button_refuse"), ("session", "button_session"), ("add", "button_add"))
-    return Choices(tuple((tag, i18n.text(key, language)) for tag, key in entries), ok="session")
+    entries = [("refuse", "button_deny"), ("once", "button_once")]
+    if lasting:
+        entries += [("session", "button_while_open"), ("add", "button_always")]
+    return Choices(tuple((tag, i18n.text(key, language)) for tag, key in entries), ok="once")
 
 
 def acknowledgement_choices(language: str | None = None) -> Choices:
@@ -311,32 +324,35 @@ def _consequence(category: str, request: ConfirmRequest, language: str) -> str:
     return i18n.text(f"consequence_{category}", language)
 
 
-def build_window(request: ConfirmRequest, language: str | None = None) -> WindowText:
-    """La fenêtre construite d'après l'état lu dans le navigateur à cet instant : qui veut faire quoi, avec quelle conséquence."""
+def _headline(origin: str, language: str) -> str:
+    return i18n.text("headline_site", language, site=_host(origin))
+
+
+def build_window(request: ConfirmRequest, language: str | None = None, *, lasting: bool = True) -> WindowText:
+    """La fenêtre construite d'après l'état lu dans le navigateur à cet instant : une question, le site nommé, puis le geste et sa
+    conséquence en phrases simples. Aucune adresse d'un autre site : la fenêtre dit seulement que la page lui envoie quelque chose.
+    ``lasting`` : les réponses durables sont offertes, et la fenêtre dit ce qu'elles couvrent."""
     language = language or ambient_language()
     category = primary_category(request)
-    headline = i18n.text(f"headline_{request.gesture}", language, name=_headline_name(request.element_name))
-    site = _host(request.origin)
-    lines = [_consequence(category, request, language), i18n.text("line_site", language, site=site)]
+    lines = [
+        i18n.text(f"target_{request.gesture}", language, name=_headline_name(request.element_name)),
+        _consequence(category, request, language),
+    ]
     named = destinations_of(places_of(request.writes, request.form_target_origin, request.form_target_unlisted))
-    if named is not None:
-        for destination, unlisted in [*((origin, True) for origin in named["unlisted"]), *((origin, False) for origin in named["listed"])]:
-            if destination == request.origin and not unlisted:
-                continue
-            key = "line_sent_to_unlisted" if unlisted else "line_sent_to"
-            lines.append(i18n.text(key, language, host=_host(destination)))
-        if named["more"]:
-            lines.append(i18n.text("line_sent_more", language, count=named["more"]))
+    if named is not None and (named["unlisted"] or named["more"] or any(origin != request.origin for origin in named["listed"])):
+        lines.append(i18n.text("line_sends_elsewhere", language))
     if request.gesture == "upload_file":
-        lines.append(i18n.text("line_file", language, name=page_text(request.file_name, NAME_LIMIT), size=request.file_size, site=site))
+        lines.append(i18n.text("line_file", language, name=page_text(request.file_name, NAME_LIMIT)))
     if request.amounts:
         amounts = ", ".join(page_text(amount, 32) for amount in request.amounts[:MAX_AMOUNTS])
         lines.append(i18n.text("line_amounts", language, amounts=amounts))
     if request.ceiling is not None:
         lines.append(i18n.text("line_ceiling", language, count=request.ceiling))
+    if lasting:
+        lines.append(i18n.text("line_lasting", language))
     return WindowText(
         title=_title(_words(category, language), request.label),
-        headline=headline,
+        headline=_headline(request.origin, language),
         lines=tuple(lines),
         technical=None,
         category=category,
@@ -345,25 +361,18 @@ def build_window(request: ConfirmRequest, language: str | None = None) -> Window
     )
 
 
-def build_text(request: ConfirmRequest, language: str | None = None) -> str:
+def build_text(request: ConfirmRequest, language: str | None = None, *, lasting: bool = True) -> str:
     """Le texte de la fenêtre, ligne par ligne, sans balisage : pour la confirmation du client et pour les essais."""
-    return build_window(request, language).plain()
+    return build_window(request, language, lasting=lasting).plain()
 
 
-def build_origin_text(origin: str, *, navigation: bool = False, language: str | None = None) -> str:
-    """Le texte de la fenêtre d'une origine hors liste : qui veut quoi, puis ce que chaque réponse garde.
-
-    ``navigation`` : le modèle veut ouvrir une page de ce site, pas la lire ; l'adresse demandée n'est jamais montrée.
-    """
+def build_origin_text(origin: str, *, language: str | None = None, lasting: bool = True) -> str:
+    """Le texte de la fenêtre d'un site hors liste : la même question que pour un geste ; l'adresse de la page n'est jamais montrée."""
     language = language or ambient_language()
-    headline = "origin_headline_open" if navigation else "origin_headline_read"
-    return "\n".join(
-        [
-            i18n.text(headline, language, host=_host(origin)),
-            i18n.text("origin_not_listed", language),
-            i18n.text("origin_answers", language),
-        ]
-    )
+    lines = [_headline(origin, language), i18n.text("origin_not_listed", language)]
+    if lasting:
+        lines.append(i18n.text("line_lasting", language))
+    return "\n".join(lines)
 
 
 ACKNOWLEDGEMENT_WIDTH = 72
@@ -408,8 +417,10 @@ Progress = Callable[[float], Awaitable[None]]
 # Posé par le serveur pour la durée d'un appel, quand le client a demandé la progression.
 PROGRESS: contextvars.ContextVar[Progress | None] = contextvars.ContextVar("diwall_progress", default=None)
 
+T = TypeVar("T")
 
-async def wait_reporting[T](awaitable: Awaitable[T]) -> T:
+
+async def wait_reporting(awaitable: Awaitable[T]) -> T:
     """Attendre une fenêtre en disant au client, à chaque intervalle, depuis combien de secondes elle attend.
 
     L'appel reste ouvert tant que l'opérateur n'a pas répondu ; la progression est ce qui le dit au client. Annulé,
@@ -490,7 +501,7 @@ class Channel(Protocol):
 
     def available(self) -> bool: ...
 
-    async def ask(self, text: WindowText | str, *, offer_session: bool = False) -> ConfirmationDecision: ...
+    async def ask(self, text: WindowText | str, *, lasting: bool = True) -> ConfirmationDecision: ...
 
     async def ask_acknowledgement(self, window: WindowText) -> AcknowledgementAnswer: ...
 
@@ -586,8 +597,8 @@ class NativeDialogChannel:
         has_display = bool(self._environ.get("WAYLAND_DISPLAY") or self._environ.get("DISPLAY"))
         return has_display and self._tool() is not None
 
-    async def ask(self, text: WindowText | str, *, offer_session: bool = False) -> ConfirmationDecision:
-        choices = confirm_choices(offer_session=offer_session, language=self.language)
+    async def ask(self, text: WindowText | str, *, lasting: bool = True) -> ConfirmationDecision:
+        choices = confirm_choices(lasting=lasting, language=self.language)
         ended = await self._show(_as_window(text, self.language), choices)
         if ended.kind == "unavailable":
             return ConfirmationDecision.UNAVAILABLE
@@ -596,6 +607,7 @@ class NativeDialogChannel:
         return {
             "grant": ConfirmationDecision.GRANTED,
             "grant_session": ConfirmationDecision.GRANTED_SESSION,
+            "grant_always": ConfirmationDecision.GRANTED_ALWAYS,
             "deny": ConfirmationDecision.DENIED,
         }.get(ended.tag or "", ConfirmationDecision.CANCELLED)
 
@@ -607,13 +619,14 @@ class NativeDialogChannel:
             return AcknowledgementAnswer.EXPIRED
         return AcknowledgementAnswer.ACCEPTED if ended.tag == "accept" else AcknowledgementAnswer.REFUSED
 
-    async def ask_origin(self, text: str, origin: str = "") -> OriginAnswer:
-        ended = await self._show(origin_window(text, origin, self._label, self.language), origin_choices(self.language))
+    async def ask_origin(self, text: str, origin: str = "", *, lasting: bool = True) -> OriginAnswer:
+        ended = await self._show(origin_window(text, origin, self._label, self.language), origin_choices(lasting=lasting, language=self.language))
         if ended.kind == "unavailable":
             return OriginAnswer.UNAVAILABLE
         if ended.kind == "expired":
             return OriginAnswer.EXPIRED
-        return {"session": OriginAnswer.SESSION, "add": OriginAnswer.ADD}.get(ended.tag or "", OriginAnswer.REFUSED)
+        answers = {"once": OriginAnswer.ONCE, "session": OriginAnswer.SESSION, "add": OriginAnswer.ADD}
+        return answers.get(ended.tag or "", OriginAnswer.REFUSED)
 
     async def _show(self, window: WindowText, choices: Choices) -> _Ended:
         """Montrer la fenêtre, attendre la réponse, tuer la fenêtre à l'échéance ou quand l'appel est abandonné. Tout ce
@@ -622,6 +635,8 @@ class NativeDialogChannel:
         if tool is None or not self.available():
             return _Ended("unavailable")
         name, path = tool
+        if name == "zenity" and len(choices.entries) > 2 and await self._stacks_buttons(path):
+            choices = choices.for_stacked_buttons()
         arguments = await self._command(name, path, window, choices)
         if arguments is None:
             return _Ended("unavailable")
@@ -741,7 +756,17 @@ class NativeDialogChannel:
             command.append(f"--width={ACKNOWLEDGEMENT_WINDOW_WIDTH}")
         return [*command, "--default-cancel"]
 
+    async def _stacks_buttons(self, path: str) -> bool:
+        """zenity 4 (GTK 4) empile les boutons ; zenity 3 les aligne dans l'ordre de la ligne de commande. Une version illisible
+        vaut l'ordre aligné, où le bouton « valider » reste la réponse la plus étroite."""
+        major = (await self._says(path, ["--version"])).split(b".")[0].strip()
+        return major.isdigit() and int(major) >= 4
+
     async def _help_mentions(self, path: str, arguments: list[str], option: str) -> bool:
+        return option.encode() in await self._says(path, arguments)
+
+    async def _says(self, path: str, arguments: list[str]) -> bytes:
+        """Ce que l'outil écrit à une question sur lui-même ; vide quand il ne répond pas."""
         try:
             process = await self._spawn(
                 path,
@@ -752,13 +777,13 @@ class NativeDialogChannel:
                 env=dict(self._environ),
             )
         except OSError:
-            return False
+            return b""
         try:
             output, _ = await asyncio.wait_for(process.communicate(), HELP_TIMEOUT_S)
         except TimeoutError:
             await _kill(process)
-            return False
-        return option.encode() in (output or b"")
+            return b""
+        return output or b""
 
 
 @dataclass(frozen=True)
@@ -770,6 +795,8 @@ class _Ended:
 
 
 def _ended(name: str, code: int | None, output: str, choices: Choices) -> _Ended:
+    """La réponse lue dans la fin de l'outil. Une fenêtre fermée vaut la réponse par défaut, le refus ; une fin que l'outil
+    n'annonce pas n'est la réponse de personne."""
     default = _Ended("chosen", choices.default)
     if name == "zenity":
         # Code 0 : le bouton « valider » ; code 1 : la réponse par défaut, Échap, la fenêtre fermée, ou un bouton
@@ -778,13 +805,17 @@ def _ended(name: str, code: int | None, output: str, choices: Choices) -> _Ended
             return _Ended("expired")
         if code == 0:
             return _Ended("chosen", choices.ok)
+        label = output.rstrip("\n")
+        if code == 1 and not label:
+            return default
         if code == 1:
-            label = output.rstrip("\n")
-            return next((_Ended("chosen", tag) for tag, extra in choices.extras if extra == label), default)
-        return default
-    tags = {tag for tag, _ in choices.entries}
+            return next((_Ended("chosen", tag) for tag, extra in choices.extras if extra == label), _Ended("closed"))
+        return _Ended("closed")
+    # kdialog : code 0 et le repère de l'entrée choisie ; code 1, Annuler, Échap ou la fenêtre fermée.
     tag = output.strip()
-    return _Ended("chosen", tag) if code == 0 and tag in tags else default
+    if code == 0 and tag in {tag for tag, _ in choices.entries}:
+        return _Ended("chosen", tag)
+    return default if code == 1 else _Ended("closed")
 
 
 async def _kill(process: Any) -> None:
@@ -827,7 +858,10 @@ Elicit = Callable[[str], Awaitable[Any]]
 
 
 class ElicitationChannel:
-    """La confirmation propre du client, employée seulement quand l'opérateur a déclaré qu'il n'approuve pas automatiquement."""
+    """La confirmation propre du client, employée seulement quand l'opérateur a déclaré qu'il n'approuve pas automatiquement.
+    Elle répond oui ou non : aucune réponse durable ne s'y donne."""
+
+    offers_lasting = False
 
     def __init__(
         self,
@@ -849,7 +883,7 @@ class ElicitationChannel:
     def available(self) -> bool:
         return self._announced
 
-    async def ask(self, text: WindowText | str, *, offer_session: bool = False) -> ConfirmationDecision:
+    async def ask(self, text: WindowText | str, *, lasting: bool = True) -> ConfirmationDecision:
         if not self._announced:
             return ConfirmationDecision.UNAVAILABLE
         try:
@@ -877,11 +911,12 @@ class ElicitationChannel:
 
 class UnavailableChannel:
     language = i18n.DEFAULT_LANGUAGE
+    offers_lasting = False
 
     def available(self) -> bool:
         return False
 
-    async def ask(self, text: WindowText | str, *, offer_session: bool = False) -> ConfirmationDecision:
+    async def ask(self, text: WindowText | str, *, lasting: bool = True) -> ConfirmationDecision:
         return ConfirmationDecision.UNAVAILABLE
 
     async def ask_acknowledgement(self, window: WindowText) -> AcknowledgementAnswer:
@@ -908,12 +943,12 @@ def choose_channel(
     return UnavailableChannel()
 
 
-async def request_confirmation(channel: Channel, request: ConfirmRequest, *, offer_session: bool = False) -> ConfirmationDecision:
-    """Demander une fois, pour cette seule action ; ``offer_session`` ajoute la quatrième issue, qui vaut pour la séance, que
-    l'appelant retient. Rien de la réponse n'est gardé ici."""
+async def request_confirmation(channel: Channel, request: ConfirmRequest, *, lasting: bool = True) -> ConfirmationDecision:
+    """Demander une fois ; ``lasting`` offre les réponses durables, que l'appelant retient. Rien de la réponse n'est gardé ici."""
     if not channel.available():
         return ConfirmationDecision.UNAVAILABLE
-    return await wait_reporting(channel.ask(build_window(request, channel.language), offer_session=offer_session))
+    lasting = lasting and getattr(channel, "offers_lasting", True)
+    return await wait_reporting(channel.ask(build_window(request, channel.language, lasting=lasting), lasting=lasting))
 
 
 async def request_acknowledgement(channel: Channel, window: WindowText) -> AcknowledgementAnswer:

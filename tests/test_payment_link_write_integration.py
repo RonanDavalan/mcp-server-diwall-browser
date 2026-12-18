@@ -39,7 +39,7 @@ async def open_page(rig: Rig, how: str):  # noqa: ANN201, F811
 
 
 def says_payment(texts: list[str]) -> bool:
-    return any("payer" in text.lower() for text in texts)
+    return any("vous faire payer" in text for text in texts)
 
 
 @pytest.mark.parametrize("mode", ["manual", "accept_submits"])

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from test_setup import Poste, mounted_profile, play, poste  # noqa: F401 - poste is a fixture
+from test_setup import Poste, mounted_profile_in_place as mounted_profile, play, poste  # noqa: F401 - poste is a fixture
 
 from mcp_server_diwall_browser import i18n
 
@@ -49,7 +49,7 @@ def test_permissions_show_and_the_acknowledgement_are_said_in_the_language(poste
     code, out, _err = play(poste, "permissions", "--show", environ=environ_of(poste, language))
     assert code == 0
     assert i18n.text("report_general_mode", language, mode_name=i18n.text("perm_mode_manual", language), mode="manual").strip() in out
-    assert i18n.text("report_permissions_title", language, shown="").strip().split("\n")[0].split(" ")[0] in out
+    assert i18n.text("report_permissions_title", language, shown="\0").split("\0")[0] in out
 
 
 @pytest.mark.parametrize("language", LANGUAGES)

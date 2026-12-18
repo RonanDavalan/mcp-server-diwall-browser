@@ -12,12 +12,14 @@ from __future__ import annotations
 import errno
 import json
 import os
+import shlex
 import stat
 import tempfile
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any, Literal, NoReturn, get_args
+from typing import Annotated, Any, Literal, NoReturn, TypeVar, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, StringConstraints, ValidationError, field_validator, model_validator
 
@@ -32,7 +34,8 @@ PROFILE_DIR_NAME = "mcp-server-diwall-browser"
 PROFILE_FILE_NAME = "profile.json"
 ORIGIN_POLICIES = ("strict", "discovery", "open")
 DEFAULT_ORIGIN_POLICY = "strict"
-MAX_PROFILE_BYTES = 256 * 1024
+# Garde contre la lecture d'un fichier démesuré, non une borne des listes : aucune n'a de maximum.
+MAX_PROFILE_BYTES = 16 * 1024 * 1024
 MAX_PATH_LENGTH = 4096
 DEPOSIT_DIR_NAME = "depot"
 # Les répertoires que le serveur écrit lui-même : un fichier de l'un d'eux ne doit jamais pouvoir partir par ``upload_file``
@@ -40,7 +43,6 @@ DEPOSIT_DIR_NAME = "depot"
 SERVER_DIR_NAMES = ("credentials", "journal", "evidence", "downloads", "run", "browser-profile")
 MAX_WAIT_S = 86400
 MAX_NOTIFY_ARGUMENTS = 16
-MAX_PERMISSION_RULES = 50
 # Les six modes, du plus fermé au plus ouvert, et les sept catégories de gestes que l'opérateur règle ; ce que chaque mode
 # décide pour chaque catégorie est dit à un seul endroit, ``permissions.MODE_TABLE``.
 PermissionMode = Literal["read_only", "manual", "accept_submits", "session", "dont_ask", "bypass"]
@@ -86,13 +88,16 @@ class BrowserSettings(_Strict):
 
 
 class Limits(_Strict):
-    # 0 pour max_actions_per_session et max_pages_per_session : aucun plafond, le disjoncteur contre une boucle est retiré par l'opérateur.
+    # 0 pour les trois plafonds : aucun plafond, les disjoncteurs contre une boucle sont retirés par l'opérateur.
+    # min_action_delay_ms est un rythme, non un plafond : borné, et 0 le retire.
     min_action_delay_ms: StrictInt = Field(default=250, ge=0, le=60000)
-    max_actions_per_session: StrictInt = Field(default=1000, ge=0, le=100000)
-    max_pages_per_session: StrictInt = Field(default=200, ge=0, le=100000)
-    max_unprompted_per_hour: StrictInt = Field(default=30, ge=1, le=100000)
+    max_actions_per_session: StrictInt = Field(default=1000, ge=0)
+    max_pages_per_session: StrictInt = Field(default=200, ge=0)
+    max_unprompted_per_hour: StrictInt = Field(default=30, ge=0)
     max_text_chars: StrictInt = Field(default=20000, ge=1000, le=2000000)
     download_max_bytes: StrictInt = Field(default=104857600, ge=1048576, le=10737418240)
+    # Combien de temps, après un clic ou une touche, un téléchargement lancé par la page entre encore dans le volume ; 0 : aucun.
+    download_window_ms: StrictInt = Field(default=0, ge=0, le=120000)
 
 
 def _as_tuple(value: Any, reason: str) -> Any:
@@ -112,6 +117,9 @@ class PermissionRule(_Strict):
     ask: tuple[PermissionCategory, ...] = ()
     ask_once: tuple[PermissionCategory, ...] = ()
     deny: tuple[PermissionCategory, ...] = ()
+    # Vrai : la réponse « Toujours » de l'opérateur. Sur ces origines, rien ne se demande, envois à d'autres sites compris ; ses
+    # listes ``ask`` et ``deny`` et ``confirm_each_change`` gardent leur effet.
+    always: StrictBool = False
 
     @field_validator("origins", "allow", "ask", "ask_once", "deny", mode="before")
     @classmethod
@@ -141,7 +149,7 @@ class PermissionRule(_Strict):
 
     @model_validator(mode="after")
     def _does_something(self) -> PermissionRule:
-        if self.mode is None and not (self.allow or self.ask or self.ask_once or self.deny):
+        if self.mode is None and not (self.always or self.allow or self.ask or self.ask_once or self.deny):
             raise ValueError("rule_empty")
         return self
 
@@ -151,7 +159,9 @@ class Permissions(_Strict):
     (0, sans échéance) et l'alerte lancée à son ouverture."""
 
     mode: PermissionMode = "manual"
-    rules: tuple[PermissionRule, ...] = Field(default=(), max_length=MAX_PERMISSION_RULES)
+    rules: tuple[PermissionRule, ...] = ()
+    # Faux : le réglage écrit dans le profil vaut sans l'accusé de l'opérateur.
+    require_ack: StrictBool = True
     wait_s: StrictInt = Field(default=0, ge=0, le=MAX_WAIT_S)
     notify_command: tuple[StrictStr, ...] = ()
 
@@ -187,7 +197,7 @@ class _ProfileModel(_Strict):
     schema_version: StrictInt
     secrets_dir: StrictStr
     secrets_crypt_dir: StrictStr | None = None
-    allowed_origins: list[StrictStr] = Field(max_length=200)
+    allowed_origins: list[StrictStr]
     confirm_each_change: list[StrictStr] = Field(default_factory=list)
     local_model_origins: list[StrictStr] = Field(default_factory=list)
     declarations: Declarations = Field(default_factory=Declarations)
@@ -198,6 +208,10 @@ class _ProfileModel(_Strict):
     label: Label | None = None
     permissions: Permissions = Field(default_factory=Permissions)
     language: Literal["auto", "en", "fr", "de", "es", "zh"] = "auto"
+    # Vrai : la politique ``open`` ouvre aussi la machine et son réseau local, sauf le port de débogage du navigateur.
+    open_local: StrictBool = False
+    # Faux : la décision porte sur le site de l'onglet, non sur les destinations des requêtes de sa page.
+    check_destinations: StrictBool = True
 
     @field_validator("label", mode="before")
     @classmethod
@@ -236,6 +250,8 @@ class Profile:
     label: str | None = None
     permissions: Permissions = Permissions()
     language: str = "auto"
+    open_local: bool = False
+    check_destinations: bool = True
 
     @property
     def deposit_dir(self) -> Path:
@@ -267,6 +283,15 @@ def standard_profile_path(environ: Mapping[str, str] | None = None) -> Path:
         home = env.get("HOME") or os.path.expanduser("~")
         config_home = os.path.join(home, ".config")
     return Path(config_home, PROFILE_DIR_NAME, PROFILE_FILE_NAME)
+
+
+def profile_prefix(environ: Mapping[str, str] | None = None) -> str:
+    """L'affectation de shell qui désigne le profil de ce processus ; vide quand c'est le profil standard."""
+    env = os.environ if environ is None else environ
+    designated = env.get(ENV_VAR, "")
+    if not designated or Path(designated) == standard_profile_path(env):
+        return ""
+    return f"{ENV_VAR}={shlex.quote(designated)} "
 
 
 def load_profile(environ: Mapping[str, str] | None = None, *, euid: int | None = None) -> Profile:
@@ -309,6 +334,52 @@ def add_allowed_origin(profile: Profile, origin: Origin, *, euid: int | None = N
         return False
     _write_updated(profile, {**data, "allowed_origins": [*data["allowed_origins"], origin.canonical]}, standard)
     return True
+
+
+def grant_site_always(profile: Profile, origin: Origin, *, list_it: bool, euid: int | None = None) -> bool:
+    """Écrire la réponse « Toujours » : la règle du site, et l'origine dans ``allowed_origins`` quand ``list_it``. Faux quand
+    tout y était déjà. Appelée seulement par la réponse de l'opérateur dans une fenêtre du serveur.
+
+    Le profil est sauvegardé avant d'être remplacé ; mêmes contrôles et même écriture que ``add_allowed_origin``.
+    """
+    standard = standard_profile_path()
+    data = _read_json(profile.source, standard, os.geteuid() if euid is None else euid)
+    _reject_redlist_keys(data)
+    if not isinstance(data, dict) or not isinstance(data.get("allowed_origins"), list):
+        _invalid(i18n.say("err_profile_needs_allowed_origins"), "schema")
+    updated = dict(data)
+    if list_it and origin.canonical not in data["allowed_origins"]:
+        updated["allowed_origins"] = [*data["allowed_origins"], origin.canonical]
+    setting = dict(data.get("permissions") or {})
+    rules = list(setting.get("rules") or [])
+    rule = {"origins": [origin.canonical], "always": True}
+    if rule not in rules:
+        setting["rules"] = [*rules, rule]
+        updated["permissions"] = setting
+    if updated == data:
+        return False
+    backup_profile(profile.source)
+    _write_updated(profile, updated, standard)
+    return True
+
+
+def backup_profile(source: Path) -> Path:
+    """Copier le profil tel qu'il est vers ``<profil>.bak-<date>`` (droits 600), sans jamais écraser une sauvegarde."""
+    stamp = time.strftime("%Y-%m-%d")
+    candidates = [source.with_name(f"{source.name}.bak-{stamp}")]
+    candidates.extend(source.with_name(f"{source.name}.bak-{stamp}-{time.strftime('%H%M%S')}-{n}") for n in range(1, 100))
+    content = source.read_bytes()
+    for destination in candidates:
+        try:
+            fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        except FileExistsError:
+            continue
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        return destination
+    raise OSError("no free backup name")
 
 
 def set_language(profile: Profile, language: str, *, euid: int | None = None) -> bool:
@@ -464,6 +535,8 @@ def _validate(data: Any, path: Path, standard: Path, euid: int | None = None) ->
         label=model.label,
         permissions=model.permissions,
         language=model.language,
+        open_local=model.open_local,
+        check_destinations=model.check_destinations,
     )
 
 
@@ -509,7 +582,10 @@ def _deposit(secrets_dir: Path, value: str | None) -> Path:
     return real
 
 
-def _origins[T](texts: list[str], key: str, parse: Callable[[str], T]) -> tuple[T, ...]:
+T = TypeVar("T")
+
+
+def _origins(texts: list[str], key: str, parse: Callable[[str], T]) -> tuple[T, ...]:
     """Analyser une liste d'origines. Seules ``allowed_origins`` et ``confirm_each_change`` admettent un joker de
     sous-domaine : ``local_model_origins`` désigne des origines exactes."""
     parsed = []

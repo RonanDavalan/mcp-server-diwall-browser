@@ -96,10 +96,15 @@ class DownloadManager:
         ceiling: Callable[[], int] = lambda: DOWNLOAD_CEILING_BYTES,
         free_space: Callable[[Path], int] | None = None,
         listed: Callable[[Origin | None], bool] | None = None,
+        window_ms: Callable[[], int] = lambda: 0,
     ) -> None:
         self._volume = volume
         self._connection = connection
         self._ceiling = ceiling
+        # Combien de temps la fenêtre qu'un geste a ouverte reste ouverte après lui (``limits.download_window_ms``) : un site
+        # qui prépare le fichier avant de le lancer (justificatif produit à la demande) le lance plusieurs secondes après le clic.
+        self._window_ms = window_ms
+        self._closing: asyncio.Task[None] | None = None
         # Un site que la liste n'admet pas peut faire entrer un fichier dans le volume (un réseau de distribution sert les fichiers
         # d'une page admise), mais le nom qu'il propose n'est pas dit au modèle. Sans règle donnée, aucun nom n'est dit.
         self._listed = listed or (lambda _origin: False)
@@ -125,6 +130,7 @@ class DownloadManager:
     async def prepare(self, operation_id: str) -> str:
         """Avant un geste qui peut déclencher un téléchargement : où il irait, ou ``deny``."""
         parts = (DOWNLOADS_DIR, safe_name(operation_id))
+        self._cancel_closing()
         self._begun.clear()
         self._unacknowledged.clear()
         self._acknowledged.set()
@@ -186,6 +192,31 @@ class DownloadManager:
         """Les derniers téléchargements de la session avec leur état, du plus ancien au plus récent."""
         return [dict(item) for item in list(self._reports.values())[-RECENT_DOWNLOADS:]]
 
+    def _cancel_closing(self) -> None:
+        if self._closing is not None and not self._closing.done():
+            self._closing.cancel()
+        self._closing = None
+
+    async def forbid_after_gesture(self) -> None:
+        """Fermer la fenêtre d'un geste, tout de suite ou après ``limits.download_window_ms`` quand le profil en donne un.
+
+        Pendant ce délai, un téléchargement que la page lance va dans le répertoire du geste, dans le volume ; il n'est pas
+        dans le résultat du geste, déjà rendu, mais ``status`` le liste. Le geste suivant ou l'arrêt du serveur la ferme
+        avant l'heure.
+        """
+        delay_s = max(0, self._window_ms()) / 1000
+        if delay_s <= 0 or self._directory is None:
+            await self.forbid()
+            return
+        self._cancel_closing()
+
+        async def close_later() -> None:
+            await asyncio.sleep(delay_s)
+            self._closing = None
+            await self.forbid()
+
+        self._closing = asyncio.ensure_future(close_later())
+
     async def forbid(self) -> None:
         """Fermer la fenêtre qu'un geste a ouverte : aucun téléchargement ne démarre entre deux actions.
 
@@ -196,6 +227,8 @@ class DownloadManager:
         identifiant et réglé quand il se termine. Si l'appel échoue, la connexion a disparu, et le réglage
         s'achève avec la connexion.
         """
+        if self._closing is not None and self._closing is not asyncio.current_task():
+            self._cancel_closing()
         self._directory = None
         try:
             # Les évènements restent ouverts : un téléchargement commencé finit après la fermeture, et c'est son évènement de fin
@@ -206,6 +239,7 @@ class DownloadManager:
 
     async def restore_default(self) -> None:
         """Rendre au navigateur son propre comportement de téléchargement, quand le serveur s'arrête."""
+        self._cancel_closing()
         await self._connection.send("Browser.setDownloadBehavior", {"behavior": "default"})
 
     def drain_notices(self) -> list[str]:

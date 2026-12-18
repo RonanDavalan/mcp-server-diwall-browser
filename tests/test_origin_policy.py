@@ -11,13 +11,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import write_profile
+from conftest import mounted_volume, write_profile
 from fixtures.action_support import FakeOriginWindow
 
 from mcp_server_diwall_browser import i18n
 from mcp_server_diwall_browser.confirm import OriginAnswer, build_origin_text
 
-SESSION_LABEL = i18n.text("button_session", "fr")
+SESSION_LABEL = i18n.text("button_while_open", "fr")
 from mcp_server_diwall_browser.operator_profile import Profile, load_profile
 from mcp_server_diwall_browser.origin import origin_of_url
 from mcp_server_diwall_browser.origin_policy import MAX_WINDOWS, OriginPolicy, is_local_origin, origin_not_allowed
@@ -104,6 +104,8 @@ def test_the_key_is_added_and_no_key_is_renamed() -> None:
         "label",
         "permissions",
         "language",
+        "open_local",
+        "check_destinations",
     }
 
 
@@ -165,13 +167,15 @@ async def test_add_to_the_list_writes_the_exact_origin_and_nothing_else(bench: B
     assert await bench.admit(UNKNOWN + "/page") is True
     after = bench.document()
     assert after["allowed_origins"] == [*before["allowed_origins"], UNKNOWN]
-    assert {key: value for key, value in after.items() if key != "allowed_origins"} == {
+    assert after["permissions"] == {"rules": [{"origins": [UNKNOWN], "always": True}]}
+    assert {key: value for key, value in after.items() if key not in ("allowed_origins", "permissions")} == {
         key: value for key, value in before.items() if key != "allowed_origins"
     }
     assert "*" not in json.dumps(after["allowed_origins"])
     assert stat.S_IMODE(bench.path.stat().st_mode) == 0o600
     assert stat.S_IMODE(bench.path.parent.stat().st_mode) == 0o700
-    assert sorted(path.name for path in bench.path.parent.iterdir()) == ["profile.json"]
+    [name, backup] = sorted(path.name for path in bench.path.parent.iterdir())
+    assert name == "profile.json" and backup.startswith("profile.json.bak-")
     assert UNKNOWN in [entry.canonical for entry in bench.profile().allowed_origins]
     # Listed now: no window the second time, nor a session entry.
     assert await bench.admit(UNKNOWN) is True
@@ -212,7 +216,9 @@ async def test_a_write_that_fails_leaves_the_profile_as_it_was_and_admits_for_th
     bench.window.answers = [OriginAnswer.ADD]
     assert await bench.admit(UNKNOWN) is True
     assert bench.path.read_bytes() == before
-    assert sorted(path.name for path in bench.path.parent.iterdir()) == ["profile.json"]
+    # La sauvegarde, écrite avant le remplacement, est le seul autre fichier : aucun provisoire ne reste.
+    [name, backup] = sorted(path.name for path in bench.path.parent.iterdir())
+    assert name == "profile.json" and (bench.path.parent / backup).read_bytes() == before
     assert bench.policy.session_origins == (UNKNOWN,)
     assert ("origin_not_saved", {"origin": UNKNOWN, "policy": "discovery"}) in bench.events
 
@@ -496,3 +502,44 @@ async def test_the_session_origins_are_listed_again_when_the_policy_comes_back_t
     assert bench.policy.listed(origin_of_url(UNKNOWN)) is False
     bench.rewrite(origin_policy="discovery")
     assert bench.policy.listed(origin_of_url(UNKNOWN)) is True
+
+
+# --- « Cette fois seulement » et « Tant que le navigateur est ouvert » ---------------------------
+
+
+async def test_this_time_admits_the_visit_and_asks_again_after_another_site(bench: Bench) -> None:
+    bench.window.answers = [OriginAnswer.ONCE, OriginAnswer.ONCE]
+    await bench.policy.require_navigation(origin_of_url(UNKNOWN + "/page"))
+    assert await bench.admit(UNKNOWN + "/other") is True
+    await bench.policy.require_navigation(origin_of_url(UNKNOWN + "/again"))
+    assert len(bench.window.texts) == 1 and bench.policy.session_origins == ()
+    await bench.policy.require_navigation(origin_of_url(LISTED + "/page"))
+    assert await bench.admit(UNKNOWN) is True
+    assert len(bench.window.texts) == 2
+
+
+async def test_what_the_browser_held_ends_when_the_browser_is_gone(bench: Bench) -> None:
+    bench.window.answers = [OriginAnswer.SESSION, OriginAnswer.REFUSED]
+    assert await bench.admit(UNKNOWN) is True
+    bench.policy.forget_browser()
+    assert await bench.admit(UNKNOWN) is False
+    assert len(bench.window.texts) == 2
+
+
+async def test_a_setting_that_waits_for_its_acknowledgement_is_offered_no_lasting_answer(tmp_path: Path) -> None:
+    (tmp_path / "volume").mkdir()
+    _paths, _mount, volume = mounted_volume(tmp_path / "volume")
+    bench = Bench(tmp_path, origin_policy="discovery", permissions={"mode": "bypass"})
+    bench.policy = OriginPolicy(profile=bench.profile, window=lambda: bench.window, volume=lambda _profile: volume)
+    bench.window.answers = [OriginAnswer.ONCE]
+    assert await bench.admit(UNKNOWN) is True
+    assert bench.window.lasting == [False]
+    assert "Toujours" not in bench.window.texts[0]
+
+
+def test_a_granted_site_lets_its_page_write_elsewhere_and_never_to_the_debugging_port(bench: Bench) -> None:
+    elsewhere = origin_of_url("https://third.example.test")
+    port = origin_of_url(f"http://127.0.0.1:{bench.profile().browser.debug_port}")
+    assert bench.policy.lets_leave(elsewhere) is False
+    assert bench.policy.lets_leave(elsewhere, covered=True) is True
+    assert bench.policy.lets_leave(port, covered=True) is False

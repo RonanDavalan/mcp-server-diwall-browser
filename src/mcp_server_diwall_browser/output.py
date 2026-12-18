@@ -358,6 +358,24 @@ def finalize(envelope: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# La commande de l'assistant ; ``mount`` la reprend d'ici.
+SETUP_COMMAND = "mcp-server-diwall-browser-setup"
+
+# L'affectation qui désigne le profil de ce serveur, à écrire devant toute commande de l'assistant qu'il propose ; vide pour le profil standard.
+_profile_prefix = ""
+
+
+def designate_profile(prefix: str) -> None:
+    """Retenir de quel profil parlent les commandes proposées : sans lui, le shell d'un modèle agit sur le profil standard."""
+    global _profile_prefix
+    _profile_prefix = prefix
+
+
+def name_profile(text: str, prefix: str) -> str:
+    """``text`` où chaque commande de l'assistant porte ``prefix``, l'affectation qui désigne le profil."""
+    return f"{prefix}{SETUP_COMMAND} ".join(text.split(f"{SETUP_COMMAND} ")) if prefix else text
+
+
 def _clean(value: Any, *, page: bool, url_key: bool) -> Any:
     if value is None or isinstance(value, (bool, int, float)):
         return value
@@ -382,6 +400,8 @@ def _clean(value: Any, *, page: bool, url_key: bool) -> Any:
 def _clean_string(text: str, *, page: bool, url_key: bool) -> str:
     if url_key:
         text = sanitize_url(text)
+    if not page:
+        text = name_profile(text, _profile_prefix)
     # Rédiger avant et après le retrait des caractères de contrôle : un secret peut en être coupé, ou en
     # contenir un.
     text = redact_text(text)

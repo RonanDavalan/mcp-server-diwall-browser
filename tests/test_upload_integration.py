@@ -59,11 +59,11 @@ async def test_a_visible_field_receives_the_file_of_the_deposit_after_an_allow_a
     assert await files_of(rig, tab) == [["cv.pdf", len(CONTENT)]]
     digest = hashlib.sha256(CONTENT).hexdigest()
     [window] = rig.channel.texts
-    assert window.splitlines() == [
-        "L'assistant veut envoyer un fichier par « Résumé »",
-        "Cela envoie un fichier de votre ordinateur.",
-        f"Site : {rig.pages.origin.split('://', 1)[1]}",
-        f"Fichier : cv.pdf ({len(CONTENT)} octets), confié à la page de {rig.pages.origin.split('://', 1)[1]}, qui peut le lire et le transmettre ailleurs",
+    assert window.splitlines()[:4] == [
+        f"L'assistant veut agir sur {rig.pages.origin.split('://', 1)[1]}.",
+        "Il va envoyer un fichier avec « Résumé ».",
+        "Cela envoie au site un fichier de votre ordinateur.",
+        "Fichier : cv.pdf. Le site pourra le lire et le transmettre à d'autres.",
     ]
     assert outcome.server["file_name"] == "cv.pdf" and outcome.server["file_size"] == len(CONTENT)
     assert outcome.server["file_digest"] == digest[:12] and outcome.server["target_origin"] == rig.pages.origin
@@ -263,7 +263,7 @@ async def test_a_second_file_asks_a_second_window(rig: Rig, depot: Path) -> None
     tab, snapshot = await rig.open("upload-visible.html")
     await rig.actions.upload_file(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Résumé"), "cv.pdf")
     await rig.actions.upload_file(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Résumé"), "letter.pdf")
-    assert len(rig.channel.texts) == 2 and re.search(r"Fichier : letter\.pdf", rig.channel.texts[1])
+    assert len(rig.channel.texts) == 2 and re.search(r"Fichier : letter\.pdf\.", rig.channel.texts[1])
     assert await files_of(rig, tab) == [["letter.pdf", len(CONTENT) + 6]]
 
 
