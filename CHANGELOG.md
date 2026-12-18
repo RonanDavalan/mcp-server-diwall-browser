@@ -10,6 +10,7 @@ Generated from the changelog of the packages. Do not edit by hand.
 - New profile keys: open_local, check_destinations and permissions.require_ack. A ceiling set to 0 means none. The maximum numbers of allowed origins and of rules are gone.
 - Complete example profiles come with the packages: free, as version 0.0.2 and as version 0.0.1.
 - limits.download_window_ms keeps a download that a page starts after a click, such as a receipt prepared after a payment (0 by default).
+- The commands that the server proposes (browser, open, permissions, allow, check) name its profile when it is not the standard one, so that a second browser is not started on another profile. browser does not open a second window while the port of a running browser is not open yet.
 
 ## 0.0.2-3 — 28 Nov 2026 12:00:00 +0100
 

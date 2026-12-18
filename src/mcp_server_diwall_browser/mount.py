@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import i18n
-from .output import ToolError
+from .output import SETUP_COMMAND, ToolError
 
 PROJECT_DIR_NAME = "mcp-server-diwall-browser"
 GOCRYPTFS_TYPE = "fuse.gocryptfs"
@@ -28,7 +28,6 @@ _CONF_NAME = "gocryptfs.conf"
 _OCTAL_ESCAPE_RE = re.compile(r"\\([0-7]{3})")
 _SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]")
 
-SETUP_COMMAND = "mcp-server-diwall-browser-setup"
 OPERATOR_OPENS_DIRECTORY = "operator_opens_directory"
 
 

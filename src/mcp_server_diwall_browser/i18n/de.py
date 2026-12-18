@@ -382,6 +382,7 @@ TEXTS = {
     "err_browser_volume_not_open": "das Volume ist nicht geöffnet (Zustand {value}): der Browser hält seine Sitzungen im Volume und startet nicht außerhalb davon; `{SETUP_COMMAND} {value2}`",
     "err_browser_port_held": "der Port {debug_port} wird von einem anderen Konto gehalten ({holders_text}): der Server bindet sich nicht an den Browser eines anderen Kontos; diesen Prozess beenden und dann `browser` erneut ausführen",
     "notice_browser_already_answers": "Auf dem Port {debug_port} antwortet bereits ein Browser: er wird nicht neu gestartet.\n",
+    "notice_browser_already_running": "Dieser Browser ist auf diesem Profil bereits gestartet: er wird nicht neu gestartet, sein Port wird abgewartet.\n",
     "err_no_screen": "kein Bildschirm (weder DISPLAY noch WAYLAND_DISPLAY): der Browser hat keinen Ort zum Anzeigen",
     "err_browser_family_missing": "es ist kein Browser „{family}“ installiert: siehe Handbuch, Abschnitt 1",
     "done_browser_launched": "Browser gestartet (Prozess {pid}). Melden Sie sich in seinem Fenster selbst bei Ihren Websites an.\n",

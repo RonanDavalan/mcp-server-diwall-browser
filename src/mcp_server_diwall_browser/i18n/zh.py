@@ -382,6 +382,7 @@ TEXTS = {
     "err_browser_volume_not_open": "卷没有打开（状态 {value}）：浏览器把会话保存在卷中，不会在卷之外启动；`{SETUP_COMMAND} {value2}`",
     "err_browser_port_held": "端口 {debug_port} 被另一个账户（{holders_text}）占用：服务器不会连接另一个账户的浏览器；请先停止该进程，再重新运行 `browser`",
     "notice_browser_already_answers": "端口 {debug_port} 上已经有浏览器应答：不会重新启动。\n",
+    "notice_browser_already_running": "该浏览器已在此配置文件上启动：不会重新启动，正在等待其端口。\n",
     "err_no_screen": "没有显示屏（既没有 DISPLAY 也没有 WAYLAND_DISPLAY）：浏览器无处显示",
     "err_browser_family_missing": "没有安装“{family}”浏览器：见指南第 1 节",
     "done_browser_launched": "浏览器已启动（进程 {pid}）。请在其窗口中自行登录您的网站。\n",

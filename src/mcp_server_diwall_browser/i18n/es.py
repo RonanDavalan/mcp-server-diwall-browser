@@ -382,6 +382,7 @@ TEXTS = {
     "err_browser_volume_not_open": "el volumen no está abierto (estado {value}): el navegador guarda sus sesiones en el volumen y no se lanza fuera de él; `{SETUP_COMMAND} {value2}`",
     "err_browser_port_held": "el puerto {debug_port} lo tiene otra cuenta ({holders_text}): el servidor no se conecta al navegador de otra cuenta; detenga ese proceso y vuelva a ejecutar `browser`",
     "notice_browser_already_answers": "Un navegador ya responde en el puerto {debug_port}: no se vuelve a lanzar.\n",
+    "notice_browser_already_running": "Este navegador ya está abierto con este perfil: no se vuelve a lanzar, se espera su puerto.\n",
     "err_no_screen": "ninguna pantalla (ni DISPLAY ni WAYLAND_DISPLAY): el navegador no tiene dónde mostrarse",
     "err_browser_family_missing": "no hay instalado ningún navegador «{family}»: véase la guía, sección 1",
     "done_browser_launched": "Navegador abierto (proceso {pid}). Entre usted mismo en sus sitios desde su ventana.\n",

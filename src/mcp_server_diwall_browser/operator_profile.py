@@ -12,6 +12,7 @@ from __future__ import annotations
 import errno
 import json
 import os
+import shlex
 import stat
 import tempfile
 import time
@@ -282,6 +283,15 @@ def standard_profile_path(environ: Mapping[str, str] | None = None) -> Path:
         home = env.get("HOME") or os.path.expanduser("~")
         config_home = os.path.join(home, ".config")
     return Path(config_home, PROFILE_DIR_NAME, PROFILE_FILE_NAME)
+
+
+def profile_prefix(environ: Mapping[str, str] | None = None) -> str:
+    """L'affectation de shell qui désigne le profil de ce processus ; vide quand c'est le profil standard."""
+    env = os.environ if environ is None else environ
+    designated = env.get(ENV_VAR, "")
+    if not designated or Path(designated) == standard_profile_path(env):
+        return ""
+    return f"{ENV_VAR}={shlex.quote(designated)} "
 
 
 def load_profile(environ: Mapping[str, str] | None = None, *, euid: int | None = None) -> Profile:

@@ -41,11 +41,11 @@ from .gate import GESTURE_TOOLS, Pacer
 from .gestures import Activations
 from .journal import CALL_FIELDS, CONFIRMATION_STATES, INTENT_LIMIT, CallFields, ClientInfo, Journal, JournalEntry
 from .mount import MountChecker, Volume
-from .operator_profile import DEFAULT_ORIGIN_POLICY, Limits, Profile, load_profile
+from .operator_profile import DEFAULT_ORIGIN_POLICY, Limits, Profile, load_profile, profile_prefix
 from .version import server_version  # noqa: F401 - ré-exporté : status le lit d'ici
 from .origin_policy import OriginPolicy
 from .permissions import PermissionGuard
-from .output import BEFORE_CALL, CURRENT_CALL, EXIT_POINT_ATTRIBUTE, Abandonment, ToolError, ToolOutput, ToolResult, bounded_text, failed_call, new_operation_id, tool
+from .output import BEFORE_CALL, CURRENT_CALL, EXIT_POINT_ATTRIBUTE, Abandonment, ToolError, ToolOutput, ToolResult, bounded_text, designate_profile, failed_call, new_operation_id, tool
 from .perception import MaskDrawer, Perception, draw_mask
 from .profile_watch import ProfileTrace
 from .tab_state import TabState
@@ -167,6 +167,7 @@ class ServerState:
 
     def __init__(self, deps: Dependencies) -> None:
         self._deps = deps
+        designate_profile(profile_prefix(deps.environ))
         self._session: BrowserSession | None = None
         self._volumes: dict[tuple[str, str | None], Volume] = {}
         self._journals: dict[tuple[str, str | None], Journal] = {}

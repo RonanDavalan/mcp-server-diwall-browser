@@ -67,6 +67,8 @@ Next step: `mcp-server-diwall-browser-setup create --temporary`
 
 `status` 由模型调用，说明什么在阻塞，并在 `next_command` 中给出能解除阻塞的子命令：目录阻塞时位于 `encrypted_directory` 下，浏览器不应答时位于 `browser` 下，某项去掉窗口的设置尚未确认时位于 `permissions` 下（`mcp-server-diwall-browser-setup permissions`），没有配置文件或无法读取时位于 `server` 顶部（原因在 `profile_error` 中；`mcp-server-diwall-browser-setup check` 指出错在哪里）。把服务器添加到 MCP 客户端后，请重启客户端：已经打开的会话看不到新的服务器。
 
+当服务器读取的是由 `MCP_DIWALL_BROWSER_PROFILE` 指定、且不是标准配置文件时，它给出的每条命令都以该赋值开头（`MCP_DIWALL_BROWSER_PROFILE=… mcp-server-diwall-browser-setup browser`）：shell 没有服务器的环境变量，不带赋值的命令会作用于标准配置文件，也就是另一个浏览器和另一个加密卷。当该配置文件上已有浏览器在运行而端口尚未打开时，`browser` 也不会再打开第二个窗口，而是等待端口。
+
 本节给出的电脑状态是“鲁莽（不推荐）”级别：模型与加密目录共用您的账户。项目网站上的 [“选择您的级别”](https://mcp-diwall.davalan.fr/zh-cn/guides/choose-your-level/) 页面列出三个级别和各自的步骤。
 
 要不逐步输入命令就达到“正常”级别，请在图形会话的终端中运行 `mcp-server-diwall-browser-setup normal`，或点击应用程序菜单中的“Diwall MCP：保护我的电脑”。该命令读取您的电脑，用三行说明您当前的级别、目标级别以及日常会有什么变化；列出它将创建的东西，征求您的同意，然后先行告知并说明理由地执行八个步骤中的每一步。在改变任何东西之前，以下情况它会拒绝：没有终端；以 `root` 运行；账户不是管理员；系统既不是 Debian、Ubuntu 也不是其衍生版；没有屏幕；没有 Chromium 系浏览器；以及账户 `diwall-mcp` 已属于某个特权组。`sudo` 要求您的密码，`gocryptfs` 要求新加密目录的密码：该命令两者都不读取、不保留、不传递。每一步先读取实际状态：再次运行时，命令从中断处继续，不改变已经就位的任何内容。它把所做的事记录在 `~/.config/mcp-server-diwall-browser/niveau-normal.json` 中，`mcp-server-diwall-browser-setup normal --retirer`（或 `--remove`）在您输入它要求的词之后准确撤销这些内容，因为 `diwall-mcp` 的加密目录及其中保存的网站会话会被删除。最后它给出 `isolation` 报告，以及要交给您 MCP 客户端的那一行。`--pause` 在结束时等待回车键，由菜单打开的终端需要它。它的消息使用您系统的语言（英语、法语、德语、西班牙语或简体中文；其他语言使用英语）。它启动的浏览器可能打开一个来自您发行版（而非服务器）的窗口：在 Debian 13 上，Chromium 156 会为打包的 uBlock Origin 扩展（`webext-ublock-origin-chromium`，清单版本 2）显示 “Error Loading Extension”；按确定关闭即可。

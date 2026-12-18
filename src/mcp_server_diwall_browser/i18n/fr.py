@@ -382,6 +382,7 @@ TEXTS = {
     "err_browser_volume_not_open": "le volume n'est pas ouvert (état {value}) : le navigateur garde ses sessions dans le volume et ne se lance pas hors de lui ; `{SETUP_COMMAND} {value2}`",
     "err_browser_port_held": "le port {debug_port} est tenu par un autre compte ({holders_text}) : le serveur ne s'attache pas au navigateur d'un autre compte ; arrêtez ce processus, puis relancez `browser`",
     "notice_browser_already_answers": "Un navigateur répond déjà sur le port {debug_port} : il n'est pas relancé.\n",
+    "notice_browser_already_running": "Ce navigateur est déjà lancé sur ce profil : il n'est pas relancé, on attend son port.\n",
     "err_no_screen": "aucun écran (DISPLAY ni WAYLAND_DISPLAY) : le navigateur n'a pas où s'afficher",
     "err_browser_family_missing": "aucun navigateur « {family} » n'est installé : voir le guide, section 1",
     "done_browser_launched": "Navigateur lancé (processus {pid}). Connectez-vous vous-même à vos sites dans sa fenêtre.\n",

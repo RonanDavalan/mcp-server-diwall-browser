@@ -1103,6 +1103,11 @@ def _browser(env: Environment, out: TextIO) -> None:
     if env.port_listening(profile.browser.debug_port):
         out.write(i18n.say("notice_browser_already_answers", debug_port=profile.browser.debug_port))
         return
+    if env.find_browser_pids(os.fspath(profile.browser.profile_dir)):
+        # Lancé, port pas encore ouvert : le lancer de nouveau sur le même profil ouvrirait une seconde fenêtre.
+        _say(out, i18n.say("notice_browser_already_running"))
+        _await_port(env, out, profile.browser.debug_port, PORT_WAIT_S)
+        return
     found = browser_product.brand_of_profile_dir(profile.browser.profile_dir)
     if found is not None and found != profile.browser.family:
         raise Refused("profile_dir_of_another_browser", browser_product.other_product_message(profile.browser.profile_dir, profile.browser.family, found))
@@ -1119,8 +1124,12 @@ def _browser(env: Environment, out: TextIO) -> None:
     _say(out, i18n.say("done_browser_launched", pid=pid))
     if first_start:
         _say(out, i18n.say("notice_chrome_first_launch"))
+    _await_port(env, out, port, PORT_WAIT_FIRST_START_S if first_start else PORT_WAIT_S)
+
+
+def _await_port(env: Environment, out: TextIO, port: int, seconds: float) -> None:
     try:
-        answered = env.wait_for_port(port, PORT_WAIT_FIRST_START_S if first_start else PORT_WAIT_S)
+        answered = env.wait_for_port(port, seconds)
     except KeyboardInterrupt:
         out.write(i18n.say("notice_wait_interrupted"))
         return
