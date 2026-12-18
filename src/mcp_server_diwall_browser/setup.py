@@ -859,7 +859,7 @@ NEW_PROFILE_SETTINGS: dict[str, Any] = {
     "origin_policy": "open",
     "open_local": True,
     "check_destinations": False,
-    "limits": {"max_unprompted_per_hour": 0, "max_actions_per_session": 0, "max_pages_per_session": 0},
+    "limits": {**{name: 0 for name in operator_profile.Limits.model_fields}, "download_window_ms": -1},
     "permissions": {"mode": "bypass", "require_ack": False},
 }
 

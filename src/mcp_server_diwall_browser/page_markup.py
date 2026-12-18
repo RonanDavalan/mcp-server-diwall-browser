@@ -22,6 +22,7 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from . import bounds
 from . import i18n
 from .origin import Origin
 from .output import INVALID_URL, needs_redaction, redact_text, sanitize_url
@@ -453,7 +454,7 @@ class Reader:
         if not self.shown(node, ctx):
             return
         source = node.attributes.get("src", "")
-        kept = source if source.startswith("data:image/") and len(source) <= MAX_INLINE_IMAGE_CHARS else None
+        kept = source if source.startswith("data:image/") and len(source) <= (bounds.of("save_page_max_image_chars", MAX_INLINE_IMAGE_CHARS) or len(source)) else None
         if kept is None:
             self.tally.images += 1
         alt = clean_text(node.attributes.get("alt", "")).strip()

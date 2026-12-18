@@ -29,6 +29,7 @@ from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
+from . import bounds
 from . import i18n
 from .cdp import DEFAULT_TIMEOUT_S, CdpConnection, CdpError, EventWaiter
 from .operator_profile import environment_dirs
@@ -532,7 +533,7 @@ def dialog_refusal() -> ToolError:
 def _navigation_timeout(timeout_s: object) -> float:
     if isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float)) or not timeout_s >= 0:
         raise ValueError("timeout_s is a non-negative number of seconds")
-    return min(float(timeout_s), MAX_NAVIGATION_TIMEOUT_S)
+    return min(float(timeout_s), bounds.of("max_navigation_s", int(MAX_NAVIGATION_TIMEOUT_S)) or float("inf"))
 
 
 class TabRegistry:

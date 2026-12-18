@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from . import bounds
 from .output import bounded_text
 from .perception import FRAME_TAGS, NAME_LIMIT, Snapshot
 
@@ -68,12 +69,12 @@ async def read_focus(registry: TabRegistry, tab: Tab, snapshot: Snapshot) -> Foc
             role = str((found.get("role") or {}).get("value") or "")
             name = str((found.get("name") or {}).get("value") or "")
             description = str((found.get("description") or {}).get("value") or "")
-    return Focus(role or UNKNOWN_ROLE, False, bounded_text(name or description or _from_attributes(attributes), NAME_LIMIT))
+    return Focus(role or UNKNOWN_ROLE, False, bounded_text(name or description or _from_attributes(attributes), bounds.of("max_name_chars", NAME_LIMIT)))
 
 
 def _from_attributes(attributes: dict[str, str]) -> str:
     for attribute in NAME_ATTRIBUTES:
         value = attributes.get(attribute, "").strip()
         if value:
-            return bounded_text(value, NAME_LIMIT)
+            return bounded_text(value, bounds.of("max_name_chars", NAME_LIMIT))
     return ""

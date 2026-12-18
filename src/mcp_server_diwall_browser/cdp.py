@@ -28,7 +28,6 @@ from . import i18n
 from .origin import OriginError, is_blank, origin_of_url
 from .output import CURRENT_CALL, ToolError, refuse_if_abandoned
 
-MAX_MESSAGE_BYTES = 64 * 1024 * 1024
 DEFAULT_TIMEOUT_S = 30.0
 OPEN_TIMEOUT_S = 10.0
 
@@ -439,7 +438,7 @@ class CdpConnection:
             self._ws = await connect(
                 ws_url,
                 proxy=None,
-                max_size=MAX_MESSAGE_BYTES,
+                max_size=None,
                 compression=None,
                 ping_interval=None,
                 open_timeout=OPEN_TIMEOUT_S,

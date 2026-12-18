@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from . import bounds
 from . import i18n
 from .cdp import CdpConnection, CdpError
 from .mount import Volume, safe_name
@@ -141,7 +142,9 @@ class DownloadManager:
             self._directory = None
             await self._connection.send("Browser.setDownloadBehavior", {"behavior": "deny", "eventsEnabled": True})
             return "deny"
-        self._limit = min(self._ceiling(), self._free_space(directory) - FREE_SPACE_RESERVE_BYTES)
+        room = self._free_space(directory) - (bounds.of("disk_reserve_bytes", FREE_SPACE_RESERVE_BYTES) or 0)
+        ceiling = self._ceiling()
+        self._limit = min(ceiling, room) if ceiling else room
         if self._limit <= 0:
             self._directory = None
             self._notices.append(i18n.say("notice_disk_full"))
@@ -190,7 +193,7 @@ class DownloadManager:
 
     def recent(self) -> list[dict[str, str]]:
         """Les derniers téléchargements de la session avec leur état, du plus ancien au plus récent."""
-        return [dict(item) for item in list(self._reports.values())[-RECENT_DOWNLOADS:]]
+        return [dict(item) for item in list(self._reports.values())[-(bounds.of("max_listed_files", RECENT_DOWNLOADS) or 0):]]
 
     def _cancel_closing(self) -> None:
         if self._closing is not None and not self._closing.done():
@@ -204,11 +207,14 @@ class DownloadManager:
         dans le résultat du geste, déjà rendu, mais ``status`` le liste. Le geste suivant ou l'arrêt du serveur la ferme
         avant l'heure.
         """
-        delay_s = max(0, self._window_ms()) / 1000
-        if delay_s <= 0 or self._directory is None:
+        window_ms = self._window_ms()
+        if window_ms == 0 or self._directory is None:
             await self.forbid()
             return
         self._cancel_closing()
+        if window_ms < 0:
+            return
+        delay_s = window_ms / 1000
 
         async def close_later() -> None:
             await asyncio.sleep(delay_s)

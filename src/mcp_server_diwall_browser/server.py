@@ -29,6 +29,7 @@ from mcp.server.stdio import stdio_server
 from mcp.shared.message import SessionMessage
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from . import bounds
 from . import i18n
 from . import guide
 from . import result_schema
@@ -667,7 +668,7 @@ class ToolArguments(BaseModel):
 
 def intent_field() -> Any:
     """Le paramètre ``intent`` partagé par les outils qui changent une page."""
-    return Field(default="", max_length=INTENT_LIMIT, description="Why you act, in a few words; kept in the journal.")
+    return Field(default="", description="Why you act, in a few words; kept in the journal.")
 
 
 # --- enregistrement -------------------------------------------------------------
@@ -735,6 +736,7 @@ class _ServerTool(Tool):
         state: ServerState = self.state
         state.remember_client(context)
         state.trace_profile()
+        bounds.use(state._limits())
         try:
             parsed = self.arguments_model.model_validate(arguments if isinstance(arguments, dict) else {})
         except ValidationError as exc:

@@ -14,6 +14,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from . import bounds
 from .gate import normalize
 from .origin import Origin, OriginError, origin_of_url
 from .output import bounded_text, redact_text
@@ -92,7 +93,7 @@ class _Budget:
         """Le texte, en morceaux qui tiennent dans une chaîne de page et dans ce qui reste du plafond."""
         pieces: list[str] = []
         for piece in _pieces(text):
-            room = self.limit - self.used
+            room = self.limit - self.used if self.limit else len(piece)
             if room <= 0:
                 self.truncated = True
                 break
@@ -206,7 +207,8 @@ def clean_text(text: str) -> str:
 
 def _read_frames(dom: Dom, *, origin: Origin, depth: int, budget: _Budget, result: TextRead) -> None:
     """Le texte des cadres de la même origine, visibles et sans bac à sable : jamais celui d'une autre origine."""
-    if depth >= MAX_FRAME_DEPTH or budget.truncated:
+    max_depth = bounds.of("max_frame_depth", MAX_FRAME_DEPTH)
+    if (max_depth and depth >= max_depth) or budget.truncated:
         return
     for node in dom.nodes:
         if node.tag not in ("iframe", "frame") or node.node_type != ELEMENT_NODE or not dom.visible(node):

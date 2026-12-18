@@ -35,7 +35,6 @@ class Arguments(ToolArguments):
     )
     contains: str | None = Field(
         default=None,
-        max_length=200,
         description="Render only the tree lines that carry this text (case, accents and spacing ignored), "
         "with their ancestors and two lines of context.",
     )

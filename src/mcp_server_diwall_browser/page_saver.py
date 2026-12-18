@@ -12,11 +12,13 @@ Pourquoi ce module existe :
 from __future__ import annotations
 
 import html
+import sys
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
+from . import bounds
 from . import i18n
 from .origin import Origin
 from .output import bounded_text, redact_text, sanitize_url
@@ -72,8 +74,8 @@ class PageChanged(Exception):
 class Ceilings:
     """Les bornes d'un enregistrement ; lues des constantes du module à la création, pour qu'un essai les abaisse."""
 
-    max_steps: int = field(default_factory=lambda: MAX_STEPS)
-    max_bytes: int = field(default_factory=lambda: MAX_BYTES)
+    max_steps: int = field(default_factory=lambda: bounds.of("save_page_max_steps", MAX_STEPS) or 0)
+    max_bytes: int = field(default_factory=lambda: bounds.of("save_page_max_bytes", MAX_BYTES) or 0)
 
 
 @dataclass(frozen=True)
@@ -232,7 +234,7 @@ class _Walk:
         return reading, window
 
     async def _wheel(self, dy: int) -> None:
-        if self.steps >= self.ceilings.max_steps:
+        if self.ceilings.max_steps and self.steps >= self.ceilings.max_steps:
             raise _Stop("top_not_reached" if self.phase == "top" else "step_ceiling")
         self.steps += 1
         await self.driver.wheel(dy)
@@ -327,7 +329,7 @@ class _Walk:
             self.step_px = _clamp(int(reading.viewport.height * STEP_FRACTION / ratio))
 
     def _oversized(self) -> bool:
-        return sum(unit.text_len + 64 for unit in self.kept) > self.ceilings.max_bytes
+        return bool(self.ceilings.max_bytes) and sum(unit.text_len + 64 for unit in self.kept) > self.ceilings.max_bytes
 
 
 def _clamp(value: int) -> int:
@@ -453,7 +455,7 @@ def _markdown_document(header: list[tuple[str, str]], units: list[Unit], turns: 
 
 
 def _html_body(units: list[Unit], turns: bool, tally: Tally) -> tuple[str, Tally]:
-    budget = MAX_HTML_IMAGE_CHARS
+    budget = bounds.of("save_page_max_images_total_chars", MAX_HTML_IMAGE_CHARS) or sys.maxsize
     dropped = Tally(masked=tally.masked, frames=tally.frames, images=tally.images, partial=tally.partial)
     sections = []
     for rank, unit in enumerate(units, start=1):

@@ -88,16 +88,37 @@ class BrowserSettings(_Strict):
 
 
 class Limits(_Strict):
-    # 0 pour les trois plafonds : aucun plafond, les disjoncteurs contre une boucle sont retirés par l'opérateur.
-    # min_action_delay_ms est un rythme, non un plafond : borné, et 0 le retire.
-    min_action_delay_ms: StrictInt = Field(default=250, ge=0, le=60000)
+    # 0 retire la borne. La valeur par défaut ne vaut que pour un profil qui ne dit pas la clé ; un profil neuf les écrit toutes ouvertes.
+    min_action_delay_ms: StrictInt = Field(default=250, ge=0)
     max_actions_per_session: StrictInt = Field(default=1000, ge=0)
     max_pages_per_session: StrictInt = Field(default=200, ge=0)
     max_unprompted_per_hour: StrictInt = Field(default=30, ge=0)
-    max_text_chars: StrictInt = Field(default=20000, ge=1000, le=2000000)
-    download_max_bytes: StrictInt = Field(default=104857600, ge=1048576, le=10737418240)
-    # Combien de temps, après un clic ou une touche, un téléchargement lancé par la page entre encore dans le volume ; 0 : aucun.
-    download_window_ms: StrictInt = Field(default=0, ge=0, le=120000)
+    max_text_chars: StrictInt = Field(default=20000, ge=0)
+    max_string_chars: StrictInt = Field(default=4000, ge=0)
+    max_name_chars: StrictInt = Field(default=200, ge=0)
+    max_value_chars: StrictInt = Field(default=120, ge=0)
+    max_address_chars: StrictInt = Field(default=2048, ge=0)
+    max_marks: StrictInt = Field(default=150, ge=0)
+    max_tree_lines: StrictInt = Field(default=400, ge=0)
+    max_image_width: StrictInt = Field(default=1600, ge=0)
+    max_frame_depth: StrictInt = Field(default=3, ge=0)
+    max_typed_chars: StrictInt = Field(default=2000, ge=0)
+    max_wait_s: StrictInt = Field(default=60, ge=0)
+    max_navigation_s: StrictInt = Field(default=60, ge=0)
+    max_scroll_px: StrictInt = Field(default=5000, ge=0)
+    max_scroll_steps: StrictInt = Field(default=20, ge=0)
+    max_listed_files: StrictInt = Field(default=50, ge=0)
+    max_origin_windows: StrictInt = Field(default=5, ge=0)
+    upload_max_bytes: StrictInt = Field(default=10485760, ge=0)
+    download_max_bytes: StrictInt = Field(default=104857600, ge=0)
+    disk_reserve_bytes: StrictInt = Field(default=67108864, ge=0)
+    save_page_max_steps: StrictInt = Field(default=1200, ge=0)
+    save_page_max_bytes: StrictInt = Field(default=67108864, ge=0)
+    save_page_max_image_chars: StrictInt = Field(default=2000000, ge=0)
+    save_page_max_images_total_chars: StrictInt = Field(default=8388608, ge=0)
+    # Combien de temps, après un clic ou une touche, un téléchargement lancé par la page entre encore dans le volume ;
+    # 0 : aucun ; -1 : sans échéance.
+    download_window_ms: StrictInt = Field(default=0, ge=-1)
 
 
 def _as_tuple(value: Any, reason: str) -> Any:

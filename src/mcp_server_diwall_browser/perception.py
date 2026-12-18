@@ -29,6 +29,7 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageFile, ImageFont
 
+from . import bounds
 from . import i18n, observation_filter
 from . import reading as reading_module
 from .browser import DialogBlocking, FrameInfo, Tab, TabRegistry, origin_label
@@ -489,12 +490,12 @@ class Dom:
                 self._children.setdefault(item.parent, []).append(item.index)
         return [self.nodes[index] for index in self._children.get(node.index, [])]
 
-    def text_content(self, node: DomNode, limit: int) -> str:
+    def text_content(self, node: DomNode, limit: int | None) -> str:
         """Le texte des nœuds sous ``node``, dans l'ordre du document, borné."""
         pieces: list[str] = []
         stack = [node]
         size = 0
-        while stack and size <= limit:
+        while stack and (not limit or size <= limit):
             current = stack.pop()
             if current.node_type == 3:
                 pieces.append(current.text)
@@ -653,7 +654,7 @@ def _walk(ax_raw: dict[str, Any], dom: Dom, viewport: Box) -> _Walk:
             for child in children:
                 visit(child, depth, line_parent_name)
             return
-        name = bounded_text(_ax_value(node, "name"), NAME_LIMIT)
+        name = bounded_text(_ax_value(node, "name"), bounds.of("max_name_chars", NAME_LIMIT))
         if dom_node is None or dom_node.box is None:
             # Pas de boîte propre (display: contents, par exemple) : ses enfants parlent pour eux-mêmes. Si rien
             # d'elle n'apparaît du tout, c'était un nœud caché qui avait quelque chose à dire, et il compte une fois.
@@ -753,7 +754,7 @@ def _masked_choice_label(dom: Dom, node: DomNode, role: str, name: str) -> DomNo
         labels.append(enclosing)
     wanted = normalized_name(name)
     for label in labels:
-        if label.box is not None and dom.visible(label) and normalized_name(dom.text_content(label, NAME_LIMIT)) == wanted:
+        if label.box is not None and dom.visible(label) and normalized_name(dom.text_content(label, bounds.of("max_name_chars", NAME_LIMIT))) == wanted:
             return label
     return None
 
@@ -1044,7 +1045,9 @@ def build(
     )
     lines_shown = sum(1 for item in walk.shown if item.line is not None)
     hidden_layers = _classify(walk, dom, viewport)
-    if len(candidates) <= MAX_MARKS and lines_shown <= MAX_TREE_LINES:
+    max_marks = bounds.of("max_marks", MAX_MARKS)
+    max_lines = bounds.of("max_tree_lines", MAX_TREE_LINES)
+    if (not max_marks or len(candidates) <= max_marks) and (not max_lines or lines_shown <= max_lines):
         # Sous les plafonds, l'ordre de l'arbre ne change pas ; seul `covered` est dit.
         for item in walk.shown:
             item.layer = False
@@ -1066,7 +1069,7 @@ def build(
 
     # Les éléments que le modèle peut désigner : quand il y en a trop, ceux au-dessus de la page d'abord,
     # puis ceux en vue ; ceux qui sont gardés sont numérotés dans l'ordre du document.
-    kept, counters["marks_truncated"] = _keep(candidates, MAX_MARKS, key=lambda item: item.dom.index, rank=_rank)
+    kept, counters["marks_truncated"] = _keep(candidates, max_marks or len(candidates), key=lambda item: item.dom.index, rank=_rank)
     elements = [
         _with_gate_texts(_element(mark, item, dom, fields, origin, counters), item, dom, full_walk)
         for mark, item in enumerate(kept, start=1)
@@ -1110,7 +1113,7 @@ def build(
         sensitive_boxes=sensitive_boxes,
         frame_boxes=frame_boxes,
         unmaskable=_unmaskable(dom, fields, walk.ax),
-        title=redact_text(bounded_text(_ax_value(walk.root, "name"), NAME_LIMIT)),
+        title=redact_text(bounded_text(_ax_value(walk.root, "name"), bounds.of("max_name_chars", NAME_LIMIT))),
         notices=notices,
     )
 
@@ -1156,8 +1159,8 @@ def _content_text(dom: Dom, node: DomNode, depth: int = 0) -> str:
 
 
 def _container_label(dom: Dom, node: DomNode) -> str:
-    label = bounded_text(node.attributes.get("aria-label", ""), NAME_LIMIT)
-    return label or bounded_text(_content_text(dom, node), NAME_LIMIT)
+    label = bounded_text(node.attributes.get("aria-label", ""), bounds.of("max_name_chars", NAME_LIMIT))
+    return label or bounded_text(_content_text(dom, node), bounds.of("max_name_chars", NAME_LIMIT))
 
 
 def _name_image_containers(walk: _Walk, dom: Dom) -> None:
@@ -1198,10 +1201,11 @@ def _line(role: str, name: str, node: dict[str, Any], parent_name: str | None) -
 def _tree(shown: list[_Shown], depths: list[int], counters: dict[str, Any]) -> list[str]:
     lines = [(position, item) for position, item in enumerate(shown) if item.line is not None]
     by_rank: Callable[[tuple[int, _Shown]], int] = lambda pair: _rank(pair[1])  # noqa: E731
-    kept, counters["tree_truncated"] = _keep(lines, MAX_TREE_LINES, key=lambda pair: pair[0], rank=by_rank)
+    max_lines = bounds.of("max_tree_lines", MAX_TREE_LINES) or len(lines) + 1
+    kept, counters["tree_truncated"] = _keep(lines, max_lines, key=lambda pair: pair[0], rank=by_rank)
     if any(item.layer for _position, item in kept):
         # La ligne qui introduit la couche prend l'une des lignes.
-        kept, counters["tree_truncated"] = _keep(lines, MAX_TREE_LINES - 1, key=lambda pair: pair[0], rank=by_rank)
+        kept, counters["tree_truncated"] = _keep(lines, max_lines - 1, key=lambda pair: pair[0], rank=by_rank)
     layer = [(position, item) for position, item in kept if item.layer]
     # Rédaction des secrets enregistrés, avant que les lignes quittent le module.
     output = []
@@ -1235,7 +1239,7 @@ def _element(
     sensitive = verdict is not None and verdict.sensitive
     input_type = node.attributes.get("type", "").lower() if node.tag == "input" else None
     editable = item.role == "textbox" and node.attributes.get("contenteditable", "none").lower() in EDITABLE_VALUES
-    raw_value = dom.text_content(node, LONG_VALUE_LIMIT) if editable else _raw_value(item, node, input_type)
+    raw_value = dom.text_content(node, bounds.of("max_string_chars", LONG_VALUE_LIMIT)) if editable else _raw_value(item, node, input_type)
     if item.role == "combobox" and node.tag not in FIELD_TAGS:
         raw_value = _chosen_option(dom, node) or raw_value
     if sensitive:
@@ -1244,7 +1248,7 @@ def _element(
         value = ""
     else:
         long_value = editable or node.tag == "textarea"
-        value = redact_text(bounded_text(raw_value, LONG_VALUE_LIMIT if long_value else VALUE_LIMIT))
+        value = redact_text(bounded_text(raw_value, bounds.of("max_string_chars", LONG_VALUE_LIMIT) if long_value else bounds.of("max_value_chars", VALUE_LIMIT)))
     form = dom.enclosing(node, "form")
     form_has_card = form is not None and any(
         fields[index].card for index in fields if dom.enclosing(dom.nodes[index], "form") is form
@@ -1313,7 +1317,7 @@ def _chosen_option(dom: Dom, node: DomNode) -> str:
             if current.attributes.get("aria-selected", "").lower() == "true" and (
                 current.attributes.get("role") == "option" or current.tag == "option"
             ):
-                return dom.text_content(current, VALUE_LIMIT)
+                return dom.text_content(current, bounds.of("max_value_chars", VALUE_LIMIT))
             stack.extend(reversed(dom.children(current)))
     return ""
 
@@ -1341,16 +1345,16 @@ def _with_gate_texts(element: ElementRef, item: _Shown, dom: Dom, walk: _Walk) -
     node = item.dom
     button_value = ""
     if node.tag == "button" or (node.tag == "input" and (element.input_type or "") in ("submit", "button", "image", "reset")):
-        button_value = bounded_text(node.attributes.get("value", ""), NAME_LIMIT)
+        button_value = bounded_text(node.attributes.get("value", ""), bounds.of("max_name_chars", NAME_LIMIT))
     form_name = ""
     form = dom.enclosing(node, "form")
     if form is not None:
-        form_name = _ax_name_of(walk.ax, form.backend_id) or bounded_text(form.attributes.get("aria-label", ""), NAME_LIMIT)
+        form_name = _ax_name_of(walk.ax, form.backend_id) or bounded_text(form.attributes.get("aria-label", ""), bounds.of("max_name_chars", NAME_LIMIT))
     fieldset = dom.enclosing(node, "fieldset")
     if fieldset is not None:
         legend = next((child for child in dom.children(fieldset) if child.tag == "legend"), None)
         if legend is not None:
-            form_name = bounded_text(f"{form_name} {dom.text_content(legend, NAME_LIMIT)}", NAME_LIMIT)
+            form_name = bounded_text(f"{form_name} {dom.text_content(legend, bounds.of("max_name_chars", NAME_LIMIT))}", bounds.of("max_name_chars", NAME_LIMIT))
     heading = ""
     for shown in walk.shown:
         if shown.role == "heading" and shown.dom.index < node.index:
@@ -1358,17 +1362,17 @@ def _with_gate_texts(element: ElementRef, item: _Shown, dom: Dom, walk: _Walk) -
     return replace(
         element,
         button_value=button_value,
-        title=bounded_text(node.attributes.get("title", ""), NAME_LIMIT),
+        title=bounded_text(node.attributes.get("title", ""), bounds.of("max_name_chars", NAME_LIMIT)),
         form_name=form_name,
         heading=heading,
-        href=node.attributes.get("href", "")[:HREF_LIMIT] if node.tag in ("a", "area") else "",
+        href=node.attributes.get("href", "")[:bounds.of("max_address_chars", HREF_LIMIT)] if node.tag in ("a", "area") else "",
     )
 
 
 def _ax_name_of(ax: dict[str, dict[str, Any]], backend_id: int) -> str:
     for node in ax.values():
         if node.get("backendDOMNodeId") == backend_id and not node.get("ignored"):
-            return bounded_text(_ax_value(node, "name"), NAME_LIMIT)
+            return bounded_text(_ax_value(node, "name"), bounds.of("max_name_chars", NAME_LIMIT))
     return ""
 
 
@@ -1491,7 +1495,7 @@ def render(
     frame_boxes: Sequence[Box],
     marks: Sequence[tuple[int, Box]],
     mask_drawer: MaskDrawer = draw_mask,
-    max_width: int | None = MAX_IMAGE_WIDTH,
+    max_width: int | None = -1,
     device_view: tuple[float, float] | None = None,
 ) -> Rendered:
     """D'abord les masques, sur l'image entière ; puis la réduction ; puis les repères, jamais sur un masque.
@@ -1512,6 +1516,8 @@ def render(
         for box, kind in masks:
             mask_drawer(image, _image_rect(box, viewport, sx, sy, image.size), kind)
         scale = 1.0
+        if max_width == -1:
+            max_width = bounds.of("max_image_width", MAX_IMAGE_WIDTH)
         if max_width is not None and image.width > max_width:
             scale = max_width / image.width
             image = image.resize((max_width, max(1, round(image.height * scale))), Image.Resampling.LANCZOS)
@@ -1762,7 +1768,7 @@ class Perception:
         if kind == "text":
             if not isinstance(value, str) or not value:
                 raise ValueError("a text wait needs a non-empty text")
-            wanted = bounded_text(value, NAME_LIMIT)
+            wanted = bounded_text(value, bounds.of("max_name_chars", NAME_LIMIT))
 
             def met(names: list[tuple[str, str]]) -> bool:
                 return any(wanted in name for _role, name in names)
@@ -1770,7 +1776,7 @@ class Perception:
         elif kind == "element":
             if not isinstance(value, dict) or not isinstance(value.get("role"), str) or not isinstance(value.get("name"), str):
                 raise ValueError("an element wait needs {'role': ..., 'name': ...}")
-            role, name = value["role"], bounded_text(value["name"], NAME_LIMIT)
+            role, name = value["role"], bounded_text(value["name"], bounds.of("max_name_chars", NAME_LIMIT))
 
             def met(names: list[tuple[str, str]]) -> bool:
                 return (role, name) in names
@@ -2138,4 +2144,4 @@ def _wait_report(first: _TreeState | None, last: _TreeState | None, changed: boo
 def _wait_timeout(timeout_s: object) -> float:
     if isinstance(timeout_s, bool) or not isinstance(timeout_s, (int, float)) or not timeout_s >= 0:
         raise ValueError("timeout_s is a non-negative number of seconds")
-    return min(float(timeout_s), MAX_WAIT_S)
+    return min(float(timeout_s), bounds.of("max_wait_s", int(MAX_WAIT_S)) or float("inf"))

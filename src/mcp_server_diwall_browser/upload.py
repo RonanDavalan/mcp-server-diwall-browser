@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import bounds
 from . import i18n
 from .mount import PATH_REFUSED, Volume, safe_name
 from .output import ToolError
@@ -81,7 +82,7 @@ def recheck(volume: Volume, directory: Path, expected: DepositFile) -> DepositFi
 
 def describe_deposit(volume: Volume, directory: Path) -> dict[str, Any]:
     """Ce que ``status`` dit du dépôt : l'état, la taille maximale, des noms réduits à des caractères sûrs et des tailles."""
-    base: dict[str, Any] = {"state": "ready", "max_bytes": MAX_UPLOAD_BYTES, "files": [], "omitted": 0}
+    base: dict[str, Any] = {"state": "ready", "max_bytes": bounds.of("upload_max_bytes", MAX_UPLOAD_BYTES) or 0, "files": [], "omitted": 0}
     try:
         path = ensure_deposit(volume, directory)
     except ToolError as exc:
@@ -97,7 +98,7 @@ def describe_deposit(volume: Volume, directory: Path) -> dict[str, Any]:
                 continue
             if stat.S_ISREG(info.st_mode):
                 entries.append({"name": safe_name(entry, NAME_LIMIT), "size": info.st_size})
-    base["files"] = entries[:STATUS_LIST_LIMIT]
+    base["files"] = entries[:bounds.of("max_listed_files", STATUS_LIST_LIMIT)]
     base["omitted"] = max(len(entries) - STATUS_LIST_LIMIT, 0)
     return base
 
@@ -155,7 +156,8 @@ def _examine(descriptor: int, directory: Path, name: str) -> DepositFile:
         raise refused("link")
     if info.st_size == 0:
         raise refused("empty")
-    if info.st_size > MAX_UPLOAD_BYTES:
+    ceiling = bounds.of("upload_max_bytes", MAX_UPLOAD_BYTES)
+    if ceiling and info.st_size > ceiling:
         raise refused("too_large")
     try:
         handle = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=descriptor)
@@ -174,7 +176,7 @@ def _examine(descriptor: int, directory: Path, name: str) -> DepositFile:
             if not chunk:
                 break
             read += len(chunk)
-            if read > MAX_UPLOAD_BYTES:
+            if ceiling and read > ceiling:
                 raise refused("too_large")
             digest.update(chunk)
     finally:

@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from pydantic import Field, model_validator
 
 from ..output import ToolOutput, tool
-from ..perception import DEFAULT_WAIT_S, MAX_WAIT_S
+from ..perception import DEFAULT_WAIT_S
 from ..server import ToolArguments
 
 if TYPE_CHECKING:
@@ -33,7 +33,7 @@ class Arguments(ToolArguments):
     value: str | ElementQuery | None = Field(
         default=None, description="The text for text; {role, name} for element; nothing for load."
     )
-    timeout_s: float = Field(default=DEFAULT_WAIT_S, gt=0, le=MAX_WAIT_S, description="At most 60 seconds.")
+    timeout_s: float = Field(default=DEFAULT_WAIT_S, gt=0, description="Seconds to wait; the operator's profile may cap it.")
 
     @model_validator(mode="after")
     def _value_fits(self) -> Arguments:

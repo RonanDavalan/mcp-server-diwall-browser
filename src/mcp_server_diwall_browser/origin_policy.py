@@ -18,6 +18,7 @@ import logging
 from collections.abc import Callable, Mapping
 from typing import Protocol
 
+from . import bounds
 from . import i18n
 from .confirm import OriginAnswer, build_origin_text, wait_reporting, waiting_turn
 from .mount import SETUP_COMMAND, Volume, VolumeFileError
@@ -226,7 +227,8 @@ class OriginPolicy:
             # Un autre appel a pu répondre pendant l'attente du verrou : une origine ne reçoit qu'une fenêtre.
             if key in self._session or key in self._once:
                 return True
-            if key in self._refused or self._windows >= MAX_WINDOWS:
+            most = bounds.of("max_origin_windows", MAX_WINDOWS)
+            if key in self._refused or (most and self._windows >= most):
                 return False
             window = self._window()
             if not window.available():

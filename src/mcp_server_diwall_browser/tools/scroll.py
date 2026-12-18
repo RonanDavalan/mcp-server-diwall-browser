@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, Literal
 
 from pydantic import Field, model_validator
 
-from ..actions import MAX_SCROLL
 from ..output import ToolOutput, tool
 from ..server import ToolArguments, intent_field
 
@@ -24,7 +23,7 @@ NAME = "scroll"
 
 class Arguments(ToolArguments):
     tab_id: str = Field(description="A tab of this server, from open_tab or list_tabs.")
-    dy: int | None = Field(default=None, ge=-MAX_SCROLL, le=MAX_SCROLL, description="CSS pixels, positive downwards.")
+    dy: int | None = Field(default=None, description="CSS pixels, positive downwards.")
     to: Literal["top", "bottom"] | None = Field(default=None, description="Scroll to the top or the bottom.")
     mark: int | None = Field(default=None, ge=1, description="Bring this marked element into view.")
     snapshot_id: str | None = Field(default=None, description="The observation the mark comes from.")

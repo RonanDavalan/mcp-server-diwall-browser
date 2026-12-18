@@ -26,6 +26,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from . import bounds
 from . import i18n, origin as _origin
 from .confusables import fold
 
@@ -407,13 +408,13 @@ def _clean_string(text: str, *, page: bool, url_key: bool) -> str:
     text = redact_text(text)
     text = _strip_controls(text, keep_newlines=page)
     text = redact_text(text)
-    limit = PAGE_STRING_LIMIT if page else SERVER_STRING_LIMIT
-    if len(text) > limit:
+    limit = bounds.of("max_string_chars", PAGE_STRING_LIMIT) if page else SERVER_STRING_LIMIT
+    if limit and len(text) > limit:
         text = text[: limit - 1] + TRUNCATION_MARK
     return text
 
 
-def bounded_text(text: object, limit: int) -> str:
+def bounded_text(text: object, limit: int | None) -> str:
     """Texte de page rendu montrable : caractères de contrôle et de format retirés, espaces réduites,
     longueur bornée. Tout sauf une chaîne donne ``""``.
 
@@ -429,7 +430,7 @@ def bounded_text(text: object, limit: int) -> str:
         elif unicodedata.category(char) not in ("Cc", "Cf"):
             kept.append(char)
     collapsed = " ".join("".join(kept).split())
-    if len(collapsed) > limit:
+    if limit and len(collapsed) > limit:
         collapsed = collapsed[: limit - 1] + TRUNCATION_MARK
     return collapsed
 

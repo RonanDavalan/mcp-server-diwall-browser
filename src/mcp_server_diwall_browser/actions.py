@@ -14,6 +14,7 @@ import asyncio
 import contextlib
 import functools
 import hashlib
+import itertools
 import math
 import re
 import time
@@ -21,6 +22,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Sequen
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from . import bounds
 from . import credentials, i18n
 from .browser import DialogBlocking, FrameInfo, Tab, TabRegistry, dialog_refusal, origin_label
 from .cdp import DEFAULT_TIMEOUT_S, CdpError
@@ -659,7 +661,7 @@ class Actions:
         except CdpError:
             return None
         named = next((item for item in tree.get("nodes", ()) if item.get("backendDOMNodeId") == hit and not item.get("ignored")), None)
-        if named is None or name_hash(bounded_text((named.get("name") or {}).get("value"), NAME_LIMIT)) != ref.name_hash:
+        if named is None or name_hash(bounded_text((named.get("name") or {}).get("value"), bounds.of("max_name_chars", NAME_LIMIT))) != ref.name_hash:
             return None
         return hit
 
@@ -756,7 +758,8 @@ class Actions:
         await context.pacer.before_action("fill")
         if typing == "keys":
             call_fields()["typing"] = "keys"
-            if len(text or "") > KEYS_LIMIT:
+            typed_max = bounds.of("max_typed_chars", KEYS_LIMIT)
+            if typed_max and len(text or "") > typed_max:
                 raise ToolError("unsupported_element", i18n.say("err_keys_too_long"))
         profile = context.profile()
         again: Callable[[], Awaitable[Verified]]
@@ -920,7 +923,7 @@ class Actions:
         node = next((item for item in tree.get("nodes", ()) if item.get("backendDOMNodeId") == backend and not item.get("ignored")), None)
         if node is not None:
             role = str((node.get("role") or {}).get("value") or "")
-            name = bounded_text((node.get("name") or {}).get("value"), NAME_LIMIT)
+            name = bounded_text((node.get("name") or {}).get("value"), bounds.of("max_name_chars", NAME_LIMIT))
         editable = "contenteditable" in attributes and attributes["contenteditable"].lower() in EDITABLE_VALUES
         if not role and (tag in ("input", "textarea") or editable):
             role = "textbox"
@@ -1410,8 +1413,9 @@ class Actions:
             raise ValueError("scroll takes exactly one of dy, to and mark")
         if hover and mark is None:
             raise ValueError("hover goes with a mark")
-        if dy is not None and (isinstance(dy, bool) or not isinstance(dy, int) or not -MAX_SCROLL <= dy <= MAX_SCROLL):
-            raise ValueError("dy is a whole number of CSS pixels from -5000 to 5000")
+        max_scroll = bounds.of("max_scroll_px", MAX_SCROLL)
+        if dy is not None and (isinstance(dy, bool) or not isinstance(dy, int) or (max_scroll is not None and not -max_scroll <= dy <= max_scroll)):
+            raise ValueError("dy is a whole number of CSS pixels" + (f" from -{max_scroll} to {max_scroll}" if max_scroll else ""))
         if to is not None and to not in ("top", "bottom"):
             raise ValueError("to is top or bottom")
         context = self._context
@@ -1439,8 +1443,10 @@ class Actions:
         elif dy is not None:
             await self._wheel_or_script(run, tab, dy)
         else:
-            delta = -MAX_SCROLL if to == "top" else MAX_SCROLL
-            for _attempt in range(SCROLL_TO_ATTEMPTS):
+            step = max_scroll or MAX_SCROLL
+            delta = -step if to == "top" else step
+            attempts = bounds.of("max_scroll_steps", SCROLL_TO_ATTEMPTS)
+            for _attempt in itertools.count() if attempts is None else range(attempts):
                 before = await self._scroll_position(tab)
                 await self._wheel_or_script(run, tab, delta)
                 await asyncio.sleep(0.05)
@@ -1547,7 +1553,7 @@ class Actions:
                 origin,
                 gesture="dialog_accept",
                 role=f"dialog {dialog.get('type', '')}".strip(),
-                name=bounded_text(dialog.get("message", ""), NAME_LIMIT),
+                name=bounded_text(dialog.get("message", ""), bounds.of("max_name_chars", NAME_LIMIT)),
                 intent_category=intent_category,
                 perform=dismiss_it,
             )
@@ -1580,7 +1586,7 @@ class Actions:
             origin,
             gesture="dialog_accept",
             role=f"dialog {dialog.get('type', '')}".strip(),
-            name=bounded_text(message, NAME_LIMIT),
+            name=bounded_text(message, bounds.of("max_name_chars", NAME_LIMIT)),
             intent_category=intent_category,
             perform=accept_it,
         )
@@ -1652,7 +1658,7 @@ class Actions:
         if node is None:
             raise ToolError("element_stale", i18n.say("err_stale_element"))
         role = str((node.get("role") or {}).get("value") or "")
-        name = bounded_text((node.get("name") or {}).get("value"), NAME_LIMIT)
+        name = bounded_text((node.get("name") or {}).get("value"), bounds.of("max_name_chars", NAME_LIMIT))
         if role != ref.role or name_hash(name) != ref.name_hash:
             raise ToolError("element_stale", i18n.say("err_stale_element"))
         if frame.origin != snapshot.origin:
