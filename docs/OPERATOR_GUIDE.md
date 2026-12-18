@@ -483,7 +483,7 @@ This cannot be undone: the sessions of your sites, the journal and the evidence 
 
 ### New installation, update and examples
 
-The server is free when you install it, and you restrain it the way you restrain a browser.
+A new installation leaves the model's browsing unrestricted, and you set these permissions as you set those of a browser.
 
 - A new installation: `create` writes `"origin_policy": "open"`, `"open_local": true`, `"check_destinations": false`, the three ceilings of `limits` at `0` (`max_unprompted_per_hour`, `max_actions_per_session`, `max_pages_per_session`) and `"permissions": {"mode": "bypass", "require_ack": false}`. The model opens any site, this machine and its network included, and acts without asking you, payments, deletions and changes of secret included.
 - An update changes nothing in an installation in place: the server does not rewrite your profile, and a key that your profile does not hold keeps the meaning it had.
@@ -2019,7 +2019,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   refused (`capture_unavailable`): no evidence can be taken while a dialog is open. Answer it
   yourself.
 - While a dialog is open, every other action in that tab is refused at once (`element_obscured`).
-- In a tab behind another, or in a reduced window, the browser paints nothing: a click is refused (`element_obscured`, `cause: tab_in_background`), `scroll` moves the view without the wheel (the page gets no wheel event; the notice `tab_in_background` says so) and `observe` carries the same notice.
+- In a tab behind another, or in a reduced window, the browser paints nothing: a click is refused (`element_obscured`, `cause: tab_in_background`), `scroll` moves the view without the wheel (the page gets no wheel event; the notice `tab_in_background` says so) and `observe` carries the same notice. When a visible tab does not answer the wheel within 5 seconds, `scroll` also moves the view without it (notice `wheel_unanswered`).
 - Enter that reaches the element and makes the page move the focus returns `ok` with the notice `page_changed_after_key`: the key arrived, the page reacted, the end of the key was cancelled, and the server does not state the effect; observe to read it. A click whose button is renamed by the effect of the click itself (a Run button that becomes Stop) returns `ok` with the notice `page_changed_after_click`: the click was delivered, so never repeat it; observe to read the effect.
 - Visibility is approximate: the server does not compute contrast or `overflow` clipping, so text
   you cannot read can still reach the model.

@@ -12,6 +12,7 @@ Generated from the changelog of the packages. Do not edit by hand.
 - limits.download_window_ms keeps a download that a page starts after a click, such as a receipt prepared after a payment (0 by default).
 - The commands that the server proposes (browser, open, permissions, allow, check) name its profile when it is not the standard one, so that a second browser is not started on another profile. browser does not open a second window while the port of a running browser is not open yet.
 - Python 3.11 is accepted: the .deb installs on Debian 12.
+- scroll: when the browser does not answer the mouse wheel within 5 seconds, the view is moved without it, in the block that scrolls at the centre of the screen, instead of failing with browser_unreachable.
 - setup check and the messages of the assistant name the designated profile in the commands they propose.
 
 ## 0.0.2-3 — 28 Nov 2026 12:00:00 +0100

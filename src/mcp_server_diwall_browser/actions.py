@@ -23,7 +23,7 @@ from typing import Any
 
 from . import credentials, i18n
 from .browser import DialogBlocking, FrameInfo, Tab, TabRegistry, dialog_refusal, origin_label
-from .cdp import CdpError
+from .cdp import DEFAULT_TIMEOUT_S, CdpError
 from .confirm import (
     AcknowledgementAnswer,
     Channel,
@@ -120,6 +120,8 @@ HIDDEN = "hidden"
 # entrée après une touche que la cible a reçue.
 # Le temps laissé à la page pour répondre à un script d'après le geste avant de regarder si une écriture retenue l'en empêche.
 PAGE_ANSWER_S = 1.0
+# Une molette sans réponse au bout de ce délai : la vue se déplace sans elle plutôt que de rendre le navigateur injoignable.
+WHEEL_ANSWER_S = 5.0
 GUARD_NOTHING, GUARD_EARLY, GUARD_LATE, GUARD_DELIVERED, GUARD_UNSEEN = 0, 1, 2, 3, 4
 SCROLL_TO_ATTEMPTS = 20
 # Ce que la garde des envois ajoute à la décision d'un geste quand elle a disposé de ses écritures.
@@ -271,6 +273,8 @@ class _Run:
     # L'onglet du clic refusé était-il encore caché pendant le geste, la garde des envois posée ? Lu avant qu'elle soit levée :
     # elle tient la page pour visible, et un clic y passe ; ce que l'onglet est après le geste ne dit pas pourquoi le clic a manqué.
     hidden_during_gesture: bool | None = None
+    # La molette est restée sans réponse : les défilements suivants du même geste s'en passent.
+    wheel_unanswered: bool = False
     # Chaque écriture vue et ce que le serveur en a fait, quand la garde des envois a fini de disposer d'elles.
     fates: tuple[tuple[Any, str], ...] = ()
     # L'instant où le geste a fini d'agir : l'attente d'un chargement qu'il a lancé court depuis là, non depuis la fin de la garde.
@@ -1433,12 +1437,12 @@ class Actions:
                 )
                 run.notices.append(i18n.say("notice_hovered"))
         elif dy is not None:
-            await self._wheel(run, tab, dy)
+            await self._wheel_or_script(run, tab, dy)
         else:
             delta = -MAX_SCROLL if to == "top" else MAX_SCROLL
             for _attempt in range(SCROLL_TO_ATTEMPTS):
                 before = await self._scroll_position(tab)
-                await self._wheel(run, tab, delta)
+                await self._wheel_or_script(run, tab, delta)
                 await asyncio.sleep(0.05)
                 if await self._scroll_position(tab) == before:
                     break
@@ -1454,7 +1458,19 @@ class Actions:
         places = tuple(round(node.box.y) for node in dom.nodes if node.node_type == 3 and node.box is not None)[:200]
         return (viewport, places)
 
-    async def _wheel(self, run: _Run, tab: Tab, dy: int) -> None:
+    async def _wheel_or_script(self, run: _Run, tab: Tab, dy: int) -> None:
+        """La molette, puis le script si le navigateur ne répond pas à la molette, même pour un onglet qu'il dit visible."""
+        if not run.wheel_unanswered:
+            try:
+                await self._wheel(run, tab, dy, timeout=WHEEL_ANSWER_S)
+                return
+            except ToolError as exc:
+                if exc.code != "browser_unreachable":
+                    raise
+                run.wheel_unanswered = True
+        await self._scroll_without_wheel(run, tab, dy, notice="notice_wheel_unanswered")
+
+    async def _wheel(self, run: _Run, tab: Tab, dy: int, *, timeout: float = DEFAULT_TIMEOUT_S) -> None:
         if await self._in_background(tab):
             await self._scroll_without_wheel(run, tab, dy)
             return
@@ -1462,10 +1478,13 @@ class Actions:
         x = round(float(viewport.get("clientWidth", 0)) / 2)
         y = round(float(viewport.get("clientHeight", 0)) / 2)
         await self._gesture(
-            run, tab, [("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": x, "y": y, "deltaX": 0, "deltaY": dy})]
+            run,
+            tab,
+            [("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": x, "y": y, "deltaX": 0, "deltaY": dy})],
+            timeout=timeout,
         )
 
-    async def _scroll_without_wheel(self, run: _Run, tab: Tab, dy: int) -> None:
+    async def _scroll_without_wheel(self, run: _Run, tab: Tab, dy: int, *, notice: str = "notice_background_scroll") -> None:
         """Déplacer la vue d'un onglet que le navigateur ne peint pas : la molette n'y reçoit jamais de réponse.
 
         La page ne reçoit alors aucun événement de molette ; ce qu'elle charge au défilement se charge au prochain
@@ -1477,8 +1496,8 @@ class Actions:
         await self._script(tab, "scroll_window_by", object_id=window, arguments=[{"value": dy}])
         if not run.dispatched:
             run.gesture_sent(self._context.requests)
-        if i18n.say("notice_background_scroll") not in run.notices:
-            run.notices.append(i18n.say("notice_background_scroll"))
+        if i18n.say(notice) not in run.notices:
+            run.notices.append(i18n.say(notice))
 
     async def _viewport(self, tab: Tab, *, strict: bool = False) -> tuple[float, float]:
         """Où la vue commence dans le document, en pixels CSS.
@@ -2425,7 +2444,14 @@ class Actions:
             raise ToolError("element_obscured", i18n.say("err_focus_moved"))
 
     async def _gesture(
-        self, run: _Run, tab: Tab, calls: list[tuple[str, dict[str, Any]]], *, started: bool = False, hover: bool = False
+        self,
+        run: _Run,
+        tab: Tab,
+        calls: list[tuple[str, dict[str, Any]]],
+        *,
+        started: bool = False,
+        hover: bool = False,
+        timeout: float = DEFAULT_TIMEOUT_S,
     ) -> None:
         """Envoyer les événements d'un geste ; une boîte de dialogue qu'il ouvre l'arrête, le geste étant fait.
 
@@ -2435,7 +2461,7 @@ class Actions:
         """
         for number, (method, params) in enumerate(calls):
             try:
-                await self._context.registry.read(tab, method, params)
+                await self._context.registry.read(tab, method, params, timeout=timeout)
                 if not run.dispatched and not hover:
                     run.gesture_sent(self._context.requests)
             except DialogBlocking:

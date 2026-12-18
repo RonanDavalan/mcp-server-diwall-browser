@@ -472,7 +472,7 @@ Esto no se deshace: las sesiones de sus sitios, el diario y las capturas del vol
 
 ### Instalación nueva, actualización y ejemplos
 
-El servidor es libre al instalarlo, y usted lo restringe como se restringe un navegador.
+Una instalación nueva deja libre la navegación del modelo, y usted ajusta esos permisos como los de un navegador.
 
 - Una instalación nueva: `create` escribe `"origin_policy": "open"`, `"open_local": true`, `"check_destinations": false`, los tres topes de `limits` a `0` (`max_unprompted_per_hour`, `max_actions_per_session`, `max_pages_per_session`) y `"permissions": {"mode": "bypass", "require_ack": false}`. El modelo abre todo sitio, esta máquina y su red incluidas, y actúa sin preguntarle, también en los pagos, las eliminaciones y los cambios de secreto.
 - Una actualización no cambia nada en una instalación existente: el servidor no reescribe su perfil, y una clave que su perfil no tiene conserva el sentido que tenía.
@@ -1916,7 +1916,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
   (`capture_unavailable`): no se puede tomar ninguna captura mientras hay un diálogo abierto. Responda a él
   usted mismo.
 - Mientras hay un diálogo abierto, toda otra acción en esa pestaña se rechaza de inmediato (`element_obscured`).
-- En una pestaña detrás de otra, o en una ventana reducida, el navegador no pinta nada: un clic se rechaza (`element_obscured`, `cause: tab_in_background`), `scroll` mueve la vista sin la rueda (la página no recibe ningún evento de rueda; el aviso `tab_in_background` lo dice) y `observe` lleva el mismo aviso.
+- En una pestaña detrás de otra, o en una ventana reducida, el navegador no pinta nada: un clic se rechaza (`element_obscured`, `cause: tab_in_background`), `scroll` mueve la vista sin la rueda (la página no recibe ningún evento de rueda; el aviso `tab_in_background` lo dice) y `observe` lleva el mismo aviso. Cuando una pestaña visible no responde a la rueda en 5 segundos, `scroll` también mueve la vista sin ella (aviso `wheel_unanswered`).
 - Una tecla Entrar que llega al elemento y hace que la página mueva el foco devuelve `ok` con el aviso `page_changed_after_key`: la tecla llegó, la página reaccionó, el final de la tecla se canceló, y el servidor no constata el efecto; observar para leerlo. Un clic cuyo botón es renombrado por el efecto del propio clic (un botón Run que pasa a Stop) devuelve `ok` con el aviso `page_changed_after_click`: el clic se entregó, así que nunca se repite; observar para leer el efecto.
 - La visibilidad es aproximada: el servidor no calcula el contraste ni el recorte por `overflow`, así que un texto
   que usted no puede leer puede llegar igualmente al modelo.

@@ -17,9 +17,9 @@ https://github.com/user-attachments/assets/2e7f579f-5466-4bb2-b78d-9c617ebdbfc9
 
 [![Diwall MCP 演示：银行卡号、被遮盖的字段、确认窗口](../media/demonstration-diwall-mcp-zh-cn-apercu.png)](../media/demonstration-diwall-mcp-zh-cn.mp4)
 
-## 安装即自由，像浏览器一样限制
+## 安装后浏览不受限，像浏览器一样设置权限
 
-从 0.0.3 版本起，全新安装是自由的：模型打开任何网站，包括本机及其网络，并且不询问您就行动。您像限制浏览器一样限制它：`mcp-server-diwall-browser-setup permissions` 提供 `Free`（自由）、`Ask me before acting`（操作前询问我）和 `Read only`（只读），操作者配置文件还可以限制网站。窗口打开时提供四个回答：`Do not allow`、`This time only`、`While the browser is open` 和 `Always`。完整的示例配置文件在 [docs/examples/](../examples/)，使用软件包安装时位于 `/usr/share/doc/mcp-server-diwall-browser/examples/`。更新不会改变已有安装。
+从 0.0.3 版本起，全新安装的浏览不受限：模型打开任何网站，包括本机及其网络，并且不询问您就行动。您像设置浏览器权限一样设置这些权限：`mcp-server-diwall-browser-setup permissions` 提供 `Free`（自由）、`Ask me before acting`（操作前询问我）和 `Read only`（只读），操作者配置文件还可以限制网站。窗口打开时提供四个回答：`Do not allow`、`This time only`、`While the browser is open` 和 `Always`。完整的示例配置文件在 [docs/examples/](../examples/)，使用软件包安装时位于 `/usr/share/doc/mcp-server-diwall-browser/examples/`。更新不会改变已有安装。
 
 页面可能带有写给模型看的文字，在自由安装上，这样的文字与付款或删除之间没有任何窗口：请选择 `Ask me before acting`，或给模型一个单独的账户（[指南](OPERATOR_GUIDE.md)第 5 节）。
 

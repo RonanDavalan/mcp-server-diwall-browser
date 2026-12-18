@@ -22,9 +22,9 @@ Ein Modell, das Ihren Browser steuert, liest, was die Seite zeigt, die Kartennum
 
 [![Demonstration von Diwall MCP: die Kartennummer, die maskierten Felder, das Bestätigungsfenster](../media/demonstration-diwall-mcp-de-apercu.png)](../media/demonstration-diwall-mcp-de.mp4)
 
-## Frei bei der Installation, eingeschränkt wie ein Browser
+## Uneingeschränktes Surfen nach der Installation, einstellbar wie im Browser
 
-Ab Version 0.0.3 ist eine neue Installation frei: Das Modell öffnet jede Website, diesen Rechner und sein Netz eingeschlossen, und handelt, ohne Sie zu fragen. Sie schränken es so ein, wie Sie einen Browser einschränken: `mcp-server-diwall-browser-setup permissions` bietet `Free` (Frei), `Ask me before acting` (Vor jeder Handlung fragen) und `Read only` (Nur lesen), und das Bedienerprofil kann die Websites begrenzen. Wenn sich ein Fenster öffnet, bietet es vier Antworten: `Do not allow`, `This time only`, `While the browser is open` und `Always`. Vollständige Beispielprofile liegen in [docs/examples/](../examples/) und, mit einem Paket, in `/usr/share/doc/mcp-server-diwall-browser/examples/`. Eine Aktualisierung ändert nichts an einer bestehenden Installation.
+Ab Version 0.0.3 ist bei einer neuen Installation das Surfen uneingeschränkt: Das Modell öffnet jede Website, diesen Rechner und sein Netz eingeschlossen, und handelt, ohne Sie zu fragen. Sie stellen diese Berechtigungen so ein wie die eines Browsers: `mcp-server-diwall-browser-setup permissions` bietet `Free` (Frei), `Ask me before acting` (Vor jeder Handlung fragen) und `Read only` (Nur lesen), und das Bedienerprofil kann die Websites begrenzen. Wenn sich ein Fenster öffnet, bietet es vier Antworten: `Do not allow`, `This time only`, `While the browser is open` und `Always`. Vollständige Beispielprofile liegen in [docs/examples/](../examples/) und, mit einem Paket, in `/usr/share/doc/mcp-server-diwall-browser/examples/`. Eine Aktualisierung ändert nichts an einer bestehenden Installation.
 
 Eine Seite kann einen für das Modell geschriebenen Text tragen, und auf einer freien Installation steht kein Fenster zwischen diesem Text und einer Zahlung oder Löschung: Wählen Sie `Ask me before acting`, oder geben Sie dem Modell ein eigenes Konto (Abschnitt 5 des [Handbuchs](OPERATOR_GUIDE.md)).
 

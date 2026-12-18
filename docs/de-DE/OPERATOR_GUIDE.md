@@ -482,7 +482,7 @@ Das lässt sich nicht rückgängig machen: Die Sitzungen Ihrer Seiten, das Journ
 
 ### Neue Installation, Aktualisierung und Beispiele
 
-Der Server ist bei der Installation frei, und Sie schränken ihn so ein, wie Sie einen Browser einschränken.
+Bei einer neuen Installation ist das Surfen des Modells uneingeschränkt, und Sie stellen diese Berechtigungen so ein wie die eines Browsers.
 
 - Eine neue Installation: `create` schreibt `"origin_policy": "open"`, `"open_local": true`, `"check_destinations": false`, die drei Obergrenzen von `limits` auf `0` (`max_unprompted_per_hour`, `max_actions_per_session`, `max_pages_per_session`) und `"permissions": {"mode": "bypass", "require_ack": false}`. Das Modell öffnet jede Website, diesen Rechner und sein Netz eingeschlossen, und handelt, ohne Sie zu fragen, auch bei Zahlungen, Löschungen und Änderungen eines Geheimnisses.
 - Eine Aktualisierung ändert nichts an einer bestehenden Installation: Der Server schreibt Ihr Profil nicht um, und ein Schlüssel, den Ihr Profil nicht enthält, behält die Bedeutung, die er hatte.
@@ -2005,7 +2005,7 @@ Protokollfehler des Browsers auch seinen numerischen Code), nie Seitendaten oder
   kann keine Aufnahme gemacht werden. Beantworten Sie ihn selbst.
 - Solange ein Dialog offen ist, wird jede andere Aktion in diesem Tab sofort abgelehnt
   (`element_obscured`).
-- In einem Tab hinter einem anderen oder in einem verkleinerten Fenster malt der Browser nichts: Ein Klick wird abgelehnt (`element_obscured`, `cause: tab_in_background`), `scroll` bewegt die Ansicht ohne das Mausrad (die Seite erhält kein Mausrad-Ereignis; der Hinweis `tab_in_background` sagt es) und `observe` trägt denselben Hinweis.
+- In einem Tab hinter einem anderen oder in einem verkleinerten Fenster malt der Browser nichts: Ein Klick wird abgelehnt (`element_obscured`, `cause: tab_in_background`), `scroll` bewegt die Ansicht ohne das Mausrad (die Seite erhält kein Mausrad-Ereignis; der Hinweis `tab_in_background` sagt es) und `observe` trägt denselben Hinweis. Antwortet ein sichtbarer Tab 5 Sekunden lang nicht auf das Mausrad, bewegt `scroll` die Ansicht ebenfalls ohne es (Hinweis `wheel_unanswered`).
 - Eine Eingabetaste, die das Element erreicht und die Seite den Fokus verschieben lässt, ergibt `ok` mit dem Hinweis `page_changed_after_key`: Die Taste ist angekommen, die Seite hat reagiert, das Ende der Taste wurde abgebrochen, und der Server stellt die Wirkung nicht fest; beobachten, um sie zu lesen. Ein Klick, dessen Schaltfläche durch die Wirkung des Klicks selbst umbenannt wird (eine Schaltfläche Run, die zu Stop wird), ergibt `ok` mit dem Hinweis `page_changed_after_click`: Der Klick wurde zugestellt, er wird also nie wiederholt; beobachten, um die Wirkung zu lesen.
 - Die Sichtbarkeit ist ungefähr: Der Server berechnet weder Kontrast noch das Abschneiden durch
   `overflow`, sodass Text, den Sie nicht lesen können, das Modell dennoch erreichen kann.

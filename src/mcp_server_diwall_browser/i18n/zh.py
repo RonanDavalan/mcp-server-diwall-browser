@@ -73,6 +73,7 @@ TEXTS = {
     "notice_save_page_background": "tab_in_background：该标签页被其他标签页遮住，或窗口已最小化：浏览器不响应鼠标滚轮，无法滚动浏览页面，文件只保留了页面当时显示的内容；请把标签页调到最前（关闭其后打开的标签页 close_tab，或再次 open_tab 同一地址），然后重新保存",
     "notice_save_page_wheel": "wheel_unanswered：浏览器未在规定时间内响应鼠标滚轮（窗口被遮住或已最小化）：文件只保留了已读取的内容；请把窗口调到最前，然后重新保存",
     "notice_background_scroll": "tab_in_background：该标签页被其他标签页遮住，或窗口已最小化；视图是在没有鼠标滚轮的情况下移动的，页面没有收到滚轮滚动事件；页面在滚动时加载的内容要等标签页回到最前才会出现（关闭其后打开的标签页 close_tab，或 open_tab）",
+    "notice_wheel_unanswered": "wheel_unanswered：浏览器没有响应鼠标滚轮；视图已在不使用滚轮的情况下移动，移动的是屏幕中央可滚动的区块；请用 observe 查看当前位置",
     "notice_page_changed_after_key": "page_changed_after_key：按键到达了目标，随后焦点离开了目标：页面对按键作出了反应；按键的结束（松开）已取消，服务器看不到其效果，请观察页面来读取",
     "err_no_offset": "无法读取页面位置：不知道目标上方有什么，没有点击任何内容",
     "notice_page_changed_after_click": "page_changed_after_click：点击到达了控件，随后控件的名称发生了变化：页面对点击作出了反应（发送按钮变成“停止”）；服务器看不到其效果，请观察页面来读取；不要重复点击",

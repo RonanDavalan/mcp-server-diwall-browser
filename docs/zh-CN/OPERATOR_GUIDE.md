@@ -388,7 +388,7 @@ rmdir ~/Vaults/Main
 
 ### 全新安装、更新与示例
 
-服务器安装时就是自由的，您像限制浏览器一样限制它。
+全新安装时模型的浏览不受限，您像设置浏览器权限一样设置这些权限。
 
 - 全新安装：`create` 写入 `"origin_policy": "open"`、`"open_local": true`、`"check_destinations": false`，把 `limits` 的三个上限设为 `0`（`max_unprompted_per_hour`、`max_actions_per_session`、`max_pages_per_session`），并写入 `"permissions": {"mode": "bypass", "require_ack": false}`。模型打开任何网站（包括本机及其网络），并且不询问您就行动，付款、删除和机密变更也是如此。
 - 更新不会改变已有安装：服务器不改写您的配置文件，配置文件中没有的键保持原来的含义。
@@ -1192,7 +1192,7 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 - 接受 `confirm` 或 `prompt` 对话框无论内容如何都要求确认，因为接受即对页面未说明后果的问题回答是；`alert` 或 `beforeunload` 对话框无需确认即可接受。
 - 接受内容要求付款、删除或机密变更的对话框总是被拒绝（`capture_unavailable`）：对话框打开时无法取证。请自己回答。
 - 对话框打开期间，该标签页的其他任何操作立即被拒绝（`element_obscured`）。
-- 在被遮住的标签页或最小化窗口中浏览器不绘制：点击被拒绝（`element_obscured`，`cause: tab_in_background`），`scroll` 不用滚轮移动视图（页面收不到滚轮事件；提示 `tab_in_background` 说明），`observe` 带同一提示。
+- 在被遮住的标签页或最小化窗口中浏览器不绘制：点击被拒绝（`element_obscured`，`cause: tab_in_background`），`scroll` 不用滚轮移动视图（页面收不到滚轮事件；提示 `tab_in_background` 说明），`observe` 带同一提示。可见标签页在 5 秒内没有响应滚轮时，`scroll` 同样不用滚轮移动视图（提示 `wheel_unanswered`）。
 - 到达元素且使页面移走焦点的回车返回 `ok` 并带提示 `page_changed_after_key`：按键到达、页面反应、按键末尾被取消，服务器不陈述效果；用观察读取。点击效果本身给按钮改名的点击（Run 按钮变为 Stop）返回 `ok` 并带提示 `page_changed_after_click`：点击已送达，绝不要重复；观察读取效果。
 - 可见性是近似的：服务器不计算对比度或 `overflow` 裁剪，您读不到的文字仍可能到达模型。
 - 一次观察最多 150 个标记和 400 行树（`marks_truncated`、`tree_truncated`）。页面更多时，服务器先保留页面之上图层所属内容及其全部：对话框、模态节点，或固定或粘性且覆盖视图内容的节点，如 Cookie 横幅或页面滚到其下的粘性页眉。树中这些图层的行排在 `overlay "layer above the page"` 之下最前。然后保留视图内未被覆盖的，再保留视图内被覆盖的，其余按文档顺序。视图中位于图层之下的元素带 `covered: true`：图层接走点击，点击它被拒绝（`element_obscured`）。保留的标记按文档顺序从 1 编号。未超上限的页面树按文档顺序排列，无覆盖行；`covered: true` 同样给出。此判断无法覆盖的情况：不与视图内任何内容重叠的横幅不算图层，因此当视图内容超过上限时可能像任何元素一样被切掉；图层按其框而非绘制像素覆盖，因此位于框透明部分之下的元素被标为覆盖；页面最多检查 100 个固定或粘性节点。

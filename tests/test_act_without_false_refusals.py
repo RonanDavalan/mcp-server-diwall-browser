@@ -14,6 +14,7 @@ import pytest
 from fixtures.page_model import Page, button
 from test_actions import Bench, backend_of, bench, mark_of, neutral_page, refused  # noqa: F401 - fixture
 
+from mcp_server_diwall_browser import actions
 from mcp_server_diwall_browser.output import ToolError
 
 
@@ -87,6 +88,19 @@ async def test_scroll_in_a_visible_tab_still_uses_the_wheel(bench: Bench) -> Non
     tab, _snapshot = await bench.show(page)
     await bench.actions.scroll(tab.tab_id, dy=400)
     assert any(params["type"] == "mouseWheel" for _, params in bench.browser.mouse)
+
+
+async def test_scroll_in_a_visible_tab_that_ignores_the_wheel_moves_without_it(bench: Bench, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(actions, "WHEEL_ANSWER_S", 0.2)
+    page = Page("Page", [button("Go", (100, 100, 120, 30))], content_size=(1000, 4000))
+    tab, _snapshot = await bench.show(page)
+    bench.browser.silent_wheel = True
+    before = page.viewport[1]
+    outcome = await bench.actions.scroll(tab.tab_id, dy=400)
+    assert page.viewport[1] == before + 400
+    assert "wheel_unanswered" in " ".join(outcome.server["notices"])
+    await bench.actions.scroll(tab.tab_id, to="bottom")
+    assert page.viewport[1] == 4000 - page.viewport[3]
 
 
 async def test_scroll_takes_an_intent(bench: Bench) -> None:

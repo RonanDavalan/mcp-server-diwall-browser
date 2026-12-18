@@ -287,7 +287,15 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
         "window_object": InternalScript("evaluate", "window", by_value=False),
         "scroll_window_by": InternalScript(
             "call_function_on",
-            "function(delta) { this.scrollBy({ top: delta, left: 0, behavior: 'instant' }); return this.scrollY; }",
+            """function(delta) {
+  const moves = e => e.scrollHeight > e.clientHeight + 1 && /auto|scroll|overlay/.test(this.getComputedStyle(e).overflowY)
+    && (delta > 0 ? e.scrollTop + e.clientHeight < e.scrollHeight - 1 : e.scrollTop > 0);
+  let box = this.document.elementFromPoint(this.innerWidth / 2, this.innerHeight / 2);
+  while (box && box !== this.document.body && box !== this.document.documentElement && !moves(box)) box = box.parentElement;
+  const inner = box && box !== this.document.body && box !== this.document.documentElement;
+  (inner ? box : this).scrollBy({ top: delta, left: 0, behavior: 'instant' });
+  return this.scrollY;
+}""",
         ),
         # :active suit l'élément que la pression a atteint, et ses ancêtres : c'est ce que le navigateur a retenu, non ce
         # que la page montre une fois la pression faite.

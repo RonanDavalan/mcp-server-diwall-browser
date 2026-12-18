@@ -250,6 +250,7 @@ class FakeBrowser:
         self.focus_emulated: set[str] = set()
         self.emulation_effective = True
         self.window_scrolls: list[tuple[str, int]] = []
+        self.silent_wheel = False
         self.dom_events: list[tuple[str, int, str]] = []
         self.download_behaviors: list[dict[str, Any]] = []
         self.on_click: Callable[[str, int | None], Any] | None = None
@@ -580,6 +581,9 @@ class FakeBrowser:
     async def _mouse_event(self, target_id: str, page: Any, params: dict[str, Any]) -> Any:
         self.mouse.append((target_id, dict(params)))
         if params.get("type") == "mouseWheel":
+            if self.silent_wheel:
+                await asyncio.sleep(1)
+                return {}
             x, y, width, height = page.viewport
             top = max(0, min(y + params.get("deltaY", 0), page.content_size[1] - height))
             page.viewport = (x, top, width, height)

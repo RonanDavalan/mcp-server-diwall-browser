@@ -22,9 +22,9 @@ Un modèle qui pilote votre navigateur lit ce que la page affiche, numéro de ca
 
 [![Démonstration de Diwall MCP : le numéro de carte, les champs masqués, la fenêtre de confirmation](../media/demonstration-diwall-mcp-fr-apercu.png)](../media/demonstration-diwall-mcp-fr.mp4)
 
-## Libre à l'installation, bridé comme un navigateur
+## Navigation libre à l'installation, réglable comme dans un navigateur
 
-À partir de la version 0.0.3, une installation neuve est libre : le modèle ouvre tout site, cet ordinateur et son réseau compris, et agit sans vous demander. Vous le bridez comme vous bridez un navigateur : `mcp-server-diwall-browser-setup permissions` propose `Free` (Libre), `Ask me before acting` (Me demander avant d'agir) et `Read only` (Lecture seule), et le profil de l'opérateur peut limiter les sites. Quand une fenêtre s'ouvre, elle offre quatre réponses : `Do not allow`, `This time only`, `While the browser is open` et `Always`. Des profils d'exemple complets sont dans [docs/examples/](../examples/) et, avec un paquet, dans `/usr/share/doc/mcp-server-diwall-browser/examples/`. Une mise à jour ne change rien à une installation en place.
+À partir de la version 0.0.3, une installation neuve laisse la navigation libre : le modèle ouvre tout site, cet ordinateur et son réseau compris, et agit sans vous demander. Vous réglez ces permissions comme celles d'un navigateur : `mcp-server-diwall-browser-setup permissions` propose `Free` (Libre), `Ask me before acting` (Me demander avant d'agir) et `Read only` (Lecture seule), et le profil de l'opérateur peut limiter les sites. Quand une fenêtre s'ouvre, elle offre quatre réponses : `Do not allow`, `This time only`, `While the browser is open` et `Always`. Des profils d'exemple complets sont dans [docs/examples/](../examples/) et, avec un paquet, dans `/usr/share/doc/mcp-server-diwall-browser/examples/`. Une mise à jour ne change rien à une installation en place.
 
 Une page peut porter un texte écrit pour le modèle, et sur une installation libre aucune fenêtre ne se tient entre ce texte et un paiement ou une suppression : choisissez `Ask me before acting`, ou donnez au modèle un compte à lui (section 5 du [guide](OPERATOR_GUIDE.md)).
 

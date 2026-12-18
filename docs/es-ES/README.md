@@ -21,9 +21,9 @@ Un modelo que maneja su navegador lee lo que muestra la página, número de tarj
 
 [![Demostración de Diwall MCP: el número de tarjeta, los campos enmascarados, la ventana de confirmación](../media/demonstration-diwall-mcp-es-apercu.png)](../media/demonstration-diwall-mcp-es.mp4)
 
-## Libre al instalar, restringido como un navegador
+## Navegación libre al instalar, ajustable como en un navegador
 
-Desde la versión 0.0.3, una instalación nueva es libre: el modelo abre todo sitio, este equipo y su red incluidos, y actúa sin preguntarle. Usted lo restringe como se restringe un navegador: `mcp-server-diwall-browser-setup permissions` ofrece `Free` (Libre), `Ask me before acting` (Preguntar antes de actuar) y `Read only` (Solo lectura), y el perfil del operador puede limitar los sitios. Cuando se abre una ventana, ofrece cuatro respuestas: `Do not allow`, `This time only`, `While the browser is open` y `Always`. Hay perfiles de ejemplo completos en [docs/examples/](../examples/) y, con un paquete, en `/usr/share/doc/mcp-server-diwall-browser/examples/`. Una actualización no cambia nada en una instalación existente.
+Desde la versión 0.0.3, una instalación nueva deja libre la navegación: el modelo abre todo sitio, este equipo y su red incluidos, y actúa sin preguntarle. Usted ajusta esos permisos como los de un navegador: `mcp-server-diwall-browser-setup permissions` ofrece `Free` (Libre), `Ask me before acting` (Preguntar antes de actuar) y `Read only` (Solo lectura), y el perfil del operador puede limitar los sitios. Cuando se abre una ventana, ofrece cuatro respuestas: `Do not allow`, `This time only`, `While the browser is open` y `Always`. Hay perfiles de ejemplo completos en [docs/examples/](../examples/) y, con un paquete, en `/usr/share/doc/mcp-server-diwall-browser/examples/`. Una actualización no cambia nada en una instalación existente.
 
 Una página puede llevar un texto escrito para el modelo, y en una instalación libre ninguna ventana se interpone entre ese texto y un pago o una eliminación: elija `Ask me before acting`, o dé al modelo una cuenta propia (sección 5 de la [guía](OPERATOR_GUIDE.md)).
 

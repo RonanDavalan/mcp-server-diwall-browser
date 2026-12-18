@@ -461,7 +461,7 @@ Cela ne se défait pas : les sessions de vos sites, le journal et les captures 
 
 ### Installation neuve, mise à jour et exemples
 
-Le serveur est libre à l'installation, et vous le bridez comme vous bridez un navigateur.
+Une installation neuve laisse la navigation du modèle libre, et vous réglez ces permissions comme celles d'un navigateur.
 
 - Une installation neuve : `create` écrit `"origin_policy": "open"`, `"open_local": true`, `"check_destinations": false`, les trois plafonds de `limits` à `0` (`max_unprompted_per_hour`, `max_actions_per_session`, `max_pages_per_session`) et `"permissions": {"mode": "bypass", "require_ack": false}`. Le modèle ouvre tout site, cette machine et son réseau compris, et agit sans vous demander, paiements, suppressions et changements de secret compris.
 - Une mise à jour ne change rien à une installation en place : le serveur ne réécrit pas votre profil, et une clé que votre profil ne porte pas garde le sens qu'elle avait.
@@ -1878,7 +1878,7 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
   toujours refusé (`capture_unavailable`) : aucune capture ne peut être prise tant qu'une boîte de dialogue est ouverte.
   Répondez-y vous-même.
 - Tant qu'une boîte de dialogue est ouverte, toute autre action dans cet onglet est refusée aussitôt (`element_obscured`).
-- Dans un onglet derrière un autre, ou une fenêtre réduite, le navigateur ne peint rien : un clic y est refusé (`element_obscured`, `cause: tab_in_background`), `scroll` déplace la vue sans la molette (la page ne reçoit aucun évènement de molette ; l'avis `tab_in_background` le dit) et `observe` porte le même avis.
+- Dans un onglet derrière un autre, ou une fenêtre réduite, le navigateur ne peint rien : un clic y est refusé (`element_obscured`, `cause: tab_in_background`), `scroll` déplace la vue sans la molette (la page ne reçoit aucun évènement de molette ; l'avis `tab_in_background` le dit) et `observe` porte le même avis. Quand un onglet visible ne répond pas à la molette en 5 secondes, `scroll` déplace aussi la vue sans elle (avis `wheel_unanswered`).
 - Une touche Entrée qui atteint l'élément et fait déplacer le focus par la page rend `ok` avec l'avis `page_changed_after_key` : la touche est arrivée, la page a réagi, la fin de la touche a été annulée, et le serveur ne constate pas l'effet ; observer pour le lire. Un clic dont le bouton est renommé par l'effet du clic lui-même (un bouton Run qui devient Stop) rend `ok` avec l'avis `page_changed_after_click` : le clic est parti, on ne le rejoue donc jamais ; observer pour lire l'effet.
 - La visibilité est approximative : le serveur ne calcule ni le contraste ni le rognage par `overflow`, si bien qu'un texte
   que vous ne pouvez pas lire peut tout de même parvenir au modèle.

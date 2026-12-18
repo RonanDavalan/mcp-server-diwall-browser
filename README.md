@@ -22,9 +22,9 @@ A model that drives your browser sees what the page shows, card number included.
 
 [![Diwall MCP demonstration: the card number, the masked fields, the confirmation window](docs/media/demonstration-diwall-mcp-en-apercu.png)](docs/media/demonstration-diwall-mcp-en.mp4)
 
-## Free at install, restrained like a browser
+## Unrestricted browsing at install, adjustable like a browser's
 
-From version 0.0.3 a new installation is free: the model opens any site, this computer and its network included, and acts without asking you. You restrain it the way you restrain a browser: `mcp-server-diwall-browser-setup permissions` offers `Free`, `Ask me before acting` and `Read only`, and the operator profile can limit the sites. When a window does open, it offers four answers: `Do not allow`, `This time only`, `While the browser is open` and `Always`. Complete example profiles are in [docs/examples/](docs/examples/) and, with a package, in `/usr/share/doc/mcp-server-diwall-browser/examples/`. An update changes nothing in an installation in place.
+From version 0.0.3 a new installation leaves browsing unrestricted: the model opens any site, this computer and its network included, and acts without asking you. You set these permissions as you set those of a browser: `mcp-server-diwall-browser-setup permissions` offers `Free`, `Ask me before acting` and `Read only`, and the operator profile can limit the sites. When a window does open, it offers four answers: `Do not allow`, `This time only`, `While the browser is open` and `Always`. Complete example profiles are in [docs/examples/](docs/examples/) and, with a package, in `/usr/share/doc/mcp-server-diwall-browser/examples/`. An update changes nothing in an installation in place.
 
 A page can carry a text written for the model, and on a free installation no window stands between that text and a payment or a deletion: choose `Ask me before acting`, or give the model an account of its own (section 5 of the [guide](docs/OPERATOR_GUIDE.md)).
 
