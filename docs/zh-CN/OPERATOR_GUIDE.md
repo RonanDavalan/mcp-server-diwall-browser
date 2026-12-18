@@ -198,7 +198,7 @@ python3 -m venv .venv
 本版本代码用 Python 3.12.11 的输出（其中 917 个测试需要浏览器）：
 
 ```
-4800 passed, 1 skipped, 917 deselected, 1 warning in 745.80s (0:12:25)
+4808 passed, 1 skipped, 917 deselected, 1 warning in 732.05s (0:12:12)
 ```
 
 那条警告是 MCP SDK 所用库 `pydantic_settings` 的 `IncompleteFieldDefinitionWarning`；带着它所有测试都能通过。跳过的测试会更改文件所有者，这需要 root（`tests/test_credentials.py`）。
@@ -223,7 +223,7 @@ result: conforming
 当 `PATH` 中有浏览器时，`.venv/bin/python -m pytest -q` 还会运行 917 个浏览器测试；每个测试以无头方式在空白临时配置文件上启动浏览器。在 `PATH` 中找到 Google Chrome 159.0.8154.112、使用不带 git 历史的代码树副本时（跳过读取受跟踪文件清单的两个测试）：
 
 ```
-5715 passed, 3 skipped, 1 warning in 3882.98s (1:04:42)
+5723 passed, 3 skipped, 1 warning in 3852.90s (1:04:12)
 ```
 
 然后按下一部分把服务器接到您的 MCP 客户端。
