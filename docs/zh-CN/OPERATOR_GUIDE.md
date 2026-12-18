@@ -941,7 +941,7 @@ cd ~/mcp-server-diwall-browser
 
 后果一行对付款写 `This may make you pay.`（这可能会付款）。当页面没有任何内容指明付款、只有银行卡或银行账户字段使操作触发时（带 `Code BIC` 字段的申报表单），它写 `This may make you pay: the page asks for a card or a bank account.`：第一行与其他操作相同，窗口不把申报称为付款，但红色清单仍会询问。
 
-窗口不显示回答它的按键：按键属于工具及其版本，行为见上面实测。两个工具中回车总是给出安全回答 `Do not allow`。只用键盘回答时优先 `kdialog`，其列表显示选中了哪个回答；`zenity` 在按钮上不显示焦点，请数它的 Tab 次数。在 `zenity` 4 中按钮纵向排列，从上到下依次为 `This time only`、`While the browser is open`、`Always`、`Do not allow`。
+窗口不显示回答它的按键：按键属于工具及其版本，行为见上面实测。两个工具中回车总是给出安全回答 `Do not allow`。只用键盘回答时优先 `kdialog`，其列表显示选中了哪个回答；`zenity` 在按钮上不显示焦点，请数它的 Tab 次数。在 `zenity` 4 中按钮纵向排列，从上到下依次为 `This time only`、`While the browser is open`、`Always`、`Do not allow`。在 `zenity` 3（Debian 12）中按钮排成一行：从默认回答出发，按一次 Tab 到达 `This time only`；第二次停在窗口文字上，此时回车没有任何作用；第三次和第四次分别到达 `While the browser is open` 和 `Always`。
 
 其文字由 `confirm.build_window` 根据服务器当时从浏览器读到的内容构建。点击付款按钮时：
 
