@@ -114,7 +114,7 @@ L'installation demande une connexion au réseau : le paquet crée un environnem
 les dépendances, aux versions que le projet a testées. La page de manuel est `man mcp-server-diwall-browser`.
 Pour installer depuis un clone du dépôt, suivez [docs/fr-FR/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
-Une machine ARM 64 bits prend le même `.deb`, puisque le paquet ne dépend pas de l'architecture : un Raspberry Pi 4 sous Debian 13 a été essayé avec le paquet de la première version publiée (voir « Ce qui est testé, ce qui ne l'est pas »). Le navigateur y est le Chromium de la distribution.
+Une machine ARM 64 bits prend le même `.deb`, puisque le paquet ne dépend pas de l'architecture : un Raspberry Pi 4 sous Debian 13 a été essayé avec le paquet de cette version (voir « Ce qui est testé, ce qui ne l'est pas »). Le navigateur y est le Chromium de la distribution.
 
 ## Le brancher à un client MCP
 

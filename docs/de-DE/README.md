@@ -114,7 +114,7 @@ Python-Umgebung an und installiert darin die Abhängigkeiten in den Versionen, d
 Die Handbuchseite ist `man mcp-server-diwall-browser`. Zur Installation aus einem Klon des Repositorys folgen
 Sie [docs/de-DE/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
-Eine 64-Bit-ARM-Maschine nimmt dasselbe `.deb`, da das Paket nicht von der Architektur abhängt: Ein Raspberry Pi 4 unter Debian 13 wurde mit dem Paket der ersten veröffentlichten Version ausprobiert (siehe „Was getestet ist, was nicht“). Der Browser ist dort das Chromium der Distribution.
+Eine 64-Bit-ARM-Maschine nimmt dasselbe `.deb`, da das Paket nicht von der Architektur abhängt: Ein Raspberry Pi 4 unter Debian 13 wurde mit dem Paket dieser Version ausprobiert (siehe „Was getestet ist, was nicht“). Der Browser ist dort das Chromium der Distribution.
 
 ## An einen MCP-Client anbinden
 

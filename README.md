@@ -114,7 +114,7 @@ The installation needs a network connection: the package creates a Python virtua
 installs the dependencies, at the versions the project tested. The manual page is `man mcp-server-diwall-browser`.
 To install from a clone of the repository instead, follow [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md).
 
-A 64-bit ARM machine takes the same `.deb`, since the package does not depend on the architecture: a Raspberry Pi 4 under Debian 13 was tried with the package of the first release (see "What is tested, what is not"). The browser there is the distribution's Chromium.
+A 64-bit ARM machine takes the same `.deb`, since the package does not depend on the architecture: a Raspberry Pi 4 under Debian 13 was tried with the package of this version (see "What is tested, what is not"). The browser there is the distribution's Chromium.
 
 ## Connect it to an MCP client
 

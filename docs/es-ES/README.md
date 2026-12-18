@@ -111,7 +111,7 @@ anterior a 3.11. La instalación necesita una conexión de red: el paquete crea 
 `man mcp-server-diwall-browser`. Para instalar desde un clon del repositorio, siga
 [docs/es-ES/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).
 
-Una máquina ARM de 64 bits toma el mismo `.deb`, porque el paquete no depende de la arquitectura: se probó una Raspberry Pi 4 con Debian 13 con el paquete de la primera versión publicada (véase «Lo que está probado y lo que no»). El navegador allí es el Chromium de la distribución.
+Una máquina ARM de 64 bits toma el mismo `.deb`, porque el paquete no depende de la arquitectura: se probó una Raspberry Pi 4 con Debian 13 con el paquete de esta versión (véase «Lo que está probado y lo que no»). El navegador allí es el Chromium de la distribución.
 
 ## Conectarlo a un cliente MCP
 

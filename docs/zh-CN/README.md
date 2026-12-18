@@ -72,7 +72,7 @@ https://github.com/user-attachments/assets/2e7f579f-5466-4bb2-b78d-9c617ebdbfc9
 
 本版本的软件包已在带桌面的虚拟机中安装并试用过：Debian 12、13、14，Fedora 44，openSUSE Leap 16.0 和 Arch Linux；另外也在 Raspberry Pi 4（64 位 ARM，Debian 13）上试用过。在 Ubuntu 24.04 和 26.04 上，安装和卸载在容器中检查。不支持 Ubuntu 22.04：它的 Python 版本低于 3.11。安装需要网络连接：软件包会创建一个 Python 虚拟环境，并按本项目测试过的版本安装依赖。手册页为 `man mcp-server-diwall-browser`。若要改为从仓库克隆安装，请按 [docs/zh-CN/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md) 操作。
 
-64 位 ARM 机器使用同一个 `.deb`，因为该包与架构无关：运行 Debian 13 的 Raspberry Pi 4 已用首个版本的包试过（见“哪些测过，哪些没有”）。那里的浏览器是发行版自带的 Chromium。
+64 位 ARM 机器使用同一个 `.deb`，因为该包与架构无关：运行 Debian 13 的 Raspberry Pi 4 已用本版本的包试过（见“哪些测过，哪些没有”）。那里的浏览器是发行版自带的 Chromium。
 
 ## 连接到 MCP 客户端
 
