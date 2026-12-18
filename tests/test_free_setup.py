@@ -15,6 +15,7 @@ import pytest
 from test_setup import Poste, load, mounted_profile, play, poste, profile_path  # noqa: F401 - fixture and helpers
 from test_setup_permissions import Script, rewrite_profile
 
+from mcp_server_diwall_browser.operator_profile import Limits
 from mcp_server_diwall_browser import i18n, permissions, setup
 from mcp_server_diwall_browser.operator_profile import load_profile
 
@@ -23,7 +24,7 @@ FREE = {
     "origin_policy": "open",
     "open_local": True,
     "check_destinations": False,
-    "limits": {"max_unprompted_per_hour": 0, "max_actions_per_session": 0, "max_pages_per_session": 0},
+    "limits": {**{name: 0 for name in Limits.model_fields}, "download_window_ms": -1},
     "permissions": {"mode": "bypass", "require_ack": False},
 }
 
@@ -37,7 +38,7 @@ def test_create_writes_the_free_settings_in_the_new_profile(poste: Poste) -> Non
     assert code == 0, err
     written = document(poste)
     assert {key: written[key] for key in FREE} == FREE
-    assert "min_action_delay_ms" not in written["limits"] and load(poste).limits.min_action_delay_ms == 250
+    assert load(poste).limits.min_action_delay_ms == 0
     assert i18n.text("notice_free_profile", "fr", SETUP_COMMAND=setup.SETUP_COMMAND).strip() in out
     assert "Aucun site n'est autorisé" not in out
 

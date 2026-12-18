@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from mcp_server_diwall_browser import bounds
 from mcp_server_diwall_browser.mount import PROJECT_DIR_NAME, MountChecker, Volume
 
 FAKE_EUID = os.geteuid()
@@ -261,3 +262,11 @@ def every_result_is_declared(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(server, "call_result", checked)
     yield
     assert wrong == [], "results that their output schema does not describe"
+
+
+@pytest.fixture(autouse=True)
+def _no_bounds_from_another_test():
+    """Les limites sont celles de l'appel en cours : aucune ne passe d'un essai au suivant."""
+    bounds.use(None)
+    yield
+    bounds.use(None)

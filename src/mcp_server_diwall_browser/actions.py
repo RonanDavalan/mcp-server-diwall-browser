@@ -1415,7 +1415,7 @@ class Actions:
             raise ValueError("hover goes with a mark")
         max_scroll = bounds.of("max_scroll_px", MAX_SCROLL)
         if dy is not None and (isinstance(dy, bool) or not isinstance(dy, int) or (max_scroll is not None and not -max_scroll <= dy <= max_scroll)):
-            raise ValueError("dy is a whole number of CSS pixels" + (f" from -{max_scroll} to {max_scroll}" if max_scroll else ""))
+            raise ToolError("invalid_arguments", "dy is a whole number of CSS pixels" + (f" from -{max_scroll} to {max_scroll}" if max_scroll else ""))
         if to is not None and to not in ("top", "bottom"):
             raise ValueError("to is top or bottom")
         context = self._context

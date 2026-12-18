@@ -193,7 +193,7 @@ class DownloadManager:
 
     def recent(self) -> list[dict[str, str]]:
         """Les derniers téléchargements de la session avec leur état, du plus ancien au plus récent."""
-        return [dict(item) for item in list(self._reports.values())[-(bounds.of("max_listed_files", RECENT_DOWNLOADS) or 0):]]
+        return [dict(item) for item in list(self._reports.values())[-(bounds.of("max_listed_downloads", RECENT_DOWNLOADS) or 0):]]
 
     def _cancel_closing(self) -> None:
         if self._closing is not None and not self._closing.done():

@@ -108,6 +108,7 @@ class Limits(_Strict):
     max_scroll_px: StrictInt = Field(default=5000, ge=0)
     max_scroll_steps: StrictInt = Field(default=20, ge=0)
     max_listed_files: StrictInt = Field(default=50, ge=0)
+    max_listed_downloads: StrictInt = Field(default=10, ge=0)
     max_origin_windows: StrictInt = Field(default=5, ge=0)
     upload_max_bytes: StrictInt = Field(default=10485760, ge=0)
     download_max_bytes: StrictInt = Field(default=104857600, ge=0)

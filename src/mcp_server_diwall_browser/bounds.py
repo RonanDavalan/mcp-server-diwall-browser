@@ -1,7 +1,8 @@
 """Les bornes que l'opérateur peut poser (``limits`` du profil), lues là où elles s'appliquent.
 
-Aucune borne n'est écrite en dur : chaque point d'usage nomme sa clé et la valeur qui vaut quand le profil ne la dit
-pas. ``0`` dans le profil retire la borne. Ce module n'importe rien du paquet, pour que tout module puisse le lire.
+Pourquoi ce module existe :
+    Aucune borne n'est écrite en dur : chaque point d'usage nomme sa clé et la valeur qui vaut quand le profil ne la dit
+    pas. ``0`` dans le profil retire la borne. Ce module n'importe rien du paquet, pour que tout module puisse le lire.
 """
 
 from __future__ import annotations

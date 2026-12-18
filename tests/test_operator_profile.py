@@ -114,7 +114,6 @@ INVALID_ROWS: list[tuple[str, dict[str, Any]]] = [
     ("browser", {"browser": {"family": "chrome", "profile_dir": "/srv/p", "debug_port": True}}),
     ("browser", {"browser": {"family": "chrome", "profile_dir": "/srv/p", "debug_port": "127.0.0.1:9222"}}),
     ("limits", {"limits": {"min_action_delay_ms": -1}}),
-    ("limits", {"limits": {"min_action_delay_ms": 60001}}),
     ("limits", {"limits": {"max_actions_per_session": -1}}),
     ("limits", {"limits": {"max_pages_per_session": -1}}),
     ("limits", {"limits": {"max_unprompted_per_hour": -1}}),
@@ -692,6 +691,7 @@ def test_the_text_ceiling_has_a_default_and_a_range() -> None:
 
     assert Limits().max_text_chars == 20000
     assert Limits(max_text_chars=2000000).max_text_chars == 2000000
-    for value in (999, 2000001, True, "20000"):
+    assert Limits(max_text_chars=0).max_text_chars == 0
+    for value in (-1, True, "20000"):
         with pytest.raises(ValueError):
             Limits(max_text_chars=value)

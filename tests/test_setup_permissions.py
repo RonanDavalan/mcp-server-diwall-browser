@@ -197,7 +197,7 @@ def test_free_writes_the_keys_of_a_new_installation_after_a_backup_even_with_the
     after = document(poste)
     for key, value in setup.NEW_PROFILE_SETTINGS.items():
         if key == "limits":
-            assert after[key] == {**value, "download_window_ms": 2000}
+            assert after[key] == value
         elif key == "permissions":
             assert after[key] == {**value, "wait_s": 45, "rules": [{"origins": [OTHER], "mode": "read_only"}]}
         else:

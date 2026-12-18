@@ -90,10 +90,9 @@ def test_zero_and_any_height_are_read_for_the_three_ceilings(tmp_path: Path) -> 
         assert (limits.max_unprompted_per_hour, limits.max_actions_per_session, limits.max_pages_per_session) == (value,) * 3
 
 
-def test_the_pace_accepts_zero_and_stays_bounded(tmp_path: Path) -> None:
+def test_the_pace_accepts_zero_and_any_delay_the_operator_sets(tmp_path: Path) -> None:
     assert load(tmp_path, limits={"min_action_delay_ms": 0}).limits.min_action_delay_ms == 0
-    with pytest.raises(ToolError):
-        load(tmp_path, limits={"min_action_delay_ms": 60001})
+    assert load(tmp_path, limits={"min_action_delay_ms": 60001}).limits.min_action_delay_ms == 60001
 
 
 def test_a_zero_ceiling_is_never_reached() -> None:
