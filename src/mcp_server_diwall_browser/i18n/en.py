@@ -65,6 +65,8 @@ TEXTS = {
     "perm_line": "{where}: {tell}",
     "perm_confirm_each": "On {where}: it asks you before each typing, sending or answer to the page (a setting added by hand in your profile).",
     "perm_same_write": "{lead}, a “like” and a published message leave in the same way: Diwall MCP cannot tell them apart.",
+    "err_scroll_dy": "dy is a whole number of CSS pixels",
+    "err_scroll_dy_range": "dy is a whole number of CSS pixels from -{most} to {most}",
     "err_stale_snapshot": "the page changed since the observation: observe again before acting",
     "err_stale_element": "this element is no longer the one from the observation: observe again before acting",
     "err_unknown_mark": "this mark does not exist in the snapshot: observe again before acting",

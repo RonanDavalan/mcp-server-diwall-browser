@@ -480,7 +480,7 @@ class ServerState:
             await downloads.forbid()
             registry = TabRegistry(attachment.connection, state=TabState(volume))
             if self._stopped_tabs is not None:
-                self._lost_tabs = [*self._lost_tabs, *self._stopped_tabs][-MAX_LOST_TABS:]
+                self._lost_tabs = [*self._lost_tabs, *self._stopped_tabs][-(bounds.of("max_lost_tabs", MAX_LOST_TABS) or 0):]
                 self._stopped_tabs = None
             registry.note_lost(self._lost_tabs)
             perception = Perception(
@@ -540,9 +540,10 @@ def journal_intent(intent: object, typed: object) -> str:
     """L'intention du modèle, suivie de ce qui a été tapé, sous forme de marqueur : jamais la valeur elle-même."""
     text = intent if isinstance(intent, str) else ""
     if not isinstance(typed, str) or not typed:
-        return text[:INTENT_LIMIT]
+        return text[: bounds.of("max_intent_chars", INTENT_LIMIT)]
     suffix = f" [input: {typed}]"
-    return text[: max(INTENT_LIMIT - len(suffix), 0)] + suffix
+    limit = bounds.of("max_intent_chars", INTENT_LIMIT)
+    return (text if limit is None else text[: max(limit - len(suffix), 0)]) + suffix
 
 
 def _client_params(context: Context[Any, Any, Any] | None) -> Any:
@@ -818,7 +819,7 @@ async def _no_arguments(ctx: Context[Any, Any, Any]) -> None:
 
 def _argument_problems(exc: ValidationError) -> list[str]:
     problems = []
-    for error in exc.errors()[:10]:
+    for error in exc.errors():
         location = ".".join(str(part) for part in error.get("loc", ())) or "arguments"
         kind = i18n.say("word_argument_unknown") if error.get("type") == "extra_forbidden" else i18n.say("word_argument_invalid")
         problems.append(f"{bounded_text(location, 64)} ({kind})")

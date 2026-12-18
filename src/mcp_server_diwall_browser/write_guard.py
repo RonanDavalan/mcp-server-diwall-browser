@@ -13,6 +13,7 @@ Pourquoi ce module existe :
 
 from __future__ import annotations
 
+import math
 import asyncio
 import base64
 import binascii
@@ -21,7 +22,7 @@ import time
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from . import i18n
+from . import bounds, i18n
 from . import credentials
 from .browser import DialogBlocking, Tab, TabRegistry
 from .cdp import CdpError
@@ -277,7 +278,7 @@ def _body_of(request: dict[str, Any]) -> str | None:
         except (binascii.Error, ValueError):
             return None
         size += len(chunk)
-        if size > MAX_BODY_BYTES:
+        if size > (bounds.of("max_post_body_bytes", MAX_BODY_BYTES) or math.inf):
             return None
         parts.append(chunk)
     return b"".join(parts).decode("utf-8", "replace")

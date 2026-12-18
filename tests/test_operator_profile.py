@@ -594,7 +594,14 @@ def test_a_label_of_lower_case_letters_digits_and_dashes_is_kept(tmp_path: Path,
     assert load_profile(env_for(tmp_path)).label == label
 
 
-@pytest.mark.parametrize("label", ["", "x" * 25, "Pro", "pro perso", "pro_1", "é", "pro\n", 3, None])
+def test_a_long_label_a_long_wait_and_many_arguments_are_the_operator_s_choice(tmp_path: Path) -> None:
+    write_profile(tmp_path, label="x" * 100, permissions={"wait_s": 604800, "notify_command": ["/bin/sh"] * 40})
+    profile = load_profile(env_for(tmp_path))
+    assert profile.label == "x" * 100 and profile.permissions.wait_s == 604800
+    assert len(profile.permissions.notify_command) == 40
+
+
+@pytest.mark.parametrize("label", ["", "Pro", "pro perso", "pro_1", "é", "pro\n", 3, None])
 def test_a_label_outside_its_form_is_refused(tmp_path: Path, label: Any) -> None:
     error = load_error(tmp_path, label=label)
     assert error.code == "profile_invalid" and "label" in error.message
@@ -606,7 +613,7 @@ def test_the_wait_is_a_whole_number_of_seconds_from_0_to_86400(tmp_path: Path, w
     assert load_profile(env_for(tmp_path)).permissions.wait_s == wait_s
 
 
-@pytest.mark.parametrize("wait_s", [-1, 86401, 2.5, True, "90", None])
+@pytest.mark.parametrize("wait_s", [-1, 2.5, True, "90", None])
 def test_a_wait_outside_its_bounds_is_refused(tmp_path: Path, wait_s: Any) -> None:
     error = load_error(tmp_path, permissions={"wait_s": wait_s})
     assert error.code == "profile_invalid" and "permissions.wait_s" in error.message
@@ -649,7 +656,7 @@ def test_a_notify_program_owned_by_another_account_is_refused(tmp_path: Path) ->
 
 @pytest.mark.parametrize(
     "command",
-    [["alert"], ["~/bin/alert"], ["/nonexistent/alert"], ["/bin/sh", "a\x00b"], ["/bin/sh"] * 17, "/bin/sh", [3]],
+    [["alert"], ["~/bin/alert"], ["/nonexistent/alert"], ["/bin/sh", "a\x00b"], "/bin/sh", [3]],
 )
 def test_a_notify_command_that_is_not_an_absolute_existing_program_and_its_arguments_is_refused(tmp_path: Path, command: Any) -> None:
     error = load_error(tmp_path, permissions={"notify_command": command})

@@ -220,7 +220,7 @@ def _read_frames(dom: Dom, *, origin: Origin, depth: int, budget: _Budget, resul
         _read_document(child, within=None, needle="", budget=budget, result=blocks)
         result.frames_read += 1
         if blocks:
-            result.frames.append(FrameText(title=bounded_text(node.attributes.get("title", ""), FRAME_TITLE_LIMIT), blocks=blocks))
+            result.frames.append(FrameText(title=bounded_text(node.attributes.get("title", ""), bounds.unless_open("max_name_chars", FRAME_TITLE_LIMIT)), blocks=blocks))
         _read_frames(child, origin=origin, depth=depth + 1, budget=budget, result=result)
         if budget.truncated:
             return

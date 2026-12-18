@@ -117,6 +117,9 @@ MARKED_KEYS = frozenset({"Enter", "Space"})
 # Un point hors de la vue : relâcher là un bouton pressé ailleurs que sur la cible ne clique aucun élément.
 OFF_VIEW = -10
 MAX_SCROLL = 5000
+# Les options qu'un refus de choix rend, et la longueur de chacune.
+LISTED_OPTIONS = 30
+OPTION_CHARS = 80
 HIDDEN = "hidden"
 # La levée de la garde de saisie dit ce qu'elle a refusé : rien, une entrée avant que la cible ait rien reçu, ou une
 # entrée après une touche que la cible a reçue.
@@ -974,7 +977,7 @@ class Actions:
         async def choose() -> Any:
             chosen = await self._with_gate(
                 run,
-                self._script(tab, "set_select_option", object_id=verified.object_id, arguments=[{"value": option}, {"value": verified.name}]),
+                self._script(tab, "set_select_option", object_id=verified.object_id, arguments=[{"value": option}, {"value": verified.name}, {"value": bounds.of("max_listed_options", LISTED_OPTIONS) or 0}, {"value": bounds.of("max_option_chars", OPTION_CHARS) or 0}]),
             )
             run.gesture_sent(context.requests)
             return chosen
@@ -1080,7 +1083,7 @@ class Actions:
         registry = self._context.registry
         await registry.intercept_file_chooser(tab, True)
         try:
-            waiter = registry.watch_file_chooser(tab, timeout=FILE_CHOOSER_WAIT_S)
+            waiter = registry.watch_file_chooser(tab, timeout=bounds.of("file_chooser_wait_s", int(FILE_CHOOSER_WAIT_S)) or FILE_CHOOSER_WAIT_S)
             node: Any = None
             try:
                 await self._click_at(run, tab, ref)
@@ -1415,7 +1418,7 @@ class Actions:
             raise ValueError("hover goes with a mark")
         max_scroll = bounds.of("max_scroll_px", MAX_SCROLL)
         if dy is not None and (isinstance(dy, bool) or not isinstance(dy, int) or (max_scroll is not None and not -max_scroll <= dy <= max_scroll)):
-            raise ToolError("invalid_arguments", "dy is a whole number of CSS pixels" + (f" from -{max_scroll} to {max_scroll}" if max_scroll else ""))
+            raise ToolError("invalid_arguments", i18n.say("err_scroll_dy_range", most=max_scroll) if max_scroll else i18n.say("err_scroll_dy"))
         if to is not None and to not in ("top", "bottom"):
             raise ValueError("to is top or bottom")
         context = self._context
@@ -1461,7 +1464,7 @@ class Actions:
             dom = (await self._context.perception.read_document(tab)).dom
         except (ToolError, SnapshotFormatError):
             return (viewport,)
-        places = tuple(round(node.box.y) for node in dom.nodes if node.node_type == 3 and node.box is not None)[:200]
+        places = tuple(round(node.box.y) for node in dom.nodes if node.node_type == 3 and node.box is not None)
         return (viewport, places)
 
     async def _wheel_or_script(self, run: _Run, tab: Tab, dy: int) -> None:
@@ -2302,7 +2305,7 @@ class Actions:
         if form is not None:
             origin = form_target_origin(frame.url, form.attributes.get("action"))
             target = origin.canonical if origin is not None else "adresse illisible"
-        amounts = find_amounts(dom.text_content(scope, FORM_TEXT_LIMIT)) if scope is not None else ()
+        amounts = find_amounts(dom.text_content(scope, bounds.of("max_string_chars", FORM_TEXT_LIMIT))) if scope is not None else ()
         return target, amounts
 
     async def _finish(

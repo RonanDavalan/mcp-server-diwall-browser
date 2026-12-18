@@ -848,20 +848,20 @@ class TabRegistry:
     async def resume_requests(self, tab: Tab) -> None:
         """Lever la suspension de l'onglet, puis l'émulation du focus qui l'accompagnait."""
         try:
-            await self._tab_call(tab, "Fetch.disable", timeout=REQUEST_CALL_TIMEOUT_S)
+            await self._tab_call(tab, "Fetch.disable", timeout=bounds.unless_open("protocol_timeout_s", REQUEST_CALL_TIMEOUT_S))
         finally:
             if tab.dialog is None:
                 with contextlib.suppress(CdpError, ToolError):
-                    await self._tab_call(tab, "Emulation.setFocusEmulationEnabled", {"enabled": False}, timeout=REQUEST_CALL_TIMEOUT_S)
+                    await self._tab_call(tab, "Emulation.setFocusEmulationEnabled", {"enabled": False}, timeout=bounds.unless_open("protocol_timeout_s", REQUEST_CALL_TIMEOUT_S))
 
     async def continue_request(self, tab: Tab, request_id: str) -> None:
         """Laisser partir une requête retenue."""
-        await self._tab_call(tab, "Fetch.continueRequest", {"requestId": request_id}, timeout=REQUEST_CALL_TIMEOUT_S)
+        await self._tab_call(tab, "Fetch.continueRequest", {"requestId": request_id}, timeout=bounds.unless_open("protocol_timeout_s", REQUEST_CALL_TIMEOUT_S))
 
     async def fail_request(self, tab: Tab, request_id: str) -> None:
         """Faire échouer une requête retenue du côté du navigateur : ``Aborted``, qu'une navigation ne remplace pas par une page d'erreur."""
         await self._tab_call(
-            tab, "Fetch.failRequest", {"requestId": request_id, "errorReason": "Aborted"}, timeout=REQUEST_CALL_TIMEOUT_S
+            tab, "Fetch.failRequest", {"requestId": request_id, "errorReason": "Aborted"}, timeout=bounds.unless_open("protocol_timeout_s", REQUEST_CALL_TIMEOUT_S)
         )
 
     def watch_paused_requests(self, tab: Tab, callback: Callable[[dict[str, Any]], Any]) -> Callable[[], None]:

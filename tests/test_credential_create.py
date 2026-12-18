@@ -126,7 +126,7 @@ def test_a_name_already_taken_is_refused_and_the_file_is_untouched(rig: Rig) -> 
     assert rig.target().read_bytes() == first
 
 
-@pytest.mark.parametrize("name", ["Bad", "_x", "a" * 65, "a/b", ".hidden", ""])
+@pytest.mark.parametrize("name", ["Bad", "_x", "a" * 251, "a/b", ".hidden", ""])
 def test_an_invalid_name_is_refused(rig: Rig, name: str) -> None:
     refused(rig, "invalid_name", "--name", name, "--origin", ORIGIN, "--username", "x", "--generate-password")
 

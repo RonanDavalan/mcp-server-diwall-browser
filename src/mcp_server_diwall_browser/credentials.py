@@ -30,8 +30,9 @@ MAX_FILE_BYTES = 16 * 1024
 KEYS = ("username", "password")
 
 _ALLOWED_FILE_KEYS = frozenset({"allowed_origins", "username", "password"})
-_NAME_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
-_FILE_NAME_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}\.json")
+# 250 : les 255 octets d'un nom de fichier, moins « .json ».
+_NAME_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,249}")
+_FILE_NAME_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,249}\.json")
 
 _FIX_KEYS = {"bad_mode": "fix_bad_mode", "bad_owner": "fix_bad_owner", "not_regular_file": "fix_not_regular_file"}
 

@@ -387,7 +387,7 @@ def test_a_source_without_a_user_name_or_a_password_carries_nothing_and_is_refus
     assert refused(rig, "nothing_to_carry", rig.convert(), before)
 
 
-@pytest.mark.parametrize("name", ["Shop", "a/b", "", "x" * 65, ".hidden", "with space", "../up", "name.json."[:0] + "ünï"])
+@pytest.mark.parametrize("name", ["Shop", "a/b", "", "x" * 251, ".hidden", "with space", "../up", "name.json."[:0] + "ünï"])
 def test_a_name_the_server_would_not_read_is_refused(rig: Rig, name: str) -> None:
     before = rig.snapshot()
     assert refused(rig, "name_invalid", rig.convert(name=name), before)

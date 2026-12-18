@@ -24,7 +24,7 @@ from typing import Any, Literal
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed, WebSocketException
 
-from . import i18n
+from . import bounds, i18n
 from .origin import OriginError, is_blank, origin_of_url
 from .output import CURRENT_CALL, ToolError, refuse_if_abandoned
 
@@ -193,10 +193,10 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
         # Le nom de la liste est relu dans la même tâche que le choix : renommée depuis l'observation, elle ne reçoit rien.
         "set_select_option": InternalScript(
             "call_function_on",
-            "function(wanted, name) { " + _NAME_HELPERS + "if (!named(this, name)) { return 'changed'; } "
+            "function(wanted, name, most, width) { " + _NAME_HELPERS + "if (!named(this, name)) { return 'changed'; } "
             "const options = Array.from(this.options || []); "
             "const index = options.findIndex(o => o.text.trim() === wanted || o.value === wanted); "
-            "if (index < 0) { return options.slice(0, 30).map(o => o.text.trim().slice(0, 80)); } this.selectedIndex = index; "
+            "if (index < 0) { return options.slice(0, most || options.length).map(o => o.text.trim().slice(0, width || undefined)); } this.selectedIndex = index; "
             "this.dispatchEvent(new Event('input', { bubbles: true })); "
             "this.dispatchEvent(new Event('change', { bubbles: true })); return true; }",
         ),
@@ -441,7 +441,7 @@ class CdpConnection:
                 max_size=None,
                 compression=None,
                 ping_interval=None,
-                open_timeout=OPEN_TIMEOUT_S,
+                open_timeout=bounds.unless_open("protocol_timeout_s", OPEN_TIMEOUT_S),
                 logger=_frame_log,
             )
         except (OSError, TimeoutError, WebSocketException) as exc:
@@ -591,6 +591,8 @@ class CdpConnection:
         _log.debug("cdp call %s #%d", method, message_id)
         try:
             await ws.send(text)
+            if timeout == DEFAULT_TIMEOUT_S:
+                timeout = bounds.of("protocol_timeout_s", int(DEFAULT_TIMEOUT_S))
             response = await asyncio.wait_for(future, timeout)
         except TimeoutError:
             _log.debug("cdp call %s #%d timed out", method, message_id)

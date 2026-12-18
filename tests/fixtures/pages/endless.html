@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Endless page</title>
+<main id="m"></main>
+<script>
+let n = 0;
+function more() { for (let i = 0; i < 40; i++) { const p = document.createElement('p'); p.textContent = 'Line ' + (++n); document.getElementById('m').append(p); } }
+more();
+addEventListener('scroll', () => { if (innerHeight + scrollY > document.body.scrollHeight - 2000) more(); });
+</script>

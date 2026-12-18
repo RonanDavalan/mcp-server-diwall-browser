@@ -65,6 +65,8 @@ TEXTS = {
     "perm_line": "{where}：{tell}",
     "perm_confirm_each": "在 {where}：每次填写、发送或回答页面之前都会询问您（这是在您的配置文件中手工添加的设置）。",
     "perm_same_write": "{lead}，“点赞”和发布消息的发送方式相同：Diwall MCP 无法区分。",
+    "err_scroll_dy": "dy 是 CSS 像素的整数",
+    "err_scroll_dy_range": "dy 是 CSS 像素的整数，范围从 -{most} 到 {most}",
     "err_stale_snapshot": "页面自上次观察后已发生变化：请重新观察后再操作",
     "err_stale_element": "该元素已不是观察时的那个元素：请重新观察后再操作",
     "err_unknown_mark": "快照中没有这个标记：请重新观察后再操作",

@@ -22,7 +22,7 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from . import bounds
+from . import bounds as limits
 from . import i18n
 from .origin import Origin
 from .output import INVALID_URL, needs_redaction, redact_text, sanitize_url
@@ -200,7 +200,8 @@ class Reader:
         self.bounds = bounds
         self.tally = Tally()
         flow = _Flow()
-        self._children(root, flow, _Ctx())
+        with limits.deep_recursion(len(self.dom.nodes)):
+            self._children(root, flow, _Ctx())
         flow.flush()
         return flow
 
@@ -209,7 +210,7 @@ class Reader:
             self._visit(child, flow, ctx)
 
     def _visit(self, node: DomNode, flow: _Flow, ctx: _Ctx) -> None:
-        if ctx.depth > MAX_DEPTH:
+        if ctx.depth > (limits.of("max_markup_depth", MAX_DEPTH) or ctx.depth):
             return
         if node.node_type == TEXT_NODE:
             self._text(node, flow, ctx)
@@ -301,7 +302,7 @@ class Reader:
         stack: list[tuple[DomNode, _Ctx]] = [(node, ctx)]
         while stack:
             current, state = stack.pop()
-            if state.depth > MAX_DEPTH:
+            if state.depth > (limits.of("max_markup_depth", MAX_DEPTH) or state.depth):
                 continue
             if current.node_type == TEXT_NODE:
                 if self.shown(current, state):
@@ -454,7 +455,7 @@ class Reader:
         if not self.shown(node, ctx):
             return
         source = node.attributes.get("src", "")
-        kept = source if source.startswith("data:image/") and len(source) <= (bounds.of("save_page_max_image_chars", MAX_INLINE_IMAGE_CHARS) or len(source)) else None
+        kept = source if source.startswith("data:image/") and len(source) <= (limits.of("save_page_max_image_chars", MAX_INLINE_IMAGE_CHARS) or len(source)) else None
         if kept is None:
             self.tally.images += 1
         alt = clean_text(node.attributes.get("alt", "")).strip()
@@ -611,7 +612,7 @@ def _role(dom: Dom, turn: DomNode, extractor: SiteExtractor) -> str | None:
         for node in nodes:
             value = node.attributes.get(extractor.role_attribute, "").strip().lower()
             if value:
-                return value[:32]
+                return value[: limits.unless_open("max_name_chars", 32)]
     for css, role in extractor.role_classes:
         if any(css in node.attributes.get("class", "").split() for node in nodes):
             return role
@@ -623,7 +624,7 @@ def _identifier(dom: Dom, turn: DomNode, extractor: SiteExtractor) -> str:
         node = turn if marker is None else next((item for item in _below(dom, turn) if marker.matches(item)), None)
         value = node.attributes.get(attribute, "").strip() if node is not None else ""
         if value:
-            return value[:200]
+            return value[: limits.unless_open("max_name_chars", 200)]
     return ""
 
 

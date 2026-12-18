@@ -1074,11 +1074,19 @@ async def test_scrolling_by_pixels_sends_a_wheel_at_the_centre_of_the_viewport(b
     assert outcome.gate == {"red_list": False, "confirmation": "none"}
 
 
-@pytest.mark.parametrize("arguments", [{"dy": 5001}, {"dy": -5001}, {"dy": 1.5}, {"dy": True}, {"to": "middle"}, {}, {"dy": 1, "to": "top"}])
-async def test_a_scroll_out_of_its_bounds_is_refused(bench: Bench, arguments: dict[str, Any]) -> None:
+@pytest.mark.parametrize("arguments", [{"to": "middle"}, {}, {"dy": 1, "to": "top"}])
+async def test_a_scroll_without_one_clear_target_is_refused(bench: Bench, arguments: dict[str, Any]) -> None:
     tab, _snapshot = await bench.show(neutral_page())
     with pytest.raises(ValueError):
         await bench.actions.scroll(tab.tab_id, **arguments)
+
+
+@pytest.mark.parametrize("arguments", [{"dy": 5001}, {"dy": -5001}, {"dy": 1.5}, {"dy": True}])
+async def test_a_scroll_out_of_its_bounds_is_refused(bench: Bench, arguments: dict[str, Any]) -> None:
+    tab, _snapshot = await bench.show(neutral_page())
+    with pytest.raises(ToolError) as caught:
+        await bench.actions.scroll(tab.tab_id, **arguments)
+    assert caught.value.code == "invalid_arguments"
     assert bench.browser.mouse == []
 
 

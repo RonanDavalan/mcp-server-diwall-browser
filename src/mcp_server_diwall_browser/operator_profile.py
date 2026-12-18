@@ -41,8 +41,6 @@ DEPOSIT_DIR_NAME = "depot"
 # Les répertoires que le serveur écrit lui-même : un fichier de l'un d'eux ne doit jamais pouvoir partir par ``upload_file``
 # (les identifiants, le journal, les preuves, les téléchargements de pages, le profil du navigateur).
 SERVER_DIR_NAMES = ("credentials", "journal", "evidence", "downloads", "run", "browser-profile")
-MAX_WAIT_S = 86400
-MAX_NOTIFY_ARGUMENTS = 16
 # Les six modes, du plus fermé au plus ouvert, et les sept catégories de gestes que l'opérateur règle ; ce que chaque mode
 # décide pour chaque catégorie est dit à un seul endroit, ``permissions.MODE_TABLE``.
 PermissionMode = Literal["read_only", "manual", "accept_submits", "session", "dont_ask", "bypass"]
@@ -120,6 +118,31 @@ class Limits(_Strict):
     # Combien de temps, après un clic ou une touche, un téléchargement lancé par la page entre encore dans le volume ;
     # 0 : aucun ; -1 : sans échéance.
     download_window_ms: StrictInt = Field(default=0, ge=-1)
+    max_server_string_chars: StrictInt = Field(default=2000, ge=0)
+    max_intent_chars: StrictInt = Field(default=500, ge=0)
+    max_label_chars: StrictInt = Field(default=64, ge=0)
+    max_title_chars: StrictInt = Field(default=300, ge=0)
+    max_markup_depth: StrictInt = Field(default=300, ge=0)
+    max_container_nodes: StrictInt = Field(default=200, ge=0)
+    max_content_depth: StrictInt = Field(default=50, ge=0)
+    max_layer_candidates: StrictInt = Field(default=100, ge=0)
+    max_window_name_chars: StrictInt = Field(default=60, ge=0)
+    max_window_file_chars: StrictInt = Field(default=120, ge=0)
+    max_window_amounts: StrictInt = Field(default=3, ge=0)
+    max_window_amount_chars: StrictInt = Field(default=32, ge=0)
+    max_listed_options: StrictInt = Field(default=30, ge=0)
+    max_option_chars: StrictInt = Field(default=80, ge=0)
+    max_listed_write_groups: StrictInt = Field(default=8, ge=0)
+    max_listed_destinations: StrictInt = Field(default=4, ge=0)
+    max_named_origins: StrictInt = Field(default=25, ge=0)
+    max_lost_tabs: StrictInt = Field(default=20, ge=0)
+    max_remembered_tabs: StrictInt = Field(default=200, ge=0)
+    max_post_body_bytes: StrictInt = Field(default=262144, ge=0)
+    # Attentes : 0 attend sans échéance. Celle du sélecteur de fichier attend un évènement qui peut ne jamais venir : elle a
+    # toujours un terme.
+    protocol_timeout_s: StrictInt = Field(default=30, ge=0)
+    alert_timeout_s: StrictInt = Field(default=5, ge=0)
+    file_chooser_wait_s: StrictInt = Field(default=2, ge=1)
 
 
 def _as_tuple(value: Any, reason: str) -> Any:
@@ -184,7 +207,7 @@ class Permissions(_Strict):
     rules: tuple[PermissionRule, ...] = ()
     # Faux : le réglage écrit dans le profil vaut sans l'accusé de l'opérateur.
     require_ack: StrictBool = True
-    wait_s: StrictInt = Field(default=0, ge=0, le=MAX_WAIT_S)
+    wait_s: StrictInt = Field(default=0, ge=0)
     notify_command: tuple[StrictStr, ...] = ()
 
     @field_validator("rules", mode="before")
@@ -203,8 +226,6 @@ class Permissions(_Strict):
         if not value:
             # Une liste vide est le défaut écrit en toutes lettres (l'exemple du guide) : aucune alerte.
             return value
-        if len(value) > MAX_NOTIFY_ARGUMENTS:
-            raise ValueError("notify_command_length")
         for argument in value:
             if len(argument) > MAX_PATH_LENGTH or "\x00" in argument:
                 raise ValueError("notify_command_argument")
@@ -212,7 +233,7 @@ class Permissions(_Strict):
         return value
 
 
-Label = Annotated[str, StringConstraints(strict=True, pattern=r"^[a-z0-9-]{1,24}$")]
+Label = Annotated[str, StringConstraints(strict=True, pattern=r"^[a-z0-9-]+$")]
 
 
 class _ProfileModel(_Strict):

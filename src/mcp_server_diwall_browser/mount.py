@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import i18n
+from . import bounds, i18n
 from .output import SETUP_COMMAND, ToolError
 
 PROJECT_DIR_NAME = "mcp-server-diwall-browser"
@@ -369,7 +369,7 @@ class Volume:
         serveur, passe en mode 600, et prend ``wanted`` (un nom simple) avec un suffixe numérique si ce nom
         est pris.
         """
-        if wanted != safe_name(wanted):
+        if wanted != safe_name(wanted, NAME_ROOM):
             raise ValueError("the new name must be a plain safe name")
         root = self.require_mounted()
         directory = self._resolve_exact(root, parts)
@@ -571,6 +571,15 @@ class Volume:
         if raise_tool_error:
             raise ToolError(PATH_REFUSED, i18n.say("err_volume_dir_not_private"), extra_server={"mount_reason": reason})
         raise VolumeFileError(reason)
+
+
+# 255 octets par nom de fichier : la place restante après un préfixe et une extension (les noms sûrs sont en ASCII).
+NAME_ROOM = 200
+
+
+def label_name(text: str) -> str:
+    """Le nom de fichier d'un libellé ou d'un téléchargement, à la longueur que dit le profil."""
+    return safe_name(text, min(bounds.of("max_label_chars", 64) or NAME_ROOM, NAME_ROOM))
 
 
 def safe_name(text: str, max_len: int = 64) -> str:

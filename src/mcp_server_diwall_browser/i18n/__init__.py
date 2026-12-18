@@ -131,9 +131,9 @@ def display_width(value: str) -> int:
     return width
 
 
-def cut_to_width(value: str, limit: int) -> str:
+def cut_to_width(value: str, limit: int | None) -> str:
     """Le texte coupé à ``limit`` colonnes au plus, suivi de « … » quand il a été coupé."""
-    if display_width(value) <= limit:
+    if limit is None or display_width(value) <= limit:
         return value
     kept: list[str] = []
     used = 0

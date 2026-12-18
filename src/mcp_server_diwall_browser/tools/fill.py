@@ -23,7 +23,7 @@ NAME = "fill"
 
 class CredentialReference(ToolArguments):
     key: Literal["username", "password"] = Field(description="Which value of the credential to type.")
-    name: str | None = Field(default=None, max_length=64, description="Name of the credential file, when several exist.")
+    name: str | None = Field(default=None, description="Name of the credential file, when several exist.")
 
 
 class Arguments(ToolArguments):

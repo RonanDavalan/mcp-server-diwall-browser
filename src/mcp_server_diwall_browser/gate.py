@@ -9,6 +9,7 @@ Pourquoi ce module existe :
 
 from __future__ import annotations
 
+import math
 import asyncio
 import json
 import re
@@ -19,7 +20,7 @@ from types import MappingProxyType
 from urllib.parse import unquote_plus
 from typing import Any, Protocol
 
-from . import i18n
+from . import bounds, i18n
 from .confusables import fold
 from .operator_profile import Limits
 from .origin import Origin
@@ -598,7 +599,7 @@ def read_verdict(
         return "other_origin"
     if body is None:
         return "no_body"
-    if len(body.encode("utf-8", "replace")) > MAX_BODY_BYTES:
+    if len(body.encode("utf-8", "replace")) > (bounds.of("max_post_body_bytes", MAX_BODY_BYTES) or math.inf):
         return "body_too_large"
     verdicts: list[bool] = []
     routes = False
@@ -702,7 +703,7 @@ def summarize_writes(
         if states is not None and states[index] in WRITE_STATES:
             key = (*key, states[index])
         groups[key] = groups.get(key, 0) + 1
-    detail = tuple(f"{count} {' '.join(key)}" for key, count in sorted(groups.items(), key=lambda item: (-item[1], item[0]))[:MAX_WRITE_DETAIL])
+    detail = tuple(f"{count} {' '.join(key)}" for key, count in sorted(groups.items(), key=lambda item: (-item[1], item[0]))[: bounds.of("max_listed_write_groups", MAX_WRITE_DETAIL)])
     return WriteSummary(count=len(writes), methods=tuple(methods), destinations=tuple(destinations), unlisted=tuple(unlisted), detail=detail)
 
 
@@ -726,8 +727,9 @@ def destinations_of(places: Mapping[str, bool] | WriteSummary | None) -> dict[st
         return None
     unlisted = sorted(origin for origin, outside in places.items() if outside)
     listed = sorted(origin for origin, outside in places.items() if not outside)
-    named_unlisted = unlisted[:MAX_DESTINATIONS]
-    named_listed = listed[: MAX_DESTINATIONS - len(named_unlisted)]
+    most = bounds.of("max_listed_destinations", MAX_DESTINATIONS)
+    named_unlisted = unlisted[:most]
+    named_listed = listed[: None if most is None else most - len(named_unlisted)]
     return {"unlisted": named_unlisted, "listed": named_listed, "more": len(places) - len(named_unlisted) - len(named_listed)}
 
 

@@ -408,7 +408,7 @@ def _clean_string(text: str, *, page: bool, url_key: bool) -> str:
     text = redact_text(text)
     text = _strip_controls(text, keep_newlines=page)
     text = redact_text(text)
-    limit = bounds.of("max_string_chars", PAGE_STRING_LIMIT) if page else SERVER_STRING_LIMIT
+    limit = bounds.of("max_string_chars", PAGE_STRING_LIMIT) if page else bounds.of("max_server_string_chars", SERVER_STRING_LIMIT)
     if limit and len(text) > limit:
         text = text[: limit - 1] + TRUNCATION_MARK
     return text

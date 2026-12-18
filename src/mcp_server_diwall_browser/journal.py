@@ -9,6 +9,7 @@ Pourquoi ce module existe :
 
 from __future__ import annotations
 
+import math
 import contextvars
 import datetime
 import json
@@ -21,7 +22,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from . import i18n
+from . import bounds, i18n
 from .credentials import Secret
 from .gate import EFFECTS, MAX_DESTINATIONS, MAX_WRITE_DETAIL, WRITE_SIGNALS
 from .mount import SETUP_COMMAND, Volume
@@ -248,7 +249,7 @@ class Journal:
             "origin": None if entry.origin is None else _origin_text(entry.origin),
             "result": _text(entry.result),
             "mutating": entry.mutating,
-            "intent": _text(entry.intent)[:INTENT_LIMIT],
+            "intent": _text(entry.intent)[: bounds.of("max_intent_chars", INTENT_LIMIT)],
             "gates": {"red_list": entry.red_list, "confirmation": entry.confirmation, "origin_policy": entry.origin_policy},
             "client": {"name": _text(name), "version": _text(version)},
             "host": _text(socket.gethostname()),
@@ -295,7 +296,7 @@ class Journal:
             record["gates"]["signals"] = signals
         if isinstance(entry.writes, int) and not isinstance(entry.writes, bool) and entry.writes >= 0 and signals:
             record["gates"]["writes"] = entry.writes
-            detail = [line for line in entry.write_detail if _WRITE_DETAIL_RE.fullmatch(line)][:MAX_WRITE_DETAIL]
+            detail = [line for line in entry.write_detail if _WRITE_DETAIL_RE.fullmatch(line)][: bounds.of("max_listed_write_groups", MAX_WRITE_DETAIL)]
             if detail:
                 record["gates"]["write_detail"] = detail
         destinations = _destinations(entry.destinations)
@@ -324,8 +325,8 @@ def _destinations(value: object) -> dict[str, Any] | None:
         found = value.get(name)
         if not isinstance(found, list | tuple):
             return None
-        kept[name] = [item for item in found if isinstance(item, str) and _ORIGIN_RE.fullmatch(item)][:MAX_DESTINATIONS]
-    if len(kept["unlisted"]) + len(kept["listed"]) > MAX_DESTINATIONS:
+        kept[name] = [item for item in found if isinstance(item, str) and _ORIGIN_RE.fullmatch(item)][: bounds.of("max_listed_destinations", MAX_DESTINATIONS)]
+    if len(kept["unlisted"]) + len(kept["listed"]) > (bounds.of("max_listed_destinations", MAX_DESTINATIONS) or math.inf):
         kept["listed"] = kept["listed"][: MAX_DESTINATIONS - len(kept["unlisted"])]
     more = value.get("more")
     kept["more"] = more if isinstance(more, int) and not isinstance(more, bool) and 0 <= more <= 1_000_000 else 0
@@ -363,7 +364,7 @@ def _origin_text(value: str) -> str:
 def _client_field(value: object) -> str:
     if not isinstance(value, str):
         return "unknown"
-    cleaned = _CLIENT_CHAR_RE.sub("", value)[:CLIENT_FIELD_LIMIT].strip()
+    cleaned = _CLIENT_CHAR_RE.sub("", value)[: bounds.unless_open("max_intent_chars", CLIENT_FIELD_LIMIT)].strip()
     return cleaned or "unknown"
 
 

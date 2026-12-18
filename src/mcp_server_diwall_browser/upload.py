@@ -97,7 +97,7 @@ def describe_deposit(volume: Volume, directory: Path) -> dict[str, Any]:
             except OSError:
                 continue
             if stat.S_ISREG(info.st_mode):
-                entries.append({"name": safe_name(entry, NAME_LIMIT), "size": info.st_size})
+                entries.append({"name": safe_name(entry, bounds.unless_open("max_name_chars", NAME_LIMIT) or 255), "size": info.st_size})
     base["files"] = entries[:bounds.of("max_listed_files", STATUS_LIST_LIMIT)]
     base["omitted"] = max(len(entries) - STATUS_LIST_LIMIT, 0)
     return base
@@ -137,7 +137,7 @@ def _entry_named(descriptor: int, name: str) -> str:
         return name
     except FileNotFoundError:
         pass
-    matches = [entry for entry in os.listdir(descriptor) if safe_name(entry, NAME_LIMIT) == name]
+    matches = [entry for entry in os.listdir(descriptor) if safe_name(entry, bounds.unless_open("max_name_chars", NAME_LIMIT) or 255) == name]
     if len(matches) != 1:
         raise refused("not_found")
     return matches[0]

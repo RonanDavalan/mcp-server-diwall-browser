@@ -30,7 +30,7 @@ def test_a_name_made_of_lowercase_letters_digits_dots_underscores_and_dashes_is_
     assert credentials.valid_name(name) is True
 
 
-@pytest.mark.parametrize("name", ["", "A", " a", "a ", "a/b", "../a", ".a", "-a", "a" * 65, "ünï", "a\n", None, 3, b"a", ["a"]])
+@pytest.mark.parametrize("name", ["", "A", " a", "a ", "a/b", "../a", ".a", "-a", "a" * 251, "ünï", "a\n", None, 3, b"a", ["a"]])
 def test_any_other_name_is_not(name: Any) -> None:
     assert credentials.valid_name(name) is False
 

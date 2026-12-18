@@ -65,6 +65,8 @@ TEXTS = {
     "perm_line": "{where}: {tell}",
     "perm_confirm_each": "En {where}: le pregunta antes de cada escritura, envío o respuesta a la página (ajuste añadido a mano en su perfil).",
     "perm_same_write": "{lead}, un «me gusta» y un mensaje publicado salen de la misma manera: Diwall MCP no puede distinguirlos.",
+    "err_scroll_dy": "dy es un número entero de píxeles CSS",
+    "err_scroll_dy_range": "dy es un número entero de píxeles CSS, de -{most} a {most}",
     "err_stale_snapshot": "la página ha cambiado desde la observación: observar de nuevo antes de actuar",
     "err_stale_element": "este elemento ya no es el de la observación: observar de nuevo antes de actuar",
     "err_unknown_mark": "esa marca no existe en la instantánea: observar de nuevo antes de actuar",

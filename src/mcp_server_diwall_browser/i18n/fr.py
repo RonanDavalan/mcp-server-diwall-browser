@@ -65,6 +65,8 @@ TEXTS = {
     "perm_line": "{where} : {tell}",
     "perm_confirm_each": "Sur {where} : il vous demande avant chaque écriture, envoi ou réponse à la page (réglage ajouté à la main dans votre profil).",
     "perm_same_write": "{lead}, un « j'aime » et un message publié partent de la même façon : Diwall MCP ne peut pas les distinguer.",
+    "err_scroll_dy": "dy est un nombre entier de pixels CSS",
+    "err_scroll_dy_range": "dy est un nombre entier de pixels CSS, de -{most} à {most}",
     "err_stale_snapshot": "la page a changé depuis l'observation : observer à nouveau avant d'agir",
     "err_stale_element": "cet élément n'est plus celui de l'observation : observer à nouveau avant d'agir",
     "err_unknown_mark": "ce repère n'existe pas dans l'instantané : observer à nouveau avant d'agir",

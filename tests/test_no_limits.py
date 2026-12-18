@@ -14,9 +14,13 @@ import pytest
 from test_upload import deposit, put, refusal_of  # noqa: F401 - deposit is a fixture
 
 from mcp_server_diwall_browser import bounds
+from mcp_server_diwall_browser.confirm import _headline_name, find_amounts
+from mcp_server_diwall_browser.gate import destinations_of
+from mcp_server_diwall_browser.mount import NAME_ROOM, label_name
 from mcp_server_diwall_browser.operator_profile import Limits
 from mcp_server_diwall_browser.output import bounded_text
 from mcp_server_diwall_browser.page_saver import Ceilings
+from mcp_server_diwall_browser.server import journal_intent
 from mcp_server_diwall_browser.setup import NEW_PROFILE_SETTINGS
 from mcp_server_diwall_browser.upload import ensure_deposit, inspect_deposit_file
 
@@ -31,7 +35,10 @@ def test_a_new_profile_leaves_every_limit_open() -> None:
     written = NEW_PROFILE_SETTINGS["limits"]
     assert set(written) == set(Limits.model_fields)
     assert written["download_window_ms"] == -1
-    assert all(value == 0 for key, value in written.items() if key != "download_window_ms")
+    # Seule attente gardée avec un terme : le sélecteur de fichier peut ne jamais venir, et le navigateur ne l'ouvre plus
+    # cinq secondes après le geste.
+    assert written["file_chooser_wait_s"] == 5
+    assert all(value == 0 for key, value in written.items() if key not in ("download_window_ms", "file_chooser_wait_s"))
     Limits(**written)
 
 
@@ -62,3 +69,38 @@ def test_a_profile_that_says_nothing_keeps_the_former_values() -> None:
     assert (former.upload_max_bytes, former.download_max_bytes, former.max_image_width, former.max_marks) == (
         10_485_760, 104_857_600, 1600, 150,
     )
+
+
+def test_the_window_shows_a_name_whole_unless_the_operator_cuts_it() -> None:
+    name = "a" * 300
+    assert len(_headline_name(name)) == 61
+    bounds.use(Limits(**NEW_PROFILE_SETTINGS["limits"]))
+    assert _headline_name(name) == name
+    assert find_amounts("1 € 2 € 3 € 4 € 5 €") == ("1 €", "2 €", "3 €", "4 €", "5 €")
+
+
+def test_the_places_of_a_write_are_all_named_unless_the_operator_bounds_them() -> None:
+    hosts = [f"https://h{index}.example.invalid" for index in range(9)]
+    assert len(destinations_of({host: True for host in hosts})["unlisted"]) == 4
+    bounds.use(Limits(**NEW_PROFILE_SETTINGS["limits"]))
+    assert len(destinations_of({host: True for host in hosts})["unlisted"]) == 9
+
+
+def test_a_long_label_and_a_long_intent_are_kept_whole() -> None:
+    assert len(label_name("a" * 150)) == 64
+    assert len(journal_intent("i" * 900, None)) == 500
+    bounds.use(Limits(**NEW_PROFILE_SETTINGS["limits"]))
+    assert len(label_name("a" * 150)) == 150
+    assert len(label_name("a" * 900)) == NAME_ROOM
+    assert len(journal_intent("i" * 900, None)) == 900
+    assert len(journal_intent("i" * 900, "3 characters")) == 900 + len(" [input: 3 characters]")
+
+
+def test_a_recursive_walk_follows_a_document_deeper_than_the_interpreter_allows() -> None:
+    def down(level: int) -> int:
+        return 0 if level == 0 else down(level - 1) + 1
+
+    with pytest.raises(RecursionError):
+        down(5000)
+    with bounds.deep_recursion(5000):
+        assert down(5000) == 5000

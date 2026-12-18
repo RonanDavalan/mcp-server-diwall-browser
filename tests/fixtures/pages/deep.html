@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Deeply nested page</title>
+<main id="m"></main>
+<script>
+let node = document.getElementById('m');
+for (let i = 0; i < 1500; i++) { const d = document.createElement('div'); node.append(d); node = d; }
+node.innerHTML = '<p>At the very bottom</p>';
+</script>

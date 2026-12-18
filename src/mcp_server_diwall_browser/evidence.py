@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 from . import bounds
 from . import i18n
 from .cdp import CdpConnection, CdpError
-from .mount import Volume, safe_name
+from .mount import NAME_ROOM, Volume, label_name, safe_name
 from .origin import Origin, OriginError, origin_of_url
 from .output import ToolError
 
@@ -64,7 +64,7 @@ class EvidenceWriter:
     def write(self, operation_id: str, name: str, png: bytes) -> Path:
         parts = (EVIDENCE_DIR, self.today(), safe_name(operation_id))
         self._volume.ensure_dir(*parts)
-        return self._volume.write_new(*parts, f"{safe_name(name)}.png", data=png)
+        return self._volume.write_new(*parts, f"{safe_name(name, NAME_ROOM + 7)}.png", data=png)
 
     def before(self, operation_id: str, png: bytes) -> Path:
         return self.write(operation_id, BEFORE, png)
@@ -73,7 +73,7 @@ class EvidenceWriter:
         return self.write(operation_id, AFTER, png)
 
     def manual(self, operation_id: str, label: str, png: bytes) -> Path:
-        return self.write(operation_id, MANUAL_PREFIX + safe_name(label), png)
+        return self.write(operation_id, MANUAL_PREFIX + label_name(label), png)
 
     def open_pages(self, operation_id: str) -> None:
         """Refuser, avant toute lecture, un enregistrement de page quand le volume est fermé ; le répertoire de l'opération existe ensuite."""
@@ -83,7 +83,7 @@ class EvidenceWriter:
         """Écrire le fichier d'une page sous ``pages/<operation_id>/<label>.<extension>`` ; un nom existant n'est jamais écrasé."""
         parts = (PAGES_DIR, safe_name(operation_id))
         self._volume.ensure_dir(*parts)
-        return self._volume.publish_new(*parts, f"{safe_name(label)}.{extension}", data=data)
+        return self._volume.publish_new(*parts, f"{label_name(label)}.{extension}", data=data)
 
 
 class DownloadManager:
@@ -264,7 +264,7 @@ class DownloadManager:
                 source = _origin_of(params.get("url"))
                 self._reports[guid] = {
                     "state": IN_PROGRESS,
-                    "file": safe_name(suggested) if isinstance(suggested, str) else "",
+                    "file": label_name(suggested) if isinstance(suggested, str) else "",
                     "number": str(self._count),
                     "origin": source.canonical if source is not None else "",
                     "listed": "yes" if self._listed(source) else "no",
@@ -320,7 +320,7 @@ class DownloadManager:
             _log.warning("a download over the ceiling could not be cancelled (%s)", type(exc).__name__)
 
     def _settle(self, directory: tuple[str, ...], guid: str, suggested: str) -> None:
-        wanted = safe_name(suggested)
+        wanted = label_name(suggested)
         try:
             final = self._volume.settle_file(*directory, source=safe_name(guid), wanted=wanted)
         except (ToolError, OSError, ValueError) as exc:

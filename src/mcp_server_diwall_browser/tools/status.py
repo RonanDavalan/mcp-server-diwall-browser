@@ -11,7 +11,7 @@ from __future__ import annotations
 import copy
 from typing import TYPE_CHECKING, Any
 
-from .. import browser_product
+from .. import bounds, browser_product
 from ..cdp import CdpError
 from ..evidence import server_downloads
 from ..mount import SETUP_COMMAND, next_command, verdict_error
@@ -196,7 +196,7 @@ async def run(ctx: ToolContext) -> ToolOutput:
         }
         for origin in profile.allowed_origins
     ]
-    if len(listed) > COMPACT_ORIGINS_ABOVE:
+    if len(listed) > (bounds.of("max_named_origins", COMPACT_ORIGINS_ABOVE) or len(listed)):
         # Une longue liste coûte du contexte à chaque appel : seules les origines à régime particulier se nomment, le reste se compte.
         server["allowed_origins"] = [entry for entry in listed if entry["confirm_each_change"] or entry["local_model_only"]]
         server["allowed_origins_count"] = len(listed)

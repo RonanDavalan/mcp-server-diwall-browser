@@ -207,7 +207,7 @@ def test_only_username_and_password_can_be_requested(tmp_path: Path, key: str) -
     assert resolve_error(volume, key=key).code == "credential_invalid"
 
 
-@pytest.mark.parametrize("name", ["../service", "Service", "-x", "a" * 65, "a/b", ""])
+@pytest.mark.parametrize("name", ["../service", "Service", "-x", "a" * 251, "a/b", ""])
 def test_invalid_names_are_refused(tmp_path: Path, name: str) -> None:
     paths, _fake, volume = mounted_volume(tmp_path)
     write_credential(paths, "service.json")

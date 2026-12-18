@@ -23,7 +23,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequenc
 from dataclasses import dataclass, replace
 from typing import Any, Protocol, TypeVar
 
-from . import i18n
+from . import bounds, i18n
 from .gate import WriteSummary, destinations_of, places_of
 from .output import ToolError, bounded_text, refuse_if_abandoned
 from .permissions import RED_LIST, limit_lines
@@ -41,6 +41,7 @@ _QUOTE_MARKS = str.maketrans("", "", "".join(i18n.QUOTE_MARKS))
 REASON_LIMIT = 200
 DIGEST_SHOWN = 12
 MAX_AMOUNTS = 3
+AMOUNT_CHARS = 32
 
 GESTURES = frozenset({"click", "key", "enter_key", "space_key", "dialog_accept", "fill", "select_option", "upload_file"})
 # Les catégories d'une fenêtre, dans l'ordre où la première ligne les choisit : la plus lourde d'abord.
@@ -259,9 +260,11 @@ def find_amounts(text: object, limit: int = MAX_AMOUNTS) -> tuple[str, ...]:
     """Des nombres à côté d'un signe ou d'un code de devise : une heuristique, dite comme telle dans la fenêtre."""
     if not isinstance(text, str):
         return ()
+    limit = bounds.of("max_window_amounts", limit)
+    width = bounds.of("max_window_amount_chars", AMOUNT_CHARS)
     found: list[str] = []
     for match in _AMOUNT_RE.finditer(text):
-        amount = bounded_text(match.group(0), 32)
+        amount = bounded_text(match.group(0), width)
         if amount and amount not in found:
             found.append(amount)
         if len(found) == limit:
@@ -298,7 +301,7 @@ def _words(category: str, language: str) -> str:
     return i18n.text(f"category_{category}", language)
 
 
-def page_text(text: object, limit: int) -> str:
+def page_text(text: object, limit: int | None) -> str:
     """Un texte de la page rendu montrable dans la fenêtre : nettoyé et borné comme ``bounded_text``, sans aucun guillemet.
 
     Le guillemet est le seul moyen de fermer le texte cité : sans lui, un nom ne peut pas passer pour la phrase du serveur.
@@ -309,7 +312,8 @@ def page_text(text: object, limit: int) -> str:
 
 def _headline_name(name: object) -> str:
     """Le nom de la cible, nettoyé, et coupé à ``HEADLINE_NAME_LIMIT`` colonnes suivies de « … » quand il est plus long."""
-    return i18n.cut_to_width(page_text(name, 10 * NAME_LIMIT), HEADLINE_NAME_LIMIT)
+    most = bounds.of("max_window_name_chars", HEADLINE_NAME_LIMIT)
+    return i18n.cut_to_width(page_text(name, None if most is None else max(10 * NAME_LIMIT, 10 * most)), most)
 
 
 def _host(origin: str) -> str:
@@ -342,9 +346,9 @@ def build_window(request: ConfirmRequest, language: str | None = None, *, lastin
     if named is not None and (named["unlisted"] or named["more"] or any(origin != request.origin for origin in named["listed"])):
         lines.append(i18n.text("line_sends_elsewhere", language))
     if request.gesture == "upload_file":
-        lines.append(i18n.text("line_file", language, name=page_text(request.file_name, NAME_LIMIT)))
+        lines.append(i18n.text("line_file", language, name=page_text(request.file_name, bounds.of("max_window_file_chars", NAME_LIMIT))))
     if request.amounts:
-        amounts = ", ".join(page_text(amount, 32) for amount in request.amounts[:MAX_AMOUNTS])
+        amounts = ", ".join(page_text(amount, bounds.of("max_window_amount_chars", AMOUNT_CHARS)) for amount in request.amounts[: bounds.of("max_window_amounts", MAX_AMOUNTS)])
         lines.append(i18n.text("line_amounts", language, amounts=amounts))
     if request.ceiling is not None:
         lines.append(i18n.text("line_ceiling", language, count=request.ceiling))
@@ -696,7 +700,7 @@ class NativeDialogChannel:
             self._alert_failed("not_started")
             return
         try:
-            code = await asyncio.wait_for(process.wait(), ALERT_TIMEOUT_S)
+            code = await asyncio.wait_for(process.wait(), bounds.of("alert_timeout_s", ALERT_TIMEOUT_S))
         except TimeoutError:
             await _kill(process)
             self._alert_failed("timeout")
@@ -971,7 +975,7 @@ _REFUSALS = {
 def _target(request: ConfirmRequest, mark: int | None) -> str:
     """La cible dite par le serveur : son rôle et son repère, jamais son nom, qui est un texte de la page."""
     if request.gesture == "upload_file":
-        return i18n.say("target_file", name=page_text(request.file_name, NAME_LIMIT))
+        return i18n.say("target_file", name=page_text(request.file_name, bounds.of("max_window_file_chars", NAME_LIMIT)))
     role = _role_label(bounded_text(request.element_role, 40))
     return i18n.say("target_role_mark", role=role, mark=mark) if mark is not None else role
 

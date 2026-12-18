@@ -17,12 +17,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from . import bounds
 from .mount import Volume, VolumeFileError
 from .output import ToolError
 
 STATE_DIR = "run"
 STATE_FILE = "tabs.json"
-STATE_MAX_BYTES = 64 * 1024
+# Garde contre la lecture d'un fichier démesuré : le nombre d'onglets retenus se règle dans le profil.
+STATE_MAX_BYTES = 16 * 1024 * 1024
 MAX_ENTRIES = 200
 SCHEMA_VERSION = 1
 _log = logging.getLogger(__name__)
@@ -112,7 +114,7 @@ class TabState:
             return
         kept = [entry for entry in entries if entry.target_id not in gone]
         merged = kept + [Entry(target_id, self._own) for target_id in held_ids]
-        document = {"schema_version": SCHEMA_VERSION, "tabs": [entry.as_document() for entry in merged[-MAX_ENTRIES:]]}
+        document = {"schema_version": SCHEMA_VERSION, "tabs": [entry.as_document() for entry in merged[-(bounds.of("max_remembered_tabs", MAX_ENTRIES) or 0):]]}
         data = json.dumps(document, ensure_ascii=True, indent=2).encode("ascii") + b"\n"
         try:
             self._volume.ensure_dir(STATE_DIR)
@@ -140,4 +142,4 @@ class TabState:
         if not isinstance(tabs, list):
             return []
         entries = [entry for entry in map(_entry_of, tabs) if entry is not None]
-        return entries[-MAX_ENTRIES:]
+        return entries[-(bounds.of("max_remembered_tabs", MAX_ENTRIES) or 0):]

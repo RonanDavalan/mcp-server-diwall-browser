@@ -697,7 +697,8 @@ def _walk(ax_raw: dict[str, Any], dom: Dom, viewport: Box) -> _Walk:
         for child in children:
             visit(child, depth + 1 if line is not None else depth, name if line is not None else line_parent_name)
 
-    visit(root_id, 0, None)
+    with bounds.deep_recursion(len(ax) + len(dom.nodes)):
+        visit(root_id, 0, None)
     omitted += _hidden_without_ax_node(dom, ax_backends, omitted_roots)
     return _Walk(shown=shown, depths=depths, omitted=omitted, root=ax[root_id], ax=ax)
 
@@ -830,7 +831,7 @@ def _layer_roots(walk: _Walk, dom: Dom, viewport: Box) -> list[DomNode]:
         if node.attributes.get("aria-modal", "").lower() == "true":
             if in_view(node):
                 roots[node.index] = node
-        elif node.styles.get("position") in LAYER_POSITIONS and len(positioned) < MAX_LAYER_CANDIDATES and in_view(node):
+        elif node.styles.get("position") in LAYER_POSITIONS and len(positioned) < (bounds.of("max_layer_candidates", MAX_LAYER_CANDIDATES) or math.inf) and in_view(node):
             positioned.append(node)
     seen = [item.target for item in walk.shown if item.in_viewport and item.role in CONTENT_ROLES]
     for node in positioned:
@@ -1135,7 +1136,8 @@ def _tab_stop(node: DomNode) -> bool:
 def _holds_image(dom: Dom, node: DomNode) -> bool:
     stack = list(dom.children(node))
     seen = 0
-    while stack and seen < MAX_CONTAINER_NODES:
+    most = bounds.of("max_container_nodes", MAX_CONTAINER_NODES) or math.inf
+    while stack and seen < most:
         current = stack.pop()
         seen += 1
         if current.node_type == 1 and current.tag == "img":
@@ -1146,7 +1148,7 @@ def _holds_image(dom: Dom, node: DomNode) -> bool:
 
 def _content_text(dom: Dom, node: DomNode, depth: int = 0) -> str:
     """Le texte qu'un conteneur tire de ses enfants : texte, ``aria-label`` ou ``alt`` d'image, comme le contrôle d'identité le relit."""
-    if depth > MAX_CONTENT_DEPTH:
+    if depth > (bounds.of("max_content_depth", MAX_CONTENT_DEPTH) or depth):
         return ""
     parts: list[str] = []
     for child in dom.children(node):
@@ -1160,7 +1162,8 @@ def _content_text(dom: Dom, node: DomNode, depth: int = 0) -> str:
 
 def _container_label(dom: Dom, node: DomNode) -> str:
     label = bounded_text(node.attributes.get("aria-label", ""), bounds.of("max_name_chars", NAME_LIMIT))
-    return label or bounded_text(_content_text(dom, node), bounds.of("max_name_chars", NAME_LIMIT))
+    with bounds.deep_recursion(len(dom.nodes)):
+        return label or bounded_text(_content_text(dom, node), bounds.of("max_name_chars", NAME_LIMIT))
 
 
 def _name_image_containers(walk: _Walk, dom: Dom) -> None:

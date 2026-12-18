@@ -65,6 +65,8 @@ TEXTS = {
     "perm_line": "{where}: {tell}",
     "perm_confirm_each": "Auf {where}: er fragt Sie vor jeder Eingabe, jedem Senden und jeder Antwort an die Seite (von Hand in Ihrem Profil ergänzt).",
     "perm_same_write": "{lead} gehen ein „Gefällt mir“ und eine veröffentlichte Nachricht auf dieselbe Weise hinaus: Diwall MCP kann sie nicht unterscheiden.",
+    "err_scroll_dy": "dy ist eine ganze Zahl von CSS-Pixeln",
+    "err_scroll_dy_range": "dy ist eine ganze Zahl von CSS-Pixeln von -{most} bis {most}",
     "err_stale_snapshot": "die Seite hat sich seit der Beobachtung geändert: vor dem Handeln erneut beobachten",
     "err_stale_element": "dieses Element ist nicht mehr das der Beobachtung: vor dem Handeln erneut beobachten",
     "err_unknown_mark": "diese Markierung gibt es im Schnappschuss nicht: vor dem Handeln erneut beobachten",

@@ -39,6 +39,8 @@ MAX_STEPS = 1200
 MAX_BYTES = 64 * 1024 * 1024
 MAX_HTML_IMAGE_CHARS = 8 * 1024 * 1024
 TITLE_LIMIT = 300
+# Le rendu récursif des blocs suit leur imbrication : cette taille de document ne la borne pas.
+RENDER_NODES = 100_000
 MIN_STEP_PX = 100
 MAX_STEP_PX = 5000
 # La part de la fenêtre d'affichage dont un pas déplace la page : le reste est la marge où deux lectures se recouvrent.
@@ -421,7 +423,7 @@ def _document(walk: _Walk, fmt: Format, day: str) -> SavedPage:
 
 def _header(walk: _Walk, day: str, complete: bool, turns: int | None) -> list[tuple[str, str]]:
     assert walk.first is not None
-    title = redact_text(bounded_text(walk.first.title, TITLE_LIMIT))
+    title = redact_text(bounded_text(walk.first.title, bounds.of("max_title_chars", TITLE_LIMIT)))
     rows = [
         ("source", sanitize_url(walk.first.url)),
         ("title", json.dumps(title, ensure_ascii=False)),
@@ -441,6 +443,7 @@ def _turn_title(rank: int, unit: Unit, shift: int = 0) -> str:
     return f"{rank}. {role}{suffix}"
 
 
+@bounds.deep_recursion(RENDER_NODES)
 def _markdown_document(header: list[tuple[str, str]], units: list[Unit], turns: bool) -> str:
     parts = ["---\n" + "\n".join(f"{key}: {value}" for key, value in header) + "\n---"]
     if turns:
@@ -454,6 +457,7 @@ def _markdown_document(header: list[tuple[str, str]], units: list[Unit], turns: 
     return "\n\n".join(parts) + "\n"
 
 
+@bounds.deep_recursion(RENDER_NODES)
 def _html_body(units: list[Unit], turns: bool, tally: Tally) -> tuple[str, Tally]:
     budget = bounds.of("save_page_max_images_total_chars", MAX_HTML_IMAGE_CHARS) or sys.maxsize
     dropped = Tally(masked=tally.masked, frames=tally.frames, images=tally.images, partial=tally.partial)
@@ -473,7 +477,7 @@ def _html_body(units: list[Unit], turns: bool, tally: Tally) -> tuple[str, Tally
 
 
 def _html_document(title: str, header: list[tuple[str, str]], body: str) -> str:
-    clean = html.escape(redact_text(bounded_text(title, TITLE_LIMIT)))
+    clean = html.escape(redact_text(bounded_text(title, bounds.of("max_title_chars", TITLE_LIMIT))))
     meta = "".join(f"<li><b>{html.escape(key)}</b> {html.escape(value)}</li>" for key, value in header)
     return (
         "<!doctype html>\n<html><head><meta charset=\"utf-8\">"

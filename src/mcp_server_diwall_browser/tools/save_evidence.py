@@ -23,7 +23,7 @@ NAME = "save_evidence"
 
 class Arguments(ToolArguments):
     tab_id: str = Field(description="A tab of this server, from open_tab or list_tabs.")
-    label: str = Field(min_length=1, max_length=64, description="A short name, reduced to safe characters.")
+    label: str = Field(min_length=1, description="A short name, reduced to safe characters.")
 
 
 @tool(NAME)
