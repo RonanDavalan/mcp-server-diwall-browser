@@ -276,19 +276,19 @@ Passwort werden übernommen, ein zweiter Faktor nicht. Er überschreibt nichts u
 
 Der Server wird als natives Paket geliefert und aus dem Ordner installiert, der die heruntergeladene Datei enthält:
 
-Debian 13, Ubuntu 24.04 und 26.04
-:   `sudo apt install ./mcp-server-diwall-browser_0.0.2-3_all.deb`
+Debian 12, 13 und 14, Ubuntu 24.04 und 26.04
+:   `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb`
 
 Fedora 44
-:   `sudo dnf install ./mcp-server-diwall-browser-0.0.2-3.fc44.noarch.rpm`
+:   `sudo dnf install ./mcp-server-diwall-browser-0.0.3-1.fc44.noarch.rpm`
 
 openSUSE Leap 16.0
-:   `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.2-3.leap160.noarch.rpm`
+:   `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.3-1.leap160.noarch.rpm`
 
 Arch Linux
-:   `sudo pacman -U ./mcp-server-diwall-browser-0.0.2-3-any.pkg.tar.zst`
+:   `sudo pacman -U ./mcp-server-diwall-browser-0.0.3-1-any.pkg.tar.zst`
 
-Installation, Start des Servers durch ein gewöhnliches Konto und Entfernen sind auf diesen Systemen in Containern validiert. Ein Container zeigt weder das Bestätigungsfenster noch das Einhängen des verschlüsselten Verzeichnisses noch einen Browser. Debian 12 und Ubuntu 22.04 werden nicht unterstützt: Ihr Python ist älter als 3.12.
+Das Paket dieser Version wurde in einer virtuellen Maschine mit ihrem Desktop unter Debian 12, 13 und 14, Fedora 44, openSUSE Leap 16.0 und Arch Linux installiert und erprobt, außerdem auf einem Raspberry Pi 4 (64-Bit-ARM, Debian 13); unter Ubuntu 24.04 und 26.04 werden Installation und Entfernen in einem Container geprüft. Ubuntu 22.04 wird nicht unterstützt: Sein Python ist älter als 3.11.
 
 # DATEIEN
 

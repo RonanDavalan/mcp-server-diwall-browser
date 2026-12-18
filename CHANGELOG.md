@@ -2,7 +2,7 @@
 
 Generated from the changelog of the packages. Do not edit by hand.
 
-## 0.0.3 — 17 Dec 2026 12:00:00 +0100
+## 0.0.3 — 18 Dec 2026 12:00:00 +0100
 
 - A new installation is free: mcp-server-diwall-browser-setup create writes a profile that opens every site, this machine and its network included, opens no confirmation window and sets no ceiling. An installation in place keeps its behaviour: an update does not rewrite a profile, and a key that a profile does not hold keeps the meaning it had.
 - The confirmation window and the window of a new site offer four answers: Do not allow, This time only, While the browser is open and Always. Always writes the rule of the site in the profile, after a backup.
@@ -11,6 +11,8 @@ Generated from the changelog of the packages. Do not edit by hand.
 - Complete example profiles come with the packages: free, as version 0.0.2 and as version 0.0.1.
 - limits.download_window_ms keeps a download that a page starts after a click, such as a receipt prepared after a payment (0 by default).
 - The commands that the server proposes (browser, open, permissions, allow, check) name its profile when it is not the standard one, so that a second browser is not started on another profile. browser does not open a second window while the port of a running browser is not open yet.
+- Python 3.11 is accepted: the .deb installs on Debian 12.
+- setup check and the messages of the assistant name the designated profile in the commands they propose.
 
 ## 0.0.2-3 — 28 Nov 2026 12:00:00 +0100
 

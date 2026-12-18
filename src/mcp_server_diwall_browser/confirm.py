@@ -21,7 +21,7 @@ import subprocess
 import stat
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Any, Protocol
+from typing import Any, Protocol, TypeVar
 
 from . import i18n
 from .gate import WriteSummary, destinations_of, places_of
@@ -417,8 +417,10 @@ Progress = Callable[[float], Awaitable[None]]
 # Posé par le serveur pour la durée d'un appel, quand le client a demandé la progression.
 PROGRESS: contextvars.ContextVar[Progress | None] = contextvars.ContextVar("diwall_progress", default=None)
 
+T = TypeVar("T")
 
-async def wait_reporting[T](awaitable: Awaitable[T]) -> T:
+
+async def wait_reporting(awaitable: Awaitable[T]) -> T:
     """Attendre une fenêtre en disant au client, à chaque intervalle, depuis combien de secondes elle attend.
 
     L'appel reste ouvert tant que l'opérateur n'a pas répondu ; la progression est ce qui le dit au client. Annulé,

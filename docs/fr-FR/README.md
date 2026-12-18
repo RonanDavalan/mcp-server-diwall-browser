@@ -2,7 +2,7 @@
 
 [English](../../README.md) | **Français** | [Deutsch](../de-DE/README.md) | [Español](../es-ES/README.md) | [简体中文](../zh-CN/README.md)
 
-[![Version](https://img.shields.io/badge/version-0.0.2-blue)](https://github.com/RonanDavalan/mcp-server-diwall-browser/releases)
+[![Version](https://img.shields.io/badge/version-0.0.3-blue)](https://github.com/RonanDavalan/mcp-server-diwall-browser/releases)
 [![Licence](https://img.shields.io/badge/license-MIT-green)](../../LICENSE)
 [![Plateforme](https://img.shields.io/badge/platform-Linux-black)](https://mcp-diwall.davalan.fr/fr/guides/installer/)
 [![RonanDavalan/mcp-server-diwall-browser MCP server](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser/badges/score.svg)](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser)
@@ -101,14 +101,15 @@ qui le contient :
 
 | Système | Commande |
 |---|---|
-| Debian 13, Ubuntu 24.04 et 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.0.2-3_all.deb` |
-| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.0.2-3.fc44.noarch.rpm` |
-| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.2-3.leap160.noarch.rpm` |
-| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.2-3-any.pkg.tar.zst` |
+| Debian 12, 13 et 14, Ubuntu 24.04 et 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb` |
+| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.0.3-1.fc44.noarch.rpm` |
+| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.3-1.leap160.noarch.rpm` |
+| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.3-1-any.pkg.tar.zst` |
 
-L'installation, le démarrage du serveur par un compte ordinaire et le retrait sont validés en conteneur sur
-ces systèmes. Un conteneur ne montre ni la fenêtre de confirmation, ni le montage du répertoire chiffré, ni
-un navigateur. Debian 12 et Ubuntu 22.04 ne sont pas pris en charge : leur Python est plus ancien que 3.12.
+Le paquet de cette version a été installé et essayé dans une machine virtuelle avec son bureau sous Debian 12, 13
+et 14, Fedora 44, openSUSE Leap 16.0 et Arch Linux, et sur un Raspberry Pi 4 (ARM 64 bits, Debian 13) ; sous Ubuntu
+24.04 et 26.04, l'installation et le retrait sont contrôlés en conteneur. Ubuntu 22.04 n'est pas pris en charge : son
+Python est plus ancien que 3.11.
 L'installation demande une connexion au réseau : le paquet crée un environnement virtuel Python et y installe
 les dépendances, aux versions que le projet a testées. La page de manuel est `man mcp-server-diwall-browser`.
 Pour installer depuis un clone du dépôt, suivez [docs/fr-FR/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md).

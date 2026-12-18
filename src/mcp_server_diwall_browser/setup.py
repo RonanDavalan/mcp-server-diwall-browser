@@ -28,7 +28,7 @@ import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, NoReturn, TextIO
+from typing import Any, NoReturn, TextIO, cast
 
 from . import browser_product, hardening, i18n, isolation, normal, operator_profile, permissions
 from .browser import ProcNetError, account_name, parse_proc_net_tcp, read_proc_net_tcp
@@ -47,7 +47,7 @@ from .mount import (
     parse_mountinfo,
 )
 from .origin import Origin, OriginError, parse_origin, parse_origin_pattern, split_url
-from .output import ToolError
+from .output import ToolError, name_profile
 
 SESSION_DIR_NAME = "mcp-server-diwall-browser-session"
 DEFAULT_CRYPT = ("Vaults", "Main.enc")
@@ -131,6 +131,20 @@ class Refused(Exception):
         super().__init__(code)
         self.code = code
         self.message = message
+
+
+class _Naming:
+    """Une sortie où les commandes proposées désignent le profil sur lequel l'assistant a été lancé."""
+
+    def __init__(self, stream: TextIO, prefix: str) -> None:
+        self._stream = stream
+        self._prefix = prefix
+
+    def write(self, text: str) -> int:
+        return self._stream.write(name_profile(text, self._prefix))
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._stream, name)
 
 
 class UsageError(Exception):
@@ -1598,8 +1612,18 @@ def _normal(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
     normal.run(system, out, remove=options.remove, pause=options.pause, language=i18n.current())
 
 
+def _named(value: Any, prefix: str) -> Any:
+    if isinstance(value, str):
+        return name_profile(value, prefix)
+    if isinstance(value, dict):
+        return {key: _named(item, prefix) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_named(item, prefix) for item in value]
+    return value
+
+
 def _check(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
-    report = build_report(env)
+    report = _named(build_report(env), operator_profile.profile_prefix(env.environ))
     out.write((json.dumps(report, ensure_ascii=False) if options.json else render_report(report)) + "\n")
 
 
@@ -1670,9 +1694,13 @@ def run(argv: Sequence[str], env: Environment, stdout: TextIO, stderr: TextIO) -
     except UsageError:
         stderr.write(_usage() + "\n")
         return 2
+    prefix = operator_profile.profile_prefix(env.environ)
+    # `check` nomme le profil dans son rapport, champ par champ : un préfixe posé sur le texte JSON le casserait.
+    report_stream = stdout
+    stdout, stderr = cast(TextIO, _Naming(stdout, prefix)), cast(TextIO, _Naming(stderr, prefix))
     try:
         if options.command == "check":
-            _check(options, env, stdout)
+            _check(options, env, report_stream)
         elif options.command == "isolation":
             _isolation(options, env, stdout)
         elif options.command == "normal":

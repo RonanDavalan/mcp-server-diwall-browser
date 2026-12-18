@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -56,3 +57,25 @@ def test_a_browser_still_starting_is_not_started_a_second_time(poste: Poste) -> 
     assert code == 0, err
     assert len(poste.spawned) == 1
     assert "9222" in out
+
+
+@pytest.mark.parametrize("json_form", [False, True])
+def test_check_proposes_its_commands_with_the_designated_profile(poste: Poste, json_form: bool) -> None:
+    mounted_profile(poste)
+    designated = str(poste.tmp / "my profiles" / "pro.json")
+    Path(designated).parent.mkdir(mode=0o700)
+    Path(designated).write_text((poste.tmp / "config" / "mcp-server-diwall-browser" / "profile.json").read_text())
+    Path(designated).chmod(0o600)
+    environ = {**poste.environment().environ, operator_profile.ENV_VAR: designated}
+    code, out, err = play(poste, "check", *(["--json"] if json_form else []), environ=environ)
+    assert code == 0, err
+    prefixed = f"{operator_profile.ENV_VAR}='{designated}' {SETUP} browser"
+    assert prefixed in (json.loads(out)["next_step"]["command"] if json_form else out)
+
+
+def test_a_refusal_of_the_assistant_names_the_designated_profile(poste: Poste) -> None:
+    designated = str(poste.tmp / "autre.json")
+    environ = {**poste.environment().environ, operator_profile.ENV_VAR: designated}
+    code, _out, err = play(poste, "browser", environ=environ)
+    assert code == 1
+    assert f"{operator_profile.ENV_VAR}={designated} {SETUP} " in err

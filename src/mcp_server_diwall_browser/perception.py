@@ -1076,7 +1076,7 @@ def build(
         if item.covered:
             element.public["covered"] = True
     counters["marks"] = len(elements)
-    masked_notices = [f"masked_field : {i18n.say("notice_masked_field")}"] if any(element.sensitive for element in elements) else []
+    masked_notices = [f"masked_field : {i18n.say('notice_masked_field')}"] if any(element.sensitive for element in elements) else []
     page_has_card_field = any(
         fields[item.dom.index].card for item in full_walk.shown if item.dom.index in fields
     )
@@ -1942,7 +1942,7 @@ class Perception:
                 published = rendered.png
                 server_image = {"width": rendered.width, "height": rendered.height, "scale": rendered.scale}
         if capture == "unavailable":
-            notices.append(f"capture_unavailable : {i18n.say("err_image_not_published")}")
+            notices.append(f"capture_unavailable : {i18n.say('err_image_not_published')}")
         snapshot = Snapshot(
             snapshot_id=os.urandom(16).hex(),
             tab_id=tab.tab_id,

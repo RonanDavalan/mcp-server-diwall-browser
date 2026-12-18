@@ -122,7 +122,7 @@ Der Server legt `journal/`, `evidence/` und `downloads/` selbst an, im Modus 700
 ## 1. Was Sie brauchen
 
 - Linux. Dieses Handbuch ist für Debian 13 geschrieben, wo die Tests des Projekts liefen.
-- Python 3.12 oder neuer.
+- Python 3.11 oder neuer.
 - Ein Browser der Chromium-Familie: Google Chrome, Chromium, Brave oder Opera. Der Server prüft die Version des Browsers nicht. Chrome 136 und neuer ignorieren den Debugging-Port beim
   Standardprofil des Browsers, was ein Grund dafür ist, dass der Server ein eigenes Profil braucht
   (dieses Verhalten hat das Projekt nicht gemessen; der Server lehnt ein Standardprofil in jedem Fall
@@ -181,7 +181,7 @@ Verwenden Sie außerhalb von KDE `zenity` anstelle von `kdialog`, wenn Sie das v
 ## 2. Installation
 
 **Aus einem Paket.** Unter Debian, Ubuntu, Fedora, openSUSE Leap und Arch Linux ersetzt ein natives
-Paket den Klon, die virtuelle Umgebung und die Installation unten (unter Debian 13 und Ubuntu 24.04 lautet der Installationsbefehl `sudo apt install ./mcp-server-diwall-browser_0.0.2-3_all.deb`, im Ordner ausgeführt, der die Datei enthält; die Befehle der anderen Distributionen stehen in der `README.md`). Es installiert den Server unter `/usr/lib/mcp-server-diwall-browser` mit einer
+Paket den Klon, die virtuelle Umgebung und die Installation unten (unter Debian 13 und Ubuntu 24.04 lautet der Installationsbefehl `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb`, im Ordner ausgeführt, der die Datei enthält; die Befehle der anderen Distributionen stehen in der `README.md`). Es installiert den Server unter `/usr/lib/mcp-server-diwall-browser` mit einer
 eigenen virtuellen Umgebung und legt drei Befehle in den `PATH`: `mcp-server-diwall-browser`, den Server, `mcp-server-diwall-browser-credential-import`, den Befehl aus Abschnitt 6, und `mcp-server-diwall-browser-setup`, den Befehl des ersten Starts. In den
 Verbindungsblöcken der `README.md` und von Abschnitt 2.1 lautet der Befehl dann
 `mcp-server-diwall-browser`, ohne Argument; in Abschnitt 6 tritt
@@ -204,8 +204,8 @@ Prüfen Sie die Python-Version:
 python3 --version
 ```
 
-Die Ausgabe muss `Python 3.12` oder neuer lauten. Gibt der Befehl eine ältere Version aus, verwenden
-Sie im nächsten Befehl einen Interpreter mit seinem versionierten Namen, zum Beispiel `python3.12`
+Die Ausgabe muss `Python 3.11` oder neuer lauten. Gibt der Befehl eine ältere Version aus, verwenden
+Sie im nächsten Befehl einen Interpreter mit seinem versionierten Namen, zum Beispiel `python3.11`
 oder `python3.13` anstelle von `python3`.
 
 Legen Sie die virtuelle Umgebung an und installieren Sie den Server mit seinen Testwerkzeugen:
@@ -239,7 +239,7 @@ einer Datei, wofür root nötig ist (`tests/test_credentials.py`).
 
 ```
 browser executable: google-chrome (Chrome/158.0.8127.88)
-server                        0.0.2, configured: True
+server                        0.0.3, configured: True
 browser                       Chrome/158.0.8127.88, attached: True
 encrypted directory           mounted (no code), action expected: none
 tab origin                    http://127.0.0.1:34407
@@ -1747,7 +1747,7 @@ Meldung sagt, wo. Zum Beispiel `profile refused: upload_dir must lie inside the 
 `the variable MCP_DIWALL_BROWSER_PROFILE must designate an absolute path`. Führen Sie den Befehl aus, den
 die Meldung nennt, oder korrigieren Sie den Schlüssel, den sie nennt.
 
-Ein Schlüssel, den diese Version nicht kennt, wird abgelehnt, nie ignoriert: `profile refused: permissions.clef (key unknown to version 0.0.2 of the server: it may come from a newer version, update the server or remove the key; keys read here: mode, rules, wait_s, notify_command; mcp-server-diwall-browser-setup check gives the full schema of the profile)`. Ein Profil, das ein neuerer Server geschrieben hat oder das aus einem neueren Handbuch kopiert wurde, kann einen Schlüssel enthalten, der schließt, was dieser Server offen ließe; der Server liest deshalb nicht an ihm vorbei. Aktualisieren Sie den Server oder entfernen Sie den Schlüssel; `mcp-server-diwall-browser-setup check` gibt dann das Schema aus, das diese Version liest: die Schlüssel der ersten Ebene, von `declarations`, `browser`, `limits`, `permissions` und einer Regel je Website sowie die Form der Ursprünge jeder Liste (Platzhalter erlaubt oder nicht).
+Ein Schlüssel, den diese Version nicht kennt, wird abgelehnt, nie ignoriert: `profile refused: permissions.clef (key unknown to version 0.0.3 of the server: it may come from a newer version, update the server or remove the key; keys read here: mode, rules, wait_s, notify_command; mcp-server-diwall-browser-setup check gives the full schema of the profile)`. Ein Profil, das ein neuerer Server geschrieben hat oder das aus einem neueren Handbuch kopiert wurde, kann einen Schlüssel enthalten, der schließt, was dieser Server offen ließe; der Server liest deshalb nicht an ihm vorbei. Aktualisieren Sie den Server oder entfernen Sie den Schlüssel; `mcp-server-diwall-browser-setup check` gibt dann das Schema aus, das diese Version liest: die Schlüssel der ersten Ebene, von `declarations`, `browser`, `limits`, `permissions` und einer Regel je Website sowie die Form der Ursprünge jeder Liste (Platzhalter erlaubt oder nicht).
 
 `redlist_in_profile`: `the profile contains the key “payment”: the red list is not configurable, remove this key`.
 Entfernen Sie diesen Schlüssel aus dem Bedienerprofil.

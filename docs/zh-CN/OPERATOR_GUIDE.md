@@ -108,7 +108,7 @@ Next step: `mcp-server-diwall-browser-setup create --temporary`
 ## 1. 您需要什么
 
 - Linux。本指南针对 Debian 13 编写，项目的测试在该系统上运行。
-- Python 3.12 或更新版本。
+- Python 3.11 或更新版本。
 - Chromium 系浏览器：Google Chrome、Chromium、Brave 或 Opera。服务器不检查浏览器版本。Chrome 136 及以后版本在浏览器默认配置文件上忽略调试端口，这是服务器需要专用配置文件的原因之一（项目未测量过这一行为；无论如何服务器都拒绝默认配置文件）。测试在项目环境的 Chromium 141 和操作者机器上的 Chrome 154 上运行过；完整测试套件（含 917 个浏览器测试）在 Google Chrome 159.0.8154.112 上通过，早先版本的 536 个浏览器测试也在 Chromium 155.0.8059.39（Debian 13）上单独通过。那里没有 Chromium 154。使用 Brave 157.1.99.57 和 Chromium 156.0.8078.79 时，项目的测试台整体通过：17 项页面读取检查、84 项安全检查和七个操作场景。
 - 在 64 位 ARM 机器上，使用同一个软件包和同样的命令，浏览器用发行版提供的（Raspberry Pi OS 上为 `chromium`，版本 155.0.8059.79）。在 8 GB 内存的 Raspberry Pi 4 Model B 上做过测量：安装、首次启动、冒烟测试和完整测试套件，其中 2694 个测试通过、1 个跳过（其中五个测试是该机器的测量，仓库中不包含）。Raspberry Pi 4 的处理器没有 AES 指令，`gocryptfs` 在创建卷时会提示：它建议使用 `-xchacha` 选项。在不支持 AES 指令的处理器上，安装助手自行添加该选项，并在询问密码之前说明；有 AES 指令时保留 `gocryptfs` 的默认值，因为那种情况下默认值至少同样快。在 Raspberry Pi 4 内存中的卷上，`-xchacha` 写入 4000 个小文件（106 MB，相当于一个浏览器配置文件的大小）用时 5.0 秒而非 6.7 秒，读回用时 3.0 秒而非 4.4 秒；写入 200 MiB 文件的速度为 104 MB/s 而非 59，读取为 135 而非 67；同样的工作量，`gocryptfs` 消耗处理器时间 12 秒而非 21 秒。在卷中打开 Chromium 配置文件两种方式用时相同（0.6 到 0.7 秒）：收益体现在服务器读写的文件上，以及给小型机器上其他服务留下的负载上。密码和主密钥的使用方式相同。用 `-xchacha` 创建的卷只能用 `gocryptfs` 2.x 打开，已存在的卷不会改变。
 - 加密目录需要 `fuse3` 和 `gocryptfs`。
@@ -160,7 +160,7 @@ sudo apt install ./google-chrome-stable_current_amd64.deb
 
 ## 2. 安装
 
-**从软件包安装。** 在 Debian、Ubuntu、Fedora、openSUSE Leap 和 Arch Linux 上，原生软件包取代下面的克隆、虚拟环境和安装步骤（在 Debian 13 和 Ubuntu 24.04 上，安装命令是 `sudo apt install ./mcp-server-diwall-browser_0.0.2-3_all.deb`，在存放该文件的目录中运行；其他发行版的命令见 `README.md`）。它把服务器安装到 `/usr/lib/mcp-server-diwall-browser`，带自己的虚拟环境，并把三条命令放进 `PATH`：`mcp-server-diwall-browser`（服务器）、第 6 节的命令 `mcp-server-diwall-browser-credential-import`，以及首次启动的命令 `mcp-server-diwall-browser-setup`。在 `README.md` 和第 2.1 节的连接配置块中，命令相应地是不带参数的 `mcp-server-diwall-browser`；在第 6 节中，`mcp-server-diwall-browser-credential-import` 取代 `.venv/bin/python -m mcp_server_diwall_browser.credential_import`，安装助手命令取代 `.venv/bin/python -m mcp_server_diwall_browser.setup`。软件包在安装结束时打印达到“正常”级别的两种方式（菜单条目和 `mcp-server-diwall-browser-setup normal`）以及试用服务器的第一条命令。测试和冒烟测试属于克隆版本：软件包不附带它们。第 3 节起的内容完全相同。
+**从软件包安装。** 在 Debian、Ubuntu、Fedora、openSUSE Leap 和 Arch Linux 上，原生软件包取代下面的克隆、虚拟环境和安装步骤（在 Debian 13 和 Ubuntu 24.04 上，安装命令是 `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb`，在存放该文件的目录中运行；其他发行版的命令见 `README.md`）。它把服务器安装到 `/usr/lib/mcp-server-diwall-browser`，带自己的虚拟环境，并把三条命令放进 `PATH`：`mcp-server-diwall-browser`（服务器）、第 6 节的命令 `mcp-server-diwall-browser-credential-import`，以及首次启动的命令 `mcp-server-diwall-browser-setup`。在 `README.md` 和第 2.1 节的连接配置块中，命令相应地是不带参数的 `mcp-server-diwall-browser`；在第 6 节中，`mcp-server-diwall-browser-credential-import` 取代 `.venv/bin/python -m mcp_server_diwall_browser.credential_import`，安装助手命令取代 `.venv/bin/python -m mcp_server_diwall_browser.setup`。软件包在安装结束时打印达到“正常”级别的两种方式（菜单条目和 `mcp-server-diwall-browser-setup normal`）以及试用服务器的第一条命令。测试和冒烟测试属于克隆版本：软件包不附带它们。第 3 节起的内容完全相同。
 
 本节余下部分是从克隆安装。
 
@@ -177,7 +177,7 @@ cd ~/mcp-server-diwall-browser
 python3 --version
 ```
 
-它应打印 `Python 3.12` 或更高版本。如果打印出更旧的版本，请在下一条命令中用带版本号的解释器名称，例如用 `python3.12` 或 `python3.13` 代替 `python3`。
+它应打印 `Python 3.11` 或更高版本。如果打印出更旧的版本，请在下一条命令中用带版本号的解释器名称，例如用 `python3.11` 或 `python3.13` 代替 `python3`。
 
 创建虚拟环境，安装服务器及其测试工具：
 
@@ -205,7 +205,7 @@ python3 -m venv .venv
 
 ```
 browser executable: google-chrome (Chrome/158.0.8127.88)
-server                        0.0.2, configured: True
+server                        0.0.3, configured: True
 browser                       Chrome/158.0.8127.88, attached: True
 encrypted directory           mounted (no code), action expected: none
 tab origin                    http://127.0.0.1:34407
@@ -1061,7 +1061,7 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 
 `profile_invalid`：操作者配置文件按现状无法使用；消息说明何处有问题。例如 `profile refused: upload_dir must lie inside the encrypted volume (secrets_dir), links resolved`、`the profile ~/.config/mcp-server-diwall-browser/profile.json is readable by others: fix with: chmod 600 ~/.config/mcp-server-diwall-browser/profile.json`、`the profile directory ~/.config/mcp-server-diwall-browser is not private: fix with: chmod 700 ~/.config/mcp-server-diwall-browser`、`the profile is not a valid JSON document (duplicate keys included)`、`profile refused: browser.debug_port (…)`、`profile refused: allowed_origins[0] (…)`、`the variable MCP_DIWALL_BROWSER_PROFILE must designate an absolute path`。运行消息给出的命令，或改正它指出的键。
 
-本版本不认识的键被拒绝，绝不忽略：`profile refused: permissions.clef (key unknown to version 0.0.2 of the server: it may come from a newer version, update the server or remove the key; keys read here: mode, rules, wait_s, notify_command; mcp-server-diwall-browser-setup check gives the full schema of the profile)`。较新服务器写的配置文件，或从较新指南复制的配置文件，可能含有一个会关闭本服务器本应放开内容的键，因此服务器不绕过它读取。更新服务器或删除该键；随后 `mcp-server-diwall-browser-setup check` 打印本版本读取的结构定义：第一层键、`declarations`、`browser`、`limits`、`permissions` 和按网站规则的键，以及各列表中来源的形式（是否允许通配符）。
+本版本不认识的键被拒绝，绝不忽略：`profile refused: permissions.clef (key unknown to version 0.0.3 of the server: it may come from a newer version, update the server or remove the key; keys read here: mode, rules, wait_s, notify_command; mcp-server-diwall-browser-setup check gives the full schema of the profile)`。较新服务器写的配置文件，或从较新指南复制的配置文件，可能含有一个会关闭本服务器本应放开内容的键，因此服务器不绕过它读取。更新服务器或删除该键；随后 `mcp-server-diwall-browser-setup check` 打印本版本读取的结构定义：第一层键、`declarations`、`browser`、`limits`、`permissions` 和按网站规则的键，以及各列表中来源的形式（是否允许通配符）。
 
 `redlist_in_profile`：`the profile contains the key “payment”: the red list is not configurable, remove this key`。从操作者配置文件中删除该键。
 

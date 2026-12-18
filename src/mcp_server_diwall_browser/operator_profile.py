@@ -19,7 +19,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any, Literal, NoReturn, get_args
+from typing import Annotated, Any, Literal, NoReturn, TypeVar, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, StringConstraints, ValidationError, field_validator, model_validator
 
@@ -582,7 +582,10 @@ def _deposit(secrets_dir: Path, value: str | None) -> Path:
     return real
 
 
-def _origins[T](texts: list[str], key: str, parse: Callable[[str], T]) -> tuple[T, ...]:
+T = TypeVar("T")
+
+
+def _origins(texts: list[str], key: str, parse: Callable[[str], T]) -> tuple[T, ...]:
     """Analyser une liste d'origines. Seules ``allowed_origins`` et ``confirm_each_change`` admettent un joker de
     sous-domaine : ``local_model_origins`` désigne des origines exactes."""
     parsed = []

@@ -272,19 +272,19 @@ usuario y la contraseña; un segundo factor no. No sobrescribe nada y no elimina
 
 El servidor se entrega en paquetes nativos, que se instalan desde la carpeta que contiene el archivo descargado:
 
-Debian 13, Ubuntu 24.04 y 26.04
-:   `sudo apt install ./mcp-server-diwall-browser_0.0.2-3_all.deb`
+Debian 12, 13 y 14, Ubuntu 24.04 y 26.04
+:   `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb`
 
 Fedora 44
-:   `sudo dnf install ./mcp-server-diwall-browser-0.0.2-3.fc44.noarch.rpm`
+:   `sudo dnf install ./mcp-server-diwall-browser-0.0.3-1.fc44.noarch.rpm`
 
 openSUSE Leap 16.0
-:   `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.2-3.leap160.noarch.rpm`
+:   `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.3-1.leap160.noarch.rpm`
 
 Arch Linux
-:   `sudo pacman -U ./mcp-server-diwall-browser-0.0.2-3-any.pkg.tar.zst`
+:   `sudo pacman -U ./mcp-server-diwall-browser-0.0.3-1-any.pkg.tar.zst`
 
-La instalación, el arranque del servidor por una cuenta ordinaria y la desinstalación están validados en contenedores en estos sistemas. Un contenedor no muestra ni la ventana de confirmación, ni el montaje del directorio cifrado, ni un navegador. Debian 12 y Ubuntu 22.04 no son compatibles: su Python es anterior a 3.12.
+El paquete de esta versión se instaló y se probó en una máquina virtual con su escritorio en Debian 12, 13 y 14, Fedora 44, openSUSE Leap 16.0 y Arch Linux, y en una Raspberry Pi 4 (ARM de 64 bits, Debian 13); en Ubuntu 24.04 y 26.04, la instalación y la desinstalación se comprueban en un contenedor. Ubuntu 22.04 no es compatible: su Python es anterior a 3.11.
 
 # ARCHIVOS
 

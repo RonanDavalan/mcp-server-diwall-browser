@@ -371,6 +371,11 @@ def designate_profile(prefix: str) -> None:
     _profile_prefix = prefix
 
 
+def name_profile(text: str, prefix: str) -> str:
+    """``text`` où chaque commande de l'assistant porte ``prefix``, l'affectation qui désigne le profil."""
+    return f"{prefix}{SETUP_COMMAND} ".join(text.split(f"{SETUP_COMMAND} ")) if prefix else text
+
+
 def _clean(value: Any, *, page: bool, url_key: bool) -> Any:
     if value is None or isinstance(value, (bool, int, float)):
         return value
@@ -395,8 +400,8 @@ def _clean(value: Any, *, page: bool, url_key: bool) -> Any:
 def _clean_string(text: str, *, page: bool, url_key: bool) -> str:
     if url_key:
         text = sanitize_url(text)
-    if _profile_prefix and not page:
-        text = f"{_profile_prefix}{SETUP_COMMAND} ".join(text.split(f"{SETUP_COMMAND} "))
+    if not page:
+        text = name_profile(text, _profile_prefix)
     # Rédiger avant et après le retrait des caractères de contrôle : un secret peut en être coupé, ou en
     # contenir un.
     text = redact_text(text)
