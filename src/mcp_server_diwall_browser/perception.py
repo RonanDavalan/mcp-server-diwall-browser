@@ -1357,7 +1357,8 @@ def _with_gate_texts(element: ElementRef, item: _Shown, dom: Dom, walk: _Walk) -
     if fieldset is not None:
         legend = next((child for child in dom.children(fieldset) if child.tag == "legend"), None)
         if legend is not None:
-            form_name = bounded_text(f"{form_name} {dom.text_content(legend, bounds.of("max_name_chars", NAME_LIMIT))}", bounds.of("max_name_chars", NAME_LIMIT))
+            most = bounds.of("max_name_chars", NAME_LIMIT)
+            form_name = bounded_text(f"{form_name} {dom.text_content(legend, most)}", most)
     heading = ""
     for shown in walk.shown:
         if shown.role == "heading" and shown.dom.index < node.index:
