@@ -222,7 +222,7 @@ des deux ne touche à votre navigateur, à votre répertoire chiffré ni à votr
 Sortie sur le code de cette révision, avec Python 3.12.11 (924 tests exigent un navigateur) :
 
 ```
-4814 passed, 1 skipped, 924 deselected, 1 warning in 722.90s (0:12:02)
+4815 passed, 1 skipped, 924 deselected, 1 warning in 722.09s (0:12:02)
 ```
 
 L'avertissement est un `IncompleteFieldDefinitionWarning` de `pydantic_settings`, une bibliothèque que le SDK MCP
@@ -255,7 +255,7 @@ Avec un navigateur dans votre `PATH`, `.venv/bin/python -m pytest -q` lance auss
 démarre le navigateur sans interface sur un profil temporaire vierge. Avec Google Chrome 159.0.8154.112 trouvé dans le `PATH` :
 
 ```
-5738 passed, 1 skipped, 1 warning in 2115.28s (0:35:15)
+5739 passed, 1 skipped, 1 warning in 2111.34s (0:35:11)
 ```
 
 Branchez ensuite le serveur à votre client MCP, comme le décrit la partie suivante.

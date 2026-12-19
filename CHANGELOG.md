@@ -10,7 +10,7 @@ Generated from the changelog of the packages. Do not edit by hand.
 - mcp-server-diwall-browser-setup permissions offers three choices: Free, Ask me before acting and Read only.
 - New profile keys: open_local, check_destinations and permissions.require_ack. A ceiling set to 0 means none. The maximum numbers of allowed origins and of rules are gone.
 - Complete example profiles come with the packages: free, as version 0.0.2 and as version 0.0.1.
-- limits.download_window_ms keeps a download that a page starts after a click, such as a receipt prepared after a payment (0 by default).
+- limits.download_window_ms keeps a download that a page starts after a click, such as a receipt prepared after a payment (a new installation sets no deadline; 0, no window, when the key is missing).
 - The commands that the server proposes (browser, open, permissions, allow, check) name its profile when it is not the standard one, so that a second browser is not started on another profile. browser does not open a second window while the port of a running browser is not open yet.
 - Python 3.11 is accepted: the .deb installs on Debian 12.
 - scroll: when the browser does not answer the mouse wheel within 5 seconds, the view is moved without it, in the block that scrolls at the centre of the screen, instead of failing with browser_unreachable.

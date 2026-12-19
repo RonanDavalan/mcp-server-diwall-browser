@@ -205,7 +205,7 @@ d'identifiants avec un mot de passe généré qu'il ne montre nulle part. Le dé
 Testé :
 
 - La suite complète, sous Debian 13 avec Python 3.12.11 et les dépendances de `requirements.lock` : sans
-  navigateur, 4 814 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 924 qui exigent un navigateur sont désélectionnés ; avec Google Chrome 159.0.8154.112 (sans interface, profil temporaire vierge), 5 738 tests passent et 1 est ignoré (le test qui ne s'exécute qu'en root), sans échec attendu.
+  navigateur, 4 815 tests passent, 1 est ignoré (un test qui ne s'exécute qu'en root) et les 924 qui exigent un navigateur sont désélectionnés ; avec Google Chrome 159.0.8154.112 (sans interface, profil temporaire vierge), 5 739 tests passent et 1 est ignoré (le test qui ne s'exécute qu'en root), sans échec attendu.
 - Tests de téléchargement : deux échouaient au hasard, 7 et 8 fois sur 30 exécutions de chacun seul, parce
   que le serveur refermait le réglage de téléchargement avant que le navigateur ait choisi quoi faire du
   téléchargement. Après la modification, ils ont échoué 3 et 1 fois sur 130 exécutions de chacun seul ; les 3

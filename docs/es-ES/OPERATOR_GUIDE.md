@@ -228,7 +228,7 @@ página de demostración local. Ninguno toca su navegador, su directorio cifrado
 Salida sobre el código de esta revisión, con Python 3.12.11 (924 pruebas necesitan un navegador):
 
 ```
-4814 passed, 1 skipped, 924 deselected, 1 warning in 722.90s (0:12:02)
+4815 passed, 1 skipped, 924 deselected, 1 warning in 722.09s (0:12:02)
 ```
 
 La advertencia es una `IncompleteFieldDefinitionWarning` de `pydantic_settings`, una biblioteca que
@@ -262,7 +262,7 @@ Con un navegador en su `PATH`, `.venv/bin/python -m pytest -q` ejecuta también 
 cada una inicia el navegador sin interfaz con un perfil temporal vacío. Con Google Chrome 159.0.8154.112 en el `PATH`:
 
 ```
-5738 passed, 1 skipped, 1 warning in 2115.28s (0:35:15)
+5739 passed, 1 skipped, 1 warning in 2111.34s (0:35:11)
 ```
 
 Después conecte el servidor a su cliente MCP, como describe la parte siguiente.

@@ -233,7 +233,7 @@ local demo page. Neither touches your browser, your encrypted directory or your 
 Output on the code of this revision, with Python 3.12.11 (924 of its tests need a browser):
 
 ```
-4814 passed, 1 skipped, 924 deselected, 1 warning in 722.90s (0:12:02)
+4815 passed, 1 skipped, 924 deselected, 1 warning in 722.09s (0:12:02)
 ```
 
 The warning is an `IncompleteFieldDefinitionWarning` of `pydantic_settings`, a library the MCP SDK
@@ -267,7 +267,7 @@ With a browser on your `PATH`, `.venv/bin/python -m pytest -q` also runs the 924
 each starts the browser headless on a blank temporary profile. With Google Chrome 159.0.8154.112 found on the `PATH`:
 
 ```
-5738 passed, 1 skipped, 1 warning in 2115.28s (0:35:15)
+5739 passed, 1 skipped, 1 warning in 2111.34s (0:35:11)
 ```
 
 Then connect the server to your MCP client, as the next part describes.

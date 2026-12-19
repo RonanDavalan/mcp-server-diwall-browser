@@ -230,7 +230,7 @@ Verzeichnis oder Ihr Bedienerprofil.
 Ausgabe auf dem Code dieser Revision, mit Python 3.12.11 (924 Tests brauchen einen Browser):
 
 ```
-4814 passed, 1 skipped, 924 deselected, 1 warning in 722.90s (0:12:02)
+4815 passed, 1 skipped, 924 deselected, 1 warning in 722.09s (0:12:02)
 ```
 
 Die Warnung ist eine `IncompleteFieldDefinitionWarning` von `pydantic_settings`, einer Bibliothek,
@@ -264,7 +264,7 @@ abweichende Zeile endet auf `<- not as expected`). Die Zeile des verschlüsselte
 Mit einem Browser auf Ihrem `PATH` führt `.venv/bin/python -m pytest -q` auch die 924 Browser-Tests aus; jeder startet den Browser ohne Oberfläche auf einem leeren temporären Profil. Mit Google Chrome 159.0.8154.112 auf dem `PATH`:
 
 ```
-5738 passed, 1 skipped, 1 warning in 2115.28s (0:35:15)
+5739 passed, 1 skipped, 1 warning in 2111.34s (0:35:11)
 ```
 
 Verbinden Sie den Server dann mit Ihrem MCP-Client, wie der nächste Teil beschreibt.
