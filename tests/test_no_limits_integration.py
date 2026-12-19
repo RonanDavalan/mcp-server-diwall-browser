@@ -36,8 +36,8 @@ def _forget_bounds():
     bounds.use(None)
 
 
-def open_limits(rig: Rig) -> None:
-    limits = Limits(**NEW_PROFILE_SETTINGS["limits"])
+def open_limits(rig: Rig, **lifted: int) -> None:
+    limits = Limits(**{**NEW_PROFILE_SETTINGS["limits"], **lifted})
     rig.profile = dataclasses.replace(rig.profile, limits=limits)
     bounds.use(limits)
 
@@ -115,7 +115,7 @@ async def position(rig: Rig, tab) -> list[float]:  # type: ignore[no-untyped-def
 
 
 async def test_scroll_goes_down_to_the_bottom_of_a_very_long_page(rig: Rig) -> None:  # noqa: F811
-    open_limits(rig)
+    open_limits(rig, max_scroll_steps=0)
     tab, _ = await rig.open("long.html")
     async with rig.raw(tab) as raw:
         await raw.evaluate("document.body.insertAdjacentHTML('beforeend', '<div style=\"height:300000px\"></div>')")
@@ -126,7 +126,7 @@ async def test_scroll_goes_down_to_the_bottom_of_a_very_long_page(rig: Rig) -> N
 
 @pytest.mark.parametrize("call", ["scroll", "save_page"])
 async def test_an_abandoned_call_on_an_endless_page_stops_scrolling(rig: Rig, call: str) -> None:  # noqa: F811
-    open_limits(rig)
+    open_limits(rig, max_scroll_steps=0, save_page_max_steps=0)
     tab, _ = await rig.open("endless.html")
     work = rig.actions.scroll(tab.tab_id, to="bottom") if call == "scroll" else rig.actions.save_page(tab.tab_id, "endless")
     task = asyncio.create_task(work)

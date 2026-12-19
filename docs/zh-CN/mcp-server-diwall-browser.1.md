@@ -160,7 +160,7 @@ mcp-server-diwall-browser - 一个 MCP 服务器，让语言模型在操作者�
 :   `family`（`chrome`、`chromium`、`brave` 或 `opera`）、`profile_dir`（专用配置文件的 `--user-data-dir`）和 `debug_port`（1024 到 65535，默认 9222）。
 
 `limits`
-:   `min_action_delay_ms`（默认 250）、 `max_actions_per_session`（1000）、 `max_pages_per_session`（200）和 `max_unprompted_per_hour`（30：滑动一小时内除 `edit` 之外不经窗口通过的操作数）；括号中的值在缺少该键时适用，`0` 表示无上限，全新安装对三者都写入 `0`。达到某个上限时，`server.error.limit_key` 给出需要调高的键；调高后在下一次调用时生效。 其余对大小、数量、时长或宽度的限制也都是 `limits` 的键：全新安装一个也不设；操作者指南第 5 节列出全部。
+:   `min_action_delay_ms`（默认 250）、 `max_actions_per_session`（1000）、 `max_pages_per_session`（200）和 `max_unprompted_per_hour`（30：滑动一小时内除 `edit` 之外不经窗口通过的操作数）；括号中的值在缺少该键时适用，`0` 表示无上限，全新安装对三者都写入 `0`。达到某个上限时，`server.error.limit_key` 给出需要调高的键；调高后在下一次调用时生效。 其余对大小、数量、时长或宽度的限制也都是 `limits` 的键：全新安装不限制大小和数量，只保留少数保护；操作者指南第 5 节列出全部。
 
 `upload_dir`
 :   **upload_file** 可发送文件的投放目录：加密目录内的绝对路径，默认是服务器目录下的 `depot/`（可选）。

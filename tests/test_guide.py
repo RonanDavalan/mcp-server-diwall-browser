@@ -295,7 +295,7 @@ def test_the_core_says_what_intent_category_does_with_submit() -> None:
 def test_the_reference_says_the_ceilings_the_upload_and_its_refusals() -> None:
     reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)[1]
     ceilings = next(line for line in reference.splitlines() if line.startswith("- Every bound"))
-    assert "a new installation sets none" in ceilings and "status gives the ones in force" in ceilings
+    assert "a new installation sets none on size or count" in ceilings and "status gives the ones in force" in ceilings
     assert "1000 actions" not in reference and "200 pages" not in reference
     row = next(line for line in reference.splitlines() if line.startswith("| upload_file |"))
     assert "file" in row and "mark" in row and "yes" in row

@@ -215,7 +215,7 @@ holds no secret. A key that this version does not know is refused too, never ign
 :   `family` (`chrome`, `chromium`, `brave` or `opera`), `profile_dir` (the `--user-data-dir` of the dedicated profile) and `debug_port` (from 1024 to 65535, 9222 by default).
 
 `limits`
-:   `min_action_delay_ms` (250 by default), `max_actions_per_session` (1000), `max_pages_per_session` (200) and `max_unprompted_per_hour` (30: the gestures other than `edit` that go through without a window in a sliding hour); the values in brackets apply when the key is missing, `0` means no ceiling, and a new installation writes `0` for the three. A ceiling that is reached names the key to raise in `server.error.limit_key`; raising it acts at the next call. Every other bound of size, count, duration or width is a key of `limits` too: a new installation sets none; the operator guide, section 5, lists them all.
+:   `min_action_delay_ms` (250 by default), `max_actions_per_session` (1000), `max_pages_per_session` (200) and `max_unprompted_per_hour` (30: the gestures other than `edit` that go through without a window in a sliding hour); the values in brackets apply when the key is missing, `0` means no ceiling, and a new installation writes `0` for the three. A ceiling that is reached names the key to raise in `server.error.limit_key`; raising it acts at the next call. Every other bound of size, count, duration or width is a key of `limits` too: a new installation sets none on size or count and keeps a few protections; the operator guide, section 5, lists them all.
 
 `upload_dir`
 :   The deposit of files that **upload_file** may send: an absolute path inside the encrypted directory, `depot/` of the server's directory by default (optional).

@@ -25,7 +25,9 @@ FREE = {
     "open_local": True,
     "check_destinations": False,
     "limits": {**{name: 0 for name in Limits.model_fields}, "download_window_ms": -1, "file_chooser_wait_s": 5,
-               "max_window_name_chars": 60, "max_window_file_chars": 120, "max_window_amounts": 3, "max_window_amount_chars": 32},
+               "max_window_name_chars": 60, "max_window_file_chars": 120, "max_window_amounts": 3, "max_window_amount_chars": 32,
+               "min_action_delay_ms": 250, "disk_reserve_bytes": 67108864, "protocol_timeout_s": 30, "max_scroll_steps": 20,
+               "save_page_max_steps": 1200},
     "permissions": {"mode": "bypass", "require_ack": False},
 }
 
@@ -39,7 +41,7 @@ def test_create_writes_the_free_settings_in_the_new_profile(poste: Poste) -> Non
     assert code == 0, err
     written = document(poste)
     assert {key: written[key] for key in FREE} == FREE
-    assert load(poste).limits.min_action_delay_ms == 0
+    assert load(poste).limits.min_action_delay_ms == 250
     assert i18n.text("notice_free_profile", "fr", SETUP_COMMAND=setup.SETUP_COMMAND).strip() in out
     assert "Aucun site n'est autorisé" not in out
 

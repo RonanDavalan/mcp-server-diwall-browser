@@ -38,10 +38,11 @@ def test_a_new_profile_leaves_every_limit_open() -> None:
     # Seule attente gardée avec un terme : le sélecteur de fichier peut ne jamais venir, et le navigateur ne l'ouvre plus
     # cinq secondes après le geste.
     assert written["file_chooser_wait_s"] == 5
-    # La fenêtre de confirmation garde ses coupes : un texte de la page n'y noie pas la phrase qui dit la conséquence.
-    cuts = {"max_window_name_chars": 60, "max_window_file_chars": 120, "max_window_amounts": 3, "max_window_amount_chars": 32}
-    assert {key: written[key] for key in cuts} == cuts
-    assert all(value == 0 for key, value in written.items() if key not in ("download_window_ms", "file_chooser_wait_s", *cuts))
+    # Les protections : disque, rythme, page figée, page sans fin, fenêtre de confirmation.
+    kept = {"min_action_delay_ms": 250, "disk_reserve_bytes": 67108864, "protocol_timeout_s": 30, "max_scroll_steps": 20, "save_page_max_steps": 1200,
+            "max_window_name_chars": 60, "max_window_file_chars": 120, "max_window_amounts": 3, "max_window_amount_chars": 32}
+    assert {key: written[key] for key in kept} == kept
+    assert all(value == 0 for key, value in written.items() if key not in ("download_window_ms", "file_chooser_wait_s", *kept))
     Limits(**written)
 
 
@@ -61,7 +62,7 @@ def test_texts_and_saved_pages_are_whole_unless_the_operator_bounds_them() -> No
     bounds.use(Limits(**NEW_PROFILE_SETTINGS["limits"]))
     assert bounds.of("max_marks", 150) is None
     assert len(bounded_text("a" * 100_000, bounds.of("max_name_chars", 200))) == 100_000
-    assert Ceilings() == Ceilings(max_steps=0, max_bytes=0)
+    assert Ceilings() == Ceilings(max_steps=1200, max_bytes=0)
     bounds.use(Limits(max_name_chars=10, save_page_max_steps=3))
     assert len(bounded_text("a" * 100, bounds.of("max_name_chars", 200))) == 10
     assert Ceilings().max_steps == 3

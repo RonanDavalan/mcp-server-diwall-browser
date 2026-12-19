@@ -855,16 +855,26 @@ def _write_profile(env: Environment, document: dict[str, Any]) -> Path:
 
 # Ce qu'un profil neuf écrit en toutes lettres : aucune fenêtre, aucun plafond, tout site, la machine et son réseau compris.
 # Les valeurs par défaut du code, elles, ne changent pas : une clé absente d'un profil en place garde ce qu'elle valait.
-# Une installation neuve ouvre toutes les limites. Deux exceptions : l'attente du sélecteur de fichier, que le navigateur
-# borne lui-même, et la coupe à l'affichage dans la fenêtre de confirmation, qui ne retient aucun geste et protège le lecteur
-# d'un texte de la page assez long pour noyer la phrase qui dit ce qui va se passer.
-WINDOW_CUTS = ("max_window_name_chars", "max_window_file_chars", "max_window_amounts", "max_window_amount_chars")
+# Une installation neuve ouvre les limites de taille et de nombre. Gardent leur valeur celles dont l'absence expose
+# l'opérateur sans qu'il le voie, et l'attente du sélecteur de fichier, que le navigateur borne lui-même.
+KEPT_PROTECTIONS = (
+    # Le disque du répertoire chiffré porte aussi le journal et le profil du navigateur : un téléchargement ne le remplit pas.
+    "disk_reserve_bytes",
+    # Des gestes enchaînés sans pause font prendre le compte pour celui d'un robot.
+    "min_action_delay_ms",
+    # Une page figée rend une erreur au lieu d'une attente muette.
+    "protocol_timeout_s",
+    # Une page sans fin : le défilement rend la main et l'enregistrement écrit ce qu'il a lu.
+    "max_scroll_steps", "save_page_max_steps",
+    # La fenêtre de confirmation : un texte de la page n'y noie pas la phrase qui dit la conséquence.
+    "max_window_name_chars", "max_window_file_chars", "max_window_amounts", "max_window_amount_chars",
+)
 NEW_PROFILE_SETTINGS: dict[str, Any] = {
     "origin_policy": "open",
     "open_local": True,
     "check_destinations": False,
     "limits": {**{name: 0 for name in operator_profile.Limits.model_fields}, "download_window_ms": -1, "file_chooser_wait_s": 5,
-               **{name: operator_profile.Limits.model_fields[name].default for name in WINDOW_CUTS}},
+               **{name: operator_profile.Limits.model_fields[name].default for name in KEPT_PROTECTIONS}},
     "permissions": {"mode": "bypass", "require_ack": False},
 }
 

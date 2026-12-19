@@ -14,7 +14,7 @@ The server acts on every site, this machine and its network included, without a 
 "permissions": {"mode": "bypass", "require_ack": false}
 ```
 
-These three keys lift the ceilings that stop a long task; the `limits` block of [`profile-free.json`](profile-free.json) lifts every other bound of size, count and duration. Keep your other keys of `permissions` as they are; a rule of `permissions.rules` still applies to its sites.
+These three keys lift the ceilings that stop a long task; the `limits` block of [`profile-free.json`](profile-free.json) lifts every other bound of size and count and keeps a few protections (free disk space, the pause between two actions, the wait for a frozen browser, the steps of a page without an end, the cuts of the confirmation window). Keep your other keys of `permissions` as they are; a rule of `permissions.rules` still applies to its sites.
 
 - `open_local` opens this machine and its network under the `open` policy. The browser's debugging port stays refused.
 - `check_destinations: false`: the decision is about the site of the tab, not about where the requests of its page go. An identifier of the encrypted directory still goes only to its own origins.
