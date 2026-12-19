@@ -123,7 +123,7 @@ que le répertoire chiffré est ouvert. Il crée `depot/` en mode 700 dès qu'il
 - Un navigateur de la famille Chromium : Google Chrome, Chromium, Brave ou Opera. Le serveur ne vérifie pas la version du navigateur. Chrome 136 et les versions suivantes ignorent le port de débogage sur le profil par défaut du
   navigateur, ce qui est une des raisons pour lesquelles le serveur exige un profil dédié (le projet n'a pas mesuré ce
   comportement ; le serveur refuse de toute façon un profil par défaut). Les tests ont tourné sous Chromium 141 dans
-  l'environnement du projet et sous Chrome 154 sur la machine de l'opérateur ; la suite complète, dont 917 tests de navigateur, a passé sous Google Chrome 159.0.8154.112, et les 536 tests de navigateur d'une révision antérieure ont aussi
+  l'environnement du projet et sous Chrome 154 sur la machine de l'opérateur ; la suite complète, dont 924 tests de navigateur, a passé sous Google Chrome 159.0.8154.112, et les 536 tests de navigateur d'une révision antérieure ont aussi
   passé sous Chromium 155.0.8059.39 (Debian 13), chacun seul. Chromium 154 n'y était pas disponible. Avec Brave 157.1.99.57 et Chromium 156.0.8078.79, le banc d'essai du projet passe entier : ses 17 contrôles de lecture d'une page, ses 84 contrôles de sécurité et ses sept scénarios opérationnels.
 - Sur une machine ARM 64 bits, le même paquet et les mêmes commandes s'appliquent, avec le navigateur de la distribution (`chromium` sous Raspberry Pi OS, 155.0.8059.79 sur ce poste). Cela a été mesuré sur un Raspberry Pi 4 Model B de 8 Go : l'installation, le premier lancement, le test de fumée et la suite complète, dont 2 694 tests ont réussi et 1 a été ignoré (cinq de ces tests sont des mesures de ce poste que le dépôt ne contient pas). Le processeur d'un Raspberry Pi 4 n'a pas d'instructions AES, et `gocryptfs` le dit quand il crée un volume : il suggère son option `-xchacha`. Sur un processeur sans instructions AES, l'assistant d'installation ajoute lui-même cette option et le dit avant de demander le mot de passe ; avec des instructions AES, les réglages par défaut de `gocryptfs` restent, puisqu'ils y sont au moins aussi rapides. Dans un volume tenu en mémoire vive sur le Raspberry Pi 4, `-xchacha` a écrit 4 000 petits fichiers (106 Mo, la taille d'un profil de navigateur) en 5,0 secondes au lieu de 6,7 et les a relus en 3,0 au lieu de 4,4, a écrit un fichier de 200 Mio à 104 Mo/s au lieu de 59 et l'a relu à 135 au lieu de 67, et `gocryptfs` a employé 12 secondes de processeur au lieu de 21 pour le même travail. L'ouverture du profil de Chromium dans le volume a pris le même temps dans les deux cas (0,6 à 0,7 seconde) : le gain porte sur les fichiers que le serveur écrit et relit et sur la charge qu'il laisse aux autres services d'une petite machine. Le mot de passe et la clé maîtresse fonctionnent de la même façon. Un volume créé avec `-xchacha` ne s'ouvre qu'avec `gocryptfs` 2.x, et un volume qui existe déjà n'est pas changé.
 - `fuse3` et `gocryptfs` pour le répertoire chiffré.
@@ -219,10 +219,10 @@ des deux ne touche à votre navigateur, à votre répertoire chiffré ni à votr
 .venv/bin/python scripts/smoke_test.py
 ```
 
-Sortie sur le code de cette révision, avec Python 3.12.11 (917 tests exigent un navigateur) :
+Sortie sur le code de cette révision, avec Python 3.12.11 (924 tests exigent un navigateur) :
 
 ```
-4809 passed, 1 skipped, 917 deselected, 1 warning in 736.05s (0:12:16)
+4814 passed, 1 skipped, 924 deselected, 1 warning in 722.90s (0:12:02)
 ```
 
 L'avertissement est un `IncompleteFieldDefinitionWarning` de `pydantic_settings`, une bibliothèque que le SDK MCP
@@ -251,11 +251,11 @@ votre `PATH`, dans cet ordre. Sans aucun d'eux, il affiche
 et rend 3 (et 4, avec un message à lui, quand `gocryptfs` ou `fusermount3` manque). Il rend 0 quand le résultat est celui attendu, et 1 quand il diffère (la ligne qui diffère se termine par
 `<- not as expected`). La ligne du répertoire chiffré lit `mounted` : le serveur n'agit sur aucune page sans répertoire chiffré où écrire son journal, si bien que le test de fumée en crée un à lui avec `gocryptfs`, le monte le temps du test et le démonte à la fin ; le vôtre n'est pas touché. `--save-image ~/observe.png` écrit l'image que le modèle a reçue.
 
-Avec un navigateur dans votre `PATH`, `.venv/bin/python -m pytest -q` lance aussi les 917 tests de navigateur ; chacun
+Avec un navigateur dans votre `PATH`, `.venv/bin/python -m pytest -q` lance aussi les 924 tests de navigateur ; chacun
 démarre le navigateur sans interface sur un profil temporaire vierge. Avec Google Chrome 159.0.8154.112 trouvé dans le `PATH` :
 
 ```
-5726 passed, 1 skipped, 1 warning in 2075.08s (0:34:35)
+5738 passed, 1 skipped, 1 warning in 2115.28s (0:35:15)
 ```
 
 Branchez ensuite le serveur à votre client MCP, comme le décrit la partie suivante.

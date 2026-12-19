@@ -127,7 +127,7 @@ encrypted directory open (`status` does it): you put there the files that `uploa
   browser's default profile, which is one reason the server needs a dedicated profile (this
   behaviour was not measured by the project; the server refuses a default profile in any case).
   The tests ran on Chromium 141 in the project's environment and on Chrome 154 on the operator's
-  machine; the complete suite, 917 browser tests included, passed on Google Chrome 159.0.8154.112, and
+  machine; the complete suite, 924 browser tests included, passed on Google Chrome 159.0.8154.112, and
   the 536 browser tests of an earlier revision also passed on Chromium 155.0.8059.39 (Debian 13), each
   alone. Chromium 154 was not available there. With Brave 157.1.99.57 and Chromium 156.0.8078.79, the test bench of the project passed whole: its 17 checks of reading a page, its 84 security checks and its seven operational scenarios.
 - On a 64-bit ARM machine the same package and the same commands apply, with the browser of the distribution (`chromium` on Raspberry Pi OS, 155.0.8059.79 there). It was measured on a Raspberry Pi 4 Model B with 8 GB: installation, first launch, smoke test and the complete suite, of which 2694 tests passed and 1 was skipped (five of those tests are measurements of that machine that the repository does not hold). The processor of a Raspberry Pi 4 has no AES instructions, and `gocryptfs` says so when it creates a volume: it suggests its `-xchacha` option. On a processor without AES instructions the setup assistant adds that option itself and says so before it asks for the password; with AES instructions the defaults of `gocryptfs` stay, since they are at least as fast there. In a volume held in memory on the Raspberry Pi 4, `-xchacha` wrote 4000 small files (106 MB, the size of a browser profile) in 5.0 seconds instead of 6.7 and read them back in 3.0 instead of 4.4, wrote a 200 MiB file at 104 MB/s instead of 59 and read it at 135 instead of 67, and `gocryptfs` used 12 seconds of processor time instead of 21 for the same work. Opening the profile of Chromium in the volume took the same time either way (0.6 to 0.7 second): the gain is on the files the server writes and reads and on the load it leaves to the other services of a small machine. The password and the master key work the same way. A volume created with `-xchacha` opens only with `gocryptfs` 2.x, and a volume that already exists is not changed.
@@ -230,10 +230,10 @@ local demo page. Neither touches your browser, your encrypted directory or your 
 .venv/bin/python scripts/smoke_test.py
 ```
 
-Output on the code of this revision, with Python 3.12.11 (917 of its tests need a browser):
+Output on the code of this revision, with Python 3.12.11 (924 of its tests need a browser):
 
 ```
-4809 passed, 1 skipped, 917 deselected, 1 warning in 736.05s (0:12:16)
+4814 passed, 1 skipped, 924 deselected, 1 warning in 722.90s (0:12:02)
 ```
 
 The warning is an `IncompleteFieldDefinitionWarning` of `pydantic_settings`, a library the MCP SDK
@@ -263,11 +263,11 @@ and returns 3 (with a message of its own and 4 when `gocryptfs` or `fusermount3`
 differs ends with `<- not as expected`). The encrypted directory line reads `mounted`: the server acts on no page without an encrypted directory to write its journal in, so the smoke test creates one of its own with `gocryptfs`, mounts it for the duration of the test and unmounts it at the end; yours is not touched. `--save-image ~/observe.png` writes the image
 the model received.
 
-With a browser on your `PATH`, `.venv/bin/python -m pytest -q` also runs the 917 browser tests;
+With a browser on your `PATH`, `.venv/bin/python -m pytest -q` also runs the 924 browser tests;
 each starts the browser headless on a blank temporary profile. With Google Chrome 159.0.8154.112 found on the `PATH`:
 
 ```
-5726 passed, 1 skipped, 1 warning in 2075.08s (0:34:35)
+5738 passed, 1 skipped, 1 warning in 2115.28s (0:35:15)
 ```
 
 Then connect the server to your MCP client, as the next part describes.
