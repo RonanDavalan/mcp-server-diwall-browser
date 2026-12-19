@@ -134,7 +134,7 @@ sits on its field at any screen scale; with no such ratio the page is refused, n
 
 ## Why a layer above the page is kept first
 
-An observation holds at most 150 marks and 400 tree lines. A consent banner fixed over the view
+Where `limits.max_marks` or `limits.max_tree_lines` is set, an observation holds no more than that. A consent banner fixed over the view
 comes late in the document: in document order it was cut, and the elements under it were offered
 as if a click could reach them. Under the caps the server keeps, in order: what belongs to a layer
 above the page (a dialog, a modal node, a fixed or sticky node painting over content in view); what

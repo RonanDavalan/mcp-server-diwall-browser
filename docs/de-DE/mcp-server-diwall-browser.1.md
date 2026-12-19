@@ -191,7 +191,7 @@ Die Datei enthält kein Geheimnis. Ein Schlüssel, den diese Version nicht kennt
 :   Das Depot der Dateien, die **upload_file** senden darf: ein absoluter Pfad innerhalb des verschlüsselten Verzeichnisses, standardmäßig `depot/` des Serververzeichnisses (optional).
 
 `label`
-:   Der Name des Profils, 1 bis 24 Kleinbuchstaben, Ziffern oder `-`, am Ende jedes Fenstertitels und in den Ablehnungen und **status** (optional).
+:   Der Name des Profils, Kleinbuchstaben, Ziffern oder `-`, am Ende jedes Fenstertitels und in den Ablehnungen und **status** (optional).
 
 `permissions`
 :   `mode`, was der Server mit einer erkannten Geste tut: `read_only`, `manual` (wenn er fehlt; eine neue Installation schreibt `bypass`), `accept_submits`, `session`, `dont_ask` oder `bypass`; `rules`, Regeln, die einer Website einen eigenen Modus geben (`origins`, dann `mode`, oder Listen von Kategorien `allow`, `ask`, `ask_once` und `deny`); eine Einstellung, die Fenster entfernt, wirkt erst nach der Quittung des Bedieners (das Handbuch, Abschnitt 5), außer `require_ack` ist `false`, wie es eine neue Installation schreibt; `wait_s`, wie lange ein Bestätigungsfenster wartet, von 0 bis 86 400 Sekunden (0, der Standard: bis der Bediener antwortet); `notify_command`, ein Programm, das beim Öffnen eines Fensters gestartet wird, als Liste, deren erstes Element ein absoluter Pfad ist (optional). Das Programm muss dem Bediener oder root gehören, und weder es noch sein Verzeichnis darf für die Gruppe oder andere beschreibbar sein.

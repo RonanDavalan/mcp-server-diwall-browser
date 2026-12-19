@@ -191,7 +191,7 @@ aucun secret. Une clé que cette version ne connaît pas est refusée aussi, jam
 : Le dépôt de fichiers que **upload_file** peut envoyer : un chemin absolu dans le répertoire chiffré, `depot/` du dossier du serveur par défaut (facultatif).
 
 `label`
-: Le nom du profil, de 1 à 24 lettres minuscules, chiffres ou `-`, à la fin du titre de chaque fenêtre et dans les refus et **status** (facultatif).
+: Le nom du profil, des lettres minuscules, chiffres ou `-`, à la fin du titre de chaque fenêtre et dans les refus et **status** (facultatif).
 
 `permissions`
 : `mode`, ce que le serveur fait d'un geste qu'il détecte : `read_only`, `manual` (quand elle manque ; une installation neuve écrit `bypass`), `accept_submits`, `session`, `dont_ask` ou `bypass` ; `rules`, des règles qui donnent à un site son propre mode (`origins`, puis `mode`, ou des listes de catégories `allow`, `ask`, `ask_once` et `deny`) ; un réglage qui retire des fenêtres n'agit qu'après l'accusé de l'opérateur (le guide, section 5), sauf si `require_ack` vaut `false`, comme l'écrit une installation neuve ; `wait_s`, le temps d'attente d'une fenêtre de confirmation, de 0 à 86 400 secondes (0, par défaut : jusqu'à la réponse de l'opérateur) ; `notify_command`, un programme lancé à l'ouverture d'une fenêtre, sous forme de liste dont le premier élément est un chemin absolu (facultatif). Le programme doit appartenir à l'opérateur ou à root, et ni lui ni son répertoire ne doivent être modifiables par le groupe ou les autres.

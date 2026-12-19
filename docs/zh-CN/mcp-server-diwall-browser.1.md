@@ -166,7 +166,7 @@ mcp-server-diwall-browser - 一个 MCP 服务器，让语言模型在操作者�
 :   **upload_file** 可发送文件的投放目录：加密目录内的绝对路径，默认是服务器目录下的 `depot/`（可选）。
 
 `label`
-:   配置文件的名称，1 到 24 个小写字母、数字或 `-`，出现在每个窗口标题末尾以及拒绝信息和 **status** 中（可选）。
+:   配置文件的名称，小写字母、数字或 `-`，出现在每个窗口标题末尾以及拒绝信息和 **status** 中（可选）。
 
 `permissions`
 :   `mode`：服务器对检测到的操作如何处理：`read_only`、`manual`（缺省值；全新安装写入 `bypass`）、`accept_submits`、`session`、`dont_ask` 或 `bypass`；`rules`：若干规则，让某个网站使用自己的模式（`origins`，然后是 `mode`，或类别列表 `allow`、`ask`、`ask_once` 和 `deny`）；去掉窗口的设置只有在操作者知情确认之后才生效（指南第 5 节），除非 `require_ack` 为 `false`（全新安装即如此写入）；`wait_s`：确认窗口等待时间，0 到 86400 秒（默认 0：一直等到操作者回答）；`notify_command`：窗口打开时启动的程序，写成列表且第一项为绝对路径（可选）。该程序必须属于操作者或 root，程序及其目录都不得允许组或其他用户写入。

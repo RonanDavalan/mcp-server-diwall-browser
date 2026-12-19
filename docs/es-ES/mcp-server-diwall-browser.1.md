@@ -188,7 +188,7 @@ archivo no contiene ningún secreto. Una clave que esta versión no conoce tambi
 :   El depósito de archivos que **upload_file** puede enviar: una ruta absoluta dentro del directorio cifrado, `depot/` del directorio del servidor por defecto (opcional).
 
 `label`
-:   El nombre del perfil, de 1 a 24 letras minúsculas, cifras o `-`, al final del título de cada ventana y en los rechazos y **status** (opcional).
+:   El nombre del perfil, letras minúsculas, cifras o `-`, al final del título de cada ventana y en los rechazos y **status** (opcional).
 
 `permissions`
 :   `mode`, lo que el servidor hace con un gesto que detecta: `read_only`, `manual` (cuando falta; una instalación nueva escribe `bypass`), `accept_submits`, `session`, `dont_ask` o `bypass`; `rules`, reglas que dan a un sitio su propio modo (`origins`, después `mode`, o listas de categorías `allow`, `ask`, `ask_once` y `deny`); un ajuste que quita ventanas solo actúa tras el acuse del operador (la guía, sección 5), salvo que `require_ack` sea `false`, como lo escribe una instalación nueva; `wait_s`, cuánto espera una ventana de confirmación, de 0 a 86 400 segundos (0, por defecto: hasta que responde el operador); `notify_command`, un programa que se inicia al abrirse una ventana, como una lista cuyo primer elemento es una ruta absoluta (opcional). El programa debe pertenecer al operador o a root, y ni él ni su directorio pueden ser modificables por el grupo u otros.

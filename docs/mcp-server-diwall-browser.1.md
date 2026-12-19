@@ -221,7 +221,7 @@ holds no secret. A key that this version does not know is refused too, never ign
 :   The deposit of files that **upload_file** may send: an absolute path inside the encrypted directory, `depot/` of the server's directory by default (optional).
 
 `label`
-:   The name of the profile, 1 to 24 lower-case letters, digits or `-`, at the end of every window title and in the refusals and **status** (optional).
+:   The name of the profile, lower-case letters, digits or `-`, at the end of every window title and in the refusals and **status** (optional).
 
 `permissions`
 :   `mode`, what the server does with a gesture it detects: `read_only`, `manual` (when missing; a new installation writes `bypass`), `accept_submits`, `session`, `dont_ask` or `bypass`; `rules`, rules that give a site its own mode (`origins`, then `mode`, or lists of categories `allow`, `ask`, `ask_once` and `deny`); a setting that removes windows acts only after the operator acknowledges it (the guide, section 5), unless `require_ack` is `false`, as a new installation writes; `wait_s`, how long a confirmation window waits, from 0 to 86400 seconds (0, the default: until the operator answers); `notify_command`, a program started when a window opens, as a list whose first element is an absolute path (optional). The program must belong to the operator or to root, and neither it nor its directory may be writable by the group or others.

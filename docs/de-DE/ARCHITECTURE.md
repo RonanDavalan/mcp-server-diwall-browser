@@ -143,7 +143,7 @@ nicht bei Skalierung 1 gelesen.
 
 ## Warum eine Ebene über der Seite zuerst behalten wird
 
-Eine Beobachtung enthält höchstens 150 Markierungen und 400 Baumzeilen. Ein Einwilligungsbanner, das
+Ist `limits.max_marks` oder `limits.max_tree_lines` gesetzt, enthält eine Beobachtung nicht mehr als diese Anzahl. Ein Einwilligungsbanner, das
 über der Ansicht fixiert ist, steht spät im Dokument: In Dokumentreihenfolge wurde es abgeschnitten, und
 die Elemente darunter wurden angeboten, als könne ein Klick sie erreichen. Unter den Obergrenzen behält
 der Server der Reihe nach: was zu einer Ebene über der Seite gehört (ein Dialog, ein modaler Knoten, ein

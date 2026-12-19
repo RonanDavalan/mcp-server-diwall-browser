@@ -132,7 +132,7 @@ champ à toute échelle d'écran ; sans un tel rapport la page est refusée, n
 
 ## Pourquoi une couche au-dessus de la page est gardée en premier
 
-Une observation tient au plus 150 repères et 400 lignes d'arbre. Une bannière de consentement fixée sur la vue vient tard
+Quand `limits.max_marks` ou `limits.max_tree_lines` est réglé, une observation n'en tient pas plus. Une bannière de consentement fixée sur la vue vient tard
 dans le document : dans l'ordre du document, elle était coupée, et les éléments dessous étaient proposés comme si un clic
 pouvait les atteindre. Sous les plafonds, le serveur garde, dans l'ordre : ce qui appartient à une couche au-dessus de la
 page (une boîte de dialogue, un nœud modal, un nœud fixe ou collant qui se peint sur du contenu en vue) ; ce qui est en vue

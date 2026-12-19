@@ -134,7 +134,7 @@ queda sobre su campo a cualquier escala de pantalla; sin esa razón la página s
 
 ## Por qué se conserva primero una capa por encima de la página
 
-Una observación contiene como máximo 150 marcas y 400 líneas del árbol. Un banner de consentimiento fijo sobre la vista
+Cuando `limits.max_marks` o `limits.max_tree_lines` está definido, una observación no contiene más que eso. Un banner de consentimiento fijo sobre la vista
 llega tarde en el documento: en el orden del documento se recortaba, y los elementos bajo él se ofrecían
 como si un clic pudiera alcanzarlos. Bajo los topes el servidor conserva, por orden: lo que pertenece a una capa
 por encima de la página (un diálogo, un nodo modal, un nodo fijo o pegajoso que pinta sobre contenido a la vista); lo que
