@@ -446,7 +446,7 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `browser.family`：`chrome`、`chromium`、`brave` 或 `opera`；它告诉服务器该浏览器的默认配置文件位置，服务器拒绝使用默认配置文件。请声明您实际启动的浏览器：`status` 和 `mcp-server-diwall-browser-setup check` 给出声明的系列和实际发现的产品（Opera 按其 user agent 识别），两者不一致只是一条提示，绝不拒绝。
 - `browser.profile_dir`：专用配置文件的 `--user-data-dir`（绝对路径）。`status` 在 `profile_encrypted` 中说明该路径是否位于打开的加密目录内；那是配置文件的声明，并不表明浏览器把数据保存在哪里。
 - `browser.debug_port`：`--remote-debugging-port`，1024 到 65535（默认 `9222`）。
-- `limits`（可选）：服务器对大小、数量、时长或宽度施加的每一项限制，在这里都是一个整数键；`0` 表示取消该限制。新安装把它们全部写为 `0`，只有 `download_window_ms`（`-1`，无期限）和 `file_chooser_wait_s`（`5`，因为手势五秒之后浏览器不再打开选择器）例外。配置文件中没写的键保持下表中的值，因此已有的安装行为不变；`status` 把已取消的会话上限列在 `counters.unlimited` 下。下载还受加密目录所在磁盘的可用空间限制（扣除 `disk_reserve_bytes`）。
+- `limits`（可选）：服务器对大小、数量、时长或宽度施加的每一项限制，在这里都是一个整数键；`0` 表示取消该限制。新安装把它们全部写为 `0`，只有 `download_window_ms`（`-1`，无期限）和 `file_chooser_wait_s`（`5`，因为手势五秒之后浏览器不再打开选择器）以及四个 `max_window_*` 键（保持下表中的值：它们只缩短确认窗口显示的内容，使页面的长文本无法淹没窗口要说的话）例外。配置文件中没写的键保持下表中的值，因此已有的安装行为不变；`status` 把已取消的会话上限列在 `counters.unlimited` 下。下载还受加密目录所在磁盘的可用空间限制（扣除 `disk_reserve_bytes`）。
 
   | `limits` 的键 | 缺省值 | 限制的内容 |
   |---|---|---|

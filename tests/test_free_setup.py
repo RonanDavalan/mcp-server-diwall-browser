@@ -24,7 +24,8 @@ FREE = {
     "origin_policy": "open",
     "open_local": True,
     "check_destinations": False,
-    "limits": {**{name: 0 for name in Limits.model_fields}, "download_window_ms": -1, "file_chooser_wait_s": 5},
+    "limits": {**{name: 0 for name in Limits.model_fields}, "download_window_ms": -1, "file_chooser_wait_s": 5,
+               "max_window_name_chars": 60, "max_window_file_chars": 120, "max_window_amounts": 3, "max_window_amount_chars": 32},
     "permissions": {"mode": "bypass", "require_ack": False},
 }
 

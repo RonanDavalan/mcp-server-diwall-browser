@@ -10,10 +10,11 @@ The server acts on every site, this machine and its network included, without a 
 "origin_policy": "open",
 "open_local": true,
 "check_destinations": false,
+"limits": {"max_unprompted_per_hour": 0, "max_actions_per_session": 0, "max_pages_per_session": 0},
 "permissions": {"mode": "bypass", "require_ack": false}
 ```
 
-Copy the `limits` block of [`profile-free.json`](profile-free.json) as well: it lifts every bound. Keep your other keys of `permissions` as they are; a rule of `permissions.rules` still applies to its sites.
+These three keys lift the ceilings that stop a long task; the `limits` block of [`profile-free.json`](profile-free.json) lifts every other bound of size, count and duration. Keep your other keys of `permissions` as they are; a rule of `permissions.rules` still applies to its sites.
 
 - `open_local` opens this machine and its network under the `open` policy. The browser's debugging port stays refused.
 - `check_destinations: false`: the decision is about the site of the tab, not about where the requests of its page go. An identifier of the encrypted directory still goes only to its own origins.

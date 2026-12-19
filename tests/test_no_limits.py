@@ -38,7 +38,10 @@ def test_a_new_profile_leaves_every_limit_open() -> None:
     # Seule attente gardée avec un terme : le sélecteur de fichier peut ne jamais venir, et le navigateur ne l'ouvre plus
     # cinq secondes après le geste.
     assert written["file_chooser_wait_s"] == 5
-    assert all(value == 0 for key, value in written.items() if key not in ("download_window_ms", "file_chooser_wait_s"))
+    # La fenêtre de confirmation garde ses coupes : un texte de la page n'y noie pas la phrase qui dit la conséquence.
+    cuts = {"max_window_name_chars": 60, "max_window_file_chars": 120, "max_window_amounts": 3, "max_window_amount_chars": 32}
+    assert {key: written[key] for key in cuts} == cuts
+    assert all(value == 0 for key, value in written.items() if key not in ("download_window_ms", "file_chooser_wait_s", *cuts))
     Limits(**written)
 
 
@@ -71,10 +74,12 @@ def test_a_profile_that_says_nothing_keeps_the_former_values() -> None:
     )
 
 
-def test_the_window_shows_a_name_whole_unless_the_operator_cuts_it() -> None:
+def test_the_window_shows_a_name_whole_when_the_operator_lifts_the_cut() -> None:
     name = "a" * 300
     assert len(_headline_name(name)) == 61
     bounds.use(Limits(**NEW_PROFILE_SETTINGS["limits"]))
+    assert len(_headline_name(name)) == 61
+    bounds.use(Limits(max_window_name_chars=0, max_window_amounts=0))
     assert _headline_name(name) == name
     assert find_amounts("1 € 2 € 3 € 4 € 5 €") == ("1 €", "2 €", "3 €", "4 €", "5 €")
 

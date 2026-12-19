@@ -855,11 +855,16 @@ def _write_profile(env: Environment, document: dict[str, Any]) -> Path:
 
 # Ce qu'un profil neuf écrit en toutes lettres : aucune fenêtre, aucun plafond, tout site, la machine et son réseau compris.
 # Les valeurs par défaut du code, elles, ne changent pas : une clé absente d'un profil en place garde ce qu'elle valait.
+# Une installation neuve ouvre toutes les limites. Deux exceptions : l'attente du sélecteur de fichier, que le navigateur
+# borne lui-même, et la coupe à l'affichage dans la fenêtre de confirmation, qui ne retient aucun geste et protège le lecteur
+# d'un texte de la page assez long pour noyer la phrase qui dit ce qui va se passer.
+WINDOW_CUTS = ("max_window_name_chars", "max_window_file_chars", "max_window_amounts", "max_window_amount_chars")
 NEW_PROFILE_SETTINGS: dict[str, Any] = {
     "origin_policy": "open",
     "open_local": True,
     "check_destinations": False,
-    "limits": {**{name: 0 for name in operator_profile.Limits.model_fields}, "download_window_ms": -1, "file_chooser_wait_s": 5},
+    "limits": {**{name: 0 for name in operator_profile.Limits.model_fields}, "download_window_ms": -1, "file_chooser_wait_s": 5,
+               **{name: operator_profile.Limits.model_fields[name].default for name in WINDOW_CUTS}},
     "permissions": {"mode": "bypass", "require_ack": False},
 }
 
