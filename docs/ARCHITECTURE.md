@@ -68,6 +68,7 @@ refusals that do not depend on the model's judgement.
 | `page_markup` | the visible text of a page as blocks (paragraphs, headings, lists, tables, code), by turn or for the whole page, never a field value or a hidden text, and its two renderings, `markdown` and `html` |
 | `page_saver` | the walk of a page from top to bottom for `save_page`: the readings merged, each turn kept once in the order of the page, the ceilings, `complete` and its reason, the file written |
 | `reading` | the whole visible text of a page for `observe` with `include: ["text"]`: blocks with their line breaks, never a field value, under the profile ceiling; the text of the frames of the same origin |
+| `bounds` | the limits of the profile that the operator may set, read where each one applies; it imports nothing of the package |
 | `gate` | the locked categories, their detection, the ceilings |
 | `confirm` | the confirmation: text of the window, native window or client's request |
 | `permissions` | what the server does with a gesture it detects: the six modes, the rules by site, the acknowledgement of a setting, the accords of the session and the ceiling of gestures without a window |

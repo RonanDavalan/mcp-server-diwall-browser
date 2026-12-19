@@ -504,7 +504,7 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   | `max_post_body_bytes` | `262144` | 检查的请求正文字节数 |
 
 - `upload_dir`（可选）：`upload_file` 可发送文件的投放目录（第 9 节）：加密目录内的绝对路径，解析链接后判断；缺省为 `<secrets_dir>/mcp-server-diwall-browser/depot`。卷外路径，或服务器自己写入的目录之一（`credentials`、`journal`、`evidence`、`downloads`、`run`、`browser-profile`），会被拒绝（`profile_invalid`）。
-- `label`（可选）：本配置文件的名称，1 到 24 个小写字母、数字或 `-`。它出现在每个窗口标题末尾（`Diwall MCP — Payment — perso`），给模型的拒绝信息和 `status` 也带有它：一个桌面上有两个配置文件时，您能看出是哪个在询问。
+- `label`（可选）：本配置文件的名称，小写字母、数字或 `-`。它出现在每个窗口标题末尾（`Diwall MCP — Payment — perso`），给模型的拒绝信息和 `status` 也带有它：一个桌面上有两个配置文件时，您能看出是哪个在询问。
 - `language`（可选）：服务器打开的每个窗口以及描述权限设置的文字所用语言，取 `auto`、`en`、`fr`、`de`、`es` 和 `zh`（简体中文）之一；默认 `auto` 跟随服务器进程的区域设置（依次 `LC_ALL`、`LC_MESSAGES`、`LANG`，所有 `zh*` 区域设置都给中文），若都不指向这五种语言则用英语。由服务管理器启动的服务器没有区域设置：请在此写明语言。机器上没有能显示中文的字体（`fc-list :lang=zh-cn` 为空）时，中文窗口改用英语显示，而不是显示空白方框。`status` 给出 `language`：该键值和实际显示的语言。任何其他值都被拒绝（`profile_invalid`）。`mcp-server-diwall-browser-setup language CODE` 写入该键，`mcp-server-diwall-browser-setup normal` 会把您会话的语言写进专用账户的配置文件（该账户的服务器没有区域设置）。安装助手、`server.error` 的拒绝信息、保存页面的标记以及 `mcp-server-diwall-browser-credential-create` 的帮助使用同一语言。`permissions` 知情确认要求您输入的词就是该语言的词（`yes`、`oui`、`ja`、`sí`、`是`）。无论语言为何，`gocryptfs` 的提示（`Password:`、`Repeat:`）是它自己的英文提示。
 - `permissions.mode`（可选）：服务器对检测到的操作如何处理，取 `read_only`、`manual`、`accept_submits`、`session`、`dont_ask` 和 `bypass` 之一；缺省为 `manual`，全新安装的配置文件为 `bypass`。任何其他值被拒绝（`profile_invalid`）。各模式的作用见下文“权限模式”。
 - `permissions.rules`（可选）：规则，让某个网站使用自己的模式，或对某个类别使用自己的决定，见下文“权限模式”。
@@ -786,7 +786,7 @@ cd ~/mcp-server-diwall-browser
 
 ### 读取页面全部文字，以及页面没有展示的内容
 
-设置了 `limits.max_name_chars` 时，树在该处截断名称；代码块或地址只给一行。带 `include: ["text"]` 的 `observe` 还返回 `page_content.text`：页面上全部可见文字，从人能看到的节点逐字读取，以文本块列表给出（一个段落、代码块的各行、地址的一行；超过 3900 字符的块分成连续几段）。字段的值从不在其中，页面隐藏的文字（透明度为零、可见性隐藏、位于页面之外的框）也不在。`region` 只保留一个地标，`contains` 保留全文含有它的块，因此远超第 200 个字符的文字也能找到。文字在配置文件的 `limits.max_text_chars` 处停止（默认 20000 字符，1000 到 2000000）；`counters` 随之增加 `text_chars`、`text_truncated` 和 `frames_read`。斜体和粗体在其中没有专门标记。
+设置了 `limits.max_name_chars` 时，树在该处截断名称；代码块或地址只给一行。带 `include: ["text"]` 的 `observe` 还返回 `page_content.text`：页面上全部可见文字，从人能看到的节点逐字读取，以文本块列表给出（一个段落、代码块的各行、地址的一行；超过 3900 字符的块分成连续几段）。字段的值从不在其中，页面隐藏的文字（透明度为零、可见性隐藏、位于页面之外的框）也不在。`region` 只保留一个地标，`contains` 保留全文含有它的块，因此远在名称截断处之后的文字也能找到。设置了 `limits.max_text_chars` 时，文字在该处停止；`counters` 随之增加 `text_chars`、`text_truncated` 和 `frames_read`。斜体和粗体在其中没有专门标记。
 
 与页面同源（协议、主机、端口相同）、可见且没有 `sandbox` 属性的框架文字单独放在 `page_content.frames` 下。框架内部不产生标记、字段或图像，框架在图像中保持遮盖。无论允许哪些来源，其他来源的框架从不读取：它是第三方内容（广告、付款或登录组件、验证码），其中的银行卡字段必须保持不可见。什么也不绘制的框架（隐藏、透明）既不遮盖也不读取。
 
@@ -1245,7 +1245,7 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 - 在被遮住的标签页或最小化窗口中浏览器不绘制：点击被拒绝（`element_obscured`，`cause: tab_in_background`），`scroll` 不用滚轮移动视图（页面收不到滚轮事件；提示 `tab_in_background` 说明），`observe` 带同一提示。可见标签页在 5 秒内没有响应滚轮时，`scroll` 同样不用滚轮移动视图（提示 `wheel_unanswered`）。
 - 到达元素且使页面移走焦点的回车返回 `ok` 并带提示 `page_changed_after_key`：按键到达、页面反应、按键末尾被取消，服务器不陈述效果；用观察读取。点击效果本身给按钮改名的点击（Run 按钮变为 Stop）返回 `ok` 并带提示 `page_changed_after_click`：点击已送达，绝不要重复；观察读取效果。
 - 可见性是近似的：服务器不计算对比度或 `overflow` 裁剪，您读不到的文字仍可能到达模型。
-- 设置了 `limits.max_marks` 或 `limits.max_tree_lines` 时，一次观察以其为上限（`marks_truncated`、`tree_truncated`）。页面更多时，服务器先保留页面之上图层所属内容及其全部：对话框、模态节点，或固定或粘性且覆盖视图内容的节点，如 Cookie 横幅或页面滚到其下的粘性页眉。树中这些图层的行排在 `overlay "layer above the page"` 之下最前。然后保留视图内未被覆盖的，再保留视图内被覆盖的，其余按文档顺序。视图中位于图层之下的元素带 `covered: true`：图层接走点击，点击它被拒绝（`element_obscured`）。保留的标记按文档顺序从 1 编号。未超上限的页面树按文档顺序排列，无覆盖行；`covered: true` 同样给出。此判断无法覆盖的情况：不与视图内任何内容重叠的横幅不算图层，因此当视图内容超过上限时可能像任何元素一样被切掉；图层按其框而非绘制像素覆盖，因此位于框透明部分之下的元素被标为覆盖；页面最多检查 100 个固定或粘性节点。
+- 设置了 `limits.max_marks` 或 `limits.max_tree_lines` 时，一次观察以其为上限（`marks_truncated`、`tree_truncated`）。页面更多时，服务器先保留页面之上图层所属内容及其全部：对话框、模态节点，或固定或粘性且覆盖视图内容的节点，如 Cookie 横幅或页面滚到其下的粘性页眉。树中这些图层的行排在 `overlay "layer above the page"` 之下最前。然后保留视图内未被覆盖的，再保留视图内被覆盖的，其余按文档顺序。视图中位于图层之下的元素带 `covered: true`：图层接走点击，点击它被拒绝（`element_obscured`）。保留的标记按文档顺序从 1 编号。未超上限的页面树按文档顺序排列，无覆盖行；`covered: true` 同样给出。此判断无法覆盖的情况：不与视图内任何内容重叠的横幅不算图层，因此当视图内容超过上限时可能像任何元素一样被切掉；图层按其框而非绘制像素覆盖，因此位于框透明部分之下的元素被标为覆盖；`limits.max_layer_candidates` 可以限制检查的固定或粘性节点数。
 - 其他来源框架的文字从不读取，框架内也不做任何操作：同一来源框架以 `include: ["text"]` 在 `page_content.frames` 下给出文字，从不给标记、字段或像素；框架在图像中遮盖。
 - 页面从布局中移除（`display: none`）而藏在标签后的控件，以及控件不可见、只显示值的列表，没有标记：标签和值作为文字出现在树中，选择由您做出。
 - 文字中斜体和粗体没有专门标记；与背景同色或被父元素裁掉的文字检测不到（可见性是近似的，见上）。

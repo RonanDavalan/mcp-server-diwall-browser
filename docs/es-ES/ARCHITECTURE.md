@@ -68,6 +68,7 @@ rechazos que no dependen del criterio del modelo.
 | `page_markup` | el texto visible de una página en bloques (párrafos, títulos, listas, tablas, código), por turno o para la página entera, nunca un valor de campo ni un texto oculto, y sus dos representaciones, `markdown` y `html` |
 | `page_saver` | el recorrido de una página de arriba abajo para `save_page`: las lecturas fusionadas, cada turno guardado una vez en el orden de la página, los límites, `complete` y su razón, el archivo escrito |
 | `reading` | todo el texto visible de una página para `observe` con `include: ["text"]`: bloques con sus saltos de línea, nunca el valor de un campo, bajo el tope del perfil; el texto de los marcos del mismo origen |
+| `bounds` | los límites del perfil que el operador puede fijar, leídos donde se aplica cada uno; no importa nada del paquete |
 | `gate` | las categorías bloqueadas, su detección, los topes |
 | `confirm` | la confirmación: texto de la ventana, ventana nativa o petición del cliente |
 | `permissions` | lo que el servidor hace con un gesto que detecta: los seis modos, las reglas por sitio, el acuse de un ajuste, los permisos de la sesión y el tope de gestos sin ventana |

@@ -66,6 +66,7 @@ du jugement du modèle.
 | `page_markup` | le texte visible d'une page en blocs (paragraphes, titres, listes, tableaux, code), par tour ou pour la page entière, jamais une valeur de champ ni un texte caché, et ses deux rendus, `markdown` et `html` |
 | `page_saver` | le parcours d'une page de haut en bas pour `save_page` : les lectures fusionnées, chaque tour gardé une fois dans l'ordre de la page, les plafonds, `complete` et sa raison, le fichier écrit |
 | `reading` | tout le texte visible d'une page pour `observe` avec `include: ["text"]` : des blocs avec leurs sauts de ligne, jamais la valeur d'un champ, sous le plafond du profil ; le texte des cadres de la même origine |
+| `bounds` | les bornes du profil que l'opérateur peut poser, lues là où chacune s'applique ; il n'importe rien du paquet |
 | `gate` | les catégories verrouillées, leur détection, les plafonds |
 | `confirm` | la confirmation : texte de la fenêtre, fenêtre native ou demande du client |
 | `permissions` | ce que le serveur fait d'un geste qu'il détecte : les six modes, les règles par site, l'accusé d'un réglage, les accords de la séance et le plafond des gestes sans fenêtre |

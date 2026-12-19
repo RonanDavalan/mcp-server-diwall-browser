@@ -70,6 +70,7 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `page_markup` | der sichtbare Text einer Seite als Blöcke (Absätze, Überschriften, Listen, Tabellen, Code), je Beitrag oder für die ganze Seite, nie ein Feldwert oder ein verborgener Text, und seine zwei Darstellungen, `markdown` und `html` |
 | `page_saver` | der Gang durch eine Seite von oben nach unten für `save_page`: die zusammengeführten Lesungen, jeder Beitrag einmal in der Reihenfolge der Seite, die Obergrenzen, `complete` und sein Grund, die geschriebene Datei |
 | `reading` | der gesamte sichtbare Text einer Seite für `observe` mit `include: ["text"]`: Blöcke mit ihren Zeilenumbrüchen, nie ein Feldwert, unter der Obergrenze des Profils; der Text der Frames desselben Ursprungs |
+| `bounds` | die Grenzen des Profils, die der Bediener setzen kann, dort gelesen, wo jede gilt; importiert nichts aus dem Paket |
 | `gate` | die gesperrten Kategorien, ihre Erkennung, die Obergrenzen |
 | `confirm` | die Bestätigung: Text des Fensters, natives Fenster oder Anfrage des Clients |
 | `permissions` | was der Server mit einer erkannten Geste tut: die sechs Modi, die Regeln je Seite, die Quittung einer Einstellung, die Zusagen der Sitzung und die Obergrenze der Gesten ohne Fenster |

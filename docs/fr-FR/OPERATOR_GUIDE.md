@@ -539,14 +539,14 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   chemin se trouve dans le répertoire chiffré ouvert ; c'est ce que dit le profil, cela ne montre pas où le navigateur
   garde ses données.
 - `browser.debug_port` : le `--remote-debugging-port`, de 1 024 à 65 535 (`9222` par défaut).
-- `limits` (facultatif) : chaque borne de taille, de nombre, de durée ou de largeur que le serveur applique est une clé ici, un nombre entier ; `0` retire la borne. Une installation neuve écrit `0` sur toute borne de taille et de nombre, et `-1` (sans échéance) sur `download_window_ms`. Elle garde la valeur de la table pour ce qui vous protège sans que vous le voyiez : `disk_reserve_bytes` (un téléchargement ne remplit pas le disque qui porte aussi le journal et le profil du navigateur), `min_action_delay_ms` (des gestes sans pause font prendre pour un robot), `protocol_timeout_s` (une page figée rend une erreur au lieu de se taire), `max_scroll_steps` et `save_page_max_steps` (sur une page sans fin, `scroll` rend la main et `save_page` écrit ce qu'il a lu) et les quatre `max_window_*` (un long texte d'une page ne noie pas ce que dit la fenêtre de confirmation) ; `file_chooser_wait_s` vaut `5`, car le navigateur n'ouvre plus le sélecteur cinq secondes après le geste. Chacune se règle, `0` compris. Une clé que votre profil ne dit pas garde la valeur de la colonne ci-dessous : une installation en place garde donc son comportement ; `status` range sous `counters.unlimited` les plafonds de séance retirés. Un téléchargement est aussi tenu à la place libre du disque du répertoire chiffré, moins `disk_reserve_bytes`.
+- `limits` (facultatif) : chaque borne de taille, de nombre, de durée ou de largeur que le serveur applique est une clé ici, un nombre entier ; `0` retire la borne. Une installation neuve écrit `0` sur toute borne de taille et de nombre, et `-1` (sans échéance) sur `download_window_ms`. Elle garde la valeur de la table pour ce qui vous protège sans que vous le voyiez : `disk_reserve_bytes` (un téléchargement ne remplit pas le disque qui porte aussi le journal et le profil du navigateur), `min_action_delay_ms` (des gestes sans pause font prendre pour un robot), `protocol_timeout_s` (une page figée rend une erreur au lieu de se taire), `max_scroll_steps` et `save_page_max_steps` (sur une page sans fin, `scroll` rend la main et `save_page` écrit ce qu'il a lu) et les quatre `max_window_*` (un long texte d'une page ne noie pas ce que dit la fenêtre de confirmation) ; `file_chooser_wait_s` vaut `5`, car le navigateur n'ouvre plus le sélecteur cinq secondes après le geste. Chacune se règle, `0` compris. Une clé que votre profil ne dit pas garde la valeur de la colonne ci-dessous : une installation en place garde donc son comportement ; `status` range sous `counters.unlimited` les plafonds de séance retirés. Un téléchargement est aussi tenu à la place libre du disque du répertoire chiffré, moins `disk_reserve_bytes`.
 
   | Clé de `limits` | Valeur quand la clé manque | Ce qu'elle borne |
   |---|---|---|
   | `min_action_delay_ms` | `250` | temps entre deux actions, en ms (un rythme) |
   | `max_actions_per_session` | `1000` | actions d'un processus du serveur |
   | `max_pages_per_session` | `200` | pages ouvertes ou visitées par un processus |
-  | `max_unprompted_per_hour` | `30` | gestes autres que `edit` qui passent sans fenêtre pendant une heure glissante ; au-delà, la fenêtre s'ouvre de nouveau |
+  | `max_unprompted_per_hour` | `30` | gestes autres que `edit` qui passent sans fenêtre pendant une heure glissante ; au-delà, la fenêtre s'ouvre de nouveau |
   | `max_text_chars` | `20000` | caractères du texte entier d'`observe` |
   | `max_string_chars` | `4000` | caractères d'un texte d'une page |
   | `max_name_chars` | `200` | caractères d'un nom ou d'une ligne de l'arbre |
@@ -568,7 +568,7 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   | `upload_max_bytes` | `10485760` | octets d'un fichier envoyé par `upload_file` |
   | `download_max_bytes` | `104857600` | octets d'un téléchargement |
   | `disk_reserve_bytes` | `67108864` | octets du disque qu'un téléchargement laisse libres |
-  | `download_window_ms` | `0` | ms après un clic ou une touche pendant lesquelles un téléchargement entre encore (`-1` : sans échéance ; `0` : aucun) |
+  | `download_window_ms` | `0` | ms après un clic ou une touche pendant lesquelles un téléchargement entre encore (`-1` : sans échéance ; `0` : aucun) |
   | `save_page_max_steps` | `1200` | défilements d'un `save_page` |
   | `save_page_max_bytes` | `67108864` | octets d'une page gardée |
   | `save_page_max_image_chars` | `2000000` | caractères d'une image gardée dans une page HTML |
@@ -1067,7 +1067,7 @@ message sur la seule touche Entrée ne reçoit rien. Mesuré sur Google Chrome 1
 l'éditeur compte un envoi sur la seule touche Entrée : trois lignes de texte ont donné trois lignes dans l'éditeur et un
 compte de 0 ; la touche Entrée de `press_key` sur le même éditeur a donné un compte de 1.
 
-`observe` lit la valeur d'un `textarea` et d'une zone éditable en entier, comme celle de tout autre champ, sauf si `limits.max_string_chars`
+`observe` lit la valeur d'un champ et d'une zone éditable en entier, comme celle de tout autre champ, sauf si `limits.max_string_chars`
 (zone de texte, zone éditable), `limits.max_value_chars` (autres champs) ou `limits.max_name_chars` (lignes de l'arbre) la coupe. Les paragraphes d'une zone éditable sont lus joints par un
 blanc. Pour le rejouer, avec un navigateur dans votre `PATH` :
 
@@ -1080,7 +1080,7 @@ blanc. Pour le rejouer, avec un navigateur dans votre `PATH` :
 Un éditeur peut refuser ce que `fill` insère, parce qu'il n'enregistre qu'après de vraies touches (mesuré avec une page
 d'essai : après `fill` elle répondait `Something is wrong and we cannot save your story`, après `typing` réglé à `keys` elle
 répondait `Enregistré`). Avec `typing` réglé à `keys`, `fill` envoie chaque caractère comme une touche, enfoncée puis relâchée,
-(`limits.max_typed_chars` peut plafonner un appel) ; un saut de ligne est inséré et jamais pressé comme la touche Entrée, donc rien n'est
+(`limits.max_typed_chars` peut plafonner un appel) ; un saut de ligne est inséré et jamais pressé comme la touche Entrée, donc rien n'est
 envoyé, et un champ sensible le refuse comme il refuse tout texte. Un champ qui a le focus sans avoir de repère s'atteint
 par `at_focus` sur `fill`, et sur `press_key` pour Entrée et Espace (Espace coche un bouton radio ou une case sans nom, et se juge comme un clic) : le serveur demande au navigateur ce qu'est cet élément (sa
 balise, son rôle et son nom) et applique le même test de champ sensible, la même porte et les mêmes permissions que pour un
@@ -1095,12 +1095,12 @@ Un conteneur sans rôle qui enveloppe une image (la case d'une grille de vignett
 
 ### Lire le texte entier d'une page, et ce qu'une page ne montre pas
 
-Quand `limits.max_name_chars` est réglé, l'arbre y coupe un nom ; il rend un bloc de code ou une adresse en une seule ligne. `observe` avec
+Quand `limits.max_name_chars` est réglé, l'arbre y coupe un nom ; il rend un bloc de code ou une adresse en une seule ligne. `observe` avec
 `include: ["text"]` rend aussi `page_content.text` : tout le texte visible de la page, lu mot pour mot dans les nœuds
 qu'une personne voit, en liste de blocs (un paragraphe, les lignes d'un bloc de code, une ligne d'adresse ; un bloc de
 plus de 3 900 caractères arrive en morceaux consécutifs). La valeur d'un champ n'y figure jamais, ni un texte que la page
 cache (opacité nulle, visibilité cachée, boîte hors de la page). `region` garde un repère de page et `contains` garde les
-blocs dont le texte entier le porte : un texte très au-delà d'un nom coupé se trouve. Quand `limits.max_text_chars` est réglé, le texte s'y arrête ;
+blocs dont le texte entier le porte : un texte très au-delà d'un nom coupé se trouve. Quand `limits.max_text_chars` est réglé, le texte s'y arrête ;
 `counters` ajoute `text_chars`,
 `text_truncated` et `frames_read`. L'italique et le gras n'y ont pas de mot à eux.
 
@@ -1501,7 +1501,7 @@ délai, réglez `permissions.wait_s` en dessous : c'est alors la fenêtre qui f
 
 La ligne de conséquence dit `This may make you pay.` pour un paiement. Quand rien dans la page ne nomme un paiement et que seul un champ de carte ou de compte bancaire a armé le geste (un formulaire de déclaration qui porte un champ `Code BIC`), elle dit `This may make you pay: the page asks for a card or a bank account.` : la première ligne est celle de n'importe quel geste, la fenêtre n'appelle pas paiement une déclaration, et la liste rouge demande quand même.
 
-La fenêtre n'imprime pas les touches qui lui répondent : elles appartiennent à l'outil et à sa version, et ce qu'elles font est mesuré plus haut. Entrée donne toujours `Do not allow`, la réponse sûre, avec les deux outils. Pour répondre au clavier seul, préférez `kdialog`, dont la liste montre quelle réponse est choisie ; `zenity` ne montre aucun focus sur ses boutons, comptez donc ses appuis sur Tab. Avec `zenity` 4, les boutons sont empilés et se lisent, de haut en bas, `This time only`, `While the browser is open`, `Always`, `Do not allow`. Avec `zenity` 3 (Debian 12), ils sont sur une ligne : depuis la réponse par défaut, une tabulation mène à `This time only` ; une deuxième s'arrête sur le texte de la fenêtre, où Entrée ne fait rien ; la troisième et la quatrième mènent à `While the browser is open` et à `Always`.
+La fenêtre n'imprime pas les touches qui lui répondent : elles appartiennent à l'outil et à sa version, et ce qu'elles font est mesuré plus haut. Entrée donne toujours `Do not allow`, la réponse sûre, avec les deux outils. Pour répondre au clavier seul, préférez `kdialog`, dont la liste montre quelle réponse est choisie ; `zenity` ne montre aucun focus sur ses boutons, comptez donc ses appuis sur Tab. Avec `zenity` 4, les boutons sont empilés et se lisent, de haut en bas, `This time only`, `While the browser is open`, `Always`, `Do not allow`. Avec `zenity` 3 (Debian 12), ils sont sur une ligne : depuis la réponse par défaut, une tabulation mène à `This time only` ; une deuxième s'arrête sur le texte de la fenêtre, où Entrée ne fait rien ; la troisième et la quatrième mènent à `While the browser is open` et à `Always`.
 
 Son texte est construit par `confirm.build_window` à partir de ce que le serveur lit dans le navigateur à cet instant. Pour
 un clic sur un bouton de paiement :
@@ -1519,7 +1519,7 @@ Amount shown on the page: 42,00 €
 Ce qu'il faut lire avant de répondre :
 
 - La première ligne, en grand : le site sur lequel l'assistant veut agir. Est-ce celui que vous attendez ?
-- La ligne suivante : le geste et le nom de l'élément tel que la page l'écrit ; une page hostile peut mentir. Le nom est montré tel qu'il est écrit, balisage compris : `<b>Payer</b>` se lit `<b>Payer</b>`, jamais en gras. Quand `limits.max_window_name_chars` est réglé, un nom plus long est coupé et suivi de `…` ; sans lui, un long nom de la page est montré entier et peut remplir la fenêtre. Tout guillemet est retiré d'un texte de la page que la fenêtre met entre guillemets (le nom, le nom d'un fichier), pour qu'un nom ne puisse pas fermer la citation et écrire une phrase qui a l'air de venir du serveur : `Fermer » Rien à payer. « OK` se lit `Fermer Rien à payer. OK`.
+- La ligne suivante : le geste et le nom de l'élément tel que la page l'écrit ; une page hostile peut mentir. Le nom est montré tel qu'il est écrit, balisage compris : `<b>Payer</b>` se lit `<b>Payer</b>`, jamais en gras. Quand `limits.max_window_name_chars` est réglé, un nom plus long est coupé et suivi de `…` ; sans lui, un long nom de la page est montré entier et peut remplir la fenêtre. Tout guillemet est retiré d'un texte de la page que la fenêtre met entre guillemets (le nom, le nom d'un fichier), pour qu'un nom ne puisse pas fermer la citation et écrire une phrase qui a l'air de venir du serveur : `Fermer » Rien à payer. « OK` se lit `Fermer Rien à payer. OK`.
 - Puis ce que le geste peut causer, en une phrase (`This may make you pay.`, `This sends information to the site.`).
 - `The page also sends information to other sites.` : montrée seulement dans ce cas. Les adresses sont au journal et dans `status`.
 - `Amount shown on the page` : les sommes trouvées dans la page par une heuristique, les mots de la page : elle peut en manquer ou en mal lire.
@@ -1538,7 +1538,7 @@ programme à vous que le serveur lance à l'ouverture de chaque fenêtre, sans i
 l'environnement du serveur et quatre variables : `DIWALL_MCP_LABEL` (le `label` du profil, vide sans lui),
 `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY` (`payment`, `deletion`, `secret_change`, `upload`, `submit`, `dialog`, `edit`,
 ou `origin` pour la fenêtre d'une origine hors de la liste) et `DIWALL_MCP_WAIT_S` (`0` : sans échéance). Rien de la page
-et rien de ce que le modèle a écrit ne lui parvient. Le programme a `limits.alert_timeout_s` secondes : celui qui échoue ou tarde laisse la
+et rien de ce que le modèle a écrit ne lui parvient. Le programme a `limits.alert_timeout_s` secondes : celui qui échoue ou tarde laisse la
 fenêtre telle quelle, et le journal reçoit une ligne `notify_failed` avec la raison (`exit_1`, `timeout`, `not_started`).
 Le profil est refusé (`profile_invalid`, raison `notify_command_unsafe`) quand le programme n'est pas un chemin absolu
 vers un fichier ordinaire exécutable qui vous appartient ou appartient à root, ou quand le groupe ou les autres peuvent
@@ -1774,7 +1774,7 @@ le serveur ne réessaie pas de lui-même, le modèle observe de nouveau. `server
 `the Enter key requires a mark (snapshot_id and mark), or at_focus: a visible element without a mark is reached by keyboard: Tab until it (the image shows the focus ring, observe says server.focused), then press_key Enter with at_focus (Space for a radio button or a box), or fill with at_focus for a text area; never conclude “impossible” in front of an element without a mark`,
 `no dialog box is open in this tab`. Le modèle choisit une autre voie.
 
-`upload_file_refused` : rien n'a été envoyé ; `server.error.reason` dit pourquoi. `outside_dir` : `the name does not designate a file placed directly in the deposit folder: nothing was sent` (un nom avec un séparateur ou `..`) ; `link` : un lien, ou un fichier à plusieurs liens physiques ; `not_regular` : un répertoire, un périphérique, un tube, un socket ; `too_large` : plus de `limits.upload_max_bytes` ; `empty` ; `not_found` ; `changed` : le fichier a changé après la fenêtre. Posez le bon fichier dans le dépôt (`depot/` du répertoire chiffré, section 9), puis redemandez au modèle. Un élément qui n'est ni un champ de fichier ni un contrôle qui ouvre le sélecteur de fichiers est refusé par `unsupported_element` : `this element is neither a file field nor a control that opens a file chooser: nothing was sent`, et un contrôle qui n'en ouvre aucun, quand aucun champ caché de sa zone ne peut recevoir le fichier : `this control did not open a file chooser: no file was handed over; the click itself did happen`, suivi de ce que le serveur a lu (le contrôle est désactivé, la page est occupée, le nombre de champs de fichier, l'onglet est caché). Un bouton qui envoie un formulaire est refusé par `this control sends the form: it does not open a file chooser, it was not pressed and nothing was sent; to send the form, the gesture is a click`, et un lien qui mène à une autre adresse par `this link leads to another address: it does not open a file chooser, it was not pressed and nothing was sent` : aucun n'est pressé et aucune fenêtre ne s'ouvre.
+`upload_file_refused` : rien n'a été envoyé ; `server.error.reason` dit pourquoi. `outside_dir` : `the name does not designate a file placed directly in the deposit folder: nothing was sent` (un nom avec un séparateur ou `..`) ; `link` : un lien, ou un fichier à plusieurs liens physiques ; `not_regular` : un répertoire, un périphérique, un tube, un socket ; `too_large` : plus de `limits.upload_max_bytes` ; `empty` ; `not_found` ; `changed` : le fichier a changé après la fenêtre. Posez le bon fichier dans le dépôt (`depot/` du répertoire chiffré, section 9), puis redemandez au modèle. Un élément qui n'est ni un champ de fichier ni un contrôle qui ouvre le sélecteur de fichiers est refusé par `unsupported_element` : `this element is neither a file field nor a control that opens a file chooser: nothing was sent`, et un contrôle qui n'en ouvre aucun, quand aucun champ caché de sa zone ne peut recevoir le fichier : `this control did not open a file chooser: no file was handed over; the click itself did happen`, suivi de ce que le serveur a lu (le contrôle est désactivé, la page est occupée, le nombre de champs de fichier, l'onglet est caché). Un bouton qui envoie un formulaire est refusé par `this control sends the form: it does not open a file chooser, it was not pressed and nothing was sent; to send the form, the gesture is a click`, et un lien qui mène à une autre adresse par `this link leads to another address: it does not open a file chooser, it was not pressed and nothing was sent` : aucun n'est pressé et aucune fenêtre ne s'ouvre.
 
 `option_not_found` : `no option of this list carries this text or this value`, suivi de l'endroit des options : elles sont dans `page_content.options` du résultat (`limits.max_listed_options` et `limits.max_option_chars` peuvent les borner), telles que la page les écrit, jamais dans `server`. Le modèle en choisit une.
 
@@ -1909,7 +1909,7 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 - Un téléchargement qui dépasse `limits.download_max_bytes` est coupé par le navigateur, son état est `too_large` et un avis nomme le plafond ; le contrôle suit les rapports de progression du navigateur, si bien qu'un téléchargement rapide peut dépasser le plafond de ce qui arrive entre deux rapports.
 - Un champ dans une racine d'ombre fermée, un champ dans un cadre et un élément que le navigateur ne décrit pas ne se saisissent
   pas au focus ; un conteneur sans repère ne se survole pas, survolez un élément repéré de la même zone.
-- Un téléchargement qu'une page lance plus d'une demi-seconde après la fin d'un chargement est refusé, sauf si `limits.download_window_ms` le laisse entrer ; téléchargez-le
+- Un téléchargement qu'une page lance plus d'une demi-seconde après la fin d'un chargement est refusé, sauf si `limits.download_window_ms` le laisse entrer ; téléchargez-le
   vous-même.
 - La garde des écritures (section 9) voit ce qu'un clic, une touche, un choix ou une réponse à une boîte de dialogue fait partir de la page. Elle ne voit pas : une requête `GET` (une adresse
   que la page lit peut porter une valeur vers un site : une exfiltration par une adresse reste possible, et aucun paiement ne devrait être un `GET` ; un lien dont l'adresse porte dans ses paramètres un mot de la liste, comme `?action=payer` ou `?do=delete`, est lu comme un geste de cette catégorie, un chemin seul comme `/checkout` ne l'est pas) ; une écriture que la page diffère de
@@ -1981,7 +1981,7 @@ client MCP) contient le nom de l'outil et le type de la défaillance (pour une e
 - Une fenêtre de confirmation attend la réponse de l'opérateur, ou `permissions.wait_s` secondes quand le profil le règle ;
   le client du modèle peut abandonner l'appel avant (section 9).
 - `intent` est gardé entier, sauf si `limits.max_intent_chars` le coupe.
-- Quelques bornes demeurent, posées par le système ou pour protéger un secret, et aucune clé ne les lève : un nom de fichier tient 255 octets (un `label` dans un nom de fichier 200 caractères, le nom d'un identifiant 250), un chemin 4 096 octets ; un fichier d'identifiants tient 16 Kio, une source importée 64 Kio, un nom d'utilisateur 256 caractères ; le profil et les fichiers d'état du serveur sont lus jusqu'à des tailles fixes.
+- Quelques bornes demeurent, posées par le système ou pour protéger un secret, et aucune clé ne les lève : un nom de fichier tient 255 octets (un `label` dans un nom de fichier 200 caractères, le nom d'un identifiant 250), un chemin 4 096 octets ; un fichier d'identifiants tient 16 Kio, une source importée 64 Kio, un nom d'utilisateur 256 caractères ; le profil et les fichiers d'état du serveur sont lus jusqu'à des tailles fixes.
 - La version annoncée à l'ouverture d'une session est celle du SDK MCP ; `status` donne celle du serveur.
 - Ce que le fournisseur du modèle conserve de ce qu'il reçoit n'est pas confirmé par ce projet.
 - La commande qui reprend un fichier d'identifiants a été testée sur des fichiers de la suite de tests dans un volume

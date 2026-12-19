@@ -614,7 +614,7 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   directorio cifrado, con los enlaces resueltos; `<secrets_dir>/mcp-server-diwall-browser/depot` cuando falta la clave. Se
   rechaza (`profile_invalid`) una ruta fuera del volumen o uno de los directorios que el servidor escribe él mismo
   (`credentials`, `journal`, `evidence`, `downloads`, `run`, `browser-profile`).
-- `label` (opcional): el nombre de este perfil, de 1 a 24 letras minúsculas, cifras o `-`. Cierra el título de cada ventana
+- `label` (opcional): el nombre de este perfil, letras minúsculas, cifras o `-`. Cierra el título de cada ventana
   (`Diwall MCP — Payment — perso`), y lo llevan los rechazos que recibe el modelo y `status`: con dos perfiles en un mismo
   escritorio, le dice cuál pregunta.
 - `language` (opcional): el idioma de cada ventana que abre el servidor y de las líneas que describen un ajuste de permisos, uno de `auto`, `en`, `fr`, `de`, `es` y `zh` (chino simplificado); `auto`, el valor por defecto, sigue la configuración regional del proceso del servidor (`LC_ALL`, luego `LC_MESSAGES`, luego `LANG`, y toda configuración `zh*` da chino), e inglés cuando ninguna nombra uno de los cinco idiomas. Un servidor lanzado por un gestor de servicios no tiene configuración regional: escriba aquí el idioma. Sin una fuente que dibuje el chino en la máquina (`fc-list :lang=zh-cn` está vacío), la ventana en chino se muestra en inglés en lugar de cuadrados vacíos. `status` da `language`: la clave y el idioma mostrado. Cualquier otro valor se rechaza (`profile_invalid`). `mcp-server-diwall-browser-setup language CODE` escribe la clave, y `mcp-server-diwall-browser-setup normal` escribe el idioma de su sesión en el perfil de la cuenta reservada, cuyo servidor no tiene configuración regional. Ese idioma es también el del asistente, el de los rechazos de `server.error`, el de las marcas de una página guardada y el de la ayuda de `mcp-server-diwall-browser-credential-create`. La palabra que el acuse de `permissions` pide teclear es la de ese idioma (`yes`, `oui`, `ja`, `sí`, `是`). Las peticiones de `gocryptfs` (`Password:`, `Repeat:`) son las suyas, en inglés, sea cual sea el idioma.
@@ -626,8 +626,7 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `permissions.require_ack` (opcional): `true` cuando falta la clave: un ajuste que quita ventanas solo actúa después de su acuse. `false` en el perfil de una instalación nueva. `permissions` retira un `false` cuando escribe un modo distinto de `bypass`.
 - `permissions.wait_s` (opcional): cuánto espera una ventana de confirmación, en segundos; `0`, el valor por
   defecto, espera a que usted responda (sección 9).
-- `permissions.notify_command` (opcional): un programa que se inicia al abrirse cada ventana, como una lista de 16
-  elementos como máximo, el primero una ruta absoluta y los demás sus argumentos; vacía, el valor por defecto, no inicia nada
+- `permissions.notify_command` (opcional): un programa que se inicia al abrirse cada ventana, como una lista, el primero una ruta absoluta y los demás sus argumentos; vacía, el valor por defecto, no inicia nada
   (sección 9).
 
 Los topes cuentan una acción cuando empieza, una vez que el servidor está conectado al navegador: una
@@ -1126,7 +1125,7 @@ los nodos que una persona ve, como lista de bloques (un párrafo, las líneas de
 dirección; un bloque de más de 3900 caracteres llega en trozos consecutivos). El valor de un campo nunca figura en él, ni un
 texto que la página oculta (opacidad cero, visibilidad oculta, un cuadro fuera de la página). `region` conserva un punto de
 referencia de la página y `contains` conserva los bloques cuyo texto entero lo lleva: un texto muy pasado un nombre cortado se
-encuentra. El texto se detiene en `limits.max_text_chars` del perfil (20 000 caracteres por defecto, de 1000 a 2 000 000);
+encuentra. Cuando `limits.max_text_chars` está definido, el texto se detiene ahí;
 `counters` añade entonces `text_chars`, `text_truncated` y `frames_read`. La cursiva y la negrita no tienen palabra propia en él.
 
 El texto de un marco del mismo origen que la página (mismo esquema, mismo host y mismo puerto), visible y sin atributo

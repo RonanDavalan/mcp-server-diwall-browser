@@ -627,7 +627,7 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   verschlüsselten Verzeichnisses, Links aufgelöst; `<secrets_dir>/mcp-server-diwall-browser/depot`, wenn der Schlüssel fehlt. Ein
   Pfad außerhalb des Volumes oder eines der Verzeichnisse, die der Server selbst schreibt (`credentials`, `journal`, `evidence`,
   `downloads`, `run`, `browser-profile`), wird abgelehnt (`profile_invalid`).
-- `label` (optional): der Name dieses Profils, 1 bis 24 Kleinbuchstaben, Ziffern oder `-`. Er beendet den Titel jedes
+- `label` (optional): der Name dieses Profils, Kleinbuchstaben, Ziffern oder `-`. Er beendet den Titel jedes
   Fensters (`Diwall MCP — Payment — perso`), und die Ablehnungen an das Modell sowie `status` tragen ihn: Mit zwei Profilen
   auf einem Desktop sagt er Ihnen, welches fragt.
 - `language` (optional): die Sprache jedes Fensters, das der Server öffnet, und der Zeilen, die eine Berechtigungseinstellung beschreiben, eine von `auto`, `en`, `fr`, `de`, `es` und `zh` (vereinfachtes Chinesisch); `auto`, der Standard, folgt der Locale des Serverprozesses (`LC_ALL`, dann `LC_MESSAGES`, dann `LANG`, und jede Locale `zh*` ergibt Chinesisch) und Englisch, wenn keine eine der fünf Sprachen nennt. Ein von einem Dienstmanager gestarteter Server hat keine Locale: Schreiben Sie die Sprache hierher. Ohne Schrift, die Chinesisch zeichnet (`fc-list :lang=zh-cn` ist leer), erscheint das chinesische Fenster auf Englisch statt in leeren Quadraten. `status` gibt `language` an: den Schlüssel und die gezeigte Sprache. Jeder andere Wert wird abgelehnt (`profile_invalid`). `mcp-server-diwall-browser-setup language CODE` schreibt den Schlüssel, und `mcp-server-diwall-browser-setup normal` schreibt die Sprache Ihrer Sitzung in das Profil des reservierten Kontos, dessen Server keine Locale hat. Dieselbe Sprache gilt für den Assistenten, für die Ablehnungen von `server.error`, für die Markierungen einer gespeicherten Seite und für die Hilfe von `mcp-server-diwall-browser-credential-create`. Das Wort, das die Quittung von `permissions` zu tippen verlangt, ist das dieser Sprache (`yes`, `oui`, `ja`, `sí`, `是`). Die Eingabeaufforderungen von `gocryptfs` (`Password:`, `Repeat:`) sind seine eigenen, englisch, in jeder Sprache.
@@ -1168,8 +1168,8 @@ Wort aus den Knoten gelesen, die ein Mensch sieht, als Liste von Blöcken (ein A
 Zeile einer Adresse; ein Block von mehr als 3900 Zeichen kommt in aufeinanderfolgenden Stücken). Der Wert eines Feldes
 steht nie darin, ebenso wenig ein Text, den die Seite verbirgt (Deckkraft null, versteckte Sichtbarkeit, ein Kasten
 außerhalb der Seite). `region` behält ein Seitenmerkmal, `contains` behält die Blöcke, deren ganzer Text es enthält: Ein
-Text weit hinter einem gekürzten Namen wird gefunden. Der Text endet bei `limits.max_text_chars` des Profils (standardmäßig 20 000
-Zeichen, von 1000 bis 2 000 000); `counters` ergänzt dann `text_chars`, `text_truncated` und `frames_read`. Kursiv und fett haben
+Text weit hinter einem gekürzten Namen wird gefunden. Ist `limits.max_text_chars` gesetzt, endet der Text dort; `counters`
+ergänzt dann `text_chars`, `text_truncated` und `frames_read`. Kursiv und fett haben
 darin kein eigenes Wort.
 
 Der Text eines Frames desselben Ursprungs wie die Seite (gleiches Schema, gleicher Host und gleicher Port), sichtbar und ohne
