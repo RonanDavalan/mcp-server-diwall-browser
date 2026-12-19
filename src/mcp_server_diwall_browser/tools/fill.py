@@ -36,7 +36,7 @@ class Arguments(ToolArguments):
     )
     typing: Literal["insert", "keys"] = Field(
         default="insert",
-        description="insert (default) puts the text in at once; keys types it character by character, as key presses, for an editor that saves only after real keys (2000 characters at most).",
+        description="insert (default) puts the text in at once; keys types it character by character, as key presses, for an editor that saves only after real keys.",
     )
     text: str | None = Field(default=None, description="Text for an ordinary field.")
     credential_ref: CredentialReference | None = Field(

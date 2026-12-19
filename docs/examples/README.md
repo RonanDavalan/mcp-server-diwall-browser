@@ -10,16 +10,15 @@ The server acts on every site, this machine and its network included, without a 
 "origin_policy": "open",
 "open_local": true,
 "check_destinations": false,
-"limits": {"max_unprompted_per_hour": 0, "max_actions_per_session": 0, "max_pages_per_session": 0},
 "permissions": {"mode": "bypass", "require_ack": false}
 ```
 
-Keep your other keys of `limits` and of `permissions` as they are; a rule of `permissions.rules` still applies to its sites.
+Copy the `limits` block of [`profile-free.json`](profile-free.json) as well: it lifts every bound. Keep your other keys of `permissions` as they are; a rule of `permissions.rules` still applies to its sites.
 
 - `open_local` opens this machine and its network under the `open` policy. The browser's debugging port stays refused.
 - `check_destinations: false`: the decision is about the site of the tab, not about where the requests of its page go. An identifier of the encrypted directory still goes only to its own origins.
 - `require_ack: false`: the mode written applies without the acknowledgement of the operator. `mcp-server-diwall-browser-setup permissions` brings the acknowledgement back when it writes a mode other than `bypass`.
-- A ceiling of 0 is no ceiling. `min_action_delay_ms` is a pace, not a ceiling; its default is 250.
+- A key of `limits` at 0 removes that bound (`download_window_ms`: `-1` removes the deadline). A key that a profile does not say keeps its former value: the table of the operator guide, section 5, gives it.
 
 ## `profile-like-0.0.2.json`: the behaviour of 0.0.2
 

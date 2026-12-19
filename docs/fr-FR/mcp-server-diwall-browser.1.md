@@ -98,7 +98,7 @@ Le serveur offre seize outils au modèle.
 : Garder tout le contenu d'une page, ou une conversation d'AI Studio ou de Qwen, dans le répertoire chiffré : le serveur fait défiler la page de haut en bas et écrit un fichier, `markdown` par défaut ou `html`, sans que le texte passe par le modèle. Le résultat donne le chemin, la taille, le nombre de tours et dit si le fichier est entier, jamais le texte. La valeur d'un champ, un texte caché et le contenu d'un cadre d'une autre origine ne sont jamais écrits.
 
 **upload_file**
-: Déposer un fichier du dépôt de l'opérateur (`depot/` du répertoire chiffré) dans un champ de fichier d'une page, après une fenêtre de confirmation qui nomme le fichier, sa taille, le début de son empreinte, le site et la destination du formulaire. Le modèle ne lit jamais le fichier et ne reçoit jamais son chemin ; un fichier par appel, 10 Mo au plus.
+: Déposer un fichier du dépôt de l'opérateur (`depot/` du répertoire chiffré) dans un champ de fichier d'une page, après une fenêtre de confirmation qui nomme le fichier, sa taille, le début de son empreinte, le site et la destination du formulaire. Le modèle ne lit jamais le fichier et ne reçoit jamais son chemin ; un fichier par appel (`limits.upload_max_bytes` peut borner sa taille).
 
 Chaque résultat arrive en texte et en `structuredContent`, que le schéma de sortie de l'outil décrit. Un seul geste à la fois dans un onglet (`gesture_in_progress`) et une seule fenêtre de confirmation ouverte à la fois ; un appel que le client abandonne ne fait plus rien ; un clic ou une touche qui a pu envoyer quelque chose ne se refait pas sur cet élément avant que l'onglet soit observé (`gesture_already_executed`). Le client qui exécute du code sur les outils est décrit à la section 2.2 du guide de l'opérateur.
 
@@ -185,7 +185,7 @@ aucun secret. Une clé que cette version ne connaît pas est refusée aussi, jam
 : `family` (`chrome`, `chromium`, `brave` ou `opera`), `profile_dir` (le `--user-data-dir` du profil dédié) et `debug_port` (de 1 024 à 65 535, 9 222 par défaut).
 
 `limits`
-: `min_action_delay_ms` (250 par défaut), `max_actions_per_session` (1 000), `max_pages_per_session` (200) et `max_unprompted_per_hour` (30 : les gestes autres que `edit` qui passent sans fenêtre pendant une heure glissante) ; les valeurs entre parenthèses valent quand la clé manque, `0` veut dire sans plafond, et une installation neuve écrit `0` pour les trois. Un plafond atteint nomme la clé à relever dans `server.error.limit_key` ; la relever agit à l'appel suivant.
+: `min_action_delay_ms` (250 par défaut), `max_actions_per_session` (1 000), `max_pages_per_session` (200) et `max_unprompted_per_hour` (30 : les gestes autres que `edit` qui passent sans fenêtre pendant une heure glissante) ; les valeurs entre parenthèses valent quand la clé manque, `0` veut dire sans plafond, et une installation neuve écrit `0` pour les trois. Un plafond atteint nomme la clé à relever dans `server.error.limit_key` ; la relever agit à l'appel suivant. Toute autre borne de taille, de nombre, de durée ou de largeur est aussi une clé de `limits` : une installation neuve n'en pose aucune ; le guide de l'opérateur, section 5, les donne toutes.
 
 `upload_dir`
 : Le dépôt de fichiers que **upload_file** peut envoyer : un chemin absolu dans le répertoire chiffré, `depot/` du dossier du serveur par défaut (facultatif).

@@ -91,7 +91,7 @@ acceptés dans les modes qui retirent la fenêtre ; refusez donc les envois et
 
 ## Le modèle agit pour vous
 
-Le modèle pilote votre navigateur pour votre compte : dans les sessions où vous êtes connecté, sur la tâche que vous lui avez confiée, au rythme d'une personne. Ce n'est pas un robot. Ce que fait le serveur pour que la navigation reste celle d'une personne : il se rattache à votre navigateur et n'en lance aucun ; il ne change ni l'identité ni les en-têtes de ce navigateur ; il attend au moins 250 ms entre deux actions et arrête un processus à 1 000 actions et 200 pages, des plafonds que vous relevez ; par défaut, il vous demande avant un paiement, une suppression, un changement de secret, un envoi ou un fichier qui part. Le guide que le serveur donne au modèle dit la même chose : une page à la fois, rien de collecté en masse, aucune demande répétée à une personne ou à un service. Le serveur ne passe aucune épreuve à votre place : une épreuve visuelle ou un code envoyé à vous est le vôtre, et le modèle s'arrête et le dit ([section 8 du guide de l'opérateur](OPERATOR_GUIDE.md#le-modèle-agit-pour-vous)).
+Le modèle pilote votre navigateur pour votre compte : dans les sessions où vous êtes connecté, sur la tâche que vous lui avez confiée, au rythme d'une personne. Ce n'est pas un robot. Ce que fait le serveur pour que la navigation reste celle d'une personne : il se rattache à votre navigateur et n'en lance aucun ; il ne change ni l'identité ni les en-têtes de ce navigateur ; il tient le rythme et les limites que votre profil pose (une installation neuve n'en pose aucune) ; par défaut, il vous demande avant un paiement, une suppression, un changement de secret, un envoi ou un fichier qui part. Le guide que le serveur donne au modèle dit la même chose : une page à la fois, rien de collecté en masse, aucune demande répétée à une personne ou à un service. Le serveur ne passe aucune épreuve à votre place : une épreuve visuelle ou un code envoyé à vous est le vôtre, et le modèle s'arrête et le dit ([section 8 du guide de l'opérateur](OPERATOR_GUIDE.md#le-modèle-agit-pour-vous)).
 
 ## Installer
 
@@ -378,7 +378,7 @@ Limites connues :
 
 - La visibilité est approximative : le serveur ne calcule ni le contraste ni le rognage par `overflow`, si
   bien qu'un texte qu'un humain ne peut pas lire peut tout de même parvenir au modèle.
-- Une observation tient au plus 150 repères et 400 lignes d'arbre (`marks_truncated`, `tree_truncated`). Au
+- Quand le profil borne une observation (`limits.max_marks`, `limits.max_tree_lines` ; `marks_truncated`, `tree_truncated`), au
   delà, le serveur garde d'abord ce qui se trouve dans une couche au-dessus de la page (une boîte de
   dialogue, un nœud modal, un nœud fixe ou collant peint sur du contenu visible, comme une bannière de
   cookies), listé sous une ligne `overlay` dans l'arbre, puis ce qui est visible et dégagé, puis ce qui est

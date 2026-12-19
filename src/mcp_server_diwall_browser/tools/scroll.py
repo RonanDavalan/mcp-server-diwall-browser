@@ -48,7 +48,7 @@ class Arguments(ToolArguments):
 async def run(
     ctx: ToolContext, *, tab_id: str, dy: int | None, to: str | None, mark: int | None, snapshot_id: str | None, hover: bool, intent: str
 ) -> ToolOutput:
-    """Scroll a tab: by dy CSS pixels (-5000 to 5000), to the top or bottom, or to a marked element.
+    """Scroll a tab: by dy CSS pixels (negative goes up; limits.max_scroll_px may bound it), to the top or bottom, or to a marked element.
 
     Exactly one of dy, to and mark; mark goes with its snapshot_id. Never asks for a confirmation; the
     site the tab shows must be allowed, as for observe, and is checked before anything moves. In a tab the browser does not paint (behind another tab, window reduced) the

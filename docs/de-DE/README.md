@@ -91,7 +91,7 @@ Sendungen ab; lehnen Sie daher die Sendungen und die Zahlungen einer Website ab,
 
 ## Das Modell handelt für Sie
 
-Das Modell steuert Ihren Browser in Ihrem Auftrag: in den Sitzungen, in denen Sie angemeldet sind, für die Aufgabe, die Sie ihm gegeben haben, im Tempo eines Menschen. Es ist kein Roboter. Was der Server tut, damit die Navigation die eines Menschen bleibt: Er bindet sich an Ihren Browser an und startet keinen eigenen; er ändert weder die Identität noch die Header dieses Browsers; er wartet mindestens 250 ms zwischen zwei Aktionen und hält die Obergrenzen für Aktionen und Seiten ein, die Ihr Profil setzt (eine neue Installation setzt keine); mit `Ask me before acting` fragt er Sie vor einer Zahlung, einer Löschung, einer Änderung eines Geheimnisses, einem Versand oder einer Datei, die den Rechner verlässt. Die Anleitung, die der Server dem Modell gibt, sagt dasselbe: eine Seite nach der anderen, nichts in Masse gesammelt, keine Anfrage, die an einen Menschen oder einen Dienst wiederholt wird. Der Server besteht keine Prüfung an Ihrer Stelle: Eine Bildaufgabe oder ein Code, der an Sie geschickt wird, ist Ihre, und das Modell hält an und sagt es ([Abschnitt 8 des Bedienerhandbuchs](OPERATOR_GUIDE.md#das-modell-handelt-für-sie)).
+Das Modell steuert Ihren Browser in Ihrem Auftrag: in den Sitzungen, in denen Sie angemeldet sind, für die Aufgabe, die Sie ihm gegeben haben, im Tempo eines Menschen. Es ist kein Roboter. Was der Server tut, damit die Navigation die eines Menschen bleibt: Er bindet sich an Ihren Browser an und startet keinen eigenen; er ändert weder die Identität noch die Header dieses Browsers; er hält das Tempo und die Grenzen ein, die Ihr Profil setzt (eine neue Installation setzt keine); mit `Ask me before acting` fragt er Sie vor einer Zahlung, einer Löschung, einer Änderung eines Geheimnisses, einem Versand oder einer Datei, die den Rechner verlässt. Die Anleitung, die der Server dem Modell gibt, sagt dasselbe: eine Seite nach der anderen, nichts in Masse gesammelt, keine Anfrage, die an einen Menschen oder einen Dienst wiederholt wird. Der Server besteht keine Prüfung an Ihrer Stelle: Eine Bildaufgabe oder ein Code, der an Sie geschickt wird, ist Ihre, und das Modell hält an und sagt es ([Abschnitt 8 des Bedienerhandbuchs](OPERATOR_GUIDE.md#das-modell-handelt-für-sie)).
 
 ## Installieren
 
@@ -381,7 +381,7 @@ Bekannte Grenzen:
 
 - Die Sichtbarkeit ist ungefähr: Der Server berechnet weder Kontrast noch das Abschneiden durch `overflow`, sodass
   Text, den ein Mensch nicht lesen kann, das Modell dennoch erreichen kann.
-- Eine Beobachtung enthält höchstens 150 Markierungen und 400 Baumzeilen (`marks_truncated`, `tree_truncated`). Darüber
+- Begrenzt das Profil eine Beobachtung (`limits.max_marks`, `limits.max_tree_lines`; `marks_truncated`, `tree_truncated`), so gilt darüber
   hinaus behält der Server zuerst, was in einer Ebene über der Seite liegt (ein Dialog, ein modaler Knoten, ein
   fester oder klebender Knoten, der über sichtbarem Inhalt liegt, wie ein Cookie-Banner), im Baum unter einer
   `overlay`-Zeile aufgeführt, dann was sichtbar und frei ist, dann was sichtbar unter einer Ebene liegt

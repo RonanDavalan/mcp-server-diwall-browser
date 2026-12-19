@@ -763,7 +763,7 @@ class Actions:
             call_fields()["typing"] = "keys"
             typed_max = bounds.of("max_typed_chars", KEYS_LIMIT)
             if typed_max and len(text or "") > typed_max:
-                raise ToolError("unsupported_element", i18n.say("err_keys_too_long"))
+                raise ToolError("unsupported_element", i18n.say("err_keys_too_long", most=typed_max))
         profile = context.profile()
         again: Callable[[], Awaitable[Verified]]
         if at_focus:

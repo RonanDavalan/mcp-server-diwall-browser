@@ -92,7 +92,7 @@ sends in the modes that remove the window, so refuse the sends and the payments 
 
 ## The model acts for you
 
-The model drives your browser on your behalf: in the sessions you signed in to, on the task you gave it, at the pace of a person. It is not a robot. What the server does so that the navigation stays a person's: it attaches to your browser and starts none of its own; it changes neither the identity nor the headers of that browser; it waits at least 250 ms between two actions and keeps the ceilings on actions and pages that your profile sets (a new installation sets none); under `Ask me before acting` it asks you before a payment, a deletion, a change of secret, a send or a file that leaves. The guide that the server gives the model says the same: one page at a time, nothing collected in bulk, no request repeated to a person or a service. The server passes no check for you: a visual challenge or a code sent to you is yours, and the model stops and says so ([section 8 of the operator guide](docs/OPERATOR_GUIDE.md#the-model-acts-for-you)).
+The model drives your browser on your behalf: in the sessions you signed in to, on the task you gave it, at the pace of a person. It is not a robot. What the server does so that the navigation stays a person's: it attaches to your browser and starts none of its own; it changes neither the identity nor the headers of that browser; it keeps the pace and the limits that your profile sets (a new installation sets none); under `Ask me before acting` it asks you before a payment, a deletion, a change of secret, a send or a file that leaves. The guide that the server gives the model says the same: one page at a time, nothing collected in bulk, no request repeated to a person or a service. The server passes no check for you: a visual challenge or a code sent to you is yours, and the model stops and says so ([section 8 of the operator guide](docs/OPERATOR_GUIDE.md#the-model-acts-for-you)).
 
 ## Install
 
@@ -370,8 +370,7 @@ Known limits:
   value of a query parameter with a name such as `token`, and the fragment, are redacted.
 - Visibility is approximate: the server does not compute contrast or `overflow` clipping, so text a
   human cannot read can still reach the model.
-- An observation holds at most 150 marks and 400 tree lines (`marks_truncated`, `tree_truncated`).
-  Past that, the server keeps first what is in a layer above the page (a dialog, a modal node, a
+- Where the profile bounds an observation (`limits.max_marks`, `limits.max_tree_lines`; `marks_truncated`, `tree_truncated`), past the bound the server keeps first what is in a layer above the page (a dialog, a modal node, a
   fixed or sticky node painting over content in view, such as a cookie banner), listed under an
   `overlay` line in the tree, then what is in view and clear, then what is in view under a layer
   (`covered: true`, and a click on it is refused), then the rest. A banner that overlaps nothing in

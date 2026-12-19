@@ -88,7 +88,7 @@ aceptados en los modos que quitan la ventana; rechace por tanto los envíos y lo
 
 ## El modelo actúa por usted
 
-El modelo maneja su navegador en su nombre: en las sesiones en las que usted ha iniciado sesión, en la tarea que usted le ha dado, al ritmo de una persona. No es un robot. Lo que hace el servidor para que la navegación siga siendo la de una persona: se conecta a su navegador y no inicia ninguno propio; no cambia ni la identidad ni las cabeceras de ese navegador; espera al menos 250 ms entre dos acciones y respeta los topes de acciones y páginas que fija su perfil (una instalación nueva no fija ninguno); con `Ask me before acting` le pregunta antes de un pago, una eliminación, un cambio de secreto, un envío o un archivo que sale. La guía que el servidor da al modelo dice lo mismo: una página a la vez, nada recogido en masa, ninguna petición repetida a una persona o a un servicio. El servidor no pasa ninguna prueba en su lugar: una prueba visual o un código enviado a usted es suyo, y el modelo se detiene y lo dice ([sección 8 de la guía del operador](OPERATOR_GUIDE.md#el-modelo-actúa-por-usted)).
+El modelo maneja su navegador en su nombre: en las sesiones en las que usted ha iniciado sesión, en la tarea que usted le ha dado, al ritmo de una persona. No es un robot. Lo que hace el servidor para que la navegación siga siendo la de una persona: se conecta a su navegador y no inicia ninguno propio; no cambia ni la identidad ni las cabeceras de ese navegador; respeta el ritmo y los límites que fija su perfil (una instalación nueva no fija ninguno); con `Ask me before acting` le pregunta antes de un pago, una eliminación, un cambio de secreto, un envío o un archivo que sale. La guía que el servidor da al modelo dice lo mismo: una página a la vez, nada recogido en masa, ninguna petición repetida a una persona o a un servicio. El servidor no pasa ninguna prueba en su lugar: una prueba visual o un código enviado a usted es suyo, y el modelo se detiene y lo dice ([sección 8 de la guía del operador](OPERATOR_GUIDE.md#el-modelo-actúa-por-usted)).
 
 ## Instalar
 
@@ -369,7 +369,7 @@ Límites conocidos:
 
 - La visibilidad es aproximada: el servidor no calcula el contraste ni el recorte por `overflow`, así que un texto
   que una persona no puede leer puede llegar igualmente al modelo.
-- Una observación contiene como máximo 150 marcas y 400 líneas de árbol (`marks_truncated`, `tree_truncated`). Más
+- Si el perfil limita una observación (`limits.max_marks`, `limits.max_tree_lines`; `marks_truncated`, `tree_truncated`), más
   allá, el servidor conserva primero lo que está en una capa por encima de la página (un diálogo, un nodo modal, un
   nodo fijo o pegajoso pintado sobre contenido a la vista, como un banner de cookies), listado bajo una línea
   `overlay` en el árbol, después lo que está a la vista y despejado, después lo que está a la vista bajo una capa

@@ -47,7 +47,7 @@ class Arguments(ToolArguments):
 async def run(ctx: ToolContext, *, tab_id: str, for_: str, value: Any, timeout_s: float) -> ToolOutput:
     """Wait until a tab has loaded, shows a text, or shows an element with a role and a name.
 
-    Polls the page every 300 ms up to timeout_s (at most 60 s); never waits for a quiet network.
+    Polls the page every 300 ms up to timeout_s (limits.max_wait_s may cap it); never waits for a quiet network.
     The tab must show an allowed site, whatever is waited for (load, text or element); it is checked before the wait and again once the page has loaded. Returns met, and dialog_open when a dialog
     interrupted the wait. Errors: wait_timeout (for a text or an element, server.wait gives
     tree_lines_start, tree_lines_end, changed and busy, never a text of the page),

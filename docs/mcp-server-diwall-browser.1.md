@@ -109,7 +109,7 @@ The server offers sixteen tools to the model.
 :   Keep the whole content of a page, or a conversation of AI Studio or Qwen, in the encrypted directory: the server scrolls the page from top to bottom and writes a file, `markdown` by default or `html`, without the text passing through the model. The result gives the path, the size, the number of turns and whether the file is whole, never the text. The value of a field, a hidden text and the content of a frame of another origin are never written.
 
 **upload_file**
-:   Put one file of the operator's deposit (`depot/` of the encrypted directory) into a file field of a page, after a confirmation window that names the file, its size, the start of its digest, the site and the destination of the form. The model never reads the file and never gets its path; one file per call, at most 10 MB.
+:   Put one file of the operator's deposit (`depot/` of the encrypted directory) into a file field of a page, after a confirmation window that names the file, its size, the start of its digest, the site and the destination of the form. The model never reads the file and never gets its path; one file per call (`limits.upload_max_bytes` may cap its size).
 
 Every result comes as text and as `structuredContent`, which the output schema of the tool describes. One gesture runs at a time in a tab (`gesture_in_progress`) and one confirmation window is open at a time; a call that the client abandons does nothing more; a click or a key that may have sent something is not made again on that element before the tab is observed (`gesture_already_executed`). A client that runs code over the tools is described in section 2.2 of the operator guide.
 
@@ -215,7 +215,7 @@ holds no secret. A key that this version does not know is refused too, never ign
 :   `family` (`chrome`, `chromium`, `brave` or `opera`), `profile_dir` (the `--user-data-dir` of the dedicated profile) and `debug_port` (from 1024 to 65535, 9222 by default).
 
 `limits`
-:   `min_action_delay_ms` (250 by default), `max_actions_per_session` (1000), `max_pages_per_session` (200) and `max_unprompted_per_hour` (30: the gestures other than `edit` that go through without a window in a sliding hour); the values in brackets apply when the key is missing, `0` means no ceiling, and a new installation writes `0` for the three. A ceiling that is reached names the key to raise in `server.error.limit_key`; raising it acts at the next call.
+:   `min_action_delay_ms` (250 by default), `max_actions_per_session` (1000), `max_pages_per_session` (200) and `max_unprompted_per_hour` (30: the gestures other than `edit` that go through without a window in a sliding hour); the values in brackets apply when the key is missing, `0` means no ceiling, and a new installation writes `0` for the three. A ceiling that is reached names the key to raise in `server.error.limit_key`; raising it acts at the next call. Every other bound of size, count, duration or width is a key of `limits` too: a new installation sets none; the operator guide, section 5, lists them all.
 
 `upload_dir`
 :   The deposit of files that **upload_file** may send: an absolute path inside the encrypted directory, `depot/` of the server's directory by default (optional).

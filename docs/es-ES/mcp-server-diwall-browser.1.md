@@ -97,7 +97,7 @@ El servidor ofrece dieciséis herramientas al modelo.
 :   Guardar todo el contenido de una página, o una conversación de AI Studio o de Qwen, en el directorio cifrado: el servidor desplaza la página de arriba abajo y escribe un archivo, `markdown` por defecto o `html`, sin que el texto pase por el modelo. El resultado da la ruta, el tamaño, el número de turnos y dice si el archivo está entero, nunca el texto. El valor de un campo, un texto oculto y el contenido de un marco de otro origen nunca se escriben.
 
 **upload_file**
-:   Poner un archivo del depósito del operador (`depot/` del directorio cifrado) en un campo de archivo de una página, tras una ventana de confirmación que nombra el archivo, su tamaño, el comienzo de su huella, el sitio y el destino del formulario. El modelo nunca lee el archivo y nunca recibe su ruta; un archivo por llamada, 10 MB como máximo.
+:   Poner un archivo del depósito del operador (`depot/` del directorio cifrado) en un campo de archivo de una página, tras una ventana de confirmación que nombra el archivo, su tamaño, el comienzo de su huella, el sitio y el destino del formulario. El modelo nunca lee el archivo y nunca recibe su ruta; un archivo por llamada (`limits.upload_max_bytes` puede limitar su tamaño).
 
 Cada resultado llega como texto y como `structuredContent`, que el esquema de salida de la herramienta describe. Solo corre un gesto a la vez en una pestaña (`gesture_in_progress`) y solo hay una ventana de confirmación abierta a la vez; una llamada que el cliente abandona no hace nada más; un clic o una tecla que puede haber enviado algo no se repite sobre ese elemento antes de observar la pestaña (`gesture_already_executed`). El cliente que ejecuta código sobre las herramientas se describe en la sección 2.2 de la guía del operador.
 
@@ -182,7 +182,7 @@ archivo no contiene ningún secreto. Una clave que esta versión no conoce tambi
 :   `family` (`chrome`, `chromium`, `brave` u `opera`), `profile_dir` (el `--user-data-dir` del perfil propio) y `debug_port` (de 1024 a 65535, 9222 por defecto).
 
 `limits`
-:   `min_action_delay_ms` (250 por defecto), `max_actions_per_session` (1000), `max_pages_per_session` (200) y `max_unprompted_per_hour` (30: los gestos distintos de `edit` que pasan sin ventana en una hora deslizante); los valores entre paréntesis valen cuando falta la clave, `0` significa sin tope, y una instalación nueva escribe `0` en los tres. Un tope alcanzado nombra la clave que hay que subir en `server.error.limit_key`; subirla actúa en la llamada siguiente.
+:   `min_action_delay_ms` (250 por defecto), `max_actions_per_session` (1000), `max_pages_per_session` (200) y `max_unprompted_per_hour` (30: los gestos distintos de `edit` que pasan sin ventana en una hora deslizante); los valores entre paréntesis valen cuando falta la clave, `0` significa sin tope, y una instalación nueva escribe `0` en los tres. Un tope alcanzado nombra la clave que hay que subir en `server.error.limit_key`; subirla actúa en la llamada siguiente. Cualquier otro límite de tamaño, número, duración o anchura es también una clave de `limits`: una instalación nueva no pone ninguno; la guía del operador, sección 5, los da todos.
 
 `upload_dir`
 :   El depósito de archivos que **upload_file** puede enviar: una ruta absoluta dentro del directorio cifrado, `depot/` del directorio del servidor por defecto (opcional).

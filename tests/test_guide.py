@@ -294,9 +294,9 @@ def test_the_core_says_what_intent_category_does_with_submit() -> None:
 
 def test_the_reference_says_the_ceilings_the_upload_and_its_refusals() -> None:
     reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)[1]
-    ceilings = next(line for line in reference.splitlines() if "One process allows" in line)
-    assert "1000 actions" in ceilings and "200 pages" in ceilings and "250 ms" in ceilings
-    assert "50 pages" not in ceilings and "200 actions" not in ceilings
+    ceilings = next(line for line in reference.splitlines() if line.startswith("- Every bound"))
+    assert "a new installation sets none" in ceilings and "status gives the ones in force" in ceilings
+    assert "1000 actions" not in reference and "200 pages" not in reference
     row = next(line for line in reference.splitlines() if line.startswith("| upload_file |"))
     assert "file" in row and "mark" in row and "yes" in row
     press = next(line for line in reference.splitlines() if line.startswith("| press_key |"))
@@ -304,7 +304,7 @@ def test_the_reference_says_the_ceilings_the_upload_and_its_refusals() -> None:
     upload = next(line for line in reference.splitlines() if line.startswith("- upload_file_refused:"))
     for reason in ("outside_dir", "link", "not_regular", "too_large", "empty", "not_found", "changed"):
         assert reason in upload
-    assert "upload_dir" in reference and "10485760" in reference
+    assert "upload_dir" in reference and "limits.upload_max_bytes" in reference and "10485760" not in reference
     assert "Ce fichier quitte la machine" not in reference
 
 
@@ -315,7 +315,7 @@ def test_the_guide_never_gives_the_model_a_path_to_a_file() -> None:
 
 def test_the_reference_says_a_long_text_of_the_tree_is_cut_and_how_to_read_it_whole() -> None:
     reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)[1]
-    assert "cut at 200 characters" in reference
+    assert "limits.max_name_chars cuts" in reference and "cut at 200 characters" not in reference
     assert "include text" in reference and "limits.max_text_chars" in reference and "text_truncated" in reference
     assert "never the value of a field" in reference
 

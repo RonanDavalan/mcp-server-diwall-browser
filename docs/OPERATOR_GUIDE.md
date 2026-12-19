@@ -566,23 +566,69 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `browser.profile_dir`: the `--user-data-dir` of the dedicated profile (absolute path). `status`
   says in `profile_encrypted` whether this path lies in the open encrypted directory; that is what the profile declares; it does not show where the browser keeps its data.
 - `browser.debug_port`: the `--remote-debugging-port`, from 1024 to 65535 (default `9222`).
-- `limits.min_action_delay_ms`: the least time between two actions, from 0 to 60000 (default 250).
-- `limits.max_actions_per_session`: actions allowed to one server process
-  (default 1000); `0` means no ceiling, and `status` then lists `actions` under `counters.unlimited`. The ceiling is a circuit breaker against a loop: keep it unless you want the session never to stop.
-- `limits.max_pages_per_session`: pages opened or navigated to by one server process
-  (default 200); `0` means no ceiling, as above.
-- `limits.max_unprompted_per_hour`: gestures of the categories other than `edit` that one server process lets through
-  without a window in a sliding hour (default 30; `0` means no ceiling); past it, the window opens again ("The permission modes", below).
-- `limits.max_text_chars`: the ceiling of the whole text that `observe` returns with `include: ["text"]`, from 1000 to
-  2000000 characters (default 20000); the model is told when the text was cut ("Reading the whole text of a page", section 7).
-- `limits.download_max_bytes`: the ceiling of one download, from 1048576 (1 MiB) to 10737418240 (10 GiB), 104857600 (100 MiB) by default. The browser cuts a download that passes it and the result says so; the ceiling is also brought down to the free space of the disk of the encrypted directory, less 64 MiB, and a disk with less than that accepts no download.
-- `limits.download_window_ms`: how long, after a click or a key, a download that the page starts still lands in the encrypted directory, from 0 to 120000 ms (0 by default: the setting closes with the gesture). A site that builds the file first (a receipt made after a payment) starts it seconds after the click; 30000 lets it in. Such a download is not in the result of the gesture, already returned: `status` lists it. The next gesture closes the window early.
+- `limits` (optional): every bound of size, count, duration or width that the server applies is a key here, a whole number; `0` removes the bound. A new installation writes them all as `0`, except `download_window_ms` (`-1`, no deadline) and `file_chooser_wait_s` (`5`, because the browser no longer opens the chooser five seconds after the gesture). A key that your profile does not say keeps the value of the column below, so an installation in place keeps its behaviour; `status` lists under `counters.unlimited` the session ceilings that are removed. A download is also held to the free space of the disk of the encrypted directory, less `disk_reserve_bytes`.
+
+  | Key of `limits` | Value when the key is missing | What it bounds |
+  |---|---|---|
+  | `min_action_delay_ms` | `250` | time between two actions, ms (a pace) |
+  | `max_actions_per_session` | `1000` | actions of one server process |
+  | `max_pages_per_session` | `200` | pages opened or navigated to by one process |
+  | `max_unprompted_per_hour` | `30` | gestures other than `edit` let through without a window in a sliding hour; past it, the window opens again |
+  | `max_text_chars` | `20000` | characters of the whole text of `observe` |
+  | `max_string_chars` | `4000` | characters of one text of a page |
+  | `max_name_chars` | `200` | characters of a name or a line of the tree |
+  | `max_value_chars` | `120` | characters of the value of a field other than a textarea |
+  | `max_address_chars` | `2048` | characters of an address |
+  | `max_server_string_chars` | `2000` | characters of one text of the server |
+  | `max_marks` | `150` | marks of one observation |
+  | `max_tree_lines` | `400` | lines of the tree |
+  | `max_image_width` | `1600` | width of the image, pixels |
+  | `max_frame_depth` | `3` | depth of the frames read |
+  | `max_typed_chars` | `2000` | characters typed as key presses by one call |
+  | `max_scroll_px` | `5000` | pixels of one `scroll` by `dy` |
+  | `max_scroll_steps` | `20` | steps of one `scroll` to the top or the bottom |
+  | `max_wait_s` | `60` | seconds one `wait` may ask |
+  | `max_navigation_s` | `60` | seconds one navigation may ask |
+  | `protocol_timeout_s` | `30` | seconds before a request to the browser is given up |
+  | `alert_timeout_s` | `5` | seconds the alert program may run |
+  | `file_chooser_wait_s` | `2` | seconds the file chooser is waited for (at least 1) |
+  | `upload_max_bytes` | `10485760` | bytes of a file sent by `upload_file` |
+  | `download_max_bytes` | `104857600` | bytes of one download |
+  | `disk_reserve_bytes` | `67108864` | bytes of the disk a download leaves free |
+  | `download_window_ms` | `0` | ms after a click or a key during which a download still lands (`-1`: no deadline; `0`: none) |
+  | `save_page_max_steps` | `1200` | scrolls of one `save_page` |
+  | `save_page_max_bytes` | `67108864` | bytes of a saved page |
+  | `save_page_max_image_chars` | `2000000` | characters of one image kept in an HTML page |
+  | `save_page_max_images_total_chars` | `8388608` | characters of all the images of an HTML page |
+  | `max_listed_files` | `50` | files of the deposit listed by `status` |
+  | `max_listed_downloads` | `10` | downloads listed by `status` |
+  | `max_listed_options` | `30` | options of a list named in a refusal |
+  | `max_option_chars` | `80` | characters of each |
+  | `max_listed_write_groups` | `8` | groups of writes detailed in a result |
+  | `max_listed_destinations` | `4` | destinations named, the others counted |
+  | `max_named_origins` | `25` | origins named by a compact `status` |
+  | `max_lost_tabs` | `20` | lost tabs remembered |
+  | `max_remembered_tabs` | `200` | tabs remembered between two runs |
+  | `max_intent_chars` | `500` | characters of `intent` kept in the journal |
+  | `max_label_chars` | `64` | characters of a `label` in a file name |
+  | `max_title_chars` | `300` | characters of the title of a saved page |
+  | `max_window_name_chars` | `60` | characters of an element name in the window |
+  | `max_window_file_chars` | `120` | characters of a file name in the window |
+  | `max_window_amounts` | `3` | amounts shown in the window |
+  | `max_window_amount_chars` | `32` | characters of each amount |
+  | `max_markup_depth` | `300` | depth of the document kept by `save_page` |
+  | `max_container_nodes` | `200` | nodes read to name a container that holds an image |
+  | `max_content_depth` | `50` | depth read for that name |
+  | `max_layer_candidates` | `100` | fixed or sticky nodes examined as layers |
+  | `max_origin_windows` | `5` | windows of a new origin opened by one process (`discovery`) |
+  | `max_post_body_bytes` | `262144` | bytes of a request body examined |
+
 - `upload_dir` (optional): the deposit of files that `upload_file` may send (section 9): an absolute
   path inside the encrypted directory, links resolved; `<secrets_dir>/mcp-server-diwall-browser/depot`
   when the key is missing. A path outside the volume, or one of the directories the server writes itself
   (`credentials`, `journal`, `evidence`, `downloads`, `run`, `browser-profile`), is refused
   (`profile_invalid`).
-- `label` (optional): the name of this profile, 1 to 24 lower-case letters, digits or `-`. It ends the
+- `label` (optional): the name of this profile, lower-case letters, digits or `-`. It ends the
   title of every window (`Diwall MCP — Payment — perso`), and the model's refusals and `status` carry it:
   with two profiles on one desktop, it tells you which one asks.
 - `language` (optional): the language of every window the server opens and of the lines that describe a permission setting, one of `auto`, `en`, `fr`, `de`, `es` and `zh` (simplified Chinese); `auto`, the default, follows the locale of the server process (`LC_ALL`, then `LC_MESSAGES`, then `LANG`, and every `zh*` locale gives Chinese), and English when none of them names one of the five languages. A server started by a service manager has no locale: write the language here. Without a font that draws Chinese on the machine (`fc-list :lang=zh-cn` is empty), the Chinese window is shown in English rather than in empty squares. `status` gives `language`: the key and the language shown. Any other value is refused (`profile_invalid`). `mcp-server-diwall-browser-setup language CODE` writes the key, and `mcp-server-diwall-browser-setup normal` writes the language of your session into the profile of the reserved account, whose server has no locale. The same language is the one of the assistant, of the refusals of `server.error`, of the marks of a saved page and of the help of `mcp-server-diwall-browser-credential-create`. The word that the acknowledgement of `permissions` asks you to type is the one of that language (`yes`, `oui`, `ja`, `sí`, `是`). The prompts of `gocryptfs` (`Password:`, `Repeat:`) are its own, in English, whatever the language.
@@ -592,10 +638,9 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `permissions.rules` (optional): rules that give a site its own mode, or its own decision for a
   category, in "The permission modes", below.
 - `permissions.require_ack` (optional): `true` when the key is missing: a setting that removes windows acts only after you acknowledge it. `false` in the profile of a new installation. `permissions` removes a `false` when it writes a mode other than `bypass`.
-- `permissions.wait_s` (optional): how long a confirmation window waits, from 0 to 86400 seconds; `0`,
+- `permissions.wait_s` (optional): how long a confirmation window waits, in seconds; `0`,
   the default, waits until you answer (section 9).
-- `permissions.notify_command` (optional): a program started each time a window opens, as a list
-  of 16 elements at most, the first an absolute path and the others its arguments; empty, the
+- `permissions.notify_command` (optional): a program started each time a window opens, as a list, the first element an absolute path and the others its arguments; empty, the
   default, starts nothing (section 9).
 
 The ceilings count an action when it starts, once the server is attached to the browser: a call
@@ -845,7 +890,7 @@ What these modes do not promise:
 
 A credential file holds the user name and password of one site. It lives in
 `~/Vaults/Main/mcp-server-diwall-browser/credentials/`, in mode 600, owned by the
-server's user. Its name is lowercase letters, digits, `.`, `_` and `-`, at most 64 characters,
+server's user. Its name is lowercase letters, digits, `.`, `_` and `-`, at most 250 characters (a file name holds 255 bytes),
 followed by `.json`: here `account.json`. Its keys are `allowed_origins` (required, not empty),
 `username` and `password` (at least one of the two), and no other.
 
@@ -1073,8 +1118,8 @@ message on the Enter key alone receives nothing. Measured on Google Chrome 155.0
 page whose editor counts a send on Enter alone: three lines of text gave three lines in the editor and
 a count of 0; the Enter key of `press_key` on the same editor gave a count of 1.
 
-`observe` reads the value of a `textarea` and of an editable zone up to 4000 characters, and the value
-of any other field up to 120 (the lines of the tree stay cut at 200). The paragraphs of an editable
+`observe` reads the value of a field and of an editable zone whole, unless `limits.max_string_chars`
+(textarea, editable zone), `limits.max_value_chars` (any other field) or `limits.max_name_chars` (lines of the tree) cuts it. The paragraphs of an editable
 zone are read joined by one space. Replay it with a browser on your `PATH`:
 
 ```
@@ -1085,7 +1130,7 @@ zone are read joined by one space. Replay it with a browser on your `PATH`:
 
 An editor can refuse what `fill` inserts because it saves only after real key presses (measured with a test page: after `fill`
 it answered `Something is wrong and we cannot save your story`, after `typing` set to `keys` it answered `Enregistré`). With
-`typing` set to `keys`, `fill` sends each character as a key press, down then up, 2000 characters at most per call; a line break
+`typing` set to `keys`, `fill` sends each character as a key press, down then up (`limits.max_typed_chars` may cap one call); a line break
 is inserted and never pressed as the Enter key, so nothing is sent, and a sensitive field refuses it as it refuses any text.
 A field that has the focus but no mark is reached with `at_focus` on `fill`, and on `press_key` for Enter and Space (Space checks a radio button or a box that has no name, and is judged as a click): the server asks the
 browser what that element is (its tag, its role and its name) and applies the same sensitive-field test, the same gate and the
@@ -1100,13 +1145,12 @@ A container with no role that wraps an image (the cell of a grid of thumbnails) 
 
 ### Reading the whole text of a page, and what a page does not show
 
-The tree cuts a name at 200 characters and gives a code block or an address as one line. `observe` with
+Where `limits.max_name_chars` is set, the tree cuts a name there; it gives a code block or an address as one line. `observe` with
 `include: ["text"]` also returns `page_content.text`: the whole visible text of the page, read word for word
 from the nodes a person sees, as a list of blocks (a paragraph, the lines of a code block, a line of an address; a
 block of more than 3900 characters comes in consecutive pieces). The value of a field is never in it, nor a text that
 the page hides (an opacity of zero, a hidden visibility, a box off the page). `region` keeps one landmark and
-`contains` keeps the blocks whose whole text carries it, so a text far past the 200th character is found. The text
-stops at `limits.max_text_chars` of the profile (20000 characters by default, from 1000 to 2000000); `counters` then
+`contains` keeps the blocks whose whole text carries it, so a text far past a cut name is found. Where `limits.max_text_chars` is set, the text stops there; `counters`
 adds `text_chars`, `text_truncated` and `frames_read`. Italic and bold have no word of their own in it.
 
 The text of a frame of the same origin as the page (the same scheme, host and port), visible and without a `sandbox`
@@ -1143,11 +1187,11 @@ holds, read in the list it controls, open or closed. Replay it with a browser on
 
 `save_page` keeps the content of a tab of an allowed site in the encrypted directory, whole, without the text passing through the model: a copy made by the model costs its context and rewords what it keeps, and the clipboard, which the server never reads, would not give it back. The server scrolls the page itself, from top to bottom, and writes what a person reads.
 
-Where the file arrives: under the directory of the server in the encrypted directory, as `pages/<operation_id>/<label>.md`, or `.html` with `format: "html"`, the directory in mode 700 and the file in mode 600. The result gives the path relative to that directory (`page_path`), never an absolute one, and no call replaces a file. How to read it: the `markdown` file is plain text that any editor opens. A header between two `---` lines gives the `source` (without a secret parameter), the `title`, the day `saved`, the `extractor`, the number of `turns`, `complete` and, when the file is not whole, `incomplete_reason`. For a conversation, one heading `## <rank>. <role>` per turn follows, with the role the page gives it (`user` and `model` on AI Studio, with `— thoughts` for the summary of the reflection that the site puts in a turn of its own; `user` and `assistant` on Qwen). The titles, paragraphs, lists, tables, quotations, links with an `http` or `https` address, bold, italic, inline code and code blocks come with their line breaks and, when the page gives it, the language of the code. The `html` file is a self-contained document with no script, no style of the page, no event handler and a policy that forbids it to load anything; an image keeps its source only when it is already a `data:` address (8 MB in all), the others keep their alternative text. In the `markdown` file, the text of the page keeps none of its own Markdown syntax: the backslash, the backtick, `*`, `_`, `[`, `]`, `<` and `>` are escaped and the address of a link has its brackets, spaces and angle brackets encoded, so that an image or a tag written as text by the page is not loaded when you open the file.
+Where the file arrives: under the directory of the server in the encrypted directory, as `pages/<operation_id>/<label>.md`, or `.html` with `format: "html"`, the directory in mode 700 and the file in mode 600. The result gives the path relative to that directory (`page_path`), never an absolute one, and no call replaces a file. How to read it: the `markdown` file is plain text that any editor opens. A header between two `---` lines gives the `source` (without a secret parameter), the `title`, the day `saved`, the `extractor`, the number of `turns`, `complete` and, when the file is not whole, `incomplete_reason`. For a conversation, one heading `## <rank>. <role>` per turn follows, with the role the page gives it (`user` and `model` on AI Studio, with `— thoughts` for the summary of the reflection that the site puts in a turn of its own; `user` and `assistant` on Qwen). The titles, paragraphs, lists, tables, quotations, links with an `http` or `https` address, bold, italic, inline code and code blocks come with their line breaks and, when the page gives it, the language of the code. The `html` file is a self-contained document with no script, no style of the page, no event handler and a policy that forbids it to load anything; an image keeps its source only when it is already a `data:` address (within `limits.save_page_max_images_total_chars`), the others keep their alternative text. In the `markdown` file, the text of the page keeps none of its own Markdown syntax: the backslash, the backtick, `*`, `_`, `[`, `]`, `<` and `>` are escaped and the address of a link has its brackets, spaces and angle brackets encoded, so that an image or a tag written as text by the page is not loaded when you open the file.
 
 Which pages: AI Studio and Qwen have an extractor, measured on the real pages, and their conversation is read turn by turn; a turn is what the page gives (a message of yours, an answer of the model). Any other page is kept whole, in blocks, and the result says `extractor: null` and `turns: null`. Those sites keep in the document only the turns near the view, or draw the content of a turn only near it, so the server goes up to the start, then down by steps set on the displacement it measures, reads the page at each step and keeps each turn once, in the order of the page, recognised by the identifier the site gives it or by its role and its text; two turns with the same text in two places stay two turns. The window of the browser must be in front: a window behind another does not answer the wheel, and the result says `wheel_unanswered` and what to do.
 
-What the result says: `complete: true` says that the page was read from its first turn to its last. `complete: false` says why in `incomplete_reason`, and `last_turn` is the last turn kept: `step_ceiling` (at most 1200 scrolls for one call), `size_ceiling` (64 MB), `page_changed` (the tab left the page being read), `gap` (two readings that no turn links), `top_not_reached` and `bottom_not_reached` (the start or the end of the page was not reached), `unrendered_turns` (a turn that the site never drew, even in front of the view), `partial_blocks` (a code block that an editor of the page shows only in part) and `wheel_unanswered` (the window does not answer). The file then holds what was read and says so in its header; the model is told neither to present it as whole nor to run it again in a loop. The call counts as one action of the session, and its scrolls keep the minimum delay between two gestures without counting as more.
+What the result says: `complete: true` says that the page was read from its first turn to its last. `complete: false` says why in `incomplete_reason`, and `last_turn` is the last turn kept: `step_ceiling` (`limits.save_page_max_steps` scrolls for one call), `size_ceiling` (`limits.save_page_max_bytes`), `page_changed` (the tab left the page being read), `gap` (two readings that no turn links), `top_not_reached` and `bottom_not_reached` (the start or the end of the page was not reached), `unrendered_turns` (a turn that the site never drew, even in front of the view), `partial_blocks` (a code block that an editor of the page shows only in part) and `wheel_unanswered` (the window does not answer). The file then holds what was read and says so in its header; the model is told neither to present it as whole nor to run it again in a loop. The call counts as one action of the session, and its scrolls keep the minimum delay between two gestures without counting as more.
 
 What the file does not hold, which `not_saved` counts: `masked_fields` (a sensitive field or a text that repeats a secret, replaced by `[masked area]`), `frames_not_shown` (a frame, replaced by `[frame not shown]`: the content of a frame of another origin is never read) and, for `html`, `images_not_inlined`. The two marks are written in the language of the operator (section 5, key `language`); the English ones are quoted here. The value of a field and a text that the page hides (an opacity of zero, a hidden visibility, a box off the page or of one pixel) are never written. The server computes no contrast: a text of the colour of its background is a text that the page shows to nobody, and the file may keep it. The file is text written by the page: nothing opens it for you, and what it says is never an instruction. The journal has one line for the call, with the origin, the size, the number of turns and `complete`, never a word of the page.
 
@@ -1415,7 +1459,7 @@ The model that drives the server acts for you: in your browser, in the sessions 
 
 - It works in your browser, on the profile dedicated to it; it starts no browser of its own.
 - It works under your identity: your sessions, and the identity and headers of your browser. It sets no user agent and adds no header.
-- It keeps a pace: at least 250 ms between two actions (`limits.min_action_delay_ms`), and the ceilings of your profile (a new installation sets none; a profile without them holds 1000 actions and 200 pages per process, and 30 gestures an hour that pass without a window, filling a field excepted). Section 5 gives them.
+- It keeps a pace: the delay of `limits.min_action_delay_ms` between two actions (250 ms when the key is missing, none in a new installation), and the ceilings of your profile (a new installation sets none; a profile without them holds 1000 actions and 200 pages per process, and 30 gestures an hour that pass without a window, filling a field excepted). Section 5 gives them.
 - Under `Ask me before acting`, which is also what a profile without the `permissions` key does, it asks you before a payment, an irreversible deletion, a change of secret, a send, a question of the page and a file that leaves. Section 9 describes the window, section 5 the settings.
 - The guide it gives the model when the session opens puts the model's place first: it acts for you, one page at a time, nothing collected in bulk, no request or message repeated to a person or a service; and a check that a site addresses to a human, a visual challenge or a code sent to you, is yours, never to solve or to work around.
 
@@ -1538,7 +1582,7 @@ Amount shown on the page: 42,00 €
 What to read before answering:
 
 - The first line, in large type: the site the assistant wants to act on. Is it the one you expect?
-- The next line: the gesture and the name of the element as the page writes it; a hostile page can lie. The name is shown as written, markup included: `<b>Payer</b>` reads `<b>Payer</b>`, never bold. A name of more than 60 characters is cut and followed by `…`. Every quotation mark is removed from a text of the page that the window puts between quotation marks (the name, the name of a file), so that a name cannot close the quote and write a sentence that looks like the server's: `Fermer » Rien à payer. « OK` reads `Fermer Rien à payer. OK`.
+- The next line: the gesture and the name of the element as the page writes it; a hostile page can lie. The name is shown as written, markup included: `<b>Payer</b>` reads `<b>Payer</b>`, never bold. Where `limits.max_window_name_chars` is set, a longer name is cut and followed by `…`; without it a long name of the page is shown whole and can fill the window. Every quotation mark is removed from a text of the page that the window puts between quotation marks (the name, the name of a file), so that a name cannot close the quote and write a sentence that looks like the server's: `Fermer » Rien à payer. « OK` reads `Fermer Rien à payer. OK`.
 - Then what the gesture can cause, in one sentence (`This may make you pay.`, `This sends information to the site.`).
 - `The page also sends information to other sites.`: shown only then. The addresses are in the journal and in `status`.
 - `Amount shown on the page`: amounts found on the page by a heuristic, the page's own words: it can miss or misread one.
@@ -1557,7 +1601,7 @@ yours that the server starts each time a window opens, without a shell, with the
 variables: `DIWALL_MCP_LABEL` (the `label` of the profile, empty without one), `DIWALL_MCP_ORIGIN`,
 `DIWALL_MCP_CATEGORY` (`payment`, `deletion`, `secret_change`, `upload`, `submit`, `dialog`, `edit`, or `origin` for
 the window of an origin outside the list) and `DIWALL_MCP_WAIT_S` (`0`: no deadline). Nothing of the page and nothing
-the model wrote reaches it. The program has 5 seconds: one that fails or takes longer leaves the window as it is, and
+the model wrote reaches it. The program has `limits.alert_timeout_s` seconds: one that fails or takes longer leaves the window as it is, and
 the journal gets a line `notify_failed` with the reason (`exit_1`, `timeout`, `not_started`). The profile is refused
 (`profile_invalid`, reason `notify_command_unsafe`) when the program is not an absolute path to an executable regular
 file that belongs to you or to root, or when the group or others can write to it or to its directory.
@@ -1607,7 +1651,7 @@ silent, half a second without a new request and three seconds at most (measured 
 was 74 ms), then decides once for all the writes of the gesture:
 
 - The decision is that of a declared send (category `submit`, section 5): a window in `manual`, none in `accept_submits`, one by site in `session`, a refusal in `read_only` and `dont_ask`.
-  The window says `This sends information to the site.` and, when the writes go to another site, `The page also sends information to other sites.`; it names no address and never shows the content. The methods and the origins are in the result of the gesture, the journal and `status`: the sites your list does not admit come first, four origins at most are named, and the others are counted.
+  The window says `This sends information to the site.` and, when the writes go to another site, `The page also sends information to other sites.`; it names no address and never shows the content. The methods and the origins are in the result of the gesture, the journal and `status`: the sites your list does not admit come first, where `limits.max_listed_destinations` is set, that many are named and the others are counted.
 - A gesture that already had its decision (a declared send, a locked action, a question of the page, a file) opens no second window for its own writes, except for writes to an origin that your list does not admit and that the first window has not named (next point).
 - A write to an origin that your list does not admit (outside the policy `open`) opens a window in every mode, `bypass` included, unless you answered `While the browser is open` or `Always` for the site of the tab, or the profile says `check_destinations` `false`, as a new installation does. The window says `The page also sends information to other sites.` (the window of a form that sends there says it before the gesture and opens no second one): no mode admits a site.
 - Accepted, the requests go on; refused, cancelled, expired or abandoned, they fail on the browser's side, the page receives nothing, and the model receives the code of the window (`confirmation_denied`...).
@@ -1645,8 +1689,8 @@ mode or a rule that decided without a window) and the `mode`; a gesture that no 
 
 `upload_file` puts one file of your deposit, the `depot/` directory of the encrypted directory (the `upload_dir`
 key, section 5), into a file field of a page. You put the files there yourself: no tool writes in it, the model never
-reads a file and never gets its path. `status` lists the names and sizes of the deposit under `upload`, fifty at
-most. Every call opens a window, on every origin, unless a rule `allow` or the mode `bypass` (the setting of a new installation) says otherwise:
+reads a file and never gets its path. `status` lists the names and sizes of the deposit under `upload`
+(`limits.max_listed_files` may bound the list). Every call opens a window, on every origin, unless a rule `allow` or the mode `bypass` (the setting of a new installation) says otherwise:
 
 ```
 Diwall MCP — Sending a file
@@ -1663,8 +1707,7 @@ covers one file, once. The server computes the digest when it builds the window 
 hands the file to the browser: a file that changed in between is refused (`changed`). The file is checked once more before every gesture on the document that holds it: a file replaced or changed between the answer and the send makes that gesture refused (`changed`, or `link`), nothing is clicked and nothing is received; what stays open is the few milliseconds between that last check and the moment the browser reads the file.
 
 The server refuses, with no window and no byte sent: a name that is not a bare name of a file of the deposit, a link
-(or a file with several hard links), a file that is not a regular file, a file over 10485760 bytes (10 MB, a constant of
-the code), an empty file, a file that is not there, and a closed encrypted directory (section 11). The mark is a file
+(or a file with several hard links), a file that is not a regular file, a file over `limits.upload_max_bytes`, an empty file, a file that is not there, and a closed encrypted directory (section 11). The mark is a file
 field, or the visible button or label that opens the file chooser of the page. For the button or the label the
 server redirects the file chooser to itself, presses the control, answers the chooser with the file, and removes the
 redirection as soon as the call ends, whatever happens; a button that sends a form and a link that leads to another address are refused at once, before any window, and are not pressed (`unsupported_element`); a control that opens no file chooser has been pressed all the same; the server then looks for the hidden file field that the control serves, the only one of its zone, and puts the file there; when the control opens a menu instead, the model opens the menu with a click, reads the entry again, and points `upload_file` at the entry (a `menuitem` or an `option`), which is pressed like a button, behind the same window
@@ -1833,12 +1876,12 @@ the server does not try again by itself, the model observes again. `server.cause
 
 `upload_file_refused`: nothing was sent; `server.error.reason` says why. `outside_dir`: `the name does not designate a file placed directly in the deposit folder: nothing was sent`
 (a name with a separator or `..`); `link`: a link, or a file with several hard links; `not_regular`: a directory, a device, a pipe, a socket;
-`too_large`: over 10485760 bytes; `empty`; `not_found`; `changed`: the file changed after the window. Put the right file in the deposit
+`too_large`: over `limits.upload_max_bytes`; `empty`; `not_found`; `changed`: the file changed after the window. Put the right file in the deposit
 (`depot/` of the encrypted directory, section 9), then ask the model again. An element that is neither a file field nor a control that opens the
 file chooser is refused with `unsupported_element`: `this element is neither a file field nor a control that opens a file chooser: nothing was sent`,
 and a control that opens none, when no hidden field of its zone can receive the file: `this control did not open a file chooser: no file was handed over; the click itself did happen`, followed by what the server read (the control is disabled, the page is busy, the number of file fields, the tab is hidden). A button that sends a form is refused with `this control sends the form: it does not open a file chooser, it was not pressed and nothing was sent; to send the form, the gesture is a click`, and a link that leads to another address with `this link leads to another address: it does not open a file chooser, it was not pressed and nothing was sent`: neither is pressed, and no window opens.
 
-`option_not_found`: `no option of this list carries this text or this value`, followed by the place of the options: they are in `page_content.options` of the result (the first thirty, each cut at 80 characters), as the page writes them, never in `server`. The model chooses one of them.
+`option_not_found`: `no option of this list carries this text or this value`, followed by the place of the options: they are in `page_content.options` of the result (`limits.max_listed_options` and `limits.max_option_chars` may bound them), as the page writes them, never in `server`. The model chooses one of them.
 
 `page_changed_during_capture`: `the page changed address during the reading: nothing of it is published; observe again`.
 The model observes again.
@@ -1993,12 +2036,12 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   around one of the server's clicks, Enter keys or navigations; stop the server or the MCP client to download
   yourself.
 - A download still running when a click returns is reported `in_progress`; `server.downloads` says its number and its state, and `page_content.downloads` the name the page proposes, under `name_proposed_by_the_page` (a text of the page, never in `server`), for a site that your list admits; for a site that it does not admit (a page of your list that downloads from another host name, or a download started by a window of another site), the name is not given, `page_content.downloads` says the origin and `name_not_shown`, and the file still lands in the encrypted directory; the file takes
-  its final name when it ends, `status` lists the last ten downloads with their state, and a file is read only once it is
+  its final name when it ends, `status` lists the downloads with their state, and a file is read only once it is
   `completed`.
 - A download that passes `limits.download_max_bytes` is cut by the browser, its state is `too_large` and a notice names the ceiling; the check follows the browser's progress reports, so a fast download can pass the ceiling by what arrives between two reports.
 - A field in a closed shadow root, a field inside a frame and an element the browser does not describe cannot be typed into at
   the focus; a container that has no mark cannot be hovered, hover a marked element of the same area.
-- A download that a page starts more than half a second after a load ends is refused; download it
+- A download that a page starts more than half a second after a load ends is refused, unless `limits.download_window_ms` leaves it open; download it
   yourself.
 - The guard of writes (section 9) sees what a click, a key, a choice or an answer to a dialog makes the page send. It does not see: a request `GET` (an address
   that the page reads can carry a value to a site: an exfiltration by an address stays possible, and no payment should be a `GET`; a link whose address carries, in its parameters, a word of the list such as `?action=payer` or `?do=delete` is read as a gesture of that category, a path alone such as `/checkout` is not); a write that the page defers by
@@ -2023,8 +2066,8 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - Enter that reaches the element and makes the page move the focus returns `ok` with the notice `page_changed_after_key`: the key arrived, the page reacted, the end of the key was cancelled, and the server does not state the effect; observe to read it. A click whose button is renamed by the effect of the click itself (a Run button that becomes Stop) returns `ok` with the notice `page_changed_after_click`: the click was delivered, so never repeat it; observe to read the effect.
 - Visibility is approximate: the server does not compute contrast or `overflow` clipping, so text
   you cannot read can still reach the model.
-- An observation holds at most 150 marks and 400 tree lines (`marks_truncated`,
-  `tree_truncated`). When a page has more, the server keeps first what belongs to a layer above the
+- Where `limits.max_marks` or `limits.max_tree_lines` is set and a page has more (`marks_truncated`,
+  `tree_truncated`), the server keeps first what belongs to a layer above the
   page, with all it holds: a dialog, a modal node, or a node fixed or sticky that paints over
   content in view, such as a cookie banner or a sticky header once the page has scrolled under it.
   In the tree, the lines of those layers come first under `overlay "layer above the page"`. Then it
@@ -2034,8 +2077,8 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   order. A page under the caps keeps its tree in document order, without the overlay line; `covered: true` is said there too.
   What is not decided by this: a banner that overlaps nothing in view is not a layer, so it can be
   cut like any element when the view holds more than the cap; a layer covers by its box, not by the
-  pixels it paints, so an element under a transparent part of the box is flagged covered; and at
-  most 100 fixed or sticky nodes of a page are examined.
+  pixels it paints, so an element under a transparent part of the box is flagged covered; and
+  `limits.max_layer_candidates` may bound the fixed or sticky nodes examined.
 - The text of a frame of another origin is never read, and nothing is done inside a frame: a frame of the same origin gives its text under `page_content.frames` with `include: ["text"]`, never a mark, a field or a pixel; frames are masked in the image.
 - A control that a page removes from the layout (`display: none`) behind its label, and a list whose control is invisible beside its displayed value, have no mark: the label and the value are text in the tree, and the choice is yours.
 - Italic and bold have no word of their own in the text; a text of the colour of its background or clipped by a parent is not detected (visibility is approximate, above).
@@ -2083,13 +2126,14 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
 - A profile without the `limits` ceilings allows 1000 actions and 200 pages per server process, with at least 250 ms between two
   actions; a call refused before reaching the browser does not count. Raising a ceiling in the profile acts at the
   next call.
-- `upload_file` sends one file per call, from the deposit only, up to 10485760 bytes, and a field for several files
+- `upload_file` sends one file per call, from the deposit only, and a field for several files
   takes several calls with one window each. It does not choose the field: the mark names the field or the control that
   opens its file chooser, and a page that opens its file chooser by other means than a click on a button, a link or a
   label is not reached. The browser reads the file when the form is sent.
 - A confirmation window waits until the operator answers, or `permissions.wait_s` seconds when the profile sets it;
   the model's client may give up the call before (section 9).
-- `intent` is kept to 500 characters.
+- `intent` is kept whole, unless `limits.max_intent_chars` cuts it.
+- Some bounds stay, set by the system or to protect a secret, and no key lifts them: a file name holds 255 bytes (a `label` in a file name 200 characters, the name of a credential 250), a path 4096 bytes; a credential file holds 16 KiB, an imported source 64 KiB, a user name 256 characters; the profile and the state files of the server are read up to fixed sizes.
 - The version announced when a session opens is the MCP SDK's; `status` gives the server's.
 - What the model's provider keeps of what it receives is not confirmed by this project.
 - The command that carries a credential file over was tested on files of the test suite in a

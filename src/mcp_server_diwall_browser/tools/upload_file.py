@@ -42,7 +42,7 @@ async def run(ctx: ToolContext, *, tab_id: str, snapshot_id: str, mark: int, fil
     digest, the site and where the form sends: one answer covers one file, once. You never read the file and never
     get its path. One file per call; a field for several files takes several calls.
     Refused at once, with no window and nothing sent: upload_file_refused with server.error.reason outside_dir
-    (the name is not a bare name of the deposit), link, not_regular, too_large (over 10485760 bytes), empty,
+    (the name is not a bare name of the deposit), link, not_regular, too_large (over limits.upload_max_bytes), empty,
     not_found, or changed (the file changed after the window); unsupported_element for an element that is neither
     a file field nor a control that opens the file chooser, and for a button that sends a form or a link to another
     address (neither is pressed); origin_not_allowed; encrypted_dir_closed.

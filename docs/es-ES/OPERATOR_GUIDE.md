@@ -553,15 +553,63 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   dice en `profile_encrypted` si esta ruta está en el directorio cifrado abierto; es lo que dice
   el perfil, no el lugar donde el navegador guarda sus datos.
 - `browser.debug_port`: el `--remote-debugging-port`, de 1024 a 65 535 (por defecto `9222`).
-- `limits.min_action_delay_ms`: el menor tiempo entre dos acciones, de 0 a 60 000 (por defecto 250).
-- `limits.max_actions_per_session`: acciones permitidas a un proceso del servidor (por defecto 1000); `0` significa sin tope, y `status` lista entonces `actions` en `counters.unlimited`. El tope es un cortacircuitos contra un bucle: consérvelo salvo que quiera que la sesión no se detenga nunca.
-- `limits.max_pages_per_session`: páginas abiertas o a las que navega un proceso del servidor
-  (por defecto 200); `0` significa sin tope, como arriba.
-- `limits.max_unprompted_per_hour`: los gestos de categorías distintas de `edit` que un proceso del servidor deja pasar sin
-  ventana en una hora deslizante (por defecto 30; `0` significa sin tope); pasado ese tope, la ventana vuelve a abrirse («Los modos de permiso», más abajo).
-- `limits.max_text_chars`: el tope del texto entero que `observe` devuelve con `include: ["text"]`, de 1000 a 2 000 000 caracteres (por defecto 20 000); se avisa al modelo cuando el texto se cortó («Leer el texto entero de una página», sección 7).
-- `limits.download_max_bytes`: el tope de una descarga, de 1 048 576 (1 MiB) a 10 737 418 240 (10 GiB), 104 857 600 (100 MiB) por defecto. El navegador corta una descarga que lo supera y el resultado lo dice; el tope también se reduce al espacio libre del disco del directorio cifrado, menos 64 MiB, y un disco con menos no acepta ninguna descarga.
-- `limits.download_window_ms`: cuánto tiempo después de un clic o de una tecla una descarga iniciada por la página todavía entra en el directorio cifrado, de 0 a 120 000 ms (por defecto 0: el ajuste se cierra con el gesto). Un sitio que primero prepara el archivo (un justificante generado tras un pago) la inicia varios segundos después del clic; 30 000 la deja entrar. Esa descarga no está en el resultado del gesto, ya devuelto: `status` la enumera. El gesto siguiente cierra la ventana antes de tiempo.
+- `limits` (opcional): cada límite de tamaño, número, duración o anchura que aplica el servidor es aquí una clave con un número entero; `0` quita el límite. Una instalación nueva las escribe todas a `0`, salvo `download_window_ms` (`-1`, sin plazo) y `file_chooser_wait_s` (`5`, porque el navegador ya no abre el selector cinco segundos después del gesto). Una clave que su perfil no dice conserva el valor de la columna de abajo: una instalación existente conserva así su comportamiento; `status` pone en `counters.unlimited` los topes de sesión quitados. Una descarga se limita además al espacio libre del disco del directorio cifrado, menos `disk_reserve_bytes`.
+
+  | Clave de `limits` | Valor cuando falta la clave | Qué limita |
+  |---|---|---|
+  | `min_action_delay_ms` | `250` | tiempo entre dos acciones, ms (un ritmo) |
+  | `max_actions_per_session` | `1000` | acciones de un proceso del servidor |
+  | `max_pages_per_session` | `200` | páginas abiertas o visitadas por un proceso |
+  | `max_unprompted_per_hour` | `30` | gestos distintos de `edit` que pasan sin ventana en una hora deslizante; después, la ventana vuelve a abrirse |
+  | `max_text_chars` | `20000` | caracteres del texto entero de `observe` |
+  | `max_string_chars` | `4000` | caracteres de un texto de una página |
+  | `max_name_chars` | `200` | caracteres de un nombre o de una línea del árbol |
+  | `max_value_chars` | `120` | caracteres del valor de un campo que no sea un área de texto |
+  | `max_address_chars` | `2048` | caracteres de una dirección |
+  | `max_server_string_chars` | `2000` | caracteres de un texto del servidor |
+  | `max_marks` | `150` | marcas de una observación |
+  | `max_tree_lines` | `400` | líneas del árbol |
+  | `max_image_width` | `1600` | anchura de la imagen, en píxeles |
+  | `max_frame_depth` | `3` | profundidad de los marcos leídos |
+  | `max_typed_chars` | `2000` | caracteres tecleados tecla a tecla en una llamada |
+  | `max_scroll_px` | `5000` | píxeles de un `scroll` con `dy` |
+  | `max_scroll_steps` | `20` | pasos de un `scroll` hasta arriba o hasta abajo |
+  | `max_wait_s` | `60` | segundos que puede pedir un `wait` |
+  | `max_navigation_s` | `60` | segundos que puede pedir una navegación |
+  | `protocol_timeout_s` | `30` | segundos antes de abandonar una petición al navegador |
+  | `alert_timeout_s` | `5` | segundos concedidos al programa de alerta |
+  | `file_chooser_wait_s` | `2` | segundos de espera del selector de archivos (1 como mínimo) |
+  | `upload_max_bytes` | `10485760` | bytes de un archivo enviado por `upload_file` |
+  | `download_max_bytes` | `104857600` | bytes de una descarga |
+  | `disk_reserve_bytes` | `67108864` | bytes del disco que una descarga deja libres |
+  | `download_window_ms` | `0` | ms tras un clic o una tecla durante los que una descarga aún entra (`-1`: sin plazo; `0`: ninguna) |
+  | `save_page_max_steps` | `1200` | desplazamientos de un `save_page` |
+  | `save_page_max_bytes` | `67108864` | bytes de una página guardada |
+  | `save_page_max_image_chars` | `2000000` | caracteres de una imagen conservada en una página HTML |
+  | `save_page_max_images_total_chars` | `8388608` | caracteres de todas las imágenes de una página HTML |
+  | `max_listed_files` | `50` | archivos del depósito listados por `status` |
+  | `max_listed_downloads` | `10` | descargas listadas por `status` |
+  | `max_listed_options` | `30` | opciones de una lista nombradas en una negativa |
+  | `max_option_chars` | `80` | caracteres de cada una |
+  | `max_listed_write_groups` | `8` | grupos de escrituras detallados en un resultado |
+  | `max_listed_destinations` | `4` | destinos nombrados, los demás contados |
+  | `max_named_origins` | `25` | orígenes nombrados por un `status` compacto |
+  | `max_lost_tabs` | `20` | pestañas perdidas recordadas |
+  | `max_remembered_tabs` | `200` | pestañas recordadas entre dos ejecuciones |
+  | `max_intent_chars` | `500` | caracteres de `intent` guardados en el diario |
+  | `max_label_chars` | `64` | caracteres de un `label` en un nombre de archivo |
+  | `max_title_chars` | `300` | caracteres del título de una página guardada |
+  | `max_window_name_chars` | `60` | caracteres del nombre de un elemento en la ventana |
+  | `max_window_file_chars` | `120` | caracteres de un nombre de archivo en la ventana |
+  | `max_window_amounts` | `3` | importes mostrados en la ventana |
+  | `max_window_amount_chars` | `32` | caracteres de cada importe |
+  | `max_markup_depth` | `300` | profundidad del documento conservada por `save_page` |
+  | `max_container_nodes` | `200` | nodos leídos para nombrar un bloque que lleva una imagen |
+  | `max_content_depth` | `50` | profundidad leída para ese nombre |
+  | `max_layer_candidates` | `100` | nodos fijos o adhesivos examinados como capas |
+  | `max_origin_windows` | `5` | ventanas de origen nuevo abiertas por un proceso (`discovery`) |
+  | `max_post_body_bytes` | `262144` | bytes examinados del cuerpo de una petición |
+
 - `upload_dir` (opcional): el depósito de archivos que `upload_file` puede enviar (sección 9): una ruta absoluta dentro del
   directorio cifrado, con los enlaces resueltos; `<secrets_dir>/mcp-server-diwall-browser/depot` cuando falta la clave. Se
   rechaza (`profile_invalid`) una ruta fuera del volumen o uno de los directorios que el servidor escribe él mismo
@@ -576,7 +624,7 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `permissions.rules` (opcional): reglas que dan a un sitio su propio modo, o su propia decisión para
   una categoría, en «Los modos de permiso», más abajo.
 - `permissions.require_ack` (opcional): `true` cuando falta la clave: un ajuste que quita ventanas solo actúa después de su acuse. `false` en el perfil de una instalación nueva. `permissions` retira un `false` cuando escribe un modo distinto de `bypass`.
-- `permissions.wait_s` (opcional): cuánto espera una ventana de confirmación, de 0 a 86 400 segundos; `0`, el valor por
+- `permissions.wait_s` (opcional): cuánto espera una ventana de confirmación, en segundos; `0`, el valor por
   defecto, espera a que usted responda (sección 9).
 - `permissions.notify_command` (opcional): un programa que se inicia al abrirse cada ventana, como una lista de 16
   elementos como máximo, el primero una ruta absoluta y los demás sus argumentos; vacía, el valor por defecto, no inicia nada
@@ -819,7 +867,7 @@ Lo que estos modos no prometen:
 
 Un archivo de credenciales contiene el nombre de usuario y la contraseña de un sitio. Vive en
 `~/Vaults/Main/mcp-server-diwall-browser/credentials/`, en modo 600, y es propiedad del
-usuario del servidor. Su nombre se compone de letras minúsculas, cifras, `.`, `_` y `-`, como máximo 64 caracteres,
+usuario del servidor. Su nombre se compone de letras minúsculas, cifras, `.`, `_` y `-`, como máximo 250 caracteres (un nombre de archivo admite 255 bytes),
 seguido de `.json`: aquí `account.json`. Sus claves son `allowed_origins` (obligatoria, no vacía),
 `username` y `password` (al menos una de las dos), y ninguna otra.
 
@@ -1044,8 +1092,8 @@ mensaje solo con la tecla Intro no recibe nada. Medido en Google Chrome 155.0.80
 cuyo editor cuenta un envío solo con Intro: tres líneas de texto dieron tres líneas en el editor y
 un recuento de 0; la tecla Intro de `press_key` en el mismo editor dio un recuento de 1.
 
-`observe` lee el valor de un `textarea` y de una zona editable hasta 4000 caracteres, y el valor
-de cualquier otro campo hasta 120 (las líneas del árbol siguen cortadas a 200). Los párrafos de una zona editable
+`observe` lee entero el valor de un campo y de una zona editable, salvo que `limits.max_string_chars`
+(área de texto, zona editable), `limits.max_value_chars` (otros campos) o `limits.max_name_chars` (líneas del árbol) lo corten. Los párrafos de una zona editable
 se leen unidos por un espacio. Repítalo con un navegador en su `PATH`:
 
 ```
@@ -1056,7 +1104,7 @@ se leen unidos por un espacio. Repítalo con un navegador en su `PATH`:
 
 Un editor puede rechazar lo que `fill` inserta, porque solo guarda tras pulsaciones reales de teclas (medido con una página de
 prueba: tras `fill` respondía `Something is wrong and we cannot save your story`, tras `typing` en `keys` respondía
-`Enregistré`). Con `typing` en `keys`, `fill` envía cada carácter como una pulsación de tecla, pulsada y soltada, 2000 caracteres
+`Enregistré`). Con `typing` en `keys`, `fill` envía cada carácter como una pulsación de tecla, pulsada y soltada, caracteres que `limits.max_typed_chars` permita,
 como máximo por llamada; un salto de línea se inserta y nunca se pulsa como la tecla Intro, así que no se envía nada, y un campo
 sensible lo rechaza como rechaza cualquier texto. Un campo que tiene el foco sin tener marca se alcanza con `at_focus` en `fill`,
 y en `press_key` para Intro y Espacio (Espacio marca un botón de opción o una casilla sin nombre y se juzga como un clic): el servidor pregunta al navegador qué es ese elemento (su etiqueta, su rol y su nombre) y aplica la
@@ -1072,12 +1120,12 @@ Un contenedor sin rol que envuelve una imagen (la casilla de una cuadrícula de 
 
 ### Leer el texto entero de una página, y lo que una página no muestra
 
-El árbol corta un nombre a los 200 caracteres y da un bloque de código o una dirección en una sola línea. `observe` con
+Si `limits.max_name_chars` está puesto, el árbol corta ahí un nombre; da un bloque de código o una dirección en una sola línea. `observe` con
 `include: ["text"]` devuelve también `page_content.text`: todo el texto visible de la página, leído palabra por palabra en
 los nodos que una persona ve, como lista de bloques (un párrafo, las líneas de un bloque de código, una línea de una
 dirección; un bloque de más de 3900 caracteres llega en trozos consecutivos). El valor de un campo nunca figura en él, ni un
 texto que la página oculta (opacidad cero, visibilidad oculta, un cuadro fuera de la página). `region` conserva un punto de
-referencia de la página y `contains` conserva los bloques cuyo texto entero lo lleva: un texto muy pasado el carácter 200 se
+referencia de la página y `contains` conserva los bloques cuyo texto entero lo lleva: un texto muy pasado un nombre cortado se
 encuentra. El texto se detiene en `limits.max_text_chars` del perfil (20 000 caracteres por defecto, de 1000 a 2 000 000);
 `counters` añade entonces `text_chars`, `text_truncated` y `frames_read`. La cursiva y la negrita no tienen palabra propia en él.
 
@@ -1115,11 +1163,11 @@ opción que retiene su componente, leída en la lista que controla, abierta o ce
 
 `save_page` guarda el contenido de una pestaña de un sitio admitido en el directorio cifrado, entero, sin que el texto pase por el modelo: una copia hecha por el modelo cuesta su contexto y reformula lo que guarda, y el portapapeles, que el servidor nunca lee, no la devolvería. El servidor desplaza la página él mismo, de arriba abajo, y escribe lo que una persona lee.
 
-Dónde llega el archivo: bajo el directorio del servidor en el directorio cifrado, como `pages/<operation_id>/<label>.md`, o `.html` con `format: "html"`, el directorio en modo 700 y el archivo en modo 600. El resultado da la ruta relativa a ese directorio (`page_path`), nunca una absoluta, y ninguna llamada reemplaza un archivo. Cómo leerlo: el archivo `markdown` es texto simple que abre cualquier editor. Un encabezado entre dos líneas `---` da la `source` (sin parámetro secreto), el `title`, el día `saved`, el `extractor`, el número de `turns`, `complete` y, cuando el archivo no está entero, `incomplete_reason`. Para una conversación sigue un título `## <rank>. <role>` por turno, con el rol que la página le da (`user` y `model` en AI Studio, con `— thoughts` para el resumen de la reflexión que el sitio pone en un turno aparte; `user` y `assistant` en Qwen). Los títulos, párrafos, listas, tablas, citas, enlaces con una dirección `http` o `https`, negrita, cursiva, código en línea y bloques de código vienen con sus saltos de línea y, cuando la página lo da, el lenguaje del código. El archivo `html` es un documento autónomo sin script, sin estilo de la página, sin gestor de eventos y con una política que le prohíbe cargar nada; una imagen solo conserva su fuente si ya es una dirección `data:` (8 MB en total), las demás conservan su texto alternativo. En el archivo `markdown`, el texto de la página no conserva nada de su propia sintaxis Markdown: la barra invertida, el acento grave, `*`, `_`, `[`, `]`, `<` y `>` se escapan y la dirección de un enlace tiene sus paréntesis, espacios y corchetes angulares codificados, de modo que una imagen o una etiqueta que la página escribe como texto no se carga al abrir el archivo.
+Dónde llega el archivo: bajo el directorio del servidor en el directorio cifrado, como `pages/<operation_id>/<label>.md`, o `.html` con `format: "html"`, el directorio en modo 700 y el archivo en modo 600. El resultado da la ruta relativa a ese directorio (`page_path`), nunca una absoluta, y ninguna llamada reemplaza un archivo. Cómo leerlo: el archivo `markdown` es texto simple que abre cualquier editor. Un encabezado entre dos líneas `---` da la `source` (sin parámetro secreto), el `title`, el día `saved`, el `extractor`, el número de `turns`, `complete` y, cuando el archivo no está entero, `incomplete_reason`. Para una conversación sigue un título `## <rank>. <role>` por turno, con el rol que la página le da (`user` y `model` en AI Studio, con `— thoughts` para el resumen de la reflexión que el sitio pone en un turno aparte; `user` y `assistant` en Qwen). Los títulos, párrafos, listas, tablas, citas, enlaces con una dirección `http` o `https`, negrita, cursiva, código en línea y bloques de código vienen con sus saltos de línea y, cuando la página lo da, el lenguaje del código. El archivo `html` es un documento autónomo sin script, sin estilo de la página, sin gestor de eventos y con una política que le prohíbe cargar nada; una imagen solo conserva su fuente si ya es una dirección `data:` (dentro de `limits.save_page_max_images_total_chars`), las demás conservan su texto alternativo. En el archivo `markdown`, el texto de la página no conserva nada de su propia sintaxis Markdown: la barra invertida, el acento grave, `*`, `_`, `[`, `]`, `<` y `>` se escapan y la dirección de un enlace tiene sus paréntesis, espacios y corchetes angulares codificados, de modo que una imagen o una etiqueta que la página escribe como texto no se carga al abrir el archivo.
 
 Qué páginas: AI Studio y Qwen tienen un extractor, medido en las páginas reales, y su conversación se lee turno a turno; un turno es lo que la página da (un mensaje suyo, una respuesta del modelo). Cualquier otra página se guarda entera, en bloques, y el resultado dice `extractor: null` y `turns: null`. Esos sitios solo mantienen en el documento los turnos cercanos a la vista, o solo dibujan el contenido de un turno cerca de ella: el servidor sube, por tanto, hasta el principio, luego baja por pasos ajustados al desplazamiento que mide, lee la página en cada paso y guarda cada turno una vez, en el orden de la página, reconocido por el identificador que el sitio le da o por su rol y su texto; dos turnos con el mismo texto en dos lugares siguen siendo dos turnos. La ventana del navegador debe estar delante: una ventana detrás de otra no responde a la rueda, y el resultado dice `wheel_unanswered` y qué hacer.
 
-Lo que dice el resultado: `complete: true` dice que la página se leyó de su primer turno a su último. `complete: false` da la razón en `incomplete_reason`, y `last_turn` es el último turno guardado: `step_ceiling` (como máximo 1200 desplazamientos por llamada), `size_ceiling` (64 MB), `page_changed` (la pestaña dejó la página que leía), `gap` (dos lecturas que ningún turno enlaza), `top_not_reached` y `bottom_not_reached` (no se alcanzó el principio o el final de la página), `unrendered_turns` (un turno que el sitio nunca dibujó, ni siquiera delante de la vista), `partial_blocks` (un bloque de código que un editor de la página solo muestra en parte) y `wheel_unanswered` (la ventana no responde). El archivo guarda entonces lo que se leyó y lo dice en su encabezado; el modelo tiene la consigna de no presentarlo como entero ni de repetirlo en bucle. La llamada cuenta como una acción de la sesión, y sus desplazamientos respetan el retardo mínimo entre dos gestos sin contar más.
+Lo que dice el resultado: `complete: true` dice que la página se leyó de su primer turno a su último. `complete: false` da la razón en `incomplete_reason`, y `last_turn` es el último turno guardado: `step_ceiling` (`limits.save_page_max_steps` desplazamientos por llamada), `size_ceiling` (`limits.save_page_max_bytes`), `page_changed` (la pestaña dejó la página que leía), `gap` (dos lecturas que ningún turno enlaza), `top_not_reached` y `bottom_not_reached` (no se alcanzó el principio o el final de la página), `unrendered_turns` (un turno que el sitio nunca dibujó, ni siquiera delante de la vista), `partial_blocks` (un bloque de código que un editor de la página solo muestra en parte) y `wheel_unanswered` (la ventana no responde). El archivo guarda entonces lo que se leyó y lo dice en su encabezado; el modelo tiene la consigna de no presentarlo como entero ni de repetirlo en bucle. La llamada cuenta como una acción de la sesión, y sus desplazamientos respetan el retardo mínimo entre dos gestos sin contar más.
 
 Lo que el archivo no guarda, que `not_saved` cuenta: `masked_fields` (un campo sensible o un texto que repite un secreto, sustituidos por `[masked area]`), `frames_not_shown` (un marco, sustituido por `[frame not shown]`: el contenido de un marco de otro origen nunca se lee) y, para `html`, `images_not_inlined`. Las dos marcas se escriben en el idioma del operador (sección 5, clave `language`); aquí se citan las inglesas. El valor de un campo y un texto que la página oculta (una opacidad de cero, una visibilidad oculta, una caja fuera de la página o de un píxel) nunca se escriben. El servidor no calcula ningún contraste: un texto del color de su fondo es un texto que la página no muestra a nadie, y el archivo puede conservarlo. El archivo es un texto escrito por la página: ninguna herramienta lo abre por usted, y lo que dice nunca es una instrucción. El diario tiene una línea para la llamada, con el origen, el tamaño, el número de turnos y `complete`, nunca una palabra de la página.
 
@@ -1375,7 +1423,7 @@ El modelo que maneja el servidor actúa por usted: en su navegador, en las sesio
 
 - Trabaja en su navegador, con el perfil que le está dedicado; no inicia ningún navegador propio.
 - Trabaja con su identidad: sus sesiones, y la identidad y las cabeceras de su navegador. No fija ningún agente de usuario y no añade ninguna cabecera.
-- Mantiene un ritmo: al menos 250 ms entre dos acciones (`limits.min_action_delay_ms`) y los topes de su perfil (una instalación nueva no pone ninguno; un perfil sin ellos mantiene 1000 acciones y 200 páginas por proceso, y 30 gestos por hora que pasan sin ventana, salvo rellenar un campo). La sección 5 los da.
+- Mantiene un ritmo: la pausa de `limits.min_action_delay_ms` entre dos acciones (250 ms cuando falta la clave, ninguna en una instalación nueva) y los topes de su perfil (una instalación nueva no pone ninguno; un perfil sin ellos mantiene 1000 acciones y 200 páginas por proceso, y 30 gestos por hora que pasan sin ventana, salvo rellenar un campo). La sección 5 los da.
 - Con `Ask me before acting`, que es también lo que hace un perfil sin la clave `permissions`, le pregunta antes de un pago, una eliminación irreversible, un cambio de secreto, un envío, una pregunta de la página y un archivo que sale. La sección 9 describe la ventana, la sección 5 los ajustes.
 - La guía que da al modelo al abrir la sesión pone primero el lugar del modelo: actúa por usted, una página a la vez, nada recogido en masa, ninguna petición ni mensaje repetidos a una persona o a un servicio; y una prueba que un sitio dirige a un humano, un desafío visual o un código enviado a usted, es suya, nunca para resolver ni para eludir.
 
@@ -1500,7 +1548,7 @@ Amount shown on the page: 42,00 €
 Lo que hay que leer antes de responder:
 
 - La primera línea, en grande: el sitio en el que el asistente quiere actuar. ¿Es el que usted espera?
-- La línea siguiente: el gesto y el nombre del elemento tal como la página lo escribe; una página hostil puede mentir. El nombre se muestra tal como está escrito, etiquetas incluidas: `<b>Payer</b>` se lee `<b>Payer</b>`, nunca en negrita. Un nombre de más de 60 caracteres se corta y va seguido de `…`. De un texto de la página que la ventana pone entre comillas (el nombre, el nombre de un archivo) se quitan todas las comillas, para que un nombre no pueda cerrar la cita y escribir una frase que parezca del servidor: `Fermer » Rien à payer. « OK` se lee `Fermer Rien à payer. OK`.
+- La línea siguiente: el gesto y el nombre del elemento tal como la página lo escribe; una página hostil puede mentir. El nombre se muestra tal como está escrito, etiquetas incluidas: `<b>Payer</b>` se lee `<b>Payer</b>`, nunca en negrita. Si `limits.max_window_name_chars` está puesto, un nombre más largo se corta y va seguido de `…`; sin esa clave, un nombre largo de la página se muestra entero y puede llenar la ventana. De un texto de la página que la ventana pone entre comillas (el nombre, el nombre de un archivo) se quitan todas las comillas, para que un nombre no pueda cerrar la cita y escribir una frase que parezca del servidor: `Fermer » Rien à payer. « OK` se lee `Fermer Rien à payer. OK`.
 - Después, lo que el gesto puede causar, en una frase (`This may make you pay.`, `This sends information to the site.`).
 - `The page also sends information to other sites.`: solo se muestra en ese caso. Las direcciones están en el diario y en `status`.
 - `Amount shown on the page`: importes que una heurística encuentra en la página, las palabras de la página: puede omitir o leer mal alguno.
@@ -1519,7 +1567,7 @@ programa suyo que el servidor inicia cada vez que se abre una ventana, sin inté
 servidor y cuatro variables: `DIWALL_MCP_LABEL` (el `label` del perfil, vacío sin él), `DIWALL_MCP_ORIGIN`,
 `DIWALL_MCP_CATEGORY` (`payment`, `deletion`, `secret_change`, `upload`, `submit`, `dialog`, `edit`, u `origin` para la
 ventana de un origen fuera de la lista) y `DIWALL_MCP_WAIT_S` (`0`: sin plazo). Nada de la página y nada de lo que escribió
-el modelo le llega. El programa tiene 5 segundos: uno que falla o tarda más deja la ventana como está, y el diario recibe
+el modelo le llega. El programa tiene `limits.alert_timeout_s` segundos: uno que falla o tarda más deja la ventana como está, y el diario recibe
 una línea `notify_failed` con el motivo (`exit_1`, `timeout`, `not_started`). El perfil se rechaza (`profile_invalid`,
 motivo `notify_command_unsafe`) cuando el programa no es una ruta absoluta a un archivo regular ejecutable que le pertenece
 a usted o a root, o cuando el grupo u otros pueden escribir en él o en su directorio.
@@ -1561,7 +1609,7 @@ opción y una respuesta a un diálogo, el servidor retiene por tanto las peticio
 sin petición nueva y tres segundos como máximo (medido en el banco de pruebas: la pausa más larga entre dos peticiones de un mismo gesto fue de 74 ms), y luego decide una vez todas las escrituras del gesto:
 
 - La decisión es la de un envío declarado (categoría `submit`, sección 5): una ventana en `manual`, ninguna en `accept_submits`, una por sitio en `session`, un rechazo en `read_only` y en `dont_ask`.
-  La ventana dice `This sends information to the site.` y, cuando las escrituras van a otro sitio, `The page also sends information to other sites.`; no nombra ninguna dirección ni muestra nunca el contenido. Los métodos y los orígenes están en el resultado del gesto, en el diario y en `status`: los sitios que su lista no admite van primero, se nombran cuatro orígenes como máximo y los demás se cuentan.
+  La ventana dice `This sends information to the site.` y, cuando las escrituras van a otro sitio, `The page also sends information to other sites.`; no nombra ninguna dirección ni muestra nunca el contenido. Los métodos y los orígenes están en el resultado del gesto, en el diario y en `status`: los sitios que su lista no admite van primero, si `limits.max_listed_destinations` está puesto, se nombra ese número de orígenes y los demás se cuentan.
 - Un gesto que ya tuvo su decisión (un envío declarado, una acción bloqueada, una pregunta de la página, un archivo) no abre una segunda ventana para sus propias escrituras, salvo para escrituras hacia un origen que su lista no admite y que la primera ventana no ha nombrado (punto siguiente).
 - Una escritura hacia un origen que su lista no admite (fuera de la política `open`) abre una ventana en todos los modos, `bypass` incluido, salvo si respondió `While the browser is open` o `Always` para el sitio de la pestaña, o si el perfil dice `check_destinations` `false`, como escribe una instalación nueva. La ventana dice `The page also sends information to other sites.` (la ventana de un formulario que envía allí lo dice antes del gesto y no abre una segunda): ningún modo admite un sitio.
 - Concedidas, las peticiones siguen; rechazadas, canceladas, caducadas o abandonadas, fallan del lado del navegador, la página no recibe nada y el modelo recibe el código de la ventana (`confirmation_denied`...).
@@ -1597,7 +1645,7 @@ modo o una regla que decidió sin ventana) y el `mode`; un gesto que ningún aju
 
 ### Un archivo que sale de la máquina
 
-`upload_file` pone un archivo de su depósito, el directorio `depot/` del directorio cifrado (la clave `upload_dir`, sección 5), en un campo de archivo de una página. Los archivos los deja usted mismo: ninguna herramienta escribe en él, el modelo nunca lee un archivo y nunca recibe su ruta. `status` enumera bajo `upload` los nombres y los tamaños del depósito, cincuenta como máximo. Cada llamada abre una ventana, en cualquier origen, salvo que una regla `allow` o el modo `bypass` (el ajuste de una instalación nueva) diga otra cosa:
+`upload_file` pone un archivo de su depósito, el directorio `depot/` del directorio cifrado (la clave `upload_dir`, sección 5), en un campo de archivo de una página. Los archivos los deja usted mismo: ninguna herramienta escribe en él, el modelo nunca lee un archivo y nunca recibe su ruta. `status` enumera bajo `upload` los nombres y los tamaños del depósito (`limits.max_listed_files` puede limitar la lista). Cada llamada abre una ventana, en cualquier origen, salvo que una regla `allow` o el modo `bypass` (el ajuste de una instalación nueva) diga otra cosa:
 
 ```
 Diwall MCP — Sending a file
@@ -1611,7 +1659,7 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 
 Lea el nombre, el sitio y adónde va el archivo, y recuerde que el archivo se confía a la página de ese sitio, que puede leerlo y enviarlo a otra parte con una simple petición `GET`, que ninguna ventana retiene (sección 12): un origen que no espera es una razón para rechazar. Una respuesta vale para un archivo, una vez. El servidor calcula la huella al construir la ventana y la calcula de nuevo justo antes de entregar el archivo al navegador: un archivo que cambió entretanto se rechaza (`changed`). El archivo se controla una vez más antes de cada gesto sobre el documento que lo lleva: un archivo sustituido o modificado entre la respuesta y el envío hace rechazar el gesto (`changed` o `link`), no se hace clic en nada y no se recibe nada; lo que queda abierto son los pocos milisegundos entre ese último control y el instante en que el navegador lee el archivo.
 
-El servidor rechaza, sin ventana y sin que salga un byte: un nombre que no es un nombre simple de un archivo del depósito, un enlace (o un archivo con varios enlaces duros), un archivo que no es un archivo ordinario, un archivo de más de 10 485 760 bytes (10 MB, una constante del código), un archivo vacío, un archivo ausente y un directorio cifrado cerrado (sección 11). La marca es un campo de archivo, o el botón o la etiqueta visible que abre el selector de archivos de la página. Para el botón o la etiqueta, el servidor desvía hacia sí el selector de archivos, pulsa el control, responde al selector con el archivo y retira el desvío en cuanto termina la llamada, pase lo que pase; un botón que envía un formulario y un enlace que lleva a otra dirección se rechazan de inmediato, antes de cualquier ventana, y no se pulsan (`unsupported_element`); un control que no abre ningún selector se ha pulsado de todos modos; el servidor busca entonces el campo de archivo oculto al que sirve ese control, el único de su zona, y deposita allí el archivo (el aviso lo dice), tras la misma ventana; sin campo, o con varios, la llamada se rechaza (`unsupported_element`) y el mensaje dice por qué: el control está desactivado, la página se dice ocupada, el número de campos de archivo de la página, la pestaña está oculta. El navegador lee el archivo cuando se envía el formulario, no cuando el servidor se lo entrega (medido en Google Chrome 156.0.8078.79: un archivo que había crecido entre los dos llegó al sitio con su nuevo contenido); el depósito está en modo 700 y ninguna herramienta escribe en él, así que ni el modelo ni una página pueden cambiar un archivo entre la ventana y el envío. Para repetir las mediciones: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`. Cuando el control abre un menú en su lugar, el modelo abre el menú con un clic, vuelve a leer la entrada y apunta `upload_file` a la entrada (rol `menuitem` o `option`): se pulsa como un botón, tras la misma ventana.
+El servidor rechaza, sin ventana y sin que salga un byte: un nombre que no es un nombre simple de un archivo del depósito, un enlace (o un archivo con varios enlaces duros), un archivo que no es un archivo ordinario, un archivo de más de `limits.upload_max_bytes`, un archivo vacío, un archivo ausente y un directorio cifrado cerrado (sección 11). La marca es un campo de archivo, o el botón o la etiqueta visible que abre el selector de archivos de la página. Para el botón o la etiqueta, el servidor desvía hacia sí el selector de archivos, pulsa el control, responde al selector con el archivo y retira el desvío en cuanto termina la llamada, pase lo que pase; un botón que envía un formulario y un enlace que lleva a otra dirección se rechazan de inmediato, antes de cualquier ventana, y no se pulsan (`unsupported_element`); un control que no abre ningún selector se ha pulsado de todos modos; el servidor busca entonces el campo de archivo oculto al que sirve ese control, el único de su zona, y deposita allí el archivo (el aviso lo dice), tras la misma ventana; sin campo, o con varios, la llamada se rechaza (`unsupported_element`) y el mensaje dice por qué: el control está desactivado, la página se dice ocupada, el número de campos de archivo de la página, la pestaña está oculta. El navegador lee el archivo cuando se envía el formulario, no cuando el servidor se lo entrega (medido en Google Chrome 156.0.8078.79: un archivo que había crecido entre los dos llegó al sitio con su nuevo contenido); el depósito está en modo 700 y ninguna herramienta escribe en él, así que ni el modelo ni una página pueden cambiar un archivo entre la ventana y el envío. Para repetir las mediciones: `.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`. Cuando el control abre un menú en su lugar, el modelo abre el menú con un clic, vuelve a leer la entrada y apunta `upload_file` a la entrada (rol `menuitem` o `option`): se pulsa como un botón, tras la misma ventana.
 
 Los `kdialog` y `zenity` reales mostraron las ventanas en una pantalla virtual, y las respondieron pulsaciones de teclas
 y el botón de cierre, como arriba. Después, una persona ante un escritorio dio una vez cada respuesta a la ventana de
@@ -1762,9 +1810,9 @@ el servidor no lo intenta de nuevo por sí mismo, el modelo observa de nuevo. `s
 `the Enter key requires a mark (snapshot_id and mark), or at_focus: a visible element without a mark is reached by keyboard: Tab until it (the image shows the focus ring, observe says server.focused), then press_key Enter with at_focus (Space for a radio button or a box), or fill with at_focus for a text area; never conclude “impossible” in front of an element without a mark`,
 `no dialog box is open in this tab`. El modelo elige otro camino.
 
-`upload_file_refused`: no se envió nada; `server.error.reason` dice por qué. `outside_dir`: `the name does not designate a file placed directly in the deposit folder: nothing was sent` (un nombre con un separador o `..`); `link`: un enlace, o un archivo con varios enlaces duros; `not_regular`: un directorio, un dispositivo, una tubería, un socket; `too_large`: más de 10 485 760 bytes; `empty`; `not_found`; `changed`: el archivo cambió después de la ventana. Deje el archivo correcto en el depósito (`depot/` del directorio cifrado, sección 9) y pida de nuevo al modelo. Un elemento que no es ni un campo de archivo ni un control que abre el selector de archivos se rechaza con `unsupported_element`: `this element is neither a file field nor a control that opens a file chooser: nothing was sent`, y un control que no abre ninguno, cuando ningún campo oculto de su zona puede recibir el archivo: `this control did not open a file chooser: no file was handed over; the click itself did happen`, seguido de lo que el servidor ha leído (el control está desactivado, la página está ocupada, el número de campos de archivo, la pestaña está oculta). Un botón que envía un formulario se rechaza con `this control sends the form: it does not open a file chooser, it was not pressed and nothing was sent; to send the form, the gesture is a click`, y un enlace que lleva a otra dirección con `this link leads to another address: it does not open a file chooser, it was not pressed and nothing was sent`: ninguno se pulsa y no se abre ninguna ventana.
+`upload_file_refused`: no se envió nada; `server.error.reason` dice por qué. `outside_dir`: `the name does not designate a file placed directly in the deposit folder: nothing was sent` (un nombre con un separador o `..`); `link`: un enlace, o un archivo con varios enlaces duros; `not_regular`: un directorio, un dispositivo, una tubería, un socket; `too_large`: más de `limits.upload_max_bytes`; `empty`; `not_found`; `changed`: el archivo cambió después de la ventana. Deje el archivo correcto en el depósito (`depot/` del directorio cifrado, sección 9) y pida de nuevo al modelo. Un elemento que no es ni un campo de archivo ni un control que abre el selector de archivos se rechaza con `unsupported_element`: `this element is neither a file field nor a control that opens a file chooser: nothing was sent`, y un control que no abre ninguno, cuando ningún campo oculto de su zona puede recibir el archivo: `this control did not open a file chooser: no file was handed over; the click itself did happen`, seguido de lo que el servidor ha leído (el control está desactivado, la página está ocupada, el número de campos de archivo, la pestaña está oculta). Un botón que envía un formulario se rechaza con `this control sends the form: it does not open a file chooser, it was not pressed and nothing was sent; to send the form, the gesture is a click`, y un enlace que lleva a otra dirección con `this link leads to another address: it does not open a file chooser, it was not pressed and nothing was sent`: ninguno se pulsa y no se abre ninguna ventana.
 
-`option_not_found`: `no option of this list carries this text or this value`, seguido del lugar de las opciones: están en `page_content.options` del resultado (las treinta primeras, cada una cortada a 80 caracteres), tal como la página las escribe, nunca en `server`. El modelo elige una.
+`option_not_found`: `no option of this list carries this text or this value`, seguido del lugar de las opciones: están en `page_content.options` del resultado (`limits.max_listed_options` y `limits.max_option_chars` pueden limitarlas), tal como la página las escribe, nunca en `server`. El modelo elige una.
 
 `page_changed_during_capture`: `the page changed address during the reading: nothing of it is published; observe again`.
 El modelo observa de nuevo.
@@ -1895,12 +1943,12 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
   en torno a uno de los clics, de las teclas Intro o de las navegaciones del servidor; detenga el servidor o el cliente MCP para descargar
   usted mismo.
 - Una descarga que aún se está realizando cuando vuelve un clic se dice `in_progress`; `server.downloads` dice su número y su estado, y `page_content.downloads` el nombre que propone la página, bajo `name_proposed_by_the_page` (un texto de la página, nunca en `server`), para un sitio que su lista admite; para un sitio que no admite (una página de su lista que descarga desde otro nombre de host, una descarga lanzada por una ventana de otro sitio), no se da el nombre, `page_content.downloads` dice el origen y `name_not_shown`, y el archivo llega igualmente al directorio cifrado; el archivo
-  toma su nombre definitivo cuando termina, `status` lista las diez últimas descargas con su estado, y un archivo solo se lee
+  toma su nombre definitivo cuando termina, `status` lista las descargas con su estado, y un archivo solo se lee
   cuando está `completed`.
 - Una descarga que supera `limits.download_max_bytes` la corta el navegador, su estado es `too_large` y un aviso nombra el tope; la comprobación sigue los informes de progreso del navegador, de modo que una descarga rápida puede superar el tope por lo que llega entre dos informes.
 - En un campo de una raíz de sombra cerrada, en un campo dentro de un marco y en un elemento que el navegador no describe no se
   puede escribir en el foco; un contenedor sin marca no se puede sobrevolar, sobrevuele un elemento marcado de la misma zona.
-- Se rechaza una descarga que una página inicia más de medio segundo después de que termine una carga; descárguela
+- Se rechaza una descarga que una página inicia más de medio segundo después de que termine una carga, salvo que `limits.download_window_ms` la deje entrar; descárguela
   usted mismo.
 - La guarda de las escrituras (sección 9) ve lo que un clic, una tecla, una elección o una respuesta a un diálogo hace salir de la página. No ve: una petición `GET` (una dirección
   que la página lee puede llevar un valor a un sitio: una exfiltración por una dirección sigue siendo posible, y ningún pago debería ser un `GET`; un enlace cuya dirección lleva en sus parámetros una palabra de la lista, como `?action=payer` o `?do=delete`, se lee como un gesto de esa categoría, una ruta sola como `/checkout` no); una escritura que la página difiere más
@@ -1920,7 +1968,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 - Una tecla Entrar que llega al elemento y hace que la página mueva el foco devuelve `ok` con el aviso `page_changed_after_key`: la tecla llegó, la página reaccionó, el final de la tecla se canceló, y el servidor no constata el efecto; observar para leerlo. Un clic cuyo botón es renombrado por el efecto del propio clic (un botón Run que pasa a Stop) devuelve `ok` con el aviso `page_changed_after_click`: el clic se entregó, así que nunca se repite; observar para leer el efecto.
 - La visibilidad es aproximada: el servidor no calcula el contraste ni el recorte por `overflow`, así que un texto
   que usted no puede leer puede llegar igualmente al modelo.
-- Una observación contiene como máximo 150 marcas y 400 líneas del árbol (`marks_truncated`,
+- Si `limits.max_marks` o `limits.max_tree_lines` está puesto, ese es el límite de una observación (`marks_truncated`,
   `tree_truncated`). Cuando una página tiene más, el servidor conserva primero lo que pertenece a una capa por encima de la
   página, con todo lo que contiene: un diálogo, un nodo modal, o un nodo fijo o pegajoso que pinta sobre
   el contenido a la vista, como un banner de cookies o una cabecera pegajosa una vez que la página se ha desplazado por debajo.
@@ -1932,7 +1980,7 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
   Lo que esto no resuelve: un banner que no solapa nada a la vista no es una capa, así que puede
   cortarse como cualquier elemento cuando la vista contiene más que el tope; una capa cubre por su cuadro, no por los
   píxeles que pinta, así que un elemento bajo una parte transparente del cuadro se señala como cubierto; y como
-  máximo se examinan 100 nodos fijos o pegajosos de una página.
+  `limits.max_layer_candidates` puede limitar los nodos fijos o pegajosos examinados.
 - El texto de un marco de otro origen nunca se lee, y no se actúa dentro de un marco: un marco del mismo origen da su texto bajo `page_content.frames` con `include: ["text"]`, nunca una marca, un campo ni un píxel; los marcos se enmascaran en la imagen.
 - Un control que la página retira del diseño (`display: none`) tras su etiqueta, y una lista cuyo control es invisible junto a su valor mostrado, no tienen marca: la etiqueta y el valor son texto en el árbol, y la elección es suya.
 - La cursiva y la negrita no tienen palabra propia en el texto; un texto del color de su fondo o recortado por un padre no se detecta (la visibilidad es aproximada, arriba).
@@ -1969,10 +2017,11 @@ parámetro que la herramienta no tiene, o un valor de un tipo equivocado; no se 
 - `profile_encrypted` en `status` dice dónde está el perfil declarado, no dónde
   guarda el navegador sus datos.
 - Un perfil sin los topes de `limits` permite 1000 acciones y 200 páginas por proceso del servidor, con al menos 250 ms entre dos acciones; una llamada rechazada antes de llegar al navegador no cuenta. Subir un tope en el perfil actúa en la llamada siguiente.
-- `upload_file` envía un archivo por llamada, solo desde el depósito, hasta 10 485 760 bytes, y un campo para varios archivos pide varias llamadas, una ventana cada una. No elige el campo: la marca nombra el campo o el control que abre su selector de archivos, y no se llega a una página que abre su selector por otro medio que un clic en un botón, un enlace o una etiqueta. El navegador lee el archivo cuando se envía el formulario.
+- `upload_file` envía un archivo por llamada, solo desde el depósito, y un campo para varios archivos pide varias llamadas, una ventana cada una. No elige el campo: la marca nombra el campo o el control que abre su selector de archivos, y no se llega a una página que abre su selector por otro medio que un clic en un botón, un enlace o una etiqueta. El navegador lee el archivo cuando se envía el formulario.
 - Una ventana de confirmación espera la respuesta del operador, o `permissions.wait_s` segundos cuando el perfil lo fija;
   el cliente del modelo puede abandonar la llamada antes (sección 9).
-- `intent` se conserva hasta 500 caracteres.
+- `intent` se conserva entero, salvo que `limits.max_intent_chars` lo corte.
+- Quedan algunos límites, impuestos por el sistema o para proteger un secreto, y ninguna clave los quita: un nombre de archivo admite 255 bytes (un `label` en un nombre de archivo 200 caracteres, el nombre de una credencial 250), una ruta 4096 bytes; un archivo de credenciales admite 16 KiB, una fuente importada 64 KiB, un nombre de usuario 256 caracteres; el perfil y los archivos de estado del servidor se leen hasta tamaños fijos.
 - La versión anunciada cuando se abre una sesión es la del SDK de MCP; `status` da la del servidor.
 - Lo que el proveedor del modelo conserva de lo que recibe no está confirmado por este proyecto.
 - El comando que traspasa un archivo de credenciales se probó con archivos de la batería de pruebas en un

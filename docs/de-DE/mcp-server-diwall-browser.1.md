@@ -98,7 +98,7 @@ Der Server bietet dem Modell sechzehn Werkzeuge.
 :   Den ganzen Inhalt einer Seite oder eine Unterhaltung von AI Studio oder Qwen im verschlüsselten Verzeichnis aufbewahren: Der Server scrollt die Seite von oben nach unten und schreibt eine Datei, standardmäßig `markdown` oder `html`, ohne dass der Text durch das Modell geht. Das Ergebnis gibt den Pfad, die Größe, die Zahl der Beiträge an und sagt, ob die Datei vollständig ist, nie den Text. Der Wert eines Felds, ein verborgener Text und der Inhalt eines Rahmens einer anderen Herkunft werden nie geschrieben.
 
 **upload_file**
-:   Eine Datei aus dem Depot des Bedieners (`depot/` des verschlüsselten Verzeichnisses) in ein Dateifeld einer Seite legen, nach einem Bestätigungsfenster, das die Datei, ihre Größe, den Anfang ihres Fingerabdrucks, die Website und das Ziel des Formulars nennt. Das Modell liest die Datei nie und erhält nie ihren Pfad; eine Datei pro Aufruf, höchstens 10 MB.
+:   Eine Datei aus dem Depot des Bedieners (`depot/` des verschlüsselten Verzeichnisses) in ein Dateifeld einer Seite legen, nach einem Bestätigungsfenster, das die Datei, ihre Größe, den Anfang ihres Fingerabdrucks, die Website und das Ziel des Formulars nennt. Das Modell liest die Datei nie und erhält nie ihren Pfad; eine Datei pro Aufruf (`limits.upload_max_bytes` kann ihre Größe begrenzen).
 
 Jedes Ergebnis kommt als Text und als `structuredContent`, das das Ausgabeschema des Werkzeugs beschreibt. In einem Tab läuft eine Geste zur selben Zeit (`gesture_in_progress`), und nur ein Bestätigungsfenster ist zur selben Zeit offen; ein vom Client aufgegebener Aufruf tut nichts mehr; ein Klick oder eine Taste, die etwas gesendet haben kann, wird auf diesem Element nicht wiederholt, bevor der Tab beobachtet wurde (`gesture_already_executed`). Den Client, der Code über die Werkzeuge ausführt, beschreibt Abschnitt 2.2 des Bedienerhandbuchs.
 
@@ -185,7 +185,7 @@ Die Datei enthält kein Geheimnis. Ein Schlüssel, den diese Version nicht kennt
 :   `family` (`chrome`, `chromium`, `brave` oder `opera`), `profile_dir` (das `--user-data-dir` des eigenen Profils) und `debug_port` (von 1024 bis 65535, standardmäßig 9222).
 
 `limits`
-:   `min_action_delay_ms` (standardmäßig 250), `max_actions_per_session` (1000), `max_pages_per_session` (200) und `max_unprompted_per_hour` (30: die Gesten außer `edit`, die in einer gleitenden Stunde ohne Fenster durchgehen); die Werte in Klammern gelten, wenn der Schlüssel fehlt, `0` heißt ohne Obergrenze, und eine neue Installation schreibt für alle drei `0`. Eine erreichte Obergrenze nennt den zu erhöhenden Schlüssel in `server.error.limit_key`; das Erhöhen wirkt beim nächsten Aufruf.
+:   `min_action_delay_ms` (standardmäßig 250), `max_actions_per_session` (1000), `max_pages_per_session` (200) und `max_unprompted_per_hour` (30: die Gesten außer `edit`, die in einer gleitenden Stunde ohne Fenster durchgehen); die Werte in Klammern gelten, wenn der Schlüssel fehlt, `0` heißt ohne Obergrenze, und eine neue Installation schreibt für alle drei `0`. Eine erreichte Obergrenze nennt den zu erhöhenden Schlüssel in `server.error.limit_key`; das Erhöhen wirkt beim nächsten Aufruf. Auch jede andere Grenze für Größe, Anzahl, Dauer oder Breite ist ein Schlüssel von `limits`: Eine neue Installation setzt keine; der Bedienerleitfaden, Abschnitt 5, führt alle auf.
 
 `upload_dir`
 :   Das Depot der Dateien, die **upload_file** senden darf: ein absoluter Pfad innerhalb des verschlüsselten Verzeichnisses, standardmäßig `depot/` des Serververzeichnisses (optional).

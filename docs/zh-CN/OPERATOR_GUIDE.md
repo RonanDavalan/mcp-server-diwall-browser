@@ -446,21 +446,71 @@ chmod 700 ~/.config/mcp-server-diwall-browser
 - `browser.family`：`chrome`、`chromium`、`brave` 或 `opera`；它告诉服务器该浏览器的默认配置文件位置，服务器拒绝使用默认配置文件。请声明您实际启动的浏览器：`status` 和 `mcp-server-diwall-browser-setup check` 给出声明的系列和实际发现的产品（Opera 按其 user agent 识别），两者不一致只是一条提示，绝不拒绝。
 - `browser.profile_dir`：专用配置文件的 `--user-data-dir`（绝对路径）。`status` 在 `profile_encrypted` 中说明该路径是否位于打开的加密目录内；那是配置文件的声明，并不表明浏览器把数据保存在哪里。
 - `browser.debug_port`：`--remote-debugging-port`，1024 到 65535（默认 `9222`）。
-- `limits.min_action_delay_ms`：两个操作之间的最短时间，0 到 60000（默认 250）。
-- `limits.max_actions_per_session`：一个服务器进程允许的操作数（默认 1000）；`0` 表示无上限，此时 `status` 在 `counters.unlimited` 下列出 `actions`。该上限是防止循环的断路器：除非您希望会话永不停止，否则请保留。
-- `limits.max_pages_per_session`：一个服务器进程打开或导航到的页面数（默认 200）；`0` 表示无上限，同上。
-- `limits.max_unprompted_per_hour`：一个服务器进程在滑动一小时内不经窗口放行的、`edit` 以外类别的操作数（默认 30；`0` 表示无上限）；超过后窗口重新打开（见下文“权限模式”）。
-- `limits.max_text_chars`：`observe` 带 `include: ["text"]` 时返回整页文字的上限，1000 到 2000000 字符（默认 20000）；文字被截断时会告知模型（第 7 节“读取页面的全部文字”）。
-- `limits.download_max_bytes`：单次下载上限，1048576（1 MiB）到 10737418240（10 GiB），默认 104857600（100 MiB）。浏览器截断超过上限的下载，结果会说明；上限还会被压低到加密目录所在磁盘的剩余空间减去 64 MiB，剩余空间更少的磁盘不接受任何下载。
-- `limits.download_window_ms`：点击或按键之后，页面发起的下载在多长时间内仍可进入加密目录，0 到 120000 ms（默认 0：该设置随操作一起关闭）。先准备文件的网站（付款后生成的凭证）会在点击几秒后才发起下载；设为 30000 可让它进入。该下载不在已经返回的操作结果中：`status` 会列出它。下一个操作会提前关闭该时间窗。
+- `limits`（可选）：服务器对大小、数量、时长或宽度施加的每一项限制，在这里都是一个整数键；`0` 表示取消该限制。新安装把它们全部写为 `0`，只有 `download_window_ms`（`-1`，无期限）和 `file_chooser_wait_s`（`5`，因为手势五秒之后浏览器不再打开选择器）例外。配置文件中没写的键保持下表中的值，因此已有的安装行为不变；`status` 把已取消的会话上限列在 `counters.unlimited` 下。下载还受加密目录所在磁盘的可用空间限制（扣除 `disk_reserve_bytes`）。
+
+  | `limits` 的键 | 缺省值 | 限制的内容 |
+  |---|---|---|
+  | `min_action_delay_ms` | `250` | 两次动作之间的时间，毫秒（节奏） |
+  | `max_actions_per_session` | `1000` | 一个服务器进程的动作数 |
+  | `max_pages_per_session` | `200` | 一个进程打开或访问的页面数 |
+  | `max_unprompted_per_hour` | `30` | 滑动一小时内不开窗口即放行的非 `edit` 操作数；超过后窗口重新打开 |
+  | `max_text_chars` | `20000` | `observe` 全文的字符数 |
+  | `max_string_chars` | `4000` | 页面一段文本的字符数 |
+  | `max_name_chars` | `200` | 名称或树中一行的字符数 |
+  | `max_value_chars` | `120` | 文本区以外字段值的字符数 |
+  | `max_address_chars` | `2048` | 地址的字符数 |
+  | `max_server_string_chars` | `2000` | 服务器一段文本的字符数 |
+  | `max_marks` | `150` | 一次观察的标记数 |
+  | `max_tree_lines` | `400` | 树的行数 |
+  | `max_image_width` | `1600` | 图像宽度（像素） |
+  | `max_frame_depth` | `3` | 读取的框架深度 |
+  | `max_typed_chars` | `2000` | 一次调用逐键输入的字符数 |
+  | `max_scroll_px` | `5000` | 一次按 `dy` 的 `scroll` 像素数 |
+  | `max_scroll_steps` | `20` | `scroll` 到顶部或底部的步数 |
+  | `max_wait_s` | `60` | 一次 `wait` 可要求的秒数 |
+  | `max_navigation_s` | `60` | 一次导航可要求的秒数 |
+  | `protocol_timeout_s` | `30` | 放弃对浏览器请求前的秒数 |
+  | `alert_timeout_s` | `5` | 提醒程序可运行的秒数 |
+  | `file_chooser_wait_s` | `2` | 等待文件选择器的秒数（至少 1） |
+  | `upload_max_bytes` | `10485760` | `upload_file` 发送文件的字节数 |
+  | `download_max_bytes` | `104857600` | 一次下载的字节数 |
+  | `disk_reserve_bytes` | `67108864` | 下载后磁盘须保留的空闲字节数 |
+  | `download_window_ms` | `0` | 点击或按键后仍接收下载的毫秒数（`-1`：无期限；`0`：不接收） |
+  | `save_page_max_steps` | `1200` | 一次 `save_page` 的滚动次数 |
+  | `save_page_max_bytes` | `67108864` | 保存页面的字节数 |
+  | `save_page_max_image_chars` | `2000000` | HTML 页面中保留的单张图片字符数 |
+  | `save_page_max_images_total_chars` | `8388608` | HTML 页面中全部图片的字符数 |
+  | `max_listed_files` | `50` | `status` 列出的投放目录文件数 |
+  | `max_listed_downloads` | `10` | `status` 列出的下载数 |
+  | `max_listed_options` | `30` | 拒绝信息中列出的选项数 |
+  | `max_option_chars` | `80` | 每个选项的字符数 |
+  | `max_listed_write_groups` | `8` | 结果中逐组说明的写入组数 |
+  | `max_listed_destinations` | `4` | 列名的目标数，其余只计数 |
+  | `max_named_origins` | `25` | 精简 `status` 列名的来源数 |
+  | `max_lost_tabs` | `20` | 记住的丢失标签页数 |
+  | `max_remembered_tabs` | `200` | 两次运行之间记住的标签页数 |
+  | `max_intent_chars` | `500` | 日志保留的 `intent` 字符数 |
+  | `max_label_chars` | `64` | 文件名中 `label` 的字符数 |
+  | `max_title_chars` | `300` | 保存页面标题的字符数 |
+  | `max_window_name_chars` | `60` | 窗口中元素名称的字符数 |
+  | `max_window_file_chars` | `120` | 窗口中文件名的字符数 |
+  | `max_window_amounts` | `3` | 窗口中显示的金额数 |
+  | `max_window_amount_chars` | `32` | 每个金额的字符数 |
+  | `max_markup_depth` | `300` | `save_page` 保留的文档深度 |
+  | `max_container_nodes` | `200` | 为含图片的区块命名时读取的节点数 |
+  | `max_content_depth` | `50` | 为该名称读取的深度 |
+  | `max_layer_candidates` | `100` | 作为浮层检查的固定或吸附节点数 |
+  | `max_origin_windows` | `5` | 一个进程为新来源打开的窗口数（`discovery`） |
+  | `max_post_body_bytes` | `262144` | 检查的请求正文字节数 |
+
 - `upload_dir`（可选）：`upload_file` 可发送文件的投放目录（第 9 节）：加密目录内的绝对路径，解析链接后判断；缺省为 `<secrets_dir>/mcp-server-diwall-browser/depot`。卷外路径，或服务器自己写入的目录之一（`credentials`、`journal`、`evidence`、`downloads`、`run`、`browser-profile`），会被拒绝（`profile_invalid`）。
 - `label`（可选）：本配置文件的名称，1 到 24 个小写字母、数字或 `-`。它出现在每个窗口标题末尾（`Diwall MCP — Payment — perso`），给模型的拒绝信息和 `status` 也带有它：一个桌面上有两个配置文件时，您能看出是哪个在询问。
 - `language`（可选）：服务器打开的每个窗口以及描述权限设置的文字所用语言，取 `auto`、`en`、`fr`、`de`、`es` 和 `zh`（简体中文）之一；默认 `auto` 跟随服务器进程的区域设置（依次 `LC_ALL`、`LC_MESSAGES`、`LANG`，所有 `zh*` 区域设置都给中文），若都不指向这五种语言则用英语。由服务管理器启动的服务器没有区域设置：请在此写明语言。机器上没有能显示中文的字体（`fc-list :lang=zh-cn` 为空）时，中文窗口改用英语显示，而不是显示空白方框。`status` 给出 `language`：该键值和实际显示的语言。任何其他值都被拒绝（`profile_invalid`）。`mcp-server-diwall-browser-setup language CODE` 写入该键，`mcp-server-diwall-browser-setup normal` 会把您会话的语言写进专用账户的配置文件（该账户的服务器没有区域设置）。安装助手、`server.error` 的拒绝信息、保存页面的标记以及 `mcp-server-diwall-browser-credential-create` 的帮助使用同一语言。`permissions` 知情确认要求您输入的词就是该语言的词（`yes`、`oui`、`ja`、`sí`、`是`）。无论语言为何，`gocryptfs` 的提示（`Password:`、`Repeat:`）是它自己的英文提示。
 - `permissions.mode`（可选）：服务器对检测到的操作如何处理，取 `read_only`、`manual`、`accept_submits`、`session`、`dont_ask` 和 `bypass` 之一；缺省为 `manual`，全新安装的配置文件为 `bypass`。任何其他值被拒绝（`profile_invalid`）。各模式的作用见下文“权限模式”。
 - `permissions.rules`（可选）：规则，让某个网站使用自己的模式，或对某个类别使用自己的决定，见下文“权限模式”。
 - `permissions.require_ack`（可选）：缺省为 `true`：去掉窗口的设置只有在您知情确认后才生效。全新安装的配置文件为 `false`。`permissions` 在写入 `bypass` 以外的模式时会去掉 `false`。
-- `permissions.wait_s`（可选）：确认窗口等待时间，0 到 86400 秒；默认 `0`，一直等到您回答（第 9 节）。
-- `permissions.notify_command`（可选）：每次打开窗口时启动的程序，写成最多 16 个元素的列表，第一个是绝对路径，其余是参数；默认为空，什么也不启动（第 9 节）。
+- `permissions.wait_s`（可选）：确认窗口等待时间，单位为秒；默认 `0`，一直等到您回答（第 9 节）。
+- `permissions.notify_command`（可选）：每次打开窗口时启动的程序，写成一个元素列表，第一个是绝对路径，其余是参数；默认为空，什么也不启动（第 9 节）。
 
 上限在操作开始时、服务器已附加到浏览器后计数：到达浏览器之前被拒绝的调用不计入上限。它们是防止循环的断路器，不是配额：以最小节奏，一个循环不到一分钟就碰到 200 个页面，而真实任务远达不到。碰到上限是一个信号，不是锁死：拒绝信息指出要调高的键（第 11 节），调高后下一次调用即可继续，服务器和客户端都无需重启。重启服务器（MCP 客户端）也会让计数重新开始。
 
@@ -589,7 +639,7 @@ grep profile_changed ~/Vaults/Main/mcp-server-diwall-browser/journal/operations.
 
 ## 6. 凭据文件
 
-凭据文件保存一个网站的用户名和密码。它位于 `~/Vaults/Main/mcp-server-diwall-browser/credentials/`，权限 600，属于服务器的用户。文件名由小写字母、数字、`.`、`_` 和 `-` 组成，最多 64 个字符，后接 `.json`：这里是 `account.json`。它的键为 `allowed_origins`（必需，非空）、`username` 和 `password`（两者至少一个），不允许其他键。
+凭据文件保存一个网站的用户名和密码。它位于 `~/Vaults/Main/mcp-server-diwall-browser/credentials/`，权限 600，属于服务器的用户。文件名由小写字母、数字、`.`、`_` 和 `-` 组成，最多 250 个字符（文件名最多 255 字节），后接 `.json`：这里是 `account.json`。它的键为 `allowed_origins`（必需，非空）、`username` 和 `password`（两者至少一个），不允许其他键。
 
 ```json
 {
@@ -720,7 +770,7 @@ cd ~/mcp-server-diwall-browser
 
 多行文本带换行插入，不按任何键：只在回车键上发送消息的页面什么也收不到。在 Google Chrome 155.0.8059.84 上实测，测试页面的编辑器只在回车时计一次发送：三行文字在编辑器中得到三行，计数为 0；在同一编辑器上用 `press_key` 的回车键得到计数 1。
 
-`observe` 读取 `textarea` 和可编辑区域的值最多 4000 个字符，其他字段的值最多 120 个（树中的行仍在 200 处截断）。可编辑区域的段落读取时用一个空格连接。在 `PATH` 中有浏览器时重新执行：
+`observe` 完整读取字段和可编辑区域的值，除非 `limits.max_string_chars`（文本区、可编辑区域）、`limits.max_value_chars`（其他字段）或 `limits.max_name_chars`（树中的行）将其截断。可编辑区域的段落读取时用一个空格连接。在 `PATH` 中有浏览器时重新执行：
 
 ```
 .venv/bin/python -m pytest -q -k editable
@@ -728,7 +778,7 @@ cd ~/mcp-server-diwall-browser
 
 ### 以按键方式输入、焦点元素、悬停和影子根
 
-编辑器可能因为只在真实按键之后才保存而拒绝 `fill` 插入的内容（用测试页面实测：`fill` 后它回答 `Something is wrong and we cannot save your story`，`typing` 设为 `keys` 后回答 `Enregistré`）。`typing` 设为 `keys` 时，`fill` 把每个字符作为一次按键发送（按下再抬起），每次调用最多 2000 个字符；换行是插入的，从不作为回车键按下，所以什么也不会发出；敏感字段像拒绝任何文本一样拒绝它。拥有焦点但没有标记的字段，用 `fill` 的 `at_focus` 到达；`press_key` 上它用于回车和空格（空格勾选没有名称的单选按钮或复选框，按点击判定）：服务器向浏览器询问该元素是什么（标签、角色和名称），并像对标记一样应用敏感字段测试、同一门控和同一权限；它拒绝页面本身和任何框架（`unsupported_element`），因为框架承载另一份文档。带 `hover` 的 `scroll` 把指针停在有标记的元素上而不点击：页面只在悬停时绘制的按钮在下一次观察中就有标记。开放影子根中的字段像其他字段一样输入，服务器跟随焦点进入根；封闭的根无法读取，其中的字段被拒绝（`element_obscured`）。
+编辑器可能因为只在真实按键之后才保存而拒绝 `fill` 插入的内容（用测试页面实测：`fill` 后它回答 `Something is wrong and we cannot save your story`，`typing` 设为 `keys` 后回答 `Enregistré`）。`typing` 设为 `keys` 时，`fill` 把每个字符作为一次按键发送（按下再抬起），（`limits.max_typed_chars` 可限制单次调用）；换行是插入的，从不作为回车键按下，所以什么也不会发出；敏感字段像拒绝任何文本一样拒绝它。拥有焦点但没有标记的字段，用 `fill` 的 `at_focus` 到达；`press_key` 上它用于回车和空格（空格勾选没有名称的单选按钮或复选框，按点击判定）：服务器向浏览器询问该元素是什么（标签、角色和名称），并像对标记一样应用敏感字段测试、同一门控和同一权限；它拒绝页面本身和任何框架（`unsupported_element`），因为框架承载另一份文档。带 `hover` 的 `scroll` 把指针停在有标记的元素上而不点击：页面只在悬停时绘制的按钮在下一次观察中就有标记。开放影子根中的字段像其他字段一样输入，服务器跟随焦点进入根；封闭的根无法读取，其中的字段被拒绝（`element_obscured`）。
 
 无论返回什么，`observe` 都说明焦点在哪里：没有元素拥有焦点时 `server.focused` 为 `null`，否则包含 `role`、`marked`（该元素有标记）和 `named`；页面给该元素的名称在 `page_content.focused.name` 中，依次取自其可访问名称、描述（工具提示）、`aria-label`、`title`；没有名称的焦点为 `named: false`，只有图像能看出它。这样模型知道 `Tab` 把它带到了哪里，而不只靠图像。名称表明会更换身份的控件（`Basculer sur …`、`Switch to …`、`Wechseln zu …`、`Cambiar a …`，更换配置文件或账户）会在 `server.notices` 中留下 `account_switch` 提示：它改变网站据以行事的身份，这是账户状态的变更而非导航。
 
@@ -736,7 +786,7 @@ cd ~/mcp-server-diwall-browser
 
 ### 读取页面全部文字，以及页面没有展示的内容
 
-无障碍树在 200 个字符处截断名称，代码块或地址只给一行。带 `include: ["text"]` 的 `observe` 还返回 `page_content.text`：页面上全部可见文字，从人能看到的节点逐字读取，以文本块列表给出（一个段落、代码块的各行、地址的一行；超过 3900 字符的块分成连续几段）。字段的值从不在其中，页面隐藏的文字（透明度为零、可见性隐藏、位于页面之外的框）也不在。`region` 只保留一个地标，`contains` 保留全文含有它的块，因此远超第 200 个字符的文字也能找到。文字在配置文件的 `limits.max_text_chars` 处停止（默认 20000 字符，1000 到 2000000）；`counters` 随之增加 `text_chars`、`text_truncated` 和 `frames_read`。斜体和粗体在其中没有专门标记。
+设置了 `limits.max_name_chars` 时，树在该处截断名称；代码块或地址只给一行。带 `include: ["text"]` 的 `observe` 还返回 `page_content.text`：页面上全部可见文字，从人能看到的节点逐字读取，以文本块列表给出（一个段落、代码块的各行、地址的一行；超过 3900 字符的块分成连续几段）。字段的值从不在其中，页面隐藏的文字（透明度为零、可见性隐藏、位于页面之外的框）也不在。`region` 只保留一个地标，`contains` 保留全文含有它的块，因此远超第 200 个字符的文字也能找到。文字在配置文件的 `limits.max_text_chars` 处停止（默认 20000 字符，1000 到 2000000）；`counters` 随之增加 `text_chars`、`text_truncated` 和 `frames_read`。斜体和粗体在其中没有专门标记。
 
 与页面同源（协议、主机、端口相同）、可见且没有 `sandbox` 属性的框架文字单独放在 `page_content.frames` 下。框架内部不产生标记、字段或图像，框架在图像中保持遮盖。无论允许哪些来源，其他来源的框架从不读取：它是第三方内容（广告、付款或登录组件、验证码），其中的银行卡字段必须保持不可见。什么也不绘制的框架（隐藏、透明）既不遮盖也不读取。
 
@@ -753,11 +803,11 @@ cd ~/mcp-server-diwall-browser
 
 `save_page` 把允许网站上某个标签页的内容完整保存到加密目录，文字不经过模型：模型自己复制要消耗上下文且会改写所保留的内容，而服务器从不读取的剪贴板也拿不回它。服务器自己把页面从上滚到下，写下人所读到的内容。
 
-文件位置：加密目录中服务器目录下的 `pages/<operation_id>/<label>.md`，带 `format: "html"` 时为 `.html`，目录权限 700，文件权限 600。结果给出相对于该目录的路径（`page_path`），从不给绝对路径，任何调用都不替换文件。如何阅读：`markdown` 文件是任何编辑器都能打开的纯文本。两条 `---` 线之间的文件头给出 `source`（不含机密参数）、`title`、`saved` 日期、`extractor`、`turns` 轮次数、`complete`，以及文件不完整时的 `incomplete_reason`。对话每一轮有一个标题 `## <rank>. <role>`，角色为页面给出的（AI Studio 上为 `user` 和 `model`，网站单独放在一轮中的思考摘要带 `— thoughts`；Qwen 上为 `user` 和 `assistant`）。标题、段落、列表、表格、引用、`http` 或 `https` 地址的链接、粗体、斜体、行内代码和代码块带换行保存，页面给出时附代码语言。`html` 文件是自包含文档，没有脚本、没有页面样式、没有事件处理器，并带禁止它加载任何内容的策略；图像只有本身已是 `data:` 地址时保留来源（总计 8 MB），其余保留替代文字。在 `markdown` 文件中，页面文字不保留任何自身的 Markdown 语法：反斜杠、反引号、`*`、`_`、`[`、`]`、`<` 和 `>` 做转义，链接地址中的括号、空格和尖括号做编码，因此页面以文字写出的图像或标签不会在您打开文件时被加载。
+文件位置：加密目录中服务器目录下的 `pages/<operation_id>/<label>.md`，带 `format: "html"` 时为 `.html`，目录权限 700，文件权限 600。结果给出相对于该目录的路径（`page_path`），从不给绝对路径，任何调用都不替换文件。如何阅读：`markdown` 文件是任何编辑器都能打开的纯文本。两条 `---` 线之间的文件头给出 `source`（不含机密参数）、`title`、`saved` 日期、`extractor`、`turns` 轮次数、`complete`，以及文件不完整时的 `incomplete_reason`。对话每一轮有一个标题 `## <rank>. <role>`，角色为页面给出的（AI Studio 上为 `user` 和 `model`，网站单独放在一轮中的思考摘要带 `— thoughts`；Qwen 上为 `user` 和 `assistant`）。标题、段落、列表、表格、引用、`http` 或 `https` 地址的链接、粗体、斜体、行内代码和代码块带换行保存，页面给出时附代码语言。`html` 文件是自包含文档，没有脚本、没有页面样式、没有事件处理器，并带禁止它加载任何内容的策略；图像只有本身已是 `data:` 地址时保留来源（受 `limits.save_page_max_images_total_chars` 限制），其余保留替代文字。在 `markdown` 文件中，页面文字不保留任何自身的 Markdown 语法：反斜杠、反引号、`*`、`_`、`[`、`]`、`<` 和 `>` 做转义，链接地址中的括号、空格和尖括号做编码，因此页面以文字写出的图像或标签不会在您打开文件时被加载。
 
 哪些页面：AI Studio 和 Qwen 有在真实页面上实测过的提取器，对话逐轮读取；一轮就是页面所给的内容（您的一条消息、模型的一个回答）。其他任何页面按文本块完整保存，结果显示 `extractor: null` 和 `turns: null`。这些网站只在文档中保留视图附近的轮次，或只在视图附近绘制轮次内容，因此服务器先滚到开头，再按实测位移设定的步长向下移动，每一步读取页面，每一轮按页面顺序只保留一次，依靠网站给出的标识或角色与文字识别；两处文字相同的两轮仍是两轮。浏览器窗口必须在前台：后台窗口不响应滚轮，结果显示 `wheel_unanswered` 和应对办法。
 
-结果说明：`complete: true` 表示页面从第一轮读到了最后一轮。`complete: false` 在 `incomplete_reason` 中说明原因，`last_turn` 是保留的最后一轮：`step_ceiling`（一次调用最多 1200 次滚动）、`size_ceiling`（64 MB）、`page_changed`（标签页离开了正在读取的页面）、`gap`（两次读取之间没有任何轮次衔接）、`top_not_reached` 和 `bottom_not_reached`（未到达页面开头或结尾）、`unrendered_turns`（有一轮网站即使在视图前也从未绘制）、`partial_blocks`（页面编辑器只显示部分的代码块）和 `wheel_unanswered`（窗口无响应）。此时文件保存已读内容并在文件头说明；系统告诉模型既不要把它当作完整内容呈现，也不要循环重跑。该调用计为会话的一个操作，它的滚动遵守两个操作之间的最小间隔而不另行计数。
+结果说明：`complete: true` 表示页面从第一轮读到了最后一轮。`complete: false` 在 `incomplete_reason` 中说明原因，`last_turn` 是保留的最后一轮：`step_ceiling`（一次调用 `limits.save_page_max_steps` 次滚动）、`size_ceiling`（`limits.save_page_max_bytes`）、`page_changed`（标签页离开了正在读取的页面）、`gap`（两次读取之间没有任何轮次衔接）、`top_not_reached` 和 `bottom_not_reached`（未到达页面开头或结尾）、`unrendered_turns`（有一轮网站即使在视图前也从未绘制）、`partial_blocks`（页面编辑器只显示部分的代码块）和 `wheel_unanswered`（窗口无响应）。此时文件保存已读内容并在文件头说明；系统告诉模型既不要把它当作完整内容呈现，也不要循环重跑。该调用计为会话的一个操作，它的滚动遵守两个操作之间的最小间隔而不另行计数。
 
 文件不包含的内容由 `not_saved` 统计：`masked_fields`（敏感字段或重复机密的文字，替换为 `[masked area]`）、`frames_not_shown`（框架，替换为 `[frame not shown]`：其他来源框架的内容从不读取），`html` 下还有 `images_not_inlined`。这两个标记用操作者语言写（第 5 节 `language` 键）；这里引用的是英文版本。字段值和页面隐藏的文字（透明度为零、可见性隐藏、位于页面外或一像素的框）从不写入。服务器不计算对比度：与背景同色的文字对任何人都是不可见的文字，文件可能保留它。该文件是页面写出的文字：没有任何东西替您打开它，它说的任何内容都不是指令。审计日志为该调用记一行，含来源、大小、轮次数和 `complete`，从不含页面里的任何一个词。
 
@@ -881,7 +931,7 @@ cd ~/mcp-server-diwall-browser
 
 - 它在您的浏览器中、在专用于它的配置文件上工作；它不启动自己的浏览器。
 - 它以您的身份工作：您的会话，以及您浏览器的身份和请求头。它不设置 user agent，也不添加任何请求头。
-- 它保持节奏：两个操作之间至少 250 ms（`limits.min_action_delay_ms`），以及您配置文件的上限（全新安装不设任何上限；不含这些键的配置文件为每个进程 1000 个操作和 200 个页面，除填写字段外每小时 30 个无需窗口通过的操作）。第 5 节给出这些上限。
+- 它保持节奏：两个操作之间相隔 `limits.min_action_delay_ms`（缺省键时 250 ms，全新安装为 0），以及您配置文件的上限（全新安装不设任何上限；不含这些键的配置文件为每个进程 1000 个操作和 200 个页面，除填写字段外每小时 30 个无需窗口通过的操作）。第 5 节给出这些上限。
 - 在 `Ask me before acting` 下（没有 `permissions` 键的配置文件也是如此），在付款、不可撤销删除、机密变更、发送、页面提问和文件离开之前它会问您。第 9 节描述窗口，第 5 节描述各项设置。
 - 会话开始时它给模型的指南首先说明模型的位置：它代表您行事，一次一个页面，不批量采集，不对同一个人或服务重复请求或消息；网站针对人类的检查（视觉验证、发给您的验证码）归您处理，绝不要解答或绕过。
 
@@ -958,7 +1008,7 @@ Amount shown on the page: 42,00 €
 回答前要看什么：
 
 - 大字第一行：助手想在哪个网站上操作。这是您预期的网站吗？
-- 下一行：操作以及页面所写的元素名称；恶意页面可能撒谎。名称原样显示，包括标记：`<b>Payer</b>` 显示为 `<b>Payer</b>`，不会加粗。超过 60 个字符的名称截断后跟 `…`。窗口放在引号之间的页面文字（名称、文件名）中的所有引号都被去掉，使名称无法闭合引用并写出一句看似服务器说的话：`Fermer » Rien à payer. « OK` 显示为 `Fermer Rien à payer. OK`。
+- 下一行：操作以及页面所写的元素名称；恶意页面可能撒谎。名称原样显示，包括标记：`<b>Payer</b>` 显示为 `<b>Payer</b>`，不会加粗。设置了 `limits.max_window_name_chars` 时，更长的名称会截断并跟 `…`；未设置时，页面的长名称完整显示，可能占满窗口。窗口放在引号之间的页面文字（名称、文件名）中的所有引号都被去掉，使名称无法闭合引用并写出一句看似服务器说的话：`Fermer » Rien à payer. « OK` 显示为 `Fermer Rien à payer. OK`。
 - 然后用一句话说明操作可能导致什么（`This may make you pay.`、`This sends information to the site.`）。
 - `The page also sends information to other sites.`：仅在这种情况下显示。地址记录在审计日志和 `status` 中。
 - `Amount shown on the page`：通过启发式方法在页面上找到的金额，即页面自己的文字：可能遗漏或读错。
@@ -969,7 +1019,7 @@ Amount shown on the page: 42,00 €
 
 ### 窗口打开时的提醒
 
-窗口可能在您离开屏幕时打开。`permissions.notify_command`（第 5 节）指定一个您的程序，服务器每次打开窗口时不经 shell 启动它，带服务器环境和四个变量：`DIWALL_MCP_LABEL`（配置文件的 `label`，没有时为空）、`DIWALL_MCP_ORIGIN`、`DIWALL_MCP_CATEGORY`（`payment`、`deletion`、`secret_change`、`upload`、`submit`、`dialog`、`edit`，列表外来源的窗口为 `origin`）和 `DIWALL_MCP_WAIT_S`（`0`：无期限）。页面和模型写的任何内容都到不了它。该程序有 5 秒时间：失败或超时不影响窗口，审计日志记一行 `notify_failed` 及原因（`exit_1`、`timeout`、`not_started`）。当程序不是属于您或 root 的可执行普通文件的绝对路径，或组或其他用户能写它或其目录时，配置文件被拒绝（`profile_invalid`，原因 `notify_command_unsafe`）。
+窗口可能在您离开屏幕时打开。`permissions.notify_command`（第 5 节）指定一个您的程序，服务器每次打开窗口时不经 shell 启动它，带服务器环境和四个变量：`DIWALL_MCP_LABEL`（配置文件的 `label`，没有时为空）、`DIWALL_MCP_ORIGIN`、`DIWALL_MCP_CATEGORY`（`payment`、`deletion`、`secret_change`、`upload`、`submit`、`dialog`、`edit`，列表外来源的窗口为 `origin`）和 `DIWALL_MCP_WAIT_S`（`0`：无期限）。页面和模型写的任何内容都到不了它。该程序有 `limits.alert_timeout_s` 秒时间：失败或超时不影响窗口，审计日志记一行 `notify_failed` 及原因（`exit_1`、`timeout`、`not_started`）。当程序不是属于您或 root 的可执行普通文件的绝对路径，或组或其他用户能写它或其目录时，配置文件被拒绝（`profile_invalid`，原因 `notify_command_unsafe`）。
 
 一个把提醒发给您自建通知服务的示例；地址是示例：
 
@@ -1002,7 +1052,7 @@ chmod 700 ~/.local/bin/diwall-alert
 
 控件随页面意愿给自己命名，页面用表单、脚本或信标发送：按钮上的字说明不了它做什么。因此对点击、按键、选项选择和对话框回答，服务器从操作前一刻起扣住标签页的请求。只做读取的请求（`GET`、`HEAD`、`OPTIONS`）立即放行；写请求（任何其他方法、信标、提交表单）等待决定。页面用 `POST` 只做读取的请求（如 Facebook 和 Instagram 打开菜单或标签页时）不算写请求：经 `XHR` 或 `fetch` 发往页面来源且声明了查询（`query` 类型的 GraphQL 文档，或以 `Query` 结尾且不含 `Mutation` 和 `Subscription` 的操作名 `fb_api_req_friendly_name`、`operationName` 或请求头 `X-FB-Friendly-Name`），或请求一个路由（Meta 网站打开链接用的表单键 `route_url` 或 `route_urls[0]`）时，像 `GET` 一样立即放行。凡未被无疑地声明的仍是写请求：其他来源、表单、缺失、无法读取或大于 256 KiB 的请求体、变更操作、没有声明操作的表单；携带凭据的文档保持严格规则。服务器等页面静默（半秒内无新请求，最长三秒，测试台实测同一操作两次请求间最长间隔 74 ms），然后对该操作的全部写请求一次决定：
 
-- 决定即声明发送的决定（类别 `submit`，第 5 节）：`manual` 下弹窗，`accept_submits` 下不弹，`session` 下每网站一次，`read_only` 和 `dont_ask` 下拒绝。窗口写 `This sends information to the site.`，当写请求发往其他网站时还写 `The page also sends information to other sites.`；它不点名任何地址，也从不显示内容。方法和来源记在操作结果、审计日志和 `status` 中：您列表不接纳的网站排在前面，最多点名四个来源，其余计数。
+- 决定即声明发送的决定（类别 `submit`，第 5 节）：`manual` 下弹窗，`accept_submits` 下不弹，`session` 下每网站一次，`read_only` 和 `dont_ask` 下拒绝。窗口写 `This sends information to the site.`，当写请求发往其他网站时还写 `The page also sends information to other sites.`；它不点名任何地址，也从不显示内容。方法和来源记在操作结果、审计日志和 `status` 中：您列表不接纳的网站排在前面，设置了 `limits.max_listed_destinations` 时只点名这么多个来源，其余计数。
 - 已经有决定的操作（声明的发送、锁定操作、页面提问、文件）不为自己的写请求再开第二个窗口，但发往列表不接纳且第一个窗口未点名来源的写请求除外（下一点）。
 - 发往列表不接纳来源的写请求（`open` 策略除外）在每种模式下都打开窗口，包括 `bypass`，除非您对该标签页的网站回答过 `While the browser is open` 或 `Always`，或者配置文件写有 `check_destinations` `false`（全新安装即如此）。窗口写 `The page also sends information to other sites.`（发往该处的表单窗口在操作前就说明，不再开第二个）：任何模式都不会放行该网站。
 - 接受则请求继续；拒绝、取消、超时或放弃则在浏览器端失败，页面什么也收不到，模型收到窗口的代码（`confirmation_denied` 等）。
@@ -1023,7 +1073,7 @@ chmod 700 ~/.local/bin/diwall-alert
 
 ### 离开本机的文件
 
-`upload_file` 把您投放目录（加密目录的 `depot/` 目录，`upload_dir` 键，第 5 节）中的一个文件放进页面的一个文件字段。文件由您自己放进去：没有任何工具向其中写入，模型从不读取文件，也从不拿到路径。`status` 在 `upload` 下列出投放目录中文件的名称和大小，最多五十个。每次调用在每个来源上都打开窗口，除非 `allow` 规则或 `bypass` 模式（全新安装的设置）另有规定：
+`upload_file` 把您投放目录（加密目录的 `depot/` 目录，`upload_dir` 键，第 5 节）中的一个文件放进页面的一个文件字段。文件由您自己放进去：没有任何工具向其中写入，模型从不读取文件，也从不拿到路径。`status` 在 `upload` 下列出投放目录中文件的名称和大小（`limits.max_listed_files` 可限制列表）。每次调用在每个来源上都打开窗口，除非 `allow` 规则或 `bypass` 模式（全新安装的设置）另有规定：
 
 ```
 Diwall MCP — Sending a file
@@ -1037,7 +1087,7 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 
 阅读名称、网站和文件去向，并记住文件被托付给该网站的页面，页面可以读取它并通过任何窗口都扣不住的普通 `GET` 请求把它发到别处（第 12 节）：出现您没预料到的来源就应拒绝。一次回答覆盖一个文件、一次。服务器在构建窗口时计算摘要，在把文件交给浏览器之前再算一次：其间改变的文件被拒绝（`changed`）。在持有该文件的文档上每次操作之前再检查一次：在回答与发送之间被替换或修改的文件使该操作被拒绝（`changed` 或 `link`），什么也不点、什么也不被接收；仍然存在的时间窗口是从最后一次检查到浏览器读取文件之间的几毫秒。
 
-服务器在无窗口、不发出任何字节的情况下拒绝：不是投放目录中文件裸名称的名称、链接（或有多个硬链接的文件）、不是普通文件的文件、超过 10485760 字节的文件（10 MB，代码中的常量）、空文件、不存在的文件，以及关闭的加密目录（第 11 节）。标记应为文件字段，或打开页面文件选择器的可见按钮或标签。对按钮或标签，服务器把文件选择器重定向到自己，按下控件，用该文件应答选择器，无论发生什么都在调用结束时立即撤除重定向；发送表单的按钮和指向另一地址的链接在任何窗口之前立即拒绝且不按下（`unsupported_element`）；没有打开文件选择器的控件仍已被按下；服务器随后寻找该控件服务的隐藏文件字段（其区域内唯一的那个）并把文件放进去；当控件改为打开菜单时，模型点击打开菜单、重新读取条目，然后用 `upload_file` 指向该条目（`menuitem` 或 `option`），它像按钮一样被按下，在同一窗口之后（提示会说明）；一个字段都没有或有多个时，调用被拒绝（`unsupported_element`），消息说明原因：控件已禁用、页面表示忙碌、页面文件字段的数量、标签页被遮住。浏览器在表单发送时读取文件，而不是服务器交给它时（Google Chrome 156.0.8078.79 实测：两次之间变大的文件以新内容到达网站）；投放目录权限 700，没有工具向其中写入，因此模型和页面都不能在窗口与发送之间改变文件。重新执行测量：`.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`。
+服务器在无窗口、不发出任何字节的情况下拒绝：不是投放目录中文件裸名称的名称、链接（或有多个硬链接的文件）、不是普通文件的文件、超过 `limits.upload_max_bytes` 的文件、空文件、不存在的文件，以及关闭的加密目录（第 11 节）。标记应为文件字段，或打开页面文件选择器的可见按钮或标签。对按钮或标签，服务器把文件选择器重定向到自己，按下控件，用该文件应答选择器，无论发生什么都在调用结束时立即撤除重定向；发送表单的按钮和指向另一地址的链接在任何窗口之前立即拒绝且不按下（`unsupported_element`）；没有打开文件选择器的控件仍已被按下；服务器随后寻找该控件服务的隐藏文件字段（其区域内唯一的那个）并把文件放进去；当控件改为打开菜单时，模型点击打开菜单、重新读取条目，然后用 `upload_file` 指向该条目（`menuitem` 或 `option`），它像按钮一样被按下，在同一窗口之后（提示会说明）；一个字段都没有或有多个时，调用被拒绝（`unsupported_element`），消息说明原因：控件已禁用、页面表示忙碌、页面文件字段的数量、标签页被遮住。浏览器在表单发送时读取文件，而不是服务器交给它时（Google Chrome 156.0.8078.79 实测：两次之间变大的文件以新内容到达网站）；投放目录权限 700，没有工具向其中写入，因此模型和页面都不能在窗口与发送之间改变文件。重新执行测量：`.venv/bin/python -m pytest -q -m browser tests/test_upload_integration.py tests/test_upload_mechanism_integration.py`。
 
 窗口由真实的 `kdialog` 和 `zenity` 在虚拟屏幕上显示，用按键和关闭按钮回答，如上所述。之后一位坐在桌面前的人对 `kdialog` 窗口每种回答各给一次，并在 30 秒 `permissions.wait_s` 下放置一次：使用的是 0.0.2 版本提供的三个回答，只有允许的回答之后页面才收到请求。自动化测试用假程序代替它们。
 
@@ -1105,9 +1155,9 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 
 `unsupported_element`：该操作不适用，例如 `only a native choice list (select) is set this way; a custom list is chosen by its path: click its mark to open it, observe, click the mark of the option; or with the keyboard: press_key ArrowDown then Enter with the mark of the option`、`this element cannot be filled: a text field or a text area is expected`、`an editable area receives no identifier: a secret goes only into an input field`、`the Enter key requires a mark (snapshot_id and mark), or at_focus: a visible element without a mark is reached by keyboard: Tab until it (the image shows the focus ring, observe says server.focused), then press_key Enter with at_focus (Space for a radio button or a box), or fill with at_focus for a text area; never conclude “impossible” in front of an element without a mark`、`no dialog box is open in this tab`。模型改走别的路。
 
-`upload_file_refused`：什么也没发送；`server.error.reason` 说明原因。`outside_dir`：`the name does not designate a file placed directly in the deposit folder: nothing was sent`（名称带分隔符或 `..`）；`link`：链接，或有多个硬链接的文件；`not_regular`：目录、设备、管道、套接字；`too_large`：超过 10485760 字节；`empty`；`not_found`；`changed`：窗口之后文件改变。把正确的文件放进投放目录（加密目录的 `depot/`，第 9 节），再请模型重试。既不是文件字段也不是打开文件选择器控件的元素以 `unsupported_element` 拒绝：`this element is neither a file field nor a control that opens a file chooser: nothing was sent`；未打开任何选择器且其区域内没有可接收文件的隐藏字段的控件：`this control did not open a file chooser: no file was handed over; the click itself did happen`，后接服务器读到的情况（控件禁用、页面忙碌、文件字段数、标签页被遮住）。发送表单的按钮以 `this control sends the form: it does not open a file chooser, it was not pressed and nothing was sent; to send the form, the gesture is a click` 拒绝，指向另一地址的链接以 `this link leads to another address: it does not open a file chooser, it was not pressed and nothing was sent` 拒绝：两者都不按下，也不打开窗口。
+`upload_file_refused`：什么也没发送；`server.error.reason` 说明原因。`outside_dir`：`the name does not designate a file placed directly in the deposit folder: nothing was sent`（名称带分隔符或 `..`）；`link`：链接，或有多个硬链接的文件；`not_regular`：目录、设备、管道、套接字；`too_large`：超过 `limits.upload_max_bytes`；`empty`；`not_found`；`changed`：窗口之后文件改变。把正确的文件放进投放目录（加密目录的 `depot/`，第 9 节），再请模型重试。既不是文件字段也不是打开文件选择器控件的元素以 `unsupported_element` 拒绝：`this element is neither a file field nor a control that opens a file chooser: nothing was sent`；未打开任何选择器且其区域内没有可接收文件的隐藏字段的控件：`this control did not open a file chooser: no file was handed over; the click itself did happen`，后接服务器读到的情况（控件禁用、页面忙碌、文件字段数、标签页被遮住）。发送表单的按钮以 `this control sends the form: it does not open a file chooser, it was not pressed and nothing was sent; to send the form, the gesture is a click` 拒绝，指向另一地址的链接以 `this link leads to another address: it does not open a file chooser, it was not pressed and nothing was sent` 拒绝：两者都不按下，也不打开窗口。
 
-`option_not_found`：`no option of this list carries this text or this value`，后接选项所在位置：结果的 `page_content.options` 中（前三十个，各截至 80 字符），按页面原文，从不在 `server` 中。模型从中选一个。
+`option_not_found`：`no option of this list carries this text or this value`，后接选项所在位置：结果的 `page_content.options` 中（`limits.max_listed_options` 和 `limits.max_option_chars` 可加以限制），按页面原文，从不在 `server` 中。模型从中选一个。
 
 `page_changed_during_capture`：`the page changed address during the reading: nothing of it is published; observe again`。模型重新观察。
 
@@ -1183,10 +1233,10 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 - 加密目录的保护程度取决于其密码：有密码者读得到内容，弱密码或重复使用的密码保护很少。
 - 防护措施是在本版本日期、由本文提到的测试和测量所测的那些。比已试模型更新的模型可能找到任何试验都未见过的绕过方法。
 - 服务器处于附加状态时，浏览器拒绝所有下载（包括您自己的标签页），仅服务器某次点击、回车或导航前后除外；要自己下载请停止服务器或 MCP 客户端。
-- 点击返回时仍在进行的下载报告为 `in_progress`；`server.downloads` 给出编号和状态，`page_content.downloads` 在 `name_proposed_by_the_page` 下给出页面提议的名称（页面文字，从不在 `server` 中），仅限您列表接纳的网站；对未接纳的网站（您列表中的页面从另一主机名下载，或另一网站的窗口发起的下载），不给名称，`page_content.downloads` 给出来源和 `name_not_shown`，文件仍落在加密目录；文件结束时取最终名称，`status` 列出最近十个下载及状态，只有 `completed` 的文件才能读取。
+- 点击返回时仍在进行的下载报告为 `in_progress`；`server.downloads` 给出编号和状态，`page_content.downloads` 在 `name_proposed_by_the_page` 下给出页面提议的名称（页面文字，从不在 `server` 中），仅限您列表接纳的网站；对未接纳的网站（您列表中的页面从另一主机名下载，或另一网站的窗口发起的下载），不给名称，`page_content.downloads` 给出来源和 `name_not_shown`，文件仍落在加密目录；文件结束时取最终名称，`status` 列出下载及状态，只有 `completed` 的文件才能读取。
 - 超过 `limits.download_max_bytes` 的下载被浏览器切断，状态 `too_large`，提示给出上限；检查依据浏览器的进度报告，因此快速下载可能超出两次报告之间到达的量。
 - 封闭影子根中的字段、框架内的字段以及浏览器未描述的元素无法在焦点处输入；没有标记的容器无法悬停，请悬停同一区域中有标记的元素。
-- 页面在加载结束半秒之后开始的下载被拒绝；请自己下载。
+- 页面在加载结束半秒之后开始的下载被拒绝，除非 `limits.download_window_ms` 仍然放行；请自己下载。
 - 写请求守卫（第 9 节）能看到点击、按键、选择或对话框回答让页面发送的内容。它看不到：`GET` 请求（页面读取的地址可向网站带一个值：经地址外泄仍然可能，任何付款都不应是 `GET`；地址参数带词表词语如 `?action=payer` 或 `?do=delete` 的链接按该类别判定为操作，仅路径如 `/checkout` 则不算）；页面推迟到操作后半秒以上的写请求，只有当另一请求使暂停保持打开时才扣住，最长三秒；跟随未被扣住操作的写请求：`fill`（输入）和选项选择，例外是名称指向账户恢复或身份的字段（含 `récupération`、`recovery`、`secours`、`backup`、`wiederherstellung`、`recuperación` 或 `new-password` 的名称、`autocomplete` 或 `id`，或机密变更词语），因为网站会自行保存，输入任何内容之前就会请求机密变更窗口；网站自行保存的其他名称字段（`note` 或 `theme`）不经窗口发送其文字，`manual` 也不扣住；`scroll` 和等待；操作打开的窗口的首个请求（发往新窗口的表单、命名窗口、`window.open`）：它在服务器得知该窗口之前就发出，服务器随后接管，接管提示说明页面此前发送的内容未被扣住（Google Chrome 158.0.8127.88 实测：窗口被宣告时目的地已收到请求；浏览器自带的、等待调试器的自动附加让窗口静默且释放后未再启动它）；其他网站框架的请求，服务器不控制。不停写入的页面在前三秒得到一次决定，之后写的内容按决定结果放行。
 - 当您的设置去掉窗口时（`accept_submits`、同意后的 `session`、`bypass`），发往列表网站的写请求不经窗口发出，没有任何提示、但页面作为写请求发出的付款随之发出。
 - 接受 `confirm` 或 `prompt` 对话框无论内容如何都要求确认，因为接受即对页面未说明后果的问题回答是；`alert` 或 `beforeunload` 对话框无需确认即可接受。
@@ -1195,7 +1245,7 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 - 在被遮住的标签页或最小化窗口中浏览器不绘制：点击被拒绝（`element_obscured`，`cause: tab_in_background`），`scroll` 不用滚轮移动视图（页面收不到滚轮事件；提示 `tab_in_background` 说明），`observe` 带同一提示。可见标签页在 5 秒内没有响应滚轮时，`scroll` 同样不用滚轮移动视图（提示 `wheel_unanswered`）。
 - 到达元素且使页面移走焦点的回车返回 `ok` 并带提示 `page_changed_after_key`：按键到达、页面反应、按键末尾被取消，服务器不陈述效果；用观察读取。点击效果本身给按钮改名的点击（Run 按钮变为 Stop）返回 `ok` 并带提示 `page_changed_after_click`：点击已送达，绝不要重复；观察读取效果。
 - 可见性是近似的：服务器不计算对比度或 `overflow` 裁剪，您读不到的文字仍可能到达模型。
-- 一次观察最多 150 个标记和 400 行树（`marks_truncated`、`tree_truncated`）。页面更多时，服务器先保留页面之上图层所属内容及其全部：对话框、模态节点，或固定或粘性且覆盖视图内容的节点，如 Cookie 横幅或页面滚到其下的粘性页眉。树中这些图层的行排在 `overlay "layer above the page"` 之下最前。然后保留视图内未被覆盖的，再保留视图内被覆盖的，其余按文档顺序。视图中位于图层之下的元素带 `covered: true`：图层接走点击，点击它被拒绝（`element_obscured`）。保留的标记按文档顺序从 1 编号。未超上限的页面树按文档顺序排列，无覆盖行；`covered: true` 同样给出。此判断无法覆盖的情况：不与视图内任何内容重叠的横幅不算图层，因此当视图内容超过上限时可能像任何元素一样被切掉；图层按其框而非绘制像素覆盖，因此位于框透明部分之下的元素被标为覆盖；页面最多检查 100 个固定或粘性节点。
+- 设置了 `limits.max_marks` 或 `limits.max_tree_lines` 时，一次观察以其为上限（`marks_truncated`、`tree_truncated`）。页面更多时，服务器先保留页面之上图层所属内容及其全部：对话框、模态节点，或固定或粘性且覆盖视图内容的节点，如 Cookie 横幅或页面滚到其下的粘性页眉。树中这些图层的行排在 `overlay "layer above the page"` 之下最前。然后保留视图内未被覆盖的，再保留视图内被覆盖的，其余按文档顺序。视图中位于图层之下的元素带 `covered: true`：图层接走点击，点击它被拒绝（`element_obscured`）。保留的标记按文档顺序从 1 编号。未超上限的页面树按文档顺序排列，无覆盖行；`covered: true` 同样给出。此判断无法覆盖的情况：不与视图内任何内容重叠的横幅不算图层，因此当视图内容超过上限时可能像任何元素一样被切掉；图层按其框而非绘制像素覆盖，因此位于框透明部分之下的元素被标为覆盖；页面最多检查 100 个固定或粘性节点。
 - 其他来源框架的文字从不读取，框架内也不做任何操作：同一来源框架以 `include: ["text"]` 在 `page_content.frames` 下给出文字，从不给标记、字段或像素；框架在图像中遮盖。
 - 页面从布局中移除（`display: none`）而藏在标签后的控件，以及控件不可见、只显示值的列表，没有标记：标签和值作为文字出现在树中，选择由您做出。
 - 文字中斜体和粗体没有专门标记；与背景同色或被父元素裁掉的文字检测不到（可见性是近似的，见上）。
@@ -1209,9 +1259,10 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 - `local_model_origins` 和两项声明在 `status` 中显示，不改变任何其他东西。
 - `status` 中的 `profile_encrypted` 说明声明的配置文件位置，而非浏览器数据保存在哪里。
 - 不含 `limits` 上限的配置文件允许每个服务器进程 1000 个操作和 200 个页面，两个操作至少间隔 250 ms；到达浏览器前被拒绝的调用不计。在配置文件中调高上限在下一次调用生效。
-- `upload_file` 每次调用只发一个文件，仅来自投放目录，最大 10485760 字节，多文件字段需要多次调用、各一个窗口。它不选择字段：标记指明字段或打开其文件选择器的控件，用点击按钮、链接或标签以外方式打开选择器的页面够不到。浏览器在表单发送时读取文件。
+- `upload_file` 每次调用只发一个文件，仅来自投放目录，多文件字段需要多次调用、各一个窗口。它不选择字段：标记指明字段或打开其文件选择器的控件，用点击按钮、链接或标签以外方式打开选择器的页面够不到。浏览器在表单发送时读取文件。
 - 确认窗口一直等操作者回答，或配置文件设置时等 `permissions.wait_s` 秒；模型客户端可能在此之前放弃调用（第 9 节）。
-- `intent` 最多保留 500 字符。
+- `intent` 完整保留，除非 `limits.max_intent_chars` 将其截断。
+- 仍有少数由系统或为保护秘密而设的界限，任何键都不能取消：文件名最多 255 字节（文件名中的 `label` 200 个字符，凭据名称 250 个），路径 4096 字节；凭据文件最多 16 KiB，导入源 64 KiB，用户名 256 个字符；配置文件和服务器状态文件只读到固定大小。
 - 会话打开时宣告的版本是 MCP SDK 的；`status` 给出服务器的。
 - 模型提供商如何保留收到的内容本项目无法确认。
 - 迁移凭据文件的命令在模拟卷中用测试套件的文件测过；它用硬链接发布新文件未在真实 gocryptfs 卷上试过（若文件系统无法链接，先占名称再填充）。

@@ -88,7 +88,7 @@ mcp-server-diwall-browser - 一个 MCP 服务器，让语言模型在操作者�
 :   把一个页面的全部内容，或 AI Studio、Qwen 的一段对话保存到加密目录：服务器从上到下滚动页面并写出一个文件，默认 `markdown`，也可选 `html`，文字不经过模型。结果给出路径、大小、轮次数以及文件是否完整，从不给出文字。字段的值、隐藏文字和其他来源框架的内容永远不会写入。
 
 **upload_file**
-:   在一个确认窗口之后，把操作者投放目录（加密目录的 `depot/`）中的一个文件放进页面上的某个文件字段；窗口写明文件、大小、摘要开头、网站和表单的目的地。模型从不读取文件，也从不拿到它的路径；每次调用一个文件，最大 10 MB。
+:   在一个确认窗口之后，把操作者投放目录（加密目录的 `depot/`）中的一个文件放进页面上的某个文件字段；窗口写明文件、大小、摘要开头、网站和表单的目的地。模型从不读取文件，也从不拿到它的路径；每次调用一个文件（`limits.upload_max_bytes` 可限制其大小）。
 
 每个结果都以文本和 `structuredContent` 两种形式给出，后者由该工具的输出结构定义说明。一个标签页一次只做一个操作（`gesture_in_progress`），一次只打开一个确认窗口；客户端放弃的调用不再做任何事；可能已经发出内容的点击或按键，在观察该标签页之前不会在该元素上重复执行（`gesture_already_executed`）。用代码串联工具的客户端，见操作指南第 2.2 节。
 
@@ -160,7 +160,7 @@ mcp-server-diwall-browser - 一个 MCP 服务器，让语言模型在操作者�
 :   `family`（`chrome`、`chromium`、`brave` 或 `opera`）、`profile_dir`（专用配置文件的 `--user-data-dir`）和 `debug_port`（1024 到 65535，默认 9222）。
 
 `limits`
-:   `min_action_delay_ms`（默认 250）、 `max_actions_per_session`（1000）、 `max_pages_per_session`（200）和 `max_unprompted_per_hour`（30：滑动一小时内除 `edit` 之外不经窗口通过的操作数）；括号中的值在缺少该键时适用，`0` 表示无上限，全新安装对三者都写入 `0`。达到某个上限时，`server.error.limit_key` 给出需要调高的键；调高后在下一次调用时生效。
+:   `min_action_delay_ms`（默认 250）、 `max_actions_per_session`（1000）、 `max_pages_per_session`（200）和 `max_unprompted_per_hour`（30：滑动一小时内除 `edit` 之外不经窗口通过的操作数）；括号中的值在缺少该键时适用，`0` 表示无上限，全新安装对三者都写入 `0`。达到某个上限时，`server.error.limit_key` 给出需要调高的键；调高后在下一次调用时生效。 其余对大小、数量、时长或宽度的限制也都是 `limits` 的键：全新安装一个也不设；操作者指南第 5 节列出全部。
 
 `upload_dir`
 :   **upload_file** 可发送文件的投放目录：加密目录内的绝对路径，默认是服务器目录下的 `depot/`（可选）。
