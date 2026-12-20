@@ -126,7 +126,7 @@ El servidor crea él mismo `journal/`, `evidence/` y `downloads/`, en modo 700, 
   en el perfil predeterminado del navegador, que es una de las razones por las que el servidor
   necesita un perfil dedicado (el proyecto no midió este comportamiento; el servidor rechaza un perfil
   predeterminado en cualquier caso). Las pruebas se ejecutaron en Chromium 141 en el entorno del
-  proyecto y en Chrome 154 en la máquina del operador; la batería completa, con las 924 pruebas de navegador incluidas, pasó en Google Chrome 159.0.8154.112, y las 536 pruebas de navegador de una
+  proyecto y en Chrome 154 en la máquina del operador; la batería completa, con las 928 pruebas de navegador incluidas, pasó en Google Chrome 159.0.8154.112, y las 536 pruebas de navegador de una
   revisión anterior también pasaron en Chromium 155.0.8059.39 (Debian 13), cada una por separado.
   Chromium 154 no estaba disponible allí. Con Brave 157.1.99.57 y Chromium 156.0.8078.79, el banco de pruebas del proyecto pasó entero: sus 17 comprobaciones de lectura de una página, sus 84 comprobaciones de seguridad y sus siete escenarios operativos.
 - En un equipo ARM de 64 bits se aplican el mismo paquete y los mismos comandos, con el navegador de la distribución (`chromium` en Raspberry Pi OS, 155.0.8059.79 allí). Se midió en una Raspberry Pi 4 Model B de 8 GB: la instalación, el primer arranque, la prueba de humo y la batería completa, de la que pasaron 2694 pruebas y 1 se omitió (cinco de esas pruebas son mediciones de ese equipo que el repositorio no contiene). El procesador de una Raspberry Pi 4 no tiene instrucciones AES, y `gocryptfs` lo dice al crear un volumen: sugiere su opción `-xchacha`. En un procesador sin instrucciones AES, el asistente de instalación añade esa opción por sí mismo y lo dice antes de pedir la contraseña; con instrucciones AES, los valores por defecto de `gocryptfs` se mantienen, porque allí son al menos igual de rápidos. En un volumen mantenido en memoria en la Raspberry Pi 4, `-xchacha` escribió 4000 archivos pequeños (106 MB, el tamaño de un perfil de navegador) en 5,0 segundos en lugar de 6,7 y los leyó de nuevo en 3,0 en lugar de 4,4, escribió un archivo de 200 MiB a 104 MB/s en lugar de 59 y lo leyó a 135 en lugar de 67, y `gocryptfs` empleó 12 segundos de procesador en lugar de 21 para el mismo trabajo. Abrir el perfil de Chromium en el volumen tardó lo mismo en ambos casos (0,6 a 0,7 segundos): la ganancia está en los archivos que el servidor escribe y lee y en la carga que deja a los demás servicios de una máquina pequeña. La contraseña y la clave maestra funcionan igual. Un volumen creado con `-xchacha` solo se abre con `gocryptfs` 2.x, y un volumen que ya existe no se cambia.
@@ -225,10 +225,10 @@ página de demostración local. Ninguno toca su navegador, su directorio cifrado
 .venv/bin/python scripts/smoke_test.py
 ```
 
-Salida sobre el código de esta revisión, con Python 3.12.11 (924 pruebas necesitan un navegador):
+Salida sobre el código de esta revisión, con Python 3.12.11 (928 pruebas necesitan un navegador):
 
 ```
-4815 passed, 1 skipped, 924 deselected, 1 warning in 722.09s (0:12:02)
+4822 passed, 1 skipped, 928 deselected, 1 warning in 731.37s (0:12:11)
 ```
 
 La advertencia es una `IncompleteFieldDefinitionWarning` de `pydantic_settings`, una biblioteca que
@@ -258,11 +258,11 @@ y devuelve 3 (y 4, con un mensaje propio, cuando falta `gocryptfs` o `fusermount
 difiere termina con `<- not as expected`). La línea del directorio cifrado dice `mounted`: el servidor no actúa en ninguna página sin un directorio cifrado donde escribir su diario, así que la prueba de humo crea uno propio con `gocryptfs`, lo monta durante la prueba y lo desmonta al final; el suyo no se toca. `--save-image ~/observe.png` escribe la imagen
 que recibió el modelo.
 
-Con un navegador en su `PATH`, `.venv/bin/python -m pytest -q` ejecuta también las 924 pruebas de navegador;
+Con un navegador en su `PATH`, `.venv/bin/python -m pytest -q` ejecuta también las 928 pruebas de navegador;
 cada una inicia el navegador sin interfaz con un perfil temporal vacío. Con Google Chrome 159.0.8154.112 en el `PATH`:
 
 ```
-5739 passed, 1 skipped, 1 warning in 2111.34s (0:35:11)
+5750 passed, 1 skipped, 1 warning in 2124.81s (0:35:24)
 ```
 
 Después conecte el servidor a su cliente MCP, como describe la parte siguiente.

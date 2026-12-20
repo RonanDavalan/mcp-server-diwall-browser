@@ -15,6 +15,9 @@ Generated from the changelog of the packages. Do not edit by hand.
 - Python 3.11 is accepted: the .deb installs on Debian 12.
 - scroll: when the browser does not answer the mouse wheel within 5 seconds, the view is moved without it, in the block that scrolls at the centre of the screen, instead of failing with browser_unreachable.
 - setup check and the messages of the assistant name the designated profile in the commands they propose.
+- Security: a request sent by a frame of another site embedded in a page is held like the requests of the page; in 0.0.2 it left without the confirmation window.
+- setup normal --remove stops when the volume stays mounted and never deletes across a mount point.
+- status: the count of omitted deposit files follows the ceiling of the profile.
 
 ## 0.0.2-3 — 28 Nov 2026 12:00:00 +0100
 

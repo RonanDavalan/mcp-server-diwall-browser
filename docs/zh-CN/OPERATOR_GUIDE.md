@@ -109,7 +109,7 @@ Next step: `mcp-server-diwall-browser-setup create --temporary`
 
 - Linux。本指南针对 Debian 13 编写，项目的测试在该系统上运行。
 - Python 3.11 或更新版本。
-- Chromium 系浏览器：Google Chrome、Chromium、Brave 或 Opera。服务器不检查浏览器版本。Chrome 136 及以后版本在浏览器默认配置文件上忽略调试端口，这是服务器需要专用配置文件的原因之一（项目未测量过这一行为；无论如何服务器都拒绝默认配置文件）。测试在项目环境的 Chromium 141 和操作者机器上的 Chrome 154 上运行过；完整测试套件（含 924 个浏览器测试）在 Google Chrome 159.0.8154.112 上通过，早先版本的 536 个浏览器测试也在 Chromium 155.0.8059.39（Debian 13）上单独通过。那里没有 Chromium 154。使用 Brave 157.1.99.57 和 Chromium 156.0.8078.79 时，项目的测试台整体通过：17 项页面读取检查、84 项安全检查和七个操作场景。
+- Chromium 系浏览器：Google Chrome、Chromium、Brave 或 Opera。服务器不检查浏览器版本。Chrome 136 及以后版本在浏览器默认配置文件上忽略调试端口，这是服务器需要专用配置文件的原因之一（项目未测量过这一行为；无论如何服务器都拒绝默认配置文件）。测试在项目环境的 Chromium 141 和操作者机器上的 Chrome 154 上运行过；完整测试套件（含 928 个浏览器测试）在 Google Chrome 159.0.8154.112 上通过，早先版本的 536 个浏览器测试也在 Chromium 155.0.8059.39（Debian 13）上单独通过。那里没有 Chromium 154。使用 Brave 157.1.99.57 和 Chromium 156.0.8078.79 时，项目的测试台整体通过：17 项页面读取检查、84 项安全检查和七个操作场景。
 - 在 64 位 ARM 机器上，使用同一个软件包和同样的命令，浏览器用发行版提供的（Raspberry Pi OS 上为 `chromium`，版本 155.0.8059.79）。在 8 GB 内存的 Raspberry Pi 4 Model B 上做过测量：安装、首次启动、冒烟测试和完整测试套件，其中 2694 个测试通过、1 个跳过（其中五个测试是该机器的测量，仓库中不包含）。Raspberry Pi 4 的处理器没有 AES 指令，`gocryptfs` 在创建卷时会提示：它建议使用 `-xchacha` 选项。在不支持 AES 指令的处理器上，安装助手自行添加该选项，并在询问密码之前说明；有 AES 指令时保留 `gocryptfs` 的默认值，因为那种情况下默认值至少同样快。在 Raspberry Pi 4 内存中的卷上，`-xchacha` 写入 4000 个小文件（106 MB，相当于一个浏览器配置文件的大小）用时 5.0 秒而非 6.7 秒，读回用时 3.0 秒而非 4.4 秒；写入 200 MiB 文件的速度为 104 MB/s 而非 59，读取为 135 而非 67；同样的工作量，`gocryptfs` 消耗处理器时间 12 秒而非 21 秒。在卷中打开 Chromium 配置文件两种方式用时相同（0.6 到 0.7 秒）：收益体现在服务器读写的文件上，以及给小型机器上其他服务留下的负载上。密码和主密钥的使用方式相同。用 `-xchacha` 创建的卷只能用 `gocryptfs` 2.x 打开，已存在的卷不会改变。
 - 加密目录需要 `fuse3` 和 `gocryptfs`。
 - 确认窗口需要 `kdialog` 或 `zenity`，由您的发行版安装：服务器在 `PATH` 中查找它们，只运行位于他人无法写入的目录（`/usr/bin`、`/bin`、软件包管理器的存储区）中且属于 `root` 的程序。放在 `~/.local/bin` 或您账户任何目录中的程序会被跳过，此时 `setup check` 显示没有 `confirmation_window` 工具。
@@ -195,10 +195,10 @@ python3 -m venv .venv
 .venv/bin/python scripts/smoke_test.py
 ```
 
-本版本代码用 Python 3.12.11 的输出（其中 924 个测试需要浏览器）：
+本版本代码用 Python 3.12.11 的输出（其中 928 个测试需要浏览器）：
 
 ```
-4815 passed, 1 skipped, 924 deselected, 1 warning in 722.09s (0:12:02)
+4822 passed, 1 skipped, 928 deselected, 1 warning in 731.37s (0:12:11)
 ```
 
 那条警告是 MCP SDK 所用库 `pydantic_settings` 的 `IncompleteFieldDefinitionWarning`；带着它所有测试都能通过。跳过的测试会更改文件所有者，这需要 root（`tests/test_credentials.py`）。
@@ -220,10 +220,10 @@ result: conforming
 
 `tab origin` 中的端口每次运行都不同：演示页面在 `127.0.0.1` 的某个空闲端口上提供。冒烟测试按顺序在您的 `PATH` 中查找 `google-chrome`、`google-chrome-stable`、`chromium`、`chromium-browser` 和 `brave-browser`。一个都找不到时，它打印 `smoke test: no Chromium-family browser found (looked for: google-chrome, google-chrome-stable, chromium, chromium-browser, brave-browser)` 并返回 3（缺少 `gocryptfs` 或 `fusermount3` 时有单独的消息并返回 4）。结果符合预期时返回 0，不符时返回 1（不同的行以 `<- not as expected` 结尾）。加密目录一行显示 `mounted`：没有可写审计日志的加密目录，服务器不对任何页面操作，因此冒烟测试用 `gocryptfs` 自建一个，在测试期间挂载，结束时卸载；您的目录不受影响。`--save-image ~/observe.png` 写出模型收到的图像。
 
-当 `PATH` 中有浏览器时，`.venv/bin/python -m pytest -q` 还会运行 924 个浏览器测试；每个测试以无头方式在空白临时配置文件上启动浏览器。在 `PATH` 中找到 Google Chrome 159.0.8154.112：
+当 `PATH` 中有浏览器时，`.venv/bin/python -m pytest -q` 还会运行 928 个浏览器测试；每个测试以无头方式在空白临时配置文件上启动浏览器。在 `PATH` 中找到 Google Chrome 159.0.8154.112：
 
 ```
-5739 passed, 1 skipped, 1 warning in 2111.34s (0:35:11)
+5750 passed, 1 skipped, 1 warning in 2124.81s (0:35:24)
 ```
 
 然后按下一部分把服务器接到您的 MCP 客户端。
