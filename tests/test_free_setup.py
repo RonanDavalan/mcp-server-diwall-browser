@@ -15,9 +15,8 @@ import pytest
 from test_setup import Poste, load, mounted_profile, play, poste, profile_path  # noqa: F401 - fixture and helpers
 from test_setup_permissions import Script, rewrite_profile
 
-from mcp_server_diwall_browser.operator_profile import Limits
 from mcp_server_diwall_browser import i18n, permissions, setup
-from mcp_server_diwall_browser.operator_profile import load_profile
+from mcp_server_diwall_browser.operator_profile import Limits, load_profile
 
 EXAMPLES = Path(__file__).resolve().parent.parent / "docs" / "examples"
 FREE = {

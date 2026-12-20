@@ -12,14 +12,13 @@ Pourquoi ce module existe :
 from __future__ import annotations
 
 import html
-import sys
 import json
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
-from . import bounds
-from . import i18n
+from . import bounds, i18n
 from .origin import Origin
 from .output import bounded_text, redact_text, sanitize_url
 from .page_markup import (

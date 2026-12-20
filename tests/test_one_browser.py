@@ -7,9 +7,9 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from test_setup import Poste, mounted_profile, play
 
 from mcp_server_diwall_browser import operator_profile, output
-from test_setup import Poste, mounted_profile, play
 
 SETUP = "mcp-server-diwall-browser-setup"
 

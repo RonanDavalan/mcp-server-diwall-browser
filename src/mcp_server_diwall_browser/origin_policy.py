@@ -18,8 +18,7 @@ import logging
 from collections.abc import Callable, Mapping
 from typing import Protocol
 
-from . import bounds
-from . import i18n
+from . import bounds, i18n
 from .confirm import OriginAnswer, build_origin_text, wait_reporting, waiting_turn
 from .mount import SETUP_COMMAND, Volume, VolumeFileError
 from .operator_profile import Profile

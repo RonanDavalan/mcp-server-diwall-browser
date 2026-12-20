@@ -16,7 +16,15 @@ from pathlib import Path
 import pytest
 from fixtures.action_support import make_profile
 from fixtures.page_server import _QuietHandler
-from test_actions_integration import Rig, browser_home, launched, mark_of, other_pages, pages, rig  # noqa: F401 - fixtures
+from test_actions_integration import (  # noqa: F401 - fixtures
+    Rig,
+    browser_home,
+    launched,
+    mark_of,
+    other_pages,
+    pages,
+    rig,
+)
 from test_upload_integration import depot, files_of  # noqa: F401 - depot is a fixture
 
 from mcp_server_diwall_browser import bounds

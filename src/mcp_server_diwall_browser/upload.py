@@ -19,8 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import bounds
-from . import i18n
+from . import bounds, i18n
 from .mount import PATH_REFUSED, Volume, safe_name
 from .output import ToolError
 

@@ -18,8 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from . import bounds
-from . import i18n
+from . import bounds, i18n
 from .cdp import CdpConnection, CdpError
 from .mount import NAME_ROOM, Volume, label_name, safe_name
 from .origin import Origin, OriginError, origin_of_url
