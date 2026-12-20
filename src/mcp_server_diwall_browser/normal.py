@@ -656,6 +656,9 @@ def _remove(ctx: Context) -> None:
     if has_account and (system.is_mounted(MOUNT_DIR) or system.listener_uids(PORT)):
         ctx.say("removing", what=ctx.texts["rm_volume"])
         ctx.run(["sudo", "-iu", ACCOUNT, SETUP_COMMAND, "close"])
+        if system.is_mounted(MOUNT_DIR):
+            # Un volume resté monté (un fichier ouvert) : la suppression du dossier traverserait le montage et effacerait le contenu en clair.
+            raise ctx.refuse("removal_failed", what=f"{SETUP_COMMAND} close")
     ctx.say("removing", what=ctx.texts["rm_bridge"])
     if SOCKET_UNIT in files or ctx.enabled(SOCKET_UNIT_NAME) or ctx.active(SOCKET_UNIT_NAME):
         ctx.sudo(["systemctl", "disable", "--now", SOCKET_UNIT_NAME], 0)
@@ -690,7 +693,7 @@ def _remove(ctx: Context) -> None:
         system.sleep(DELUSER_SETTLE_S)
         ctx.sudo(["deluser", "--remove-home", ACCOUNT], 0)
     if system.is_dir(VOLUME_DIR) or system.owner_uid(VOLUME_DIR) is not None:
-        ctx.sudo(["rm", "-r", VOLUME_DIR], 0)
+        ctx.sudo(["rm", "-r", "--one-file-system", VOLUME_DIR], 0)
     packages = [str(name) for name in ctx.record.get("packages", [])]
     if packages:
         ctx.say("removing", what=ctx.texts["rm_tools"])

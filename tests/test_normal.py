@@ -46,6 +46,7 @@ class Poste:
         self.dirs: dict[str, str] = {}
         self.crypt = False
         self.mounted = False
+        self.close_stuck = False
         self.browser_up = False
         self.xhost: set[str] = set()
         self.active: set[str] = set()
@@ -216,7 +217,7 @@ class Poste:
             self.browser_up = True
         elif verb == "close":
             self.browser_up = False
-            self.mounted = False
+            self.mounted = self.close_stuck
         return normal.Outcome(0)
 
     def systemctl(self, args: list[str]) -> normal.Outcome:
@@ -858,7 +859,21 @@ def test_the_removal_goes_back_in_the_reverse_order() -> None:
     index = lambda needle: next(i for i, c in enumerate(flat) if needle in c)  # noqa: E731
     assert index("xhost -SI") < index(f"{SETUP} close") < index("disable --now mcp-server-diwall-browser.socket")
     assert index("disable --now mcp-server-diwall-browser.socket") < index("deluser --remove-home")
-    assert index("deluser --remove-home") < index(f"rm -r {VOLUME_DIR}")
+    assert index("deluser --remove-home") < index(f"rm -r --one-file-system {VOLUME_DIR}")
+
+
+def test_the_removal_stops_when_the_volume_stays_mounted_and_deletes_nothing_through_the_mount() -> None:
+    poste = Poste()
+    poste.play()
+    poste.answers = ["supprimer"]
+    poste.commands.clear()
+    poste.close_stuck = True
+    with pytest.raises(normal.NormalRefused) as caught:
+        poste.play(remove=True)
+    assert caught.value.code == "removal_failed"
+    flat = [" ".join(c) for c in poste.mutations()]
+    assert not any(c.startswith(("sudo rm -r", "rm -r")) or "deluser" in c for c in flat)
+    assert poste.accounts and poste.mounted
 
 
 def test_the_removal_asks_to_type_the_word_and_a_wrong_word_removes_nothing() -> None:
