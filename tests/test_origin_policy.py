@@ -16,12 +16,12 @@ from fixtures.action_support import FakeOriginWindow
 
 from mcp_server_diwall_browser import i18n
 from mcp_server_diwall_browser.confirm import OriginAnswer, build_origin_text
-
-SESSION_LABEL = i18n.text("button_while_open", "fr")
 from mcp_server_diwall_browser.operator_profile import Profile, load_profile
 from mcp_server_diwall_browser.origin import origin_of_url
 from mcp_server_diwall_browser.origin_policy import MAX_WINDOWS, OriginPolicy, is_local_origin, origin_not_allowed
 from mcp_server_diwall_browser.output import ToolError
+
+SESSION_LABEL = i18n.text("button_while_open", "fr")
 
 LISTED = "https://listed.example.test"
 UNKNOWN = "https://unknown.example.test"
