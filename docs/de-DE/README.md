@@ -200,6 +200,17 @@ zeigt. Die Einzelheiten stehen in den Abschnitten 6, 7 und 9 von [docs/OPERATOR_
 
 `save_page` bewahrt eine ganze Seite oder eine Unterhaltung von AI Studio oder Qwen im verschlüsselten Verzeichnis auf, ohne dass der Text durch das Modell geht: Der Server scrollt die Seite, liest, was ein Mensch liest, und schreibt eine `markdown`- oder `html`-Datei. Der Wert eines Felds, ein verborgener Text und der Inhalt eines Rahmens einer anderen Herkunft stehen nie darin (Abschnitt 7 von [docs/de-DE/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md)).
 
+## Was Diwall MCP nicht ist
+
+Diwall MCP leiht einem Modell Ihren eigenen Browser für die Aufgaben, die Sie selbst erledigen würden, auf echten Konten. Es ist kein Prüfstand für Webanwendungen und gibt sich auch nicht als solcher aus:
+
+- **Kein Skript, keine Konsole, kein Netzwerkprotokoll.** Es führt kein Skript aus, das das Modell oder eine Seite liefert, und hat kein Werkzeug, das die Konsole oder die Anfragen einer Seite liest. Zum Debuggen oder Skripten einer Webanwendung nehmen Sie ein dafür gemachtes Werkzeug.
+- **Eine lange Seite kostet Kontext.** `observe` liefert die Markierungen und den Baum der Seite, bei einer langen Seite viele Zeilen, und eine neue Installation setzt dafür keine Obergrenze. `region` und `contains` engen ein, was es liefert; `limits.max_marks`, `limits.max_tree_lines` und `limits.max_text_chars` des Profils begrenzen es.
+- **Ein Tab hinter einem anderen wird nicht gezeichnet.** Der Browser zeichnet dort nichts: Ein Klick wird abgelehnt, `scroll` verschiebt die Ansicht ohne das Rad, und `save_page` sagt, wenn seine Datei unvollständig ist.
+- **`fill` gibt den Wert nicht zurück.** Es antwortet `<typed>`; beobachten Sie erneut, um zu lesen, was das Feld enthält.
+- **Eine Prüfung, die für einen Menschen gemacht ist, ist Ihre.** Der Server hat kein Werkzeug, das eine visuelle Aufgabe löst oder einen an Sie gesendeten Code liest: Er hält an und sagt es.
+- **Frei ist die Einstellung einer neuen Installation, kein Versprechen für ein Konto, auf das es ankommt.** Bevor Sie ihm eine Bank, einen Shop oder ein Postfach leihen, wählen Sie `Ask me before acting` und begrenzen Sie die Websites (`mcp-server-diwall-browser-setup permissions`).
+
 ## Was getestet ist, was nicht
 
 Getestet:

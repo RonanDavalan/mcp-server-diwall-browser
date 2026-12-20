@@ -196,6 +196,17 @@ una contraseña generada que no muestra en ningún sitio. El detalle está en la
 
 `save_page` guarda una página entera, o una conversación de AI Studio o de Qwen, en el directorio cifrado sin que el texto pase por el modelo: el servidor desplaza la página, lee lo que lee una persona y escribe un archivo `markdown` o `html`. El valor de un campo, un texto oculto y el contenido de un marco de otro origen nunca están en él (sección 7 de [docs/es-ES/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md)).
 
+## Lo que Diwall MCP no es
+
+Diwall MCP presta a un modelo su propio navegador para las tareas que usted haría por sí mismo, en cuentas reales. No es un banco de pruebas para aplicaciones web, y no pretende serlo:
+
+- **Ni script, ni consola, ni traza de red.** No ejecuta ningún script que aporte el modelo o una página, y no tiene ninguna herramienta que lea la consola o las peticiones de una página. Para depurar o automatizar con scripts una aplicación web, use una herramienta hecha para eso.
+- **Una página larga cuesta contexto.** `observe` devuelve las marcas y el árbol de la página, es decir, muchas líneas en una página larga, y una instalación nueva no les pone ningún tope. `region` y `contains` reducen lo que devuelve; `limits.max_marks`, `limits.max_tree_lines` y `limits.max_text_chars` del perfil lo acotan.
+- **Una pestaña detrás de otra no se pinta.** El navegador no dibuja nada allí: un clic se rechaza, `scroll` mueve la vista sin la rueda, y `save_page` dice cuándo su archivo está incompleto.
+- **`fill` no devuelve el valor.** Responde `<typed>`; observe de nuevo para leer lo que contiene el campo.
+- **Una comprobación hecha para una persona es suya.** El servidor no tiene ninguna herramienta que resuelva una prueba visual o lea un código que se le envía: se detiene y lo dice.
+- **Libre es el ajuste de una instalación nueva, no una promesa para una cuenta que importa.** Antes de prestarle un banco, una tienda o un buzón, elija `Ask me before acting` y limite los sitios (`mcp-server-diwall-browser-setup permissions`).
+
 ## Lo que está probado y lo que no
 
 Probado:

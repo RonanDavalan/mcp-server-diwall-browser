@@ -200,6 +200,17 @@ d'identifiants avec un mot de passe généré qu'il ne montre nulle part. Le dé
 
 `save_page` garde une page entière, ou une conversation d'AI Studio ou de Qwen, dans le répertoire chiffré sans que le texte passe par le modèle : le serveur fait défiler la page, lit ce qu'une personne lit et écrit un fichier `markdown` ou `html`. La valeur d'un champ, un texte caché et le contenu d'un cadre d'une autre origine n'y sont jamais (section 7 de [docs/fr-FR/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md)).
 
+## Ce que Diwall MCP n'est pas
+
+Diwall MCP prête à un modèle votre propre navigateur pour les tâches que vous feriez vous-même, sur de vrais comptes. Ce n'est pas un banc pour tester des applications web, et il ne prétend pas en être un :
+
+- **Ni script, ni console, ni trace réseau.** Il n'exécute aucun script fourni par le modèle ou par une page, et n'a aucun outil qui lise la console ou les requêtes d'une page. Pour déboguer ou piloter par script une application web, utilisez un outil fait pour cela.
+- **Une page longue coûte du contexte.** `observe` rend les repères et l'arbre de la page, soit beaucoup de lignes sur une page longue, et une installation neuve n'y met aucun plafond. `region` et `contains` réduisent ce qu'il rend ; `limits.max_marks`, `limits.max_tree_lines` et `limits.max_text_chars` du profil le bornent.
+- **Un onglet derrière un autre n'est pas peint.** Le navigateur n'y dessine rien : un clic est refusé, `scroll` déplace la vue sans la molette, et `save_page` dit quand son fichier est incomplet.
+- **`fill` ne rend pas la valeur.** Il répond `<typed>` ; observez de nouveau pour lire ce que le champ contient.
+- **Un contrôle fait pour une personne est le vôtre.** Le serveur n'a aucun outil qui résolve une épreuve visuelle ou lise un code qu'on vous envoie : il s'arrête et le dit.
+- **Libre est le réglage d'une installation neuve, non une promesse pour un compte qui compte.** Avant de lui prêter une banque, une boutique ou une messagerie, choisissez `Ask me before acting` et limitez les sites (`mcp-server-diwall-browser-setup permissions`).
+
 ## Ce qui est testé, ce qui ne l'est pas
 
 Testé :

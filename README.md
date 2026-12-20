@@ -200,6 +200,17 @@ nowhere. The details are in sections 6, 7 and 9 of [docs/OPERATOR_GUIDE.md](docs
 
 `save_page` keeps a whole page, or a conversation of AI Studio or Qwen, in the encrypted directory without the text passing through the model: the server scrolls the page, reads what a person reads and writes a `markdown` or `html` file. The value of a field, a hidden text and the content of a frame of another origin are never in it (section 7 of [docs/OPERATOR_GUIDE.md](docs/OPERATOR_GUIDE.md)).
 
+## What Diwall MCP is not
+
+Diwall MCP lends a model your own browser for the tasks you would do yourself, on real accounts. It is not a bench for testing web applications, and it does not claim to be one:
+
+- **No script, no console, no network trace.** It runs no script that the model or a page provides, and it has no tool that reads the console or the requests of a page. To debug or script a web application, use a tool made for that.
+- **A long page costs context.** `observe` returns the marks and the tree of the page, which is many lines on a long page, and a new installation sets no ceiling on them. `region` and `contains` narrow what it returns; `limits.max_marks`, `limits.max_tree_lines` and `limits.max_text_chars` of the profile bound it.
+- **A tab behind another is not painted.** The browser draws nothing there: a click is refused, `scroll` moves the view without the wheel, and `save_page` says when its file is incomplete.
+- **`fill` does not hand the value back.** It answers `<typed>`; observe again to read what the field holds.
+- **A check made for a person is yours.** The server has no tool that solves a visual challenge or reads a code sent to you: it stops and says so.
+- **Free is the setting of a new installation, not a promise for an account that matters.** Before you lend it a bank, a shop or a mailbox, choose `Ask me before acting` and limit the sites (`mcp-server-diwall-browser-setup permissions`).
+
 ## What is tested, what is not
 
 Tested:
