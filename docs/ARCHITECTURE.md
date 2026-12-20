@@ -111,7 +111,7 @@ Tests check this, and that no tool bypasses the exit point.
 ## Why a DevTools client written by hand, with a list of allowed methods
 
 With a general automation library, what the server can send to the browser is what the library can
-send. With its own client, it is a list of 36 methods in one module, and a test compares it with
+send. With its own client, it is a list of 38 methods in one module, and a test compares it with
 every method name in the code. Scripts are sent only from a table of constant texts, and they run in a world of their own that the page cannot reach (an isolated
 world: a page that redefines `matches` or `contains` changes nothing for them); the arguments
 of a tool travel in the protocol's `arguments` field and are never formatted into a script.

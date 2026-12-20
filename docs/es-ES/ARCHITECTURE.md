@@ -111,7 +111,7 @@ Las pruebas lo comprueban, y también que ninguna herramienta evita el punto de 
 ## Por qué un cliente de DevTools escrito a mano, con una lista de métodos permitidos
 
 Con una biblioteca de automatización general, lo que el servidor puede enviar al navegador es lo que la biblioteca puede
-enviar. Con un cliente propio, es una lista de 36 métodos en un módulo, y una prueba la compara con
+enviar. Con un cliente propio, es una lista de 38 métodos en un módulo, y una prueba la compara con
 cada nombre de método del código. Los scripts se envían solo desde una tabla de textos constantes y se ejecutan en un mundo propio al que la página no llega (un mundo
 aislado: una página que redefine `matches` o `contains` no cambia nada para ellos); los argumentos
 de una herramienta viajan en el campo `arguments` del protocolo y nunca se formatean dentro de un script.

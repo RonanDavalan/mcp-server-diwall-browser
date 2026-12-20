@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Banc : le cadre qui envoie</title></head>
+<body>
+<p>Cadre d'un autre site.</p>
+<script>
+  // Sur le message de la page qui le pose, le cadre envoie un POST à son propre site.
+  window.addEventListener('message', () => { fetch('/write?e=by-frame', { method: 'POST', body: 'x=1' }); });
+</script>
+</body></html>

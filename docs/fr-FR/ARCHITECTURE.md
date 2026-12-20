@@ -110,7 +110,7 @@ tests vérifient cela, et qu'aucun outil ne contourne le point de sortie.
 ## Pourquoi un client DevTools écrit à la main, avec une liste de méthodes autorisées
 
 Avec une bibliothèque d'automatisation générale, ce que le serveur peut envoyer au navigateur est ce que la bibliothèque
-peut envoyer. Avec son propre client, c'est une liste de 36 méthodes dans un seul module, et un test la compare à chaque nom
+peut envoyer. Avec son propre client, c'est une liste de 38 méthodes dans un seul module, et un test la compare à chaque nom
 de méthode du code. Les scripts ne sont envoyés qu'à partir d'une table de textes constants, et ils tournent dans un monde à eux que la page ne peut pas atteindre (un monde
 isolé : une page qui redéfinit `matches` ou `contains` ne change rien pour eux) ; les arguments d'un outil
 voyagent dans le champ `arguments` du protocole et ne sont jamais formatés dans un script.

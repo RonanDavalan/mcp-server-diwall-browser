@@ -1050,7 +1050,7 @@ chmod 700 ~/.local/bin/diwall-alert
 
 ### 一个操作让页面发出什么
 
-控件随页面意愿给自己命名，页面用表单、脚本或信标发送：按钮上的字说明不了它做什么。因此对点击、按键、选项选择和对话框回答，服务器从操作前一刻起扣住标签页的请求。只做读取的请求（`GET`、`HEAD`、`OPTIONS`）立即放行；写请求（任何其他方法、信标、提交表单）等待决定。页面用 `POST` 只做读取的请求（如 Facebook 和 Instagram 打开菜单或标签页时）不算写请求：经 `XHR` 或 `fetch` 发往页面来源且声明了查询（`query` 类型的 GraphQL 文档，或以 `Query` 结尾且不含 `Mutation` 和 `Subscription` 的操作名 `fb_api_req_friendly_name`、`operationName` 或请求头 `X-FB-Friendly-Name`），或请求一个路由（Meta 网站打开链接用的表单键 `route_url` 或 `route_urls[0]`）时，像 `GET` 一样立即放行。凡未被无疑地声明的仍是写请求：其他来源、表单、缺失、无法读取或大于 256 KiB 的请求体、变更操作、没有声明操作的表单；携带凭据的文档保持严格规则。服务器等页面静默（半秒内无新请求，最长三秒，测试台实测同一操作两次请求间最长间隔 74 ms），然后对该操作的全部写请求一次决定：
+控件随页面意愿给自己命名，页面用表单、脚本或信标发送：按钮上的字说明不了它做什么。因此对点击、按键、选项选择和对话框回答，服务器从操作前一刻起扣住标签页的请求。只做读取的请求（`GET`、`HEAD`、`OPTIONS`）立即放行；写请求（任何其他方法、信标、提交表单）等待决定，无论是页面还是它的来自其他网站的框架发出的。页面用 `POST` 只做读取的请求（如 Facebook 和 Instagram 打开菜单或标签页时）不算写请求：经 `XHR` 或 `fetch` 发往页面来源且声明了查询（`query` 类型的 GraphQL 文档，或以 `Query` 结尾且不含 `Mutation` 和 `Subscription` 的操作名 `fb_api_req_friendly_name`、`operationName` 或请求头 `X-FB-Friendly-Name`），或请求一个路由（Meta 网站打开链接用的表单键 `route_url` 或 `route_urls[0]`）时，像 `GET` 一样立即放行。凡未被无疑地声明的仍是写请求：其他来源、表单、缺失、无法读取或大于 256 KiB 的请求体、变更操作、没有声明操作的表单；携带凭据的文档保持严格规则。服务器等页面静默（半秒内无新请求，最长三秒，测试台实测同一操作两次请求间最长间隔 74 ms），然后对该操作的全部写请求一次决定：
 
 - 决定即声明发送的决定（类别 `submit`，第 5 节）：`manual` 下弹窗，`accept_submits` 下不弹，`session` 下每网站一次，`read_only` 和 `dont_ask` 下拒绝。窗口写 `This sends information to the site.`，当写请求发往其他网站时还写 `The page also sends information to other sites.`；它不点名任何地址，也从不显示内容。方法和来源记在操作结果、审计日志和 `status` 中：您列表不接纳的网站排在前面，设置了 `limits.max_listed_destinations` 时只点名这么多个来源，其余计数。
 - 已经有决定的操作（声明的发送、锁定操作、页面提问、文件）不为自己的写请求再开第二个窗口，但发往列表不接纳且第一个窗口未点名来源的写请求除外（下一点）。

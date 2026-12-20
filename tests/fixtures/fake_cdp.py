@@ -205,6 +205,13 @@ class FakeBrowser:
         self.fetch_gone: set[str] = set()
         for fetch_method in ("Fetch.enable", "Fetch.disable", "Fetch.continueRequest", "Fetch.failRequest"):
             cdp.on(fetch_method, handler=self._fetch_call(fetch_method))
+        # Les cadres d'un autre site : le rattachement automatique demandé, et la session de chaque appel de suspension.
+        self.auto_attach: list[tuple[str | None, bool]] = []
+        self.fetch_sessions: list[str | None] = []
+        self.resumed_frames: list[str | None] = []
+        cdp.on("Target.setAutoAttach", handler=self._auto_attach)
+        cdp.on("Runtime.runIfWaitingForDebugger", handler=self._resume_frame)
+        cdp.on("Target.detachFromTarget", handler=lambda _params, _session: {})
         self.dialogs: dict[str, str] = {}
         self.accepted: list[bool] = []
         cdp.on("Page.handleJavaScriptDialog", handler=self._handle_dialog)
@@ -324,8 +331,34 @@ class FakeBrowser:
             (self.focus_emulated.add if params.get("enabled") else self.focus_emulated.discard)(target)
         return {}
 
+    def _auto_attach(self, params: dict[str, Any], session_id: str | None) -> Any:
+        self.auto_attach.append((session_id, bool(params.get("autoAttach"))))
+        return {}
+
+    def _resume_frame(self, _params: dict[str, Any], session_id: str | None) -> Any:
+        self.resumed_frames.append(session_id)
+        return {}
+
+    async def attach_frame(self, target_id: str, session_id: str, *, kind: str = "iframe") -> None:
+        """The browser attaches a frame of another site to the tab, stopped at its start, as ``Target.setAutoAttach`` asks."""
+        parent = next(session for session, target in self.sessions.items() if target == target_id)
+        await self.cdp.emit(
+            "Target.attachedToTarget",
+            {"sessionId": session_id, "waitingForDebugger": True, "targetInfo": {"targetId": f"frame-of-{session_id}", "type": kind}},
+            session_id=parent,
+        )
+
+    async def pause_in_frame(self, session_id: str, request_id: str, method: str, url: str, resource_type: str = "Fetch") -> None:
+        """A frame of another site makes a request that its own session holds."""
+        await self.cdp.emit(
+            "Fetch.requestPaused",
+            {"requestId": request_id, "request": {"url": url, "method": method, "headers": {}}, "resourceType": resource_type, "frameId": "g"},
+            session_id=session_id,
+        )
+
     def _fetch_call(self, method: str) -> Callable[[dict[str, Any], str | None], Any]:
         def handler(params: dict[str, Any], session_id: str | None) -> Any:
+            self.fetch_sessions.append(session_id)
             self.fetch_calls.append((method, dict(params)))
             if self.fetch_error is not None and method == "Fetch.enable":
                 raise FakeCdpError(-32000, self.fetch_error)

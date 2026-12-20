@@ -116,7 +116,7 @@ auf. Tests prüfen das und dass kein Werkzeug die Ausgabestelle umgeht.
 ## Warum ein von Hand geschriebener DevTools-Client mit einer Liste erlaubter Methoden
 
 Mit einer allgemeinen Automatisierungsbibliothek ist das, was der Server an den Browser senden kann, das,
-was die Bibliothek senden kann. Mit einem eigenen Client ist es eine Liste von 36 Methoden in einem
+was die Bibliothek senden kann. Mit einem eigenen Client ist es eine Liste von 38 Methoden in einem
 Modul, und ein Test vergleicht sie mit jedem Methodennamen im Code. Skripte werden nur aus einer Tabelle
 konstanter Texte gesendet und laufen in einer eigenen Welt, die die Seite nicht erreichen kann (eine isolierte
 Welt: Eine Seite, die `matches` oder `contains` umdefiniert, ändert für sie nichts); die Argumente eines Werkzeugs reisen im Feld `arguments` des Protokolls und

@@ -84,6 +84,10 @@ ALLOWED_METHODS = frozenset(
         "Emulation.setFocusEmulationEnabled",
         "Fetch.continueRequest",
         "Fetch.failRequest",
+        # Les cadres d'un autre site, d'un autre processus et d'une autre session : rattachés pendant la suspension, arrêtés à
+        # leur démarrage le temps d'y poser la suspension, puis relâchés ; sans cela leurs envois partiraient sans décision.
+        "Target.setAutoAttach",
+        "Runtime.runIfWaitingForDebugger",
         # Scripts de page : seulement par call_internal, depuis INTERNAL_SCRIPTS.
         "Runtime.evaluate",
         "Runtime.callFunctionOn",

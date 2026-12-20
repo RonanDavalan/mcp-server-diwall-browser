@@ -63,6 +63,8 @@ _SERVER_ERROR = -32000
 _WORLD_NAME = "mcp-server-diwall-browser"
 # Un appel qui laisse partir ou fait échouer une requête retenue : la page l'attend, il ne dure pas.
 REQUEST_CALL_TIMEOUT_S = 5.0
+# Rattacher chaque cadre d'un autre site (et les autres cibles filles de la page) en l'arrêtant au démarrage, le temps d'y poser la suspension.
+_FRAME_ATTACH: dict[str, Any] = {"autoAttach": True, "waitForDebuggerOnStart": True, "flatten": True}
 
 TCP_STATES = {
     "01": "ESTABLISHED",
@@ -446,6 +448,8 @@ class Tab:
     loading: bool = field(default=False, repr=False)
     # Le monde isolé du cadre principal où tournent les scripts du serveur ; recréé quand le navigateur dit qu'il n'existe plus.
     world_id: int | None = field(default=None, repr=False)
+    # Les sessions des cadres d'un autre site (un autre processus) que la suspension des requêtes a rattachées ; vide hors suspension.
+    frame_sessions: set[str] = field(default_factory=set, repr=False)
     closed: bool = False
 
 
@@ -834,43 +838,77 @@ class TabRegistry:
         await self._tab_call(tab, "Page.setInterceptFileChooserDialog", {"enabled": enabled})
 
     async def suspend_requests(self, tab: Tab) -> None:
-        """Retenir chaque requête de l'onglet avant qu'elle parte : ``Fetch.enable`` sur la seule session de cet onglet.
+        """Retenir chaque requête de l'onglet avant qu'elle parte : ``Fetch.enable`` sur la session de cet onglet et sur celle de
+        chacun de ses cadres d'un autre site.
+
+        Un cadre d'un autre site vit dans un autre processus et a sa propre session : sans elle, ce qu'il envoie part sans passer
+        par la décision. Le navigateur rattache chaque cadre en le laissant arrêté (``waitForDebuggerOnStart``) jusqu'à ce que la
+        suspension y soit posée, pour qu'aucune requête de son démarrage ne parte avant.
 
         Le navigateur ne retient pas l'envoi d'un formulaire (une requête de document) d'un onglet que la page d'une fenêtre
         ouverte a passé à l'arrière-plan ; l'émulation du focus, posée sur la même session, le lui fait retenir comme un onglet
         de premier plan sans rien changer pour l'opérateur (le focus du poste reste où il est)."""
         await self._tab_call(tab, "Fetch.enable", {"patterns": [{"urlPattern": "*", "requestStage": "Request"}]})
+        await self._tab_call(tab, "Target.setAutoAttach", _FRAME_ATTACH)
         if tab.dialog is None:
             # Une page arrêtée sur une boîte de dialogue ne répond pas à cet appel, et ne peut pas envoyer de formulaire : la
             # réponse à la boîte est le seul geste possible.
             await self._tab_call(tab, "Emulation.setFocusEmulationEnabled", {"enabled": True})
 
     async def resume_requests(self, tab: Tab) -> None:
-        """Lever la suspension de l'onglet, puis l'émulation du focus qui l'accompagnait."""
+        """Lever la suspension de l'onglet et de ses cadres, puis l'émulation du focus qui l'accompagnait."""
+        timeout = bounds.unless_open("protocol_timeout_s", REQUEST_CALL_TIMEOUT_S)
+        frames = sorted(tab.frame_sessions)
+        tab.frame_sessions.clear()
         try:
-            await self._tab_call(tab, "Fetch.disable", timeout=bounds.unless_open("protocol_timeout_s", REQUEST_CALL_TIMEOUT_S))
+            await self._tab_call(tab, "Fetch.disable", timeout=timeout)
         finally:
+            for session in frames:
+                with contextlib.suppress(CdpError, ToolError):
+                    await self._connection.send("Fetch.disable", session_id=session, timeout=timeout)
+            with contextlib.suppress(CdpError, ToolError):
+                await self._tab_call(tab, "Target.setAutoAttach", {**_FRAME_ATTACH, "autoAttach": False, "waitForDebuggerOnStart": False}, timeout=timeout)
             if tab.dialog is None:
                 with contextlib.suppress(CdpError, ToolError):
-                    await self._tab_call(tab, "Emulation.setFocusEmulationEnabled", {"enabled": False}, timeout=bounds.unless_open("protocol_timeout_s", REQUEST_CALL_TIMEOUT_S))
+                    await self._tab_call(tab, "Emulation.setFocusEmulationEnabled", {"enabled": False}, timeout=timeout)
 
     async def continue_request(self, tab: Tab, request_id: str) -> None:
         """Laisser partir une requête retenue."""
-        await self._tab_call(tab, "Fetch.continueRequest", {"requestId": request_id}, timeout=bounds.unless_open("protocol_timeout_s", REQUEST_CALL_TIMEOUT_S))
+        session, real = self._paused_session(tab, request_id)
+        await self._paused_call(tab, session, "Fetch.continueRequest", {"requestId": real})
 
     async def fail_request(self, tab: Tab, request_id: str) -> None:
         """Faire échouer une requête retenue du côté du navigateur : ``Aborted``, qu'une navigation ne remplace pas par une page d'erreur."""
-        await self._tab_call(
-            tab, "Fetch.failRequest", {"requestId": request_id, "errorReason": "Aborted"}, timeout=bounds.unless_open("protocol_timeout_s", REQUEST_CALL_TIMEOUT_S)
-        )
+        session, real = self._paused_session(tab, request_id)
+        await self._paused_call(tab, session, "Fetch.failRequest", {"requestId": real, "errorReason": "Aborted"})
+
+    def _paused_session(self, tab: Tab, request_id: str) -> tuple[str, str]:
+        """La session qui retient la requête et son identifiant dans cette session : celle d'un cadre s'annonce ``<session>|<identifiant>``."""
+        session, bar, real = request_id.partition("|")
+        if bar and session in tab.frame_sessions:
+            return session, real
+        return tab.session_id, request_id
+
+    async def _paused_call(self, tab: Tab, session: str, method: str, params: dict[str, Any]) -> None:
+        timeout = bounds.unless_open("protocol_timeout_s", REQUEST_CALL_TIMEOUT_S)
+        if session == tab.session_id:
+            await self._tab_call(tab, method, params, timeout=timeout)
+        else:
+            # Un cadre qui a disparu : la requête n'existe plus, ce que l'appelant dit « interrompue » ; l'onglet reste possédé.
+            await self._connection.send(method, params, session_id=session, timeout=timeout)
 
     def watch_paused_requests(self, tab: Tab, callback: Callable[[dict[str, Any]], Any]) -> Callable[[], None]:
         """Appeler ``callback(params)`` pour chaque requête que la suspension retient dans cet onglet ; rend ce qui retire l'écoute."""
         session_id = tab.session_id
 
         def handler(method: str, params: dict[str, Any], session: str | None) -> Any:
-            if session == session_id and method == "Fetch.requestPaused":
+            if method != "Fetch.requestPaused":
+                return None
+            if session == session_id:
                 return callback(params)
+            if session is not None and session in tab.frame_sessions:
+                # Les identifiants de deux sessions peuvent se ressembler : celui d'un cadre porte sa session.
+                return callback({**params, "requestId": f"{session}|{params.get('requestId')}"})
             return None
 
         self._connection.add_event_handler(handler)
@@ -1061,6 +1099,42 @@ class TabRegistry:
                 return tab
         return None
 
+    def _tab_by_frame_session(self, session_id: object) -> Tab | None:
+        for tab in self._tabs.values():
+            if session_id in tab.frame_sessions:
+                return tab
+        return None
+
+    def _guard_frame(self, tab: Tab, params: dict[str, Any]) -> Any:
+        """Un cadre d'un autre site vient d'être rattaché pendant une suspension : la session est notée tout de suite, la suspension y est posée avant de le laisser démarrer."""
+        child = params.get("sessionId")
+        info = params.get("targetInfo")
+        if not isinstance(child, str) or not child or not isinstance(info, dict):
+            return None
+        framed = info.get("type") == "iframe"
+        if framed:
+            tab.frame_sessions.add(child)
+        return self._start_frame(tab, child, framed, bool(params.get("waitingForDebugger")))
+
+    async def _start_frame(self, tab: Tab, child: str, framed: bool, waiting: bool) -> None:
+        try:
+            if framed:
+                timeout = bounds.unless_open("protocol_timeout_s", REQUEST_CALL_TIMEOUT_S)
+                await self._connection.send(
+                    "Fetch.enable", {"patterns": [{"urlPattern": "*", "requestStage": "Request"}]}, session_id=child, timeout=timeout
+                )
+                await self._connection.send("Target.setAutoAttach", _FRAME_ATTACH, session_id=child, timeout=timeout)
+                if tab.dialog is None:
+                    await self._connection.send("Emulation.setFocusEmulationEnabled", {"enabled": True}, session_id=child, timeout=timeout)
+        except (CdpError, ToolError):
+            # Un cadre où la suspension n'a pas pu être posée n'est pas gardé : le journal du processus le dit.
+            tab.frame_sessions.discard(child)
+            _log.warning("a frame of another site could not be held")
+        finally:
+            if waiting:
+                with contextlib.suppress(CdpError, ToolError):
+                    await self._connection.send("Runtime.runIfWaitingForDebugger", session_id=child)
+
     async def _prepare(self, tab: Tab) -> None:
         await self._tab_call(tab, "Page.enable")
         await self._tab_call(tab, "Inspector.enable")
@@ -1104,8 +1178,15 @@ class TabRegistry:
                 if previous is not None:
                     self._forget_previous(previous)
             return None
-        tab = self._tab_by_session(session_id)
+        tab = self._tab_by_session(session_id) or self._tab_by_frame_session(session_id)
         if tab is None:
+            return None
+        if method == "Target.attachedToTarget":
+            return self._guard_frame(tab, params)
+        if method == "Target.detachedFromTarget":
+            tab.frame_sessions.discard(str(params.get("sessionId")))
+            return None
+        if session_id != tab.session_id:
             return None
         if method == "Inspector.targetCrashed":
             self._forget(tab)
