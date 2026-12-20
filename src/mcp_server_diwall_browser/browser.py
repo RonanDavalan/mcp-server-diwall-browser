@@ -551,6 +551,8 @@ class TabRegistry:
         self._connection = connection
         self._state = state
         self._tabs: dict[str, Tab] = {}
+        # Les ordres partis sans attendre leur réponse, gardés tant qu'ils courent.
+        self._unanswered: set[asyncio.Future[Any]] = set()
         self._previous: dict[str, PreviousTab] = {}
         self._previous_read = False
         self._adopting: set[str] = set()
@@ -849,7 +851,7 @@ class TabRegistry:
         ouverte a passé à l'arrière-plan ; l'émulation du focus, posée sur la même session, le lui fait retenir comme un onglet
         de premier plan sans rien changer pour l'opérateur (le focus du poste reste où il est)."""
         await self._tab_call(tab, "Fetch.enable", {"patterns": [{"urlPattern": "*", "requestStage": "Request"}]})
-        await self._tab_call(tab, "Target.setAutoAttach", _FRAME_ATTACH)
+        await self._set_frame_attach(tab, _FRAME_ATTACH)
         if tab.dialog is None:
             # Une page arrêtée sur une boîte de dialogue ne répond pas à cet appel, et ne peut pas envoyer de formulaire : la
             # réponse à la boîte est le seul geste possible.
@@ -867,10 +869,28 @@ class TabRegistry:
                 with contextlib.suppress(CdpError, ToolError):
                     await self._connection.send("Fetch.disable", session_id=session, timeout=timeout)
             with contextlib.suppress(CdpError, ToolError):
-                await self._tab_call(tab, "Target.setAutoAttach", {**_FRAME_ATTACH, "autoAttach": False, "waitForDebuggerOnStart": False}, timeout=timeout)
+                await self._set_frame_attach(tab, {**_FRAME_ATTACH, "autoAttach": False, "waitForDebuggerOnStart": False})
             if tab.dialog is None:
                 with contextlib.suppress(CdpError, ToolError):
                     await self._tab_call(tab, "Emulation.setFocusEmulationEnabled", {"enabled": False}, timeout=timeout)
+
+    async def _set_frame_attach(self, tab: Tab, params: dict[str, Any]) -> None:
+        """Demander ou lever le rattachement des cadres. Une page arrêtée sur une boîte de dialogue ne répond qu'une fois la boîte
+        fermée : l'attendre bloquerait la réponse à la boîte. L'ordre part alors sans être attendu, et le navigateur le traite avant
+        que la page reprenne et envoie."""
+        timeout = bounds.unless_open("protocol_timeout_s", REQUEST_CALL_TIMEOUT_S)
+        if tab.dialog is None:
+            await self._tab_call(tab, "Target.setAutoAttach", params, timeout=timeout)
+            return
+        sent = asyncio.ensure_future(self._connection.send("Target.setAutoAttach", params, session_id=tab.session_id, timeout=timeout))
+        self._unanswered.add(sent)
+        sent.add_done_callback(self._answered)
+        await asyncio.sleep(0)
+
+    def _answered(self, sent: asyncio.Future[Any]) -> None:
+        self._unanswered.discard(sent)
+        if not sent.cancelled():
+            sent.exception()  # une boîte restée ouverte jusqu'au bout du délai : rien à rattraper
 
     async def continue_request(self, tab: Tab, request_id: str) -> None:
         """Laisser partir une requête retenue."""

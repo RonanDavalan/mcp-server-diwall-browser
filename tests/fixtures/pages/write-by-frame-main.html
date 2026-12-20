@@ -3,11 +3,13 @@
 <body>
 <h1>Page avec un cadre d'un autre site</h1>
 <button type="button" id="go">Continuer</button>
+<button type="button" id="ask">Envoyer après question</button>
 <iframe id="third" style="width: 300px; height: 60px; border: 0"></iframe>
 <script>
   // ?frame=<adresse du cadre> : le bouton demande au cadre d'envoyer ; l'envoi part du cadre, d'un autre site, donc d'un autre processus.
   const frame = document.getElementById('third');
   frame.src = new URLSearchParams(location.search).get('frame') || 'about:blank';
   document.getElementById('go').addEventListener('click', () => frame.contentWindow.postMessage('send', '*'));
+  document.getElementById('ask').addEventListener('click', () => { if (confirm('Continuer ?')) frame.contentWindow.postMessage('send', '*'); });
 </script>
 </body></html>

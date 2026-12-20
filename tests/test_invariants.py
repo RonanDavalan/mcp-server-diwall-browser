@@ -1317,6 +1317,7 @@ CDP_EVENTS = frozenset(
         "Page.javascriptDialogClosed",
         "Page.javascriptDialogOpening",
         "Page.loadEventFired",
+        "Target.attachedToTarget",
         "Target.detachedFromTarget",
         "Target.targetCrashed",
         "Target.targetCreated",

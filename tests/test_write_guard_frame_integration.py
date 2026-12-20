@@ -40,12 +40,12 @@ def other_pages() -> Iterator[PageServer]:  # noqa: F811
         yield server
 
 
-async def _click_continue(rig: Rig, pages: PageServer, other_pages: PageServer) -> object:  # noqa: F811
+async def _click_continue(rig: Rig, pages: PageServer, other_pages: PageServer, button: str = "Continuer") -> object:  # noqa: F811
     address = pages.url(f"write-by-frame-main.html?frame={other_pages.url('write-by-frame-content.html')}")
     tab = await rig.registry.open_tab(address)
     await asyncio.sleep(0.6)
     snapshot = await rig.observe(tab)
-    return await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, "Continuer"), intent="test")
+    return await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark_of(snapshot, button), intent="test")
 
 
 async def test_a_write_sent_by_a_frame_of_another_site_asks_and_a_refusal_leaves_nothing_received(
@@ -70,3 +70,26 @@ async def test_a_granted_write_of_a_frame_of_another_site_leaves_once_and_the_re
     assert other_pages.posted("by-frame") == 1
     gate = {**outcome.gate, **outcome.permission}
     assert "write_detected" in gate["signals"] and gate["writes"] == 1
+
+
+@pytest.mark.parametrize(("decision", "received"), [(ConfirmationDecision.DENIED, 0), (ConfirmationDecision.GRANTED, 1)])
+async def test_a_frame_of_another_site_that_sends_once_a_dialog_is_accepted_is_held_too(
+    rig: Rig, pages: PageServer, other_pages: PageServer, decision: ConfirmationDecision, received: int  # noqa: F811
+) -> None:
+    before = other_pages.posted("by-frame")
+    await _click_continue(rig, pages, other_pages, "Envoyer après question")
+    tab = next(iter(rig.registry._tabs.values()))
+    assert tab.dialog is not None
+    rig.channel.texts.clear()
+    rig.channel.decision = decision
+    if received:
+        outcome = await rig.actions.handle_dialog(tab.tab_id, True, intent="test")
+        # La fenêtre de la question couvre l'envoi : ce qui montre que le cadre a été tenu, c'est que la garde l'a compté.
+        gate = {**outcome.gate, **outcome.permission}
+        assert "write_detected" in gate["signals"] and gate["writes"] == 1
+    else:
+        with pytest.raises(ToolError):
+            await rig.actions.handle_dialog(tab.tab_id, True, intent="test")
+    await asyncio.sleep(0.8)
+    assert len(rig.channel.texts) == 1
+    assert other_pages.posted("by-frame") - before == received
