@@ -99,7 +99,7 @@ def describe_deposit(volume: Volume, directory: Path) -> dict[str, Any]:
             if stat.S_ISREG(info.st_mode):
                 entries.append({"name": safe_name(entry, bounds.unless_open("max_name_chars", NAME_LIMIT) or 255), "size": info.st_size})
     base["files"] = entries[:bounds.of("max_listed_files", STATUS_LIST_LIMIT)]
-    base["omitted"] = max(len(entries) - STATUS_LIST_LIMIT, 0)
+    base["omitted"] = len(entries) - len(base["files"])
     return base
 
 

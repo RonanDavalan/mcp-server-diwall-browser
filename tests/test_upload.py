@@ -205,6 +205,25 @@ def test_the_listing_gives_names_and_sizes_only_and_at_most_fifty(deposit: tuple
     assert str(directory) not in repr(listing)
 
 
+def test_the_count_of_omitted_files_follows_the_ceiling_of_the_profile(deposit: tuple[Volume, Path]) -> None:
+    from mcp_server_diwall_browser import bounds
+    from mcp_server_diwall_browser.operator_profile import Limits
+
+    volume, directory = deposit
+    ensure_deposit(volume, directory)
+    for index in range(STATUS_LIST_LIMIT + 10):
+        put(directory, f"f{index:03d}.pdf", b"x")
+    try:
+        bounds.use(Limits(max_listed_files=0))
+        free = describe_deposit(volume, directory)
+        bounds.use(Limits(max_listed_files=7))
+        short = describe_deposit(volume, directory)
+    finally:
+        bounds.use(None)
+    assert len(free["files"]) == STATUS_LIST_LIMIT + 10 and free["omitted"] == 0
+    assert len(short["files"]) == 7 and short["omitted"] == STATUS_LIST_LIMIT + 3
+
+
 def test_the_listing_of_a_closed_volume_says_so_and_creates_nothing(tmp_path: Path) -> None:
     from conftest import ROOT_LINE
 
