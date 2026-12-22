@@ -132,6 +132,9 @@ def _read_document(dom: Dom, *, within: set[int] | None, needle: str, budget: _B
 def _blocks(dom: Dom, within: set[int] | None) -> list[str]:
     """Les blocs de texte visibles du document, dans l'ordre où la page les écrit."""
     collector = _Collector()
+    from .perception import FIELD_TAGS, field_verdicts  # perception importe ce module
+
+    secret = {index for index, verdict in field_verdicts(dom).items() if verdict.sensitive and dom.nodes[index].tag not in FIELD_TAGS}
     stack: list[tuple[Any, ...]] = [("node", child, False, False, False) for child in reversed(dom.children(dom.nodes[0]))] if dom.nodes else []
     while stack:
         entry = stack.pop()
@@ -146,7 +149,7 @@ def _blocks(dom: Dom, within: set[int] | None) -> list[str]:
         if node.node_type != ELEMENT_NODE:
             stack.extend(("node", child, hidden, keep_newlines, keep_spaces) for child in reversed(dom.children(node)))
             continue
-        if node.tag in SKIPPED_TAGS:
+        if node.tag in SKIPPED_TAGS or node.index in secret:
             continue
         if node.tag == "br":
             collector.line_break()

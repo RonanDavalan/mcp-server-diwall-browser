@@ -123,3 +123,33 @@ def test_a_container_the_browser_already_names_keeps_its_name_and_is_marked() ->
     page = Page("Grille", [cell(picture("", (10, 10, 100, 100)), box=(10, 10, 100, 100), attrs={"tabindex": "0"}, ax_name="Vidéo D, la mer")])
     (only,) = marks(page)
     assert only["name"] == "Vidéo D, la mer" and only["clickable_generic"] is True
+
+
+def chip(label: str, box: tuple[float, float, float, float], *extra: El, attrs: dict[str, str] | None = None) -> El:
+    inner = El("SPAN", role="generic", box=box, children=[text(label, box)])
+    return cell(inner, *extra, box=box, attrs={"tabindex": "0"} if attrs is None else attrs, clickable=True)
+
+
+def test_a_clickable_tab_stop_with_only_text_is_named_by_it() -> None:
+    page = Page("Saisie", [chip("DeepThink", (10, 10, 106, 34)), chip("Search", (130, 10, 83, 34))])
+    result = built(page)
+    assert [element.name for element in result.elements] == ["DeepThink", "Search"]
+    assert [element.name_hash for element in result.elements] == [perception.name_hash("")] * 2
+
+
+def test_a_long_text_does_not_become_the_name_of_a_tab_stop() -> None:
+    page = Page("Saisie", [chip("mot " * 100, (10, 10, 300, 200))])
+    (only,) = marks(page)
+    assert only["name"] == ""
+
+
+def test_a_clickable_container_that_tab_does_not_reach_keeps_no_name_from_its_text() -> None:
+    page = Page("Saisie", [chip("Carte entière", (10, 10, 100, 100), attrs={})])
+    (only,) = marks(page)
+    assert only["name"] == ""
+
+
+def test_a_tab_stop_that_holds_a_control_takes_no_name_from_its_text() -> None:
+    inner = El("BUTTON", attrs={"type": "button"}, role="button", name="Aimer", box=(20, 20, 30, 20), clickable=True, children=[text("Aimer", (20, 20, 30, 16))])
+    page = Page("Saisie", [chip("Zone", (10, 10, 100, 100), inner)])
+    assert [item["name"] for item in marks(page)] == ["", "Aimer"]

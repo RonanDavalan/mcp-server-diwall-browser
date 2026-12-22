@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Puces à bascule</title>
+<style>.chip { display: inline-block; cursor: pointer; border: 1px solid; border-radius: 17px; padding: 6px 12px }</style>
+<textarea aria-label="Message"></textarea>
+<div class="chip" tabindex="0" aria-pressed="false"><span>DeepThink</span></div>
+<div class="chip" tabindex="0" aria-pressed="false"><span>Search</span></div>
+<p id="etat">rien</p>
+<script>
+for (const chip of document.querySelectorAll(".chip")) {
+  chip.addEventListener("click", () => { document.getElementById("etat").textContent = "basculé : " + chip.textContent.trim(); });
+}
+</script>

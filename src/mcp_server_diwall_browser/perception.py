@@ -626,6 +626,7 @@ def _walk(ax_raw: dict[str, Any], dom: Dom, viewport: Box) -> _Walk:
     un champ n'est visité : c'est la valeur du champ.
     """
     ax, root_id = _ax_nodes(ax_raw)
+    secret = {index for index, verdict in field_verdicts(dom, ax).items() if verdict.sensitive and dom.nodes[index].tag not in FIELD_TAGS}
     shown: list[_Shown] = []
     depths: list[int] = []
     omitted_roots: set[int] = set()
@@ -657,6 +658,11 @@ def _walk(ax_raw: dict[str, Any], dom: Dom, viewport: Box) -> _Walk:
         if isinstance(backend, int):
             ax_backends.add(backend)
         children = [str(child) for child in node.get("childIds", ())]
+        if dom_node is not None and dom_node.index in secret and (node.get("ignored") or dom_node.box is None or not dom.visible(dom_node)):
+            # Un éditeur sensible qui n'est pas montré ne laisse pas parler son contenu.
+            omitted += 1
+            omitted_roots.add(dom_node.index)
+            return
         if node.get("ignored"):
             reasons = {r.get("name") for r in node.get("ignoredReasons", ()) if isinstance(r, dict)}
             if reasons & HIDING_REASONS:
@@ -705,7 +711,7 @@ def _walk(ax_raw: dict[str, Any], dom: Dom, viewport: Box) -> _Walk:
             _Shown(ax=node, dom=dom_node, role=role, name=name, line=line, in_viewport=dom_node.box.intersects(viewport))
         )
         depths.append(depth)
-        if dom_node.tag in FIELD_TAGS:
+        if dom_node.tag in FIELD_TAGS or dom_node.index in secret:
             return
         for child in children:
             visit(child, depth + 1 if line is not None else depth, name if line is not None else line_parent_name)
@@ -907,18 +913,44 @@ def _rank(item: _Shown) -> int:
     return 3
 
 
+def is_editing_host(node: DomNode) -> bool:
+    """Vrai pour l'élément qui ouvre une zone éditable (``contenteditable`` actif) sans être un champ de formulaire."""
+    return node.node_type == 1 and node.tag not in FIELD_TAGS and node.attributes.get("contenteditable", "none").lower() in EDITABLE_VALUES
+
+
+def _editor_labels(dom: Dom, node: DomNode, ax_name: str) -> list[str]:
+    """Ce qui libelle une zone éditable : un ``label`` HTML ne la nomme pas, la page passe par ces attributs."""
+    attributes = node.attributes
+    named = [dom.by_id(identifier) for identifier in attributes.get("aria-labelledby", "").split()]
+    return [
+        ax_name,
+        *(dom.text_content(element, NAME_LIMIT) for element in named if element is not None),
+        *(attributes.get(name, "") for name in ("title", "aria-placeholder", "data-placeholder")),
+    ]
+
+
 def field_verdicts(dom: Dom, ax: dict[str, dict[str, Any]] | None = None) -> dict[int, _Field]:
-    """Le prédicat de champ sensible, demandé une fois pour chaque input, textarea et select."""
+    """Le prédicat de champ sensible, demandé une fois pour chaque input, textarea, select et zone éditable sensible."""
     roles: dict[int, str] = {}
+    names: dict[int, str] = {}
     for node in (ax or {}).values():
         backend = node.get("backendDOMNodeId")
         if isinstance(backend, int):
             roles[backend] = str(_ax_value(node, "role") or "")
-    return {
+            names[backend] = str(_ax_value(node, "name") or "")
+    verdicts = {
         node.index: _field_verdict(node, ax_role=roles.get(node.backend_id))
         for node in dom.nodes
         if node.tag in FIELD_TAGS and node.node_type == 1
     }
+    for node in dom.nodes:
+        if not is_editing_host(node):
+            continue
+        found = [_field_verdict(node, ax_role=roles.get(node.backend_id))]
+        found += [_Field(v.sensitive, v.card) for label in _editor_labels(dom, node, names.get(node.backend_id, "")) if label for v in [is_sensitive(aria_label=label)]]
+        if any(verdict.sensitive for verdict in found):
+            verdicts[node.index] = _Field(sensitive=True, card=any(verdict.card for verdict in found))
+    return verdicts
 
 
 # Un dessin n'a pas de texte que l'on puisse comparer à un secret : dans un document qui porte un identifiant, il est masqué.
@@ -936,6 +968,16 @@ def mask_boxes(dom: Dom, viewport: Box, fields: dict[int, _Field], *, drawings: 
         and dom.nodes[index].box.finite()  # type: ignore[union-attr]
         and dom.nodes[index].box.intersects(viewport)  # type: ignore[union-attr]
     ]
+    editors = {index for index, verdict in fields.items() if verdict.sensitive and dom.nodes[index].tag not in FIELD_TAGS}
+    if editors:
+        sensitive += [
+            node.box
+            for node in dom.nodes
+            if node.box is not None
+            and node.box.finite()
+            and node.box.intersects(viewport)
+            and any(ancestor.index in editors for ancestor in dom.ancestors(node))
+        ]
     sensitive += _echo_boxes(dom, viewport)
     if drawings:
         sensitive += [
@@ -1070,7 +1112,7 @@ def build(
     déjà rédigées, ``filter_text`` ne sert qu'aux tests. La porte lit toute la page, filtrée ou non.
     """
     full_walk = _walk(ax_raw, dom, viewport)
-    _name_image_containers(full_walk, dom)
+    _name_containers(full_walk, dom)
     walk = full_walk
     selection: observation_filter.Selection | None = None
     if observation_filter.active(region, contains, role):
@@ -1204,21 +1246,30 @@ def _container_label(dom: Dom, node: DomNode) -> str:
         return label or bounded_text(_content_text(dom, node), bounds.of("max_name_chars", NAME_LIMIT))
 
 
-def _name_image_containers(walk: _Walk, dom: Dom) -> None:
-    """Pose ``label`` sur les conteneurs d'image que le navigateur ne nomme pas, et ``image_container`` sur ceux qui sont des contrôles.
+def _name_containers(walk: _Walk, dom: Dom) -> None:
+    """Pose ``label`` sur les conteneurs de texte ou d'image que le navigateur ne nomme pas, et ``image_container`` sur ceux qui sont des contrôles.
 
     Un conteneur sans rôle qui enveloppe une image est un contrôle quand la page l'écoute ou le met dans l'ordre de Tab, et
     qu'aucun contrôle déjà repéré ne le contient ni ne s'y trouve : le lien ou le bouton qu'il porte est alors le repère.
+    Un conteneur de texte seul, cliquable et atteint par Tab (une puce à bascule), prend son texte s'il tient dans un nom :
+    au-delà, c'est un bloc de contenu et non un libellé.
     """
     controls = {item.dom.index for item in walk.shown if item.role in MARKABLE_ROLES}
     holders = {ancestor.index for index in controls for ancestor in dom.ancestors(dom.nodes[index])}
+    editors = {node.index for node in dom.nodes if is_editing_host(node)}
     for item in walk.shown:
         if item.role != "generic" or not (item.dom.clickable or _tab_stop(item.dom)):
             continue
-        if not _holds_image(dom, item.dom):
+        if item.dom.index in editors or any(a.index in editors for a in dom.ancestors(item.dom)):
             continue
-        item.image_container = item.dom.index not in holders and not any(a.index in controls for a in dom.ancestors(item.dom))
-        item.label = _container_label(dom, item.dom) if item.image_container and not item.name else ""
+        alone = item.dom.index not in holders and not any(a.index in controls for a in dom.ancestors(item.dom))
+        if _holds_image(dom, item.dom):
+            item.image_container = alone
+            item.label = _container_label(dom, item.dom) if alone and not item.name else ""
+        elif alone and not item.name and item.dom.clickable and _tab_stop(item.dom):
+            with bounds.deep_recursion(len(dom.nodes)):
+                whole = bounded_text(item.dom.attributes.get("aria-label") or _content_text(dom, item.dom), None)
+            item.label = _container_label(dom, item.dom) if len(whole) <= NAME_LIMIT else ""
 
 
 def _is_candidate_generic(item: _Shown) -> bool:

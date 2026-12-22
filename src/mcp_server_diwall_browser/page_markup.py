@@ -223,10 +223,11 @@ class Reader:
             return
         if self._skipped(node) or node.styles.get("display") == "none":
             return
+        if node.index in self.sensitive:
+            flow.inline(("mark", i18n.say("mark_masked")), node.box.y if node.box else None)
+            self.tally.masked += 1
+            return
         if tag in FIELD_TAGS:
-            if node.index in self.sensitive:
-                flow.inline(("mark", i18n.say("mark_masked")), node.box.y if node.box else None)
-                self.tally.masked += 1
             return
         if tag in FRAME_TAGS:
             self._frame(node, flow)

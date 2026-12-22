@@ -35,3 +35,12 @@ async def test_enter_with_the_focus_on_the_unnamed_container_opens_it(rig: Rig) 
     mark = next(element.mark for element in snapshot.elements if element.name == "Photo B, un chien")
     await rig.actions.press_key(tab.tab_id, "Enter", snapshot_id=snapshot.snapshot_id, mark=mark, intent="ouvrir par le clavier")
     assert await opened(rig, tab) == "ouvert : B"
+
+
+@pytest.mark.parametrize("name", ["DeepThink", "Search"])
+async def test_a_toggle_chip_is_named_by_its_text_and_the_click_reaches_it(rig: Rig, name: str) -> None:
+    tab, snapshot = await rig.open("toggle-chips.html")
+    mark = next(element.mark for element in snapshot.elements if element.name == name)
+    result = await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark, intent="basculer une puce")
+    assert result.server.get("executed") is not False
+    assert await opened(rig, tab) == f"basculé : {name}"
