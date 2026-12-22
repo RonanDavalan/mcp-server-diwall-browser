@@ -106,7 +106,7 @@ The server offers sixteen tools to the model.
 :   Keep a capture in the encrypted directory.
 
 **save_page**
-:   Keep the whole content of a page, or a conversation of AI Studio or Qwen, in the encrypted directory: the server scrolls the page from top to bottom and writes a file, `markdown` by default or `html`, without the text passing through the model. The result gives the path, the size, the number of turns and whether the file is whole, never the text. The value of a field, a hidden text and the content of a frame of another origin are never written.
+:   Keep the whole content of a page, or a conversation of AI Studio or Qwen, in the encrypted directory: the server scrolls the page from top to bottom and writes a file, `markdown` by default or `html`, without the text passing through the model. `region`, with the values of `observe`, keeps one landmark of the page: `main` leaves a site's menu and history out. The result gives the path, the size, the number of turns and whether the file is whole (with the reason and the count of missing characters when it is not), never the text. The value of a field, a hidden text and the content of a frame of another origin are never written.
 
 **upload_file**
 :   Put one file of the operator's deposit (`depot/` of the encrypted directory) into a file field of a page, after a confirmation window that names the file, its size, the start of its digest, the site and the destination of the form. The model never reads the file and never gets its path; one file per call (`limits.upload_max_bytes` may cap its size).
