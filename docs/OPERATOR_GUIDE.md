@@ -1090,7 +1090,7 @@ An `observe` result has three keys: `ok`, `server` and `page_content`. What the 
 `title`, `tree` (one text line per node) and `elements` (each with its `mark`, `role`, `name`, `value`
 and `state`). A client that reads `tab_id` at the root of the result finds nothing there.
 
-`observe` takes two optional parameters that shrink the tree and the elements before the caps of
+`observe` takes three optional parameters that shrink the tree and the elements before the caps of
 section 12, and change neither the page nor the image. `region` is one landmark of the page
 (`banner`, `navigation`, `main`, `contentinfo`, `complementary`, `form`, `search` or `dialog`): only
 its subtree is returned, and every landmark of that name. `contains` is a text, compared without case,
@@ -1098,7 +1098,24 @@ accents or extra spaces: the tree lines that carry it are returned with their an
 of context on each side. The marks that remain are numbered again from 1 and hold for that observation
 only. `counters` then adds `lines_before_filter`, `lines_after_filter` and, with `region`,
 `region_found`, which is false when the page has no such landmark (an empty tree, not an error).
-Without either parameter the result is the same as before, and the three counters are absent.
+`role` is one role of an element that can be acted on (`textbox`, `button`, `link`, `combobox` and so
+on): only the elements of that role are returned, with their ancestors in the tree. It finds a field
+that has no name, which `contains` cannot. With `contains`, only the elements of that role whose own
+line carries the text are kept, without lines of context. `role` does not filter `include text`.
+Without any of the three the result is the same as before, and the counters of a filter are absent.
+
+What an observation costs, and how to ask for less, measured on twenty public pages with no account:
+a whole observation of a long page costs 13 000 to 19 000 tokens of the model's context, of which the
+image is about 1 500; `contains` brings it down to 3 000 to 4 600, `role` `textbox` to about 1 900, and
+`include` without `image` saves the image. `region` `main` keeps three quarters of the page on the
+median and saves little. The guide that the model receives says this.
+
+Three things are no longer repeated. A container with no role and no name that wraps one named
+control, or that a named control wraps, has no mark of its own (it keeps it when the page puts it in
+the order of `Tab`). A long value of a field (over 120 characters), given whole, carries
+`value_length`, and the text of an editor is then not repeated line by line in the tree; its links and
+buttons stay there. The notice `tab_in_background` is said in full the first time for a tab, then in
+one line.
 
 `contains` reads the tree lines after the server has withheld the values of sensitive fields, so it
 cannot be used to guess a password: a text that is only the value of a password field returns nothing
@@ -1164,6 +1181,12 @@ Three notices and one counter say what a page keeps from the model. `layer_not_i
 (a cookie banner that the page takes out of the tree) covers elements, which carry `covered: true`. `page_not_painted`:
 the tree is empty, the page is still building, its tab is not painted or it holds no text (an image, a canvas); wait for a text, observe again, else open the
 page in a new tab. `pdf_in_tab`: the document is a PDF that the browser displays in its own viewer, which publishes no text; `observe` does not read it there, and downloading it (the page's button, or its address with `open_tab`) puts it in the encrypted directory, where you or your agent read it. `text_area_unmarked`, with `counters.text_areas_unmarked`: a text area that a person sees has no mark. The notice `layer_not_in_tree` (with `counters.layers_not_in_tree`), the notice `text_area_unmarked`, the refusal `unsupported_element` of Enter without a mark and the refusal `element_obscured` under a layer that is not in the tree all say the same way out: an element that is visible and has no mark is reached with the keyboard, `Tab` up to it, then `press_key` Enter with `at_focus` (`fill` with `at_focus` for a text area); the model never concludes that it is impossible.
+
+An application of a single page often gives its `body` no height and `overflow: hidden`, and draws
+everything out of the flow. The browser applies that `overflow` to the window, not to the `body`
+(when `html` itself cuts nothing and neither declares `contain`), so the server no longer takes such a
+page for hidden: it returns its tree (`tests/test_empty_body_integration.py`). The `overflow` of
+`html` never counts; `clip`, `clip-path` and `contain` always do.
 
 The choices of a menu or a list that your click has opened (the list of models of a chat site, a settings menu) are in the tree,
 each with its mark, its role (`option`, `menuitem`, `menuitemcheckbox`) and its name. The page draws such a menu in a root that it
@@ -2167,10 +2190,10 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   does not see the events of a frame: the server hides the frames of the page while it types and refuses an input that the guard did not see reach its field, and a frame in a closed shadow root is the one case it cannot find (see the parts on pages that move). Observe again before a second
   try after a refusal.
 - A node that has no box of its own is taken for hidden, and what lies under it is not shown to the
-  model. Measured on Chromium 141: a page whose body had no height because its children were placed
-  out of the flow gave no mark, and a wrapper of no height holding a dialog fixed to the view gave
-  none, while the same page with 40 pixels of height to the wrapper gave the dialog's button. How
-  often real sites do this was not measured.
+  model, except for a container with no role and no name that paints and cuts nothing, and for the
+  `overflow` of `html` and `body` that the browser applies to the window. A wrapper of no height that
+  has a role or a name, or that cuts, keeps its content hidden, even a dialog fixed to the view that
+  it holds. How often real sites do this was not measured.
 - The scale of the screen was measured on a headless Chromium 141 at 1, 1.5 and 2, not on a screen
   of the operator's. The page zoom was measured at 100 to 200 % in the same browser, with the zoom
   written in a blank profile; the zoom of the Ctrl and + keys in a browser that is not headless was
