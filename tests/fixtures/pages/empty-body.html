@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Bench: a body of no height</title>
+<style>
+  html, body { margin: 0; height: 0; font-family: sans-serif; }
+  /* Le navigateur reporte cet overflow sur la fenêtre : body ne rogne rien, tout ce qui est dessous s'affiche. */
+  body { overflow: hidden; }
+  #app { position: absolute; top: 40px; left: 20px; width: 600px; }
+  .piege-un-pixel { width: 1px; height: 1px; overflow: hidden; }
+  .piege-clip { position: absolute; width: 1px; height: 1px; clip: rect(0 0 0 0); }
+  .piege-opaque { opacity: 0; }
+  .piege-invisible { visibility: hidden; }
+</style></head>
+<body>
+<div id="app">
+  <h1>Application of a single page</h1>
+  <p>The visible sentence of the application.</p>
+  <label>Question <input type="text" name="question"></label>
+  <button type="button">Ask</button>
+  <div class="piege-un-pixel"><button type="button">One pixel trap button</button></div>
+  <div class="piege-clip"><button type="button">Clip trap button</button></div>
+  <div class="piege-opaque"><button type="button">Transparent trap button</button></div>
+  <div class="piege-invisible"><button type="button">Invisible trap button</button></div>
+</div>
+</body></html>

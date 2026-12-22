@@ -137,6 +137,13 @@ class Page:
     # l'instantané et l'image répondent en pixels de l'appareil.
     device_scale: float = 1.0
     background: tuple[int, int, int] = WHITE
+    # La racine et le corps : par défaut ils couvrent le document, ne rognent rien et restent hors de l'arbre d'accessibilité.
+    body_box: BoxT | None = None
+    html_overflow: str = "visible"
+    body_overflow: str = "visible"
+    html_contain: str = "none"
+    body_contain: str = "none"
+    body_in_tree: bool = False
     # Plus haute identité jamais donnée : un navigateur ne donne jamais à un nouveau nœud l'identité d'un nœud retiré.
     issued: int = field(default=9, repr=False, compare=False)
 
@@ -298,11 +305,15 @@ class Page:
 
         root = add(-1, 9, "#document", document_backend, box=(0, 0, self.viewport[2], self.viewport[3]))
         whole = (0, 0, self.content_size[0], self.content_size[1])
-        html = add(root, 1, "HTML", document_backend + 1, box=whole, style=("block", "visible", "1", "16px"))
+        def frame_style(overflow: str, contain: str) -> tuple[str, ...]:
+            return ("block", "visible", "1", "16px", "static", "auto", "normal", overflow, overflow, "auto", "none", contain)
+
+        html = add(root, 1, "HTML", document_backend + 1, box=whole, style=frame_style(self.html_overflow, self.html_contain))
         head = add(html, 1, "HEAD", document_backend + 2)
         title = add(head, 1, "TITLE", document_backend + 3)
         add(title, 3, "#text", document_backend + 4, value=self.title)
-        body = add(html, 1, "BODY", document_backend + 5, box=whole, style=("block", "visible", "1", "16px"))
+        body_box = whole if self.body_box is None else self.body_box
+        body = add(html, 1, "BODY", document_backend + 5, box=body_box, style=frame_style(self.body_overflow, self.body_contain))
 
         def element_node(element: El, parent: int, parent_style: tuple[str, ...], above: bool = False) -> None:
             above = above or element.position in ("fixed", "sticky")
@@ -364,7 +375,7 @@ class Page:
         root = ax_node("1", "RootWebArea", name=self.title, backend=1, parent=None)
         root["frameId"] = "FRAME0"
         html = ax_node("2", "none", name=None, backend=2, parent="1", ignored=True)
-        body = ax_node("6", "none", name=None, backend=6, parent="2", ignored=True)
+        body = ax_node("6", "generic" if self.body_in_tree else "none", name=None, backend=6, parent="2", ignored=not self.body_in_tree)
         root["childIds"].append("2")
         html["childIds"].append("6")
 

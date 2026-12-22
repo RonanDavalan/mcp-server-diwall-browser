@@ -1265,3 +1265,31 @@ def test_a_field_that_repeats_a_registered_secret_in_its_value_is_masked_in_the_
     echoed = field_input("Aperçu", (20, 120, 200, 22), value="echo-secret-7Q")
     result = built(Page("Echo", [echoed, button("Continuer", (20, 160, 100, 20))]))
     assert Box(20, 120, 200, 22) in result.sensitive_boxes
+
+
+def empty_body(**styles: str) -> Page:
+    """Un corps de hauteur nulle dont le contenu sort du flux : une application d'une seule page."""
+    content = div(button("Ask", (10, 200, 100, 20)), box=(0, 190, 800, 100), role="generic", position="absolute")
+    return Page("Application", [content], body_box=(0, 0, 800, 0), body_in_tree=True, **styles)
+
+
+def test_a_body_whose_overflow_goes_to_the_window_does_not_hide_the_page() -> None:
+    result = built(empty_body(body_overflow="hidden"))
+    assert names(result) == ["Ask"]
+    assert result.counters["omitted_not_visible"] == 0
+
+
+@pytest.mark.parametrize(
+    "styles",
+    [
+        {"html_overflow": "hidden", "body_overflow": "hidden"},
+        {"html_contain": "layout", "body_overflow": "hidden"},
+        {"body_contain": "paint"},
+        {"body_contain": "layout", "body_overflow": "hidden"},
+    ],
+    ids=["html clips too", "root containment", "body paint containment", "body containment keeps its overflow"],
+)
+def test_a_body_that_keeps_its_clipping_hides_its_content(styles: dict[str, str]) -> None:
+    result = built(empty_body(**styles))
+    assert names(result) == []
+    assert result.counters["omitted_not_visible"] == 1
