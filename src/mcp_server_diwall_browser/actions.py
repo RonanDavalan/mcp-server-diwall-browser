@@ -599,15 +599,23 @@ class Actions:
         )
         if run.dialog_opened:
             return
-        # La relecture du nom précède le contrôle de position, qui reste la dernière chose faite avant la pression : chaque
-        # aller-retour entre les deux laisse à la page le temps de mettre un autre élément sous le pointeur.
-        wanted = await self._name_after_hover(tab, ref, backend, x, y)
         await self._recheck_before_press(tab, backend, x, y)
         identity: _Identity | None = None
         try:
-            async with self._identity_guard(tab, await self._object_or_stale(tab, backend), wanted, ref.icons) as guarded:
-                identity = guarded
-                await self._press_and_release(run, tab, ref, backend, x, y, identity)
+            # D'abord la garde du nom observé, sans un aller-retour de plus : chacun laisse à la page le temps de mettre un autre
+            # élément sous le pointeur. Le nom n'est relu que s'il est déjà autre à la pose, et la position avec lui.
+            wanted = ref.name
+            for early in (True, False):
+                target = await self._object_or_stale(tab, backend)
+                async with self._identity_guard(tab, target, wanted, ref.icons, early=early) as guarded:
+                    if guarded is not None:
+                        identity = guarded
+                        await self._press_and_release(run, tab, ref, backend, x, y, identity)
+                        break
+                wanted = await self._name_after_hover(tab, ref, backend, x, y)
+                if wanted == ref.name:
+                    raise _target_changed(i18n.say("err_target_changed"))
+                await self._recheck_before_press(tab, backend, x, y)
         finally:
             # La garde a annulé le clic avant que la page en reçoive quoi que ce soit : le geste n'a rien exécuté.
             if identity is not None and identity.state == GUARD_EARLY:
@@ -1453,17 +1461,23 @@ class Actions:
                 await asyncio.wait({asking})
 
     @contextlib.asynccontextmanager
-    async def _identity_guard(self, tab: Tab, object_id: str, wanted: str, icons: str) -> AsyncIterator[_Identity]:
+    async def _identity_guard(
+        self, tab: Tab, object_id: str, wanted: str, icons: str, *, early: bool = False
+    ) -> AsyncIterator[_Identity | None]:
         """Garder, le temps d'un geste, le nom et le rôle du contrôle visé tels que l'observation les a rendus.
 
         La garde est posée dans la page, qui annule tout évènement destiné au contrôle quand il a changé de sens ; l'état
-        qu'elle a retenu se lit pendant le geste (``changed``) et, une fois levée, après lui (``state``).
+        qu'elle a retenu se lit pendant le geste (``changed``) et, une fois levée, après lui (``state``). ``early`` : ``None``,
+        rien n'étant posé, quand le nom est déjà autre à la pose.
         """
         try:
-            installed = await self._script(tab, "guard_identity", object_id=object_id, arguments=[{"value": wanted}, {"value": icons}])
+            installed = await self._script(tab, "guard_identity", object_id=object_id, arguments=[{"value": wanted}, {"value": icons}, {"value": early}])
         except CdpError:
             raise ToolError("element_stale", i18n.say("err_stale_element")) from None
         guard = (installed.get("result") or {}).get("objectId")
+        if early and (installed.get("result") or {}).get("subtype") == "null":
+            yield None
+            return
         if not isinstance(guard, str):
             raise ToolError("element_stale", i18n.say("err_stale_element"))
         identity = _Identity(self, tab, guard)

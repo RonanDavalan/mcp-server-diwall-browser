@@ -347,10 +347,10 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
         # la tâche même qui remet l'évènement à la page : un nom que la page change toutes les 2 ms ne peut pas passer entre la
         # lecture et le geste. Sa levée rend 0 (rien refusé), 1 (refusé avant que la page ait rien reçu), 2 (évènement annulé après un
         # appui ou une touche reçus) ou 3 (nom changé seulement après le dernier évènement livré : le geste a agi, comme un bouton
-        # d'envoi qui devient « Stop ») ; ``state`` rend la même chose sans lever la garde ; elle s'éteint seule après 3 s.
+        # d'envoi qui devient « Stop ») ; elle rend ``null`` sans rien poser quand on le lui demande et que le nom diffère déjà ; ``state`` rend la même chose sans lever la garde ; elle s'éteint seule après 3 s.
         "guard_identity": InternalScript(
             "call_function_on",
-            "function(wanted, icons) { " + _NAME_HELPERS + "const target = this; const tag = target.tagName; "
+            "function(wanted, icons, early) { " + _NAME_HELPERS + "const target = this; const tag = target.tagName; "
             "const role = target.getAttribute('role'); "
             # Le titre d'un symbole d'un autre fichier ne se lit pas depuis la page : le contrôle qui n'a que lui pour nom reste
             # le même tant qu'il dessine les mêmes symboles et que rien d'autre ne lui écrit de nom.
@@ -361,6 +361,8 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "const redrawn = () => icons !== '' && !target.getAttribute('aria-label') && !target.getAttribute('aria-labelledby') && "
             "clean(content(target, null, true)) === '' && !styled() && uses(target, []).join('\\n') === icons; "
             "const same = () => target.tagName === tag && target.getAttribute('role') === role && (named(target, wanted) || redrawn()); "
+            # ``early`` : un nom déjà autre à la pose ne pose rien et se dit, pour que le serveur le relise.
+            "if (early && !same()) { return null; } "
             "let state = same() ? 0 : 1; let received = false; let cancelled = false; "
             "const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'keydown', 'keypress', 'keyup']; "
             "const differ = () => { if (state === 0) { state = received ? (cancelled ? 2 : 3) : 1; } }; "
