@@ -1,0 +1,58 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Réponse longue dans une zone qui défile</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 16px/1.4 sans-serif; }
+  body { display: flex; }
+  nav { width: 180px; flex: none; }
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; height: 100%; }
+  #scroller { flex: 1; overflow-y: auto; }
+  .section { min-height: 420px; }
+  .section h2 { margin: 8px 0; }
+  p, li { margin: 6px 0; }
+  .near { min-height: 40px; }
+</style>
+<nav><h2>Historique</h2><ul><li>Ancienne question privée numéro un</li><li>Ancienne question privée numéro deux</li></ul></nav>
+<main>
+  <div id="scroller"><article id="answer"><h1>Réponse de l'assistant</h1></article></div>
+  <div id="composer"><p>Posez une question de suivi</p><p>Les réponses peuvent contenir des erreurs.</p></div>
+</main>
+<script>
+  // ?rendu=entier : tout est dans le document ; approche (défaut) : une section se remplit quand elle approche de la vue et le
+  // reste ; virtuel : elle se vide quand elle s'en éloigne ; paresseux : tout est écrit mais non peint loin de la vue.
+  const SECTIONS = 14;
+  const mode = new URLSearchParams(location.search).get("rendu") || "approche";
+  const scroller = document.getElementById("scroller"), answer = document.getElementById("answer");
+  function fill(box, n) {
+    box.innerHTML = "<h2>Partie " + n + " de la réponse</h2>"
+      + "<p>Premier paragraphe de la partie " + n + ", avec une explication assez longue pour occuper une ligne entière.</p>"
+      + "<ul><li>Point A de la partie " + n + "<ul><li>Détail imbriqué A de la partie " + n + "</li><li>Détail imbriqué B de la partie " + n + "</li></ul></li>"
+      + "<li>Point B de la partie " + n + "</li></ul>"
+      + "<p>Conclusion de la partie " + n + ".</p>";
+  }
+  const boxes = [];
+  for (let n = 1; n <= SECTIONS; n++) {
+    const box = document.createElement("section");
+    box.className = "section";
+    box.dataset.n = n;
+    answer.appendChild(box);
+    boxes.push(box);
+    if (mode === "entier" || mode === "paresseux") fill(box, n);
+    if (mode === "paresseux") { box.style.contentVisibility = "auto"; box.style.containIntrinsicSize = "auto 420px"; }
+  }
+  const end = document.createElement("p");
+  end.textContent = "Fin de la réponse de l'assistant.";
+  answer.appendChild(end);
+  function render() {
+    const top = scroller.scrollTop, bottom = top + scroller.clientHeight;
+    for (const box of boxes) {
+      const near = box.offsetTop < bottom + 200 && box.offsetTop + box.offsetHeight > top - 200;
+      if (near && !box.firstChild) fill(box, box.dataset.n);
+      else if (!near && mode === "virtuel" && box.firstChild) box.replaceChildren();
+    }
+  }
+  if (mode === "approche" || mode === "virtuel") {
+    scroller.addEventListener("scroll", () => requestAnimationFrame(render));
+    render();
+  }
+</script>
