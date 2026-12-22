@@ -217,7 +217,7 @@ async def test_the_parameters_are_those_of_the_operators_table(rig: Rig) -> None
         "press_key": {"tab_id", "key", "snapshot_id", "mark", "at_focus", "intent", "intent_category"},
         "handle_dialog": {"tab_id", "accept"},
         "save_evidence": {"tab_id", "label"},
-        "save_page": {"tab_id", "label", "format"},
+        "save_page": {"tab_id", "label", "format", "region"},
         "upload_file": {"tab_id", "snapshot_id", "mark", "file", "intent"},
     }
     async with connected(rig) as client:
