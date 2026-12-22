@@ -334,8 +334,8 @@ class Dom:
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             raise SnapshotFormatError(type(exc).__name__) from None
         self.by_backend = {node.backend_id: node for node in self.nodes}
-        self.scrollers = self._read_scrollers(layout)
         self._opacity: dict[int, float] = {}
+        self.scrollers = self._read_scrollers(layout)
         self._children: dict[int, list[int]] | None = None
         self._ids: dict[str, DomNode] | None = None
         self._labels: dict[str, list[DomNode]] | None = None
@@ -352,6 +352,9 @@ class Dom:
                 continue
             node = self.nodes[index]
             if node.tag == "html" or node.styles.get("overflow-y") not in SCROLLING_OVERFLOWS:
+                continue
+            # Une fenêtre fermée reste dans le document, invisible : personne ne la fait défiler.
+            if node.styles.get("visibility") == "hidden" or self.effective_opacity(node) <= 0:
                 continue
             top, height = float(scroll[position][1]) / self.device_scale, float(scroll[position][3]) / self.device_scale
             seen = float(client[position][3]) / self.device_scale
