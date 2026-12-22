@@ -182,8 +182,11 @@ _NAME_HELPERS = (
     "const ref = root.getElementById ? root.getElementById(id) : null; return ref ? content(ref, null, marks) || ref.textContent : ''; }).join(' '); "
     "return [el.getAttribute('aria-label'), labelled, content(el, null, marks), el.textContent, el.innerText, el.value, el.getAttribute('alt'), "
     "el.getAttribute('title'), el.getAttribute('placeholder'), Array.from(el.labels || []).map((l) => content(l, el, marks)).join(' ')]; }; "
-    "const named = (el, wanted) => sources(el, false).some((source) => clean(source) === wanted) || "
-    "sources(el, true).some((source) => clean(source) === wanted) || "
+    # Comme dans le nom que le navigateur calcule, un élément désigné (``aria-labelledby``), sinon ``aria-label``, l'emporte :
+    # quand il y en a un, aucun autre texte ne tient lieu du nom.
+    "const matches = (el, wanted, marks) => { const given = sources(el, marks).map(clean); const label = given[1] || given[0]; "
+    "return label ? label === wanted : given.includes(wanted); }; "
+    "const named = (el, wanted) => matches(el, wanted, false) || matches(el, wanted, true) || "
     "(el.tagName === 'INPUT' && (el.type === 'submit' || el.type === 'reset') && sources(el, false).every((source) => clean(source) === '')); "
 )
 
