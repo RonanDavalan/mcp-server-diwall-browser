@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Invite qui tourne</title>
+<input id="ask" type="text" placeholder="Posez une question">
+<br><br>
+<input id="turns-secret" type="text" placeholder="Rechercher un article">
+<script>
+  const prompts = ['Demandez une recette', 'Cherchez un vol', 'Résumez un texte', 'Posez une question'];
+  let turn = 0;
+  window.__turn = () => { document.getElementById('ask').placeholder = prompts[turn++ % prompts.length]; };
+  window.__secret = () => { const field = document.getElementById('turns-secret'); field.type = 'password'; field.placeholder = 'Mot de passe'; };
+  window.__named_secret = () => { document.getElementById('turns-secret').placeholder = 'Mot de passe'; };
+  if (location.hash === '#every-second') { setInterval(window.__turn, 1000); }
+</script>

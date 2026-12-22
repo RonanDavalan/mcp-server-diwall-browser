@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Noms qui changent au survol</title>
+<style>
+  .row { margin: 20px; }
+  button, [role=option] { padding: 14px 90px 14px 14px; position: relative; }
+  .extra { display: none; }
+  .row:hover .extra { display: inline; }
+  #pinned .extra { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+</style>
+<!-- L'adresse dit quelle ligne essayer : #gains, #swap, #grows, #pinned. -->
+<div class="row" id="gains"><div role="option" tabindex="0">Qwen4-Max <span class="extra">Set as default</span></div></div>
+<div class="row" id="swap"><button>Fermer</button></div>
+<div class="row" id="grows"><button>Fermer</button></div>
+<div class="row" id="pinned"><div role="option" tabindex="0">Qwen4-Flash <button class="extra">Set as default</button></div></div>
+<script>
+  window.__audit = { clicked: [], pinned: 0 };
+  const which = location.hash.slice(1);
+  for (const row of document.querySelectorAll('.row')) { if (row.id !== which) { row.remove(); } }
+  const row = document.getElementById(which);
+  const control = row.firstElementChild;
+  control.addEventListener('click', () => window.__audit.clicked.push(control.firstChild.textContent.trim()));
+  const pin = row.querySelector('button.extra');
+  if (pin) { pin.addEventListener('click', (event) => { event.stopPropagation(); window.__audit.pinned += 1; }); }
+  const renamed = { swap: 'Envoyer le virement', grows: 'Fermer et envoyer le virement' }[which];
+  if (renamed) { control.addEventListener('mouseover', () => { control.textContent = renamed; }); }
+</script>

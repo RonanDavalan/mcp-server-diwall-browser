@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Libellés projetés dans un composant</title>
+<style>x-simple, x-slot, x-radio, x-check, x-link, x-cover, x-twin { display: block; margin: 16px; }</style>
+<x-simple></x-simple>
+<x-slot>Suivant</x-slot>
+<x-radio>Oui</x-radio>
+<x-check>Recevoir la lettre</x-check>
+<x-link>Continuer vers la suite</x-link>
+<x-span><span>Valider la saisie</span></x-span>
+<x-cover>Recouvert</x-cover>
+<x-twin><span slot="under">Dessous</span>Texte posé dessus</x-twin>
+<script>
+  window.__audit = [];
+  const define = (name, html) => customElements.define(name, class extends HTMLElement {
+    connectedCallback() {
+      this.attachShadow({ mode: 'open' }).innerHTML = html;
+      for (const control of this.shadowRoot.querySelectorAll('button, a, input')) {
+        control.addEventListener('click', () => window.__audit.push(name));
+      }
+    }
+  });
+  define('x-simple', '<button style="padding:12px">Simple</button>');
+  define('x-slot', '<button style="padding:12px"><slot></slot></button>');
+  define('x-radio', '<input type="radio" id="r" style="position:absolute;opacity:0"><label for="r" style="padding:12px;display:inline-block;background:#ddd"><slot></slot></label>');
+  define('x-check', '<input type="checkbox" id="c" style="position:absolute;opacity:0"><label for="c" style="padding:12px;display:inline-block;background:#ddd"><slot></slot></label>');
+  define('x-link', '<a href="#suite" style="padding:12px;display:inline-block"><slot></slot></a>');
+  define('x-span', '<button style="padding:12px"><slot></slot></button>');
+  define('x-cover', '<span style="position:relative;display:inline-block"><button style="padding:12px 60px"><slot></slot></button><span style="position:absolute;inset:0;background:rgba(0,0,0,.4)">Voile</span></span>');
+  define('x-twin', '<div style="position:relative;width:320px;height:48px"><button style="position:absolute;inset:0"><slot name="under"></slot></button><div style="position:absolute;inset:0;line-height:48px;text-align:center;pointer-events:auto"><slot></slot></div></div>');
+</script>
