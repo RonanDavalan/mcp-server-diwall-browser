@@ -138,6 +138,7 @@ ELEMENT = obj(
     role=STR,
     name=STR,
     value=STR,
+    value_length=INT,
     masked=BOOL,
     state=STRINGS,
     in_viewport=BOOL,

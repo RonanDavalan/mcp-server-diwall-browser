@@ -92,6 +92,19 @@ def test_the_core_says_where_tab_id_and_snapshot_id_live() -> None:
     assert line.index("under server") < line.index("tree") < line.index("elements") < line.index("under page_content")
 
 
+def test_the_core_says_what_to_ask_of_observe_when_the_model_knows_what_it_looks_for() -> None:
+    (line,) = [line for line in core_of(guide.INSTRUCTIONS).splitlines() if line.startswith("- A whole observation")]
+    for word in ("contains", "role", "include", "region", "thousands of tokens"):
+        assert word in line, word
+
+
+def test_the_reference_says_the_role_filter_the_draft_given_once_and_the_short_notice() -> None:
+    reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)[1]
+    for word in ("role keeps", "value_length", "once for each tab"):
+        assert word in reference, word
+    assert "| observe | tab_id, include (image, tree, elements, text), region, contains, role |" in reference
+
+
 def test_the_reference_says_what_the_two_filters_of_observe_do() -> None:
     reference = guide.INSTRUCTIONS.split(guide.MARKER, 1)[1]
     row = next(line for line in reference.splitlines() if line.startswith("| observe |"))

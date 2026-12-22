@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Literal
 from pydantic import Field
 
 from ..output import ToolOutput, tool
+from ..perception import MARKABLE_ROLES
 from ..server import ToolArguments
 
 if TYPE_CHECKING:
@@ -38,11 +39,22 @@ class Arguments(ToolArguments):
         description="Render only the tree lines that carry this text (case, accents and spacing ignored), "
         "with their ancestors and two lines of context.",
     )
+    role: Literal[tuple(sorted(MARKABLE_ROLES))] | None = Field(
+        default=None,
+        description="Render only the elements of this role (textbox, button, link…) with their ancestors: finds a field "
+        "that has no name.",
+    )
 
 
 @tool(NAME)
 async def run(
-    ctx: ToolContext, *, tab_id: str, include: list[str] | None, region: str | None = None, contains: str | None = None
+    ctx: ToolContext,
+    *,
+    tab_id: str,
+    include: list[str] | None,
+    region: str | None = None,
+    contains: str | None = None,
+    role: str | None = None,
 ) -> ToolOutput:
     """Observe a tab: a screenshot with numbered marks, the accessibility tree and the marked elements.
 
@@ -64,7 +76,8 @@ async def run(
     text: narrow with region or contains, or ask the operator to raise limits.max_text_chars) and frames_read.
     The text of a frame of the same origin as the page comes apart, under page_content.frames (title, text); a frame
     of another origin is never read and its area is masked in the image.
-    region and contains, which combine, shrink the tree and the elements before those caps; marks are then numbered
+    role keeps the elements of one role (with contains, those whose own line carries the text) and does not filter
+    include text. region, contains and role, which combine, shrink the tree and the elements before those caps; marks are then numbered
     from 1 among those that remain, for this snapshot only, and counters add lines_before_filter, lines_after_filter
     and, with region, region_found (false when the page has no such landmark: an empty tree, not an error).
     Errors: origin_not_allowed (with the origin only), page_changed_during_capture, tab_not_owned.
@@ -76,7 +89,7 @@ async def run(
     # Une lecture commencée pendant un geste de l'onglet n'en a pas vu la fin : elle ne libère rien.
     read_since = None if tab_id in session.gesturing else session.memory.now()
     observation = await session.perception.observe(
-        tab, image="image" in parts, region=region, contains=contains, text_limit=text_limit, focus=True
+        tab, image="image" in parts, region=region, contains=contains, role=role, text_limit=text_limit, focus=True
     )
     if observation.snapshot is not None and read_since is not None:
         session.memory.observed(tab_id, read_since)

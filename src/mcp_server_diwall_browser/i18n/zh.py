@@ -254,6 +254,7 @@ TEXTS = {
     "notice_page_not_painted": "page_not_painted：页面的树为空：页面仍在构建，其标签页没有绘制（浏览器窗口在另一个窗口后面），或页面不含文本（图像、画布）；请用 wait 等待某段文本再重新观察，否则在新标签页中打开该页面",
     "notice_pdf_in_tab": "pdf_in_tab：该文档是由浏览器查看器显示的 PDF，不暴露任何文本：observe 无法在这里读取它；下载它（页面的按钮，或在加密目录已打开时用 open_tab 打开其地址）会把它存入加密目录，由操作者或其代理读取",
     "notice_tab_in_background": "tab_in_background：该标签页被其他标签页遮住，或窗口已最小化：浏览器不绘制该页面，图像和树可能为空或滞后，鼠标滚轮在那里也没有响应；点击可以通过，因为服务器在操作期间让页面保持可见；请把标签页调到最前（关闭其后打开的标签页 close_tab，或再次 open_tab 同一地址）以读取图像或滚动",
+    "notice_tab_in_background_again": "tab_in_background：仍被遮住或已最小化（见该标签页的第一条提示）",
     "notice_masked_field": "该字段对模型隐藏：值无法读取；请通过页面的汇总确认，或询问操作者",
     "err_page_changed_during_read": "页面在读取期间更换了地址：其中的任何内容都不会发布；请重新观察",
     "err_snapshot_gone": "此快照已不存在，或不是最新的：请重新观察该页面",

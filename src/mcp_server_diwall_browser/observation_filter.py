@@ -1,4 +1,4 @@
-"""Le filtre de lecture de l'observation : un repère de page (`region`) et un texte (`contains`).
+"""Le filtre de lecture de l'observation : un repère de page (`region`), un texte (`contains`) et un rôle (`role`).
 
 Pourquoi ce module existe :
     Une page longue remplit les plafonds de l'observation avec ce que la question ne demande pas. Le filtre
@@ -31,8 +31,8 @@ class Selection:
     region_found: bool | None
 
 
-def active(region: str | None, contains: str | None) -> bool:
-    return region is not None or bool(normalize(contains))
+def active(region: str | None, contains: str | None, role: str | None = None) -> bool:
+    return region is not None or role is not None or bool(normalize(contains))
 
 
 def select(
@@ -44,12 +44,15 @@ def select(
     region: str | None,
     contains: str | None,
     text_of: Callable[[int], str],
+    role: str | None = None,
+    roles: Sequence[str] = (),
 ) -> Selection:
     """Quels nœuds montrés garder.
 
     ``ax_ids`` donne l'identifiant d'arbre d'accessibilité de chaque nœud montré, ``has_line`` dit s'il a une
     ligne dans l'arbre en texte, ``depths`` sa profondeur ; ``text_of(position)`` rend le texte publiable de sa
-    ligne. Les repères d'abord, puis le texte à l'intérieur de ce qui reste.
+    ligne, ``roles[position]`` son rôle. Les repères d'abord, puis le texte à l'intérieur de ce qui reste ; avec un
+    rôle, le texte se cherche sur la ligne de l'élément de ce rôle lui-même, sans lignes de contexte.
     """
     total = len(ax_ids)
     lines_before = sum(1 for lined in has_line if lined)
@@ -59,7 +62,9 @@ def select(
         members, region_found = _region_members(ax, region)
         positions = [p for p in positions if ax_ids[p] in members]
     needle = normalize(contains)
-    if needle:
+    if role is not None:
+        positions = _of_role(positions, has_line, depths, role, roles, needle, text_of)
+    elif needle:
         positions = _around_matches(positions, has_line, depths, needle, text_of)
     lines_after = sum(1 for p in positions if has_line[p])
     return Selection(tuple(positions), lines_before, lines_after, region_found)
@@ -89,6 +94,34 @@ def _role_of(node: dict[str, Any]) -> str:
     return value if isinstance(value, str) else ""
 
 
+def _with_ancestors(lined: list[int], index: int, depths: Sequence[int], keep: set[int]) -> None:
+    keep.add(lined[index])
+    wanted = depths[lined[index]]
+    for earlier in reversed(lined[:index]):
+        if depths[earlier] < wanted:
+            keep.add(earlier)
+            wanted = depths[earlier]
+
+
+def _of_role(
+    positions: list[int],
+    has_line: Sequence[bool],
+    depths: Sequence[int],
+    role: str,
+    roles: Sequence[str],
+    needle: str,
+    text_of: Callable[[int], str],
+) -> list[int]:
+    """Les nœuds de ce rôle qui portent le texte, avec les lignes de leurs ancêtres."""
+    lined = [p for p in positions if has_line[p]]
+    keep: set[int] = set()
+    for index, position in enumerate(lined):
+        if roles[position] == role and (not needle or needle in normalize(text_of(position))):
+            _with_ancestors(lined, index, depths, keep)
+    # Un composant cliquable sans rôle ni nom n'a pas de ligne : son rôle seul le désigne.
+    return [p for p in positions if p in keep or (not has_line[p] and roles[p] == role and not needle)]
+
+
 def _around_matches(
     positions: list[int],
     has_line: Sequence[bool],
@@ -101,12 +134,7 @@ def _around_matches(
     for index, position in enumerate(lined):
         if needle not in normalize(text_of(position)):
             continue
-        keep.add(position)
-        wanted = depths[position]
-        for earlier in reversed(lined[:index]):
-            if depths[earlier] < wanted:
-                keep.add(earlier)
-                wanted = depths[earlier]
+        _with_ancestors(lined, index, depths, keep)
         keep.update(lined[max(0, index - CONTEXT_LINES) : index + CONTEXT_LINES + 1])
     # Un nœud sans ligne (un composant cliquable sans nom) suit la ligne qui le précède dans le document.
     result: list[int] = []

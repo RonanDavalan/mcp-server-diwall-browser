@@ -1293,3 +1293,98 @@ def test_a_body_that_keeps_its_clipping_hides_its_content(styles: dict[str, str]
     result = built(empty_body(**styles))
     assert names(result) == []
     assert result.counters["omitted_not_visible"] == 1
+
+
+def clickable(*children: El, box: tuple[float, float, float, float] = (10, 100, 200, 40), **kw: Any) -> El:
+    """Un conteneur sans rôle ni nom que la page écoute."""
+    kw.setdefault("role", "generic")
+    return div(*children, box=box, clickable=True, **kw)
+
+
+def roles_and_names(result: perception.Built) -> list[tuple[str, str]]:
+    return [(element.public["role"], element.public["name"]) for element in result.elements]
+
+
+def test_a_nameless_wrapper_of_one_named_control_is_not_listed_twice() -> None:
+    page = Page("Doubles", [clickable(button("Open", (12, 102, 100, 20)))])
+    assert roles_and_names(built(page)) == [("button", "Open")]
+
+
+def test_a_nameless_target_inside_a_named_control_is_not_listed_twice() -> None:
+    inside = clickable(text("Open", (14, 104, 40, 16)), box=(12, 102, 80, 18))
+    page = Page("Doubles", [El("A", role="link", name="Open", box=(10, 100, 100, 24), clickable=True, children=[inside])])
+    assert roles_and_names(built(page)) == [("link", "Open")]
+
+
+@pytest.mark.parametrize(
+    "wrapper",
+    [
+        lambda: clickable(button("One", (12, 102, 50, 20)), button("Two", (70, 102, 50, 20))),
+        lambda: clickable(button("Open", (12, 102, 100, 20)), attrs={"tabindex": "0"}),
+        lambda: clickable(button("", (12, 102, 100, 20))),
+        lambda: clickable(text("Nothing else", (12, 102, 100, 20))),
+    ],
+    ids=["two controls", "a stop of the tab key", "a nameless control", "no control"],
+)
+def test_a_nameless_wrapper_that_is_not_a_double_stays_listed(wrapper: Any) -> None:
+    assert ("generic", "") in roles_and_names(built(Page("Kept", [wrapper()])))
+
+
+def editor(content: str, *extra: El) -> Page:
+    paragraph = El("P", role="paragraph", box=(12, 12, 390, 60), children=[text(content, (12, 12, 390, 20)), *extra])
+    return Page("Editor", [El("DIV", role="textbox", name="Message", attrs={"contenteditable": "true"}, box=(10, 10, 400, 100), children=[paragraph])])
+
+
+def test_a_long_draft_is_given_once_as_the_value_with_its_length() -> None:
+    draft = "lorem ipsum " * 50
+    result = built(editor(draft, link("Terms", (12, 40, 60, 16))))
+    field = result.elements[0].public
+    assert field["value"].startswith("lorem ipsum")
+    assert field["value_length"] == len(field["value"]) >= len(draft) - 1
+    assert not any("lorem" in line for line in result.tree_lines)
+    # Ce que l'éditeur porte d'autre que son texte reste dans l'arbre.
+    assert any('link "Terms"' in line for line in result.tree_lines)
+
+
+def test_a_short_draft_stays_in_the_tree_and_has_no_length() -> None:
+    result = built(editor("Hello"))
+    assert any('StaticText "Hello"' in line for line in result.tree_lines)
+    assert "value_length" not in result.elements[0].public
+
+
+def test_a_draft_that_a_ceiling_cuts_stays_in_the_tree() -> None:
+    from types import SimpleNamespace
+
+    from mcp_server_diwall_browser import bounds
+
+    limits = SimpleNamespace(max_string_chars=200, max_value_chars=None, max_name_chars=None, max_marks=None, max_tree_lines=None, max_container_nodes=None, max_content_depth=None)
+    bounds.use(limits)
+    try:
+        result = built(editor("lorem ipsum " * 50))
+    finally:
+        bounds.use(None)
+    assert any("lorem" in line for line in result.tree_lines)
+
+
+def form_with_a_nameless_field() -> Page:
+    return Page(
+        "Form",
+        [
+            div(text("Contact us", (10, 10, 100, 20)), button("Send", (10, 40, 100, 20)), box=(0, 0, 400, 80), role="form", name="Contact"),
+            div(field_input("", (10, 120, 200, 20)), link("Help", (10, 150, 40, 16)), box=(0, 100, 400, 80), role="group", name="Details"),
+        ],
+    )
+
+
+def test_the_role_filter_finds_a_field_without_a_name_with_its_ancestors() -> None:
+    result = built(form_with_a_nameless_field(), role="textbox")
+    assert roles_and_names(result) == [("textbox", "")]
+    lines = [line.strip() for line in result.tree_lines]
+    assert 'textbox ""' in lines and 'group "Details"' in lines
+    assert not any('"Send"' in line or '"Help"' in line for line in lines)
+    assert result.counters["lines_after_filter"] < result.counters["lines_before_filter"]
+
+
+def test_the_role_filter_combines_with_contains() -> None:
+    assert roles_and_names(built(form_with_a_nameless_field(), role="button", contains="send")) == [("button", "Send")]
+    assert roles_and_names(built(form_with_a_nameless_field(), role="link", contains="send")) == []

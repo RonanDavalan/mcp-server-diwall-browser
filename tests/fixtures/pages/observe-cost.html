@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Bench: what an observation repeats</title>
+<style>
+  body { font-family: sans-serif; }
+  [contenteditable] { width: 500px; min-height: 120px; border: 1px solid #777; }
+  .card { display: inline-block; padding: 1rem; border: 1px solid #ccc; }
+</style></head>
+<body>
+<h1>Draft</h1>
+<div role="textbox" aria-label="Message" contenteditable="true" id="draft"></div>
+<div class="card" id="card"><button type="button">Open the article</button></div>
+<form aria-label="Contact"><input type="text"><button type="button">Send</button></form>
+<script>
+  const draft = document.getElementById('draft');
+  for (let i = 0; i < 6; i++) {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = 'A sentence of a long draft that is given once. '.repeat(10);
+    draft.append(paragraph);
+  }
+  document.getElementById('card').addEventListener('click', () => {});
+</script>
+</body></html>

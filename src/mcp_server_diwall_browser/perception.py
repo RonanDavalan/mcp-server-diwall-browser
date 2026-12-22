@@ -1020,7 +1020,7 @@ def _published_line(item: _Shown) -> str:
 
 
 def _filtered(
-    walk: _Walk, region: str | None, contains: str | None, filter_text: Callable[[_Shown], str]
+    walk: _Walk, region: str | None, contains: str | None, role: str | None, filter_text: Callable[[_Shown], str]
 ) -> tuple[_Walk, observation_filter.Selection]:
     """Le parcours réduit à ce que le filtre garde ; les profondeurs repartent de la plus haute ligne gardée."""
     shown = walk.shown
@@ -1032,6 +1032,8 @@ def _filtered(
         region=region,
         contains=contains,
         text_of=lambda position: filter_text(shown[position]),
+        role=role,
+        roles=[item.role for item in shown],
     )
     kept = selection.positions
     base = min((walk.depths[p] for p in kept if shown[p].line is not None), default=0)
@@ -1054,6 +1056,7 @@ def build(
     tree_builder: Callable[..., list[str]] | None = None,
     region: str | None = None,
     contains: str | None = None,
+    role: str | None = None,
     filter_text: Callable[[_Shown], str] | None = None,
     drawings: bool = False,
 ) -> Built:
@@ -1063,17 +1066,19 @@ def build(
     et a été retenue ; un champ sensible vide est marqué sensible mais ne compte rien, puisqu'il n'y a
     rien à retenir. ``counters.omitted_not_visible`` compte chaque sous-arbre caché une fois.
 
-    ``region`` et ``contains`` réduisent l'arbre et les éléments avant les plafonds ; ils lisent les lignes
+    ``region``, ``contains`` et ``role`` réduisent l'arbre et les éléments avant les plafonds ; ils lisent les lignes
     déjà rédigées, ``filter_text`` ne sert qu'aux tests. La porte lit toute la page, filtrée ou non.
     """
     full_walk = _walk(ax_raw, dom, viewport)
     _name_image_containers(full_walk, dom)
     walk = full_walk
     selection: observation_filter.Selection | None = None
-    if observation_filter.active(region, contains):
-        walk, selection = _filtered(full_walk, region, contains, filter_text or _published_line)
+    if observation_filter.active(region, contains, role):
+        walk, selection = _filtered(full_walk, region, contains, role, filter_text or _published_line)
+    # Les doubles se jugent sur toute la page : un filtre qui écarte le contrôle ne ramène pas le conteneur qui le doublait.
+    doubles = _doubles(full_walk, dom)
     candidates = sorted(
-        (item for item in walk.shown if item.role in MARKABLE_ROLES or (item.role == "generic" and _is_candidate_generic(item))),
+        (item for item in walk.shown if _is_candidate(item) and item.dom.index not in doubles),
         key=lambda item: item.dom.index,
     )
     lines_shown = sum(1 for item in walk.shown if item.line is not None)
@@ -1121,8 +1126,9 @@ def build(
     if hidden_layers:
         notices.append(layer_not_in_tree_notice())
         counters["layers_not_in_tree"] = hidden_layers
+    shown, depths = _without_repeated_drafts(walk, dom, elements, kept)
     try:
-        tree_lines = (tree_builder or _tree)(walk.shown, walk.depths, counters)
+        tree_lines = (tree_builder or _tree)(shown, depths, counters)
     except Exception:  # noqa: BLE001 - un arbre en échec est retenu, jamais publié à moitié nettoyé
         tree_lines = []
         counters["tree_truncated"] = False
@@ -1218,6 +1224,59 @@ def _name_image_containers(walk: _Walk, dom: Dom) -> None:
 def _is_candidate_generic(item: _Shown) -> bool:
     """Un conteneur sans rôle est un repère s'il est cliquable ; un conteneur d'image suit sa propre règle."""
     return item.image_container if item.image_container is not None else item.dom.clickable
+
+
+def _is_candidate(item: _Shown) -> bool:
+    return item.role in MARKABLE_ROLES or (item.role == "generic" and _is_candidate_generic(item))
+
+
+def _doubles(walk: _Walk, dom: Dom) -> set[int]:
+    """Les conteneurs sans rôle ni nom qui redisent un contrôle nommé : ils l'enveloppent seul, ou il les enveloppe.
+
+    Ceux que la page met dans l'ordre de la touche Tab restent : ils sont une cible à part.
+    """
+    candidates = [item for item in walk.shown if _is_candidate(item)]
+    nameless = [item for item in candidates if item.role == "generic" and not (item.name or item.label)]
+    if not nameless:
+        return set()
+    skipped = {item.dom.index for item in nameless}
+    named = {item.dom.index: bool(item.name or item.label) for item in candidates if item.dom.index not in skipped}
+    inside: dict[int, list[bool]] = collections.defaultdict(list)
+    for index, has_name in named.items():
+        for ancestor in dom.ancestors(dom.nodes[index]):
+            inside[ancestor.index].append(has_name)
+    return {
+        item.dom.index
+        for item in nameless
+        if not _tab_stop(item.dom)
+        and (inside.get(item.dom.index) == [True] or any(named.get(ancestor.index) for ancestor in dom.ancestors(item.dom)))
+    }
+
+
+def _without_repeated_drafts(walk: _Walk, dom: Dom, elements: list[ElementRef], kept: list[_Shown]) -> tuple[list[_Shown], list[int]]:
+    """Retire de l'arbre le texte d'un brouillon long que la liste des éléments rend entier, et donne la longueur de la valeur.
+
+    Seulement quand la valeur est entière et le champ montré : ce qu'un plafond coupe, ou un champ sans repère, reste
+    dans l'arbre. Ce que l'éditeur porte d'autre que du texte (un lien, un bouton) y reste aussi.
+    """
+    editors: set[int] = set()
+    for element, item in zip(elements, kept, strict=True):
+        value = element.public["value"]
+        if element.sensitive or len(value) <= VALUE_LIMIT:
+            continue
+        if element.editable:
+            if value != redact_text(dom.text_content(item.dom, None)):
+                continue
+            editors.add(item.dom.index)
+        element.public["value_length"] = len(value)
+    if not editors:
+        return walk.shown, walk.depths
+    positions = [
+        position
+        for position, item in enumerate(walk.shown)
+        if item.role != TEXT_ROLE or not any(ancestor.index in editors for ancestor in dom.ancestors(item.dom))
+    ]
+    return [walk.shown[p] for p in positions], [walk.depths[p] for p in positions]
 
 
 def _line(role: str, name: str, node: dict[str, Any], parent_name: str | None) -> str | None:
@@ -1690,6 +1749,7 @@ class Perception:
         self._mask_drawer = mask_drawer
         self._tree_builder = tree_builder
         self._snapshots: dict[str, collections.deque[Snapshot]] = {}
+        self._background_told: set[str] = set()
 
     # --- opérations publiques -----------------------------------------------------------------
 
@@ -1700,12 +1760,13 @@ class Perception:
         image: bool = True,
         region: str | None = None,
         contains: str | None = None,
+        role: str | None = None,
         text_limit: int | None = None,
         focus: bool = False,
     ) -> Observation:
         """Lit la page une fois, vérifie son origine avant et après, et construit ce que voit le modèle.
 
-        ``region`` et ``contains`` réduisent l'arbre et les éléments rendus (``observation_filter``).
+        ``region``, ``contains`` et ``role`` réduisent l'arbre et les éléments rendus (``observation_filter``).
         ``text_limit`` demande aussi le texte entier de la page, sous ce nombre de caractères (``reading``).
         ``focus`` dit aussi quel élément a le focus (``server.focused``, ``page_content.focused``) ; une observation qui sert
         une action ne le demande pas."""
@@ -1728,9 +1789,11 @@ class Perception:
                     unreachable_retry = False
                     continue
                 raise
-            observation = self._observation(tab, reading, image=image, region=region, contains=contains, text_limit=text_limit)
+            observation = self._observation(
+                tab, reading, image=image, region=region, contains=contains, role=role, text_limit=text_limit
+            )
             if await self._in_background(tab):
-                observation.server.setdefault("notices", []).append(i18n.say("notice_tab_in_background"))
+                observation.server.setdefault("notices", []).append(self._background_notice(tab))
             if focus:
                 await self._add_focus(tab, observation)
             return observation
@@ -1752,6 +1815,13 @@ class Perception:
         observation.server["focused"] = {"role": found.role, "marked": found.marked, "named": found.named}
         if found.named and observation.page_content is not None:
             observation.page_content["focused"] = {"name": redact_text(found.name)}
+
+    def _background_notice(self, tab: Tab) -> str:
+        """L'avis en entier la première fois pour cet onglet, puis en une ligne."""
+        if tab.tab_id in self._background_told:
+            return i18n.say("notice_tab_in_background_again")
+        self._background_told.add(tab.tab_id)
+        return i18n.say("notice_tab_in_background")
 
     async def _in_background(self, tab: Tab) -> bool:
         """Le document de l'onglet est-il caché ? Illisible : non."""
@@ -1951,6 +2021,7 @@ class Perception:
         image: bool,
         region: str | None = None,
         contains: str | None = None,
+        role: str | None = None,
         text_limit: int | None = None,
     ) -> Observation:
         built = build(
@@ -1961,6 +2032,7 @@ class Perception:
             tree_builder=self._tree_builder,
             region=region,
             contains=contains,
+            role=role,
             drawings=reading.drawings,
         )
         notices = list(built.notices)

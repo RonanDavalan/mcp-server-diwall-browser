@@ -21,6 +21,7 @@ How to work:
 - open_tab or navigate to a page, then observe it: you get a snapshot_id, a tree and numbered marks.
 - click, fill, select_option and press_key name a mark with the snapshot_id it came from.
 - After an action, observe again or wait for the text or element you expect.
+- A whole observation costs thousands of tokens (13000 to 19000 on a long page): look at a new page whole, then ask only for what you need: contains "a word of the target" (about a quarter), role textbox or button (about a tenth, and it finds a field with no name), include without image (about 1500 tokens less); region main seldom saves much.
 - click, fill, select_option, press_key, upload_file and handle_dialog answer with server.executed: false means nothing of the gesture reached the page, so observe again and try again; true means it did, and you never repeat it blindly: observe to read what changed. After a click or a key, server.effect and server.gate.write_detail say what left the browser, and server.gate.destinations says where.
 - Every result has three keys: ok, server and page_content, as text and as structuredContent, which the tool's output schema describes; an image may come with observe.
 - If your client runs code that chains calls: a refusal may reach it as an error whose message is the whole result in JSON, so it parses that message to read server.error.code and server.executed; the image of observe reaches you, not the code; one gesture runs at a time in a tab and one window is open at a time.
@@ -71,7 +72,7 @@ Tools:
 | open_tab | url (optional), intent | yes | no | no |
 | navigate | tab_id, url, intent | yes | no | no |
 | close_tab | tab_id | no | no | no |
-| observe | tab_id, include (image, tree, elements, text), region, contains | no | no | yes |
+| observe | tab_id, include (image, tree, elements, text), region, contains, role | no | no | yes |
 | scroll | tab_id, dy or to or mark (with snapshot_id) and hover, intent | no | no | yes |
 | wait | tab_id, for (load, text, element), value, timeout_s | no | no | yes |
 | click | tab_id, snapshot_id, mark, intent, intent_category | yes | yes | yes |
@@ -149,7 +150,8 @@ Code that chains calls:
 - A write that the page makes after the gesture has ended, from a timer for one, is outside the window of the gesture: read effect none_seen as "none while the server watched".
 
 Limits:
-- observe region (banner, navigation, main, contentinfo, complementary, form, search, dialog) keeps the subtree of that landmark, and contains keeps the tree lines that carry a text with their ancestors and two lines of context; the marks are numbered again among those that remain, and region_found false means the page has no such landmark.
+- observe region (banner, navigation, main, contentinfo, complementary, form, search, dialog) keeps the subtree of that landmark, and contains keeps the tree lines that carry a text with their ancestors and two lines of context; the marks are numbered again among those that remain, and region_found false means the page has no such landmark. role keeps the elements of one role with their ancestors; with contains, only those whose own line carries the text; it does not filter include text.
+- A long draft of an editor is given once, as the value of its element with value_length, not again line by line in the tree. The notice tab_in_background is given whole once for each tab, then in one line.
 - Accepting a confirm or a prompt dialog asks the operator in a window, whatever its message says, because accepting answers yes to a question whose consequence the page does not state; alert and beforeunload dialogs are accepted without one. Accepting a dialog whose message is a payment, a deletion or a secret change is always refused with capture_unavailable: while a dialog is open the page cannot be captured, and an irreversible action without evidence is refused. Dismissing it (accept false) stays possible; ask the operator to answer the dialog themselves.
 - A click is checked after the press: if the page changed what lies under the pointer at that instant, the press is released away from the page, no element receives the click and the answer is element_obscured. Enter and the text of fill are guarded the same way: if the page moved the focus to another element at the last instant, nothing is typed and no key is delivered, and the answer is element_obscured. While you type or press Enter the server hides the frames of the page (display none, shown again after), so that a frame of another site cannot take the focus; an input that no listener of the page saw reach its field is refused with element_obscured too, never answered ok. Observe again before a second try.
 - While a dialog is open, every other action is refused at once with element_obscured and action_expected handle_dialog.

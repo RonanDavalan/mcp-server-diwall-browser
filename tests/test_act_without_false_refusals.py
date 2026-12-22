@@ -126,6 +126,21 @@ async def test_observe_notes_that_the_tab_is_in_the_background(bench: Bench) -> 
     assert any(notice.startswith("tab_in_background") for notice in observation.server.get("notices", [])), observation.server
 
 
+async def test_the_background_notice_is_said_in_full_once_per_tab_then_in_one_line(bench: Bench) -> None:
+    first_tab, _snapshot = await bench.show(neutral_page())
+    bench.browser.hidden.add(first_tab.target_id)
+
+    async def notice(tab) -> str:  # noqa: ANN001
+        observation = await bench.perception.observe(tab, image=False)
+        return next(n for n in observation.server["notices"] if n.startswith("tab_in_background"))
+
+    full, short, again = await notice(first_tab), await notice(first_tab), await notice(first_tab)
+    assert short == again and len(short) < len(full) / 3
+    other_tab, _snapshot = await bench.show(neutral_page())
+    bench.browser.hidden.add(other_tab.target_id)
+    assert await notice(other_tab) == full
+
+
 async def test_observe_does_not_note_a_visible_tab(bench: Bench) -> None:
     tab, _snapshot = await bench.show(neutral_page())
     observation = await bench.perception.observe(tab, image=False)

@@ -254,6 +254,7 @@ TEXTS = {
     "notice_page_not_painted": "page_not_painted: the page tree is empty: it is still being built, its tab is not painted (browser window behind another) or it carries no text (image, canvas); wait for a text with wait then observe again, otherwise open the page in a new tab",
     "notice_pdf_in_tab": "pdf_in_tab: the document is a PDF shown by the browser's viewer, which exposes no text: observe does not read it here; downloading it (the page's button, or its address with open_tab, encrypted directory open) puts it in the encrypted directory, where the operator or their agent reads it",
     "notice_tab_in_background": "tab_in_background: the tab is behind another or the window is minimised: the browser does not paint the page, the image and the tree may be empty or late and the mouse wheel does not answer there; a click goes through, the server holding the page visible for the duration of the gesture; bring the tab to the front (close_tab of the tab opened after it, or open_tab of the same address) to read the image or scroll",
+    "notice_tab_in_background_again": "tab_in_background: still behind another or minimised (see the first notice for this tab)",
     "notice_masked_field": "field hidden from the model: value not readable; check with the page's summary or ask the operator",
     "err_page_changed_during_read": "the page changed address during the reading: nothing of it is published; observe again",
     "err_snapshot_gone": "this snapshot no longer exists or is not the latest: observe the page again",
