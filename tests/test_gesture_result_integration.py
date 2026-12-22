@@ -75,7 +75,7 @@ async def test_a_confirmed_submit_click_says_the_request_left_and_the_page_shows
         CALL_FIELDS.reset(token)
     assert len(rig.channel.texts) == 1
     assert fields["executed"] is True and fields["effect"] == "sent"
-    assert outcome.gate["writes"] == 1 and outcome.gate["write_detail"][0].endswith(" sent")
+    assert outcome.gate["writes"] == 1 and outcome.gate["write_detail"][0].endswith(" sent 200")
     assert any(notice.startswith("page_changed_after_click") for notice in outcome.server["notices"])
     assert await arrived_posts(rig, 1) == ["/envoi?cas=essai"]
     assert await page_says(rig, tab, "Envoyé") == "Envoyé"
@@ -109,7 +109,8 @@ async def test_an_undeclared_click_the_operator_refuses_after_the_press_is_execu
     finally:
         CALL_FIELDS.reset(token)
     assert caught.value.code == "confirmation_denied"
-    assert fields["executed"] is True and fields["effect"] == "not_sent"
+    # La page a vu son envoi échouer et peut le refaire : le serveur ne dit pas que rien n'est parti.
+    assert fields["executed"] is True and fields["effect"] == "unknown"
     assert caught.value.extra_server["gate"]["write_detail"][0].endswith(" failed")
     assert sent_posts(rig) == []
     assert (await page_says(rig, tab, "")).startswith("Échec")
@@ -131,7 +132,7 @@ async def test_a_page_that_leaves_its_document_while_its_request_is_held_still_h
     finally:
         CALL_FIELDS.reset(token)
     assert fields["executed"] is True and fields["effect"] == "sent"
-    assert outcome.gate["write_detail"][0].endswith(" sent")
+    assert outcome.gate["write_detail"][0].endswith(" sent 200")
 
 
 async def test_a_click_in_a_tab_behind_another_reaches_the_page_and_its_request_leaves(rig: Rig) -> None:  # noqa: F811

@@ -57,6 +57,7 @@ REFUSAL: dict[str, Schema] = {
 GESTURE: dict[str, Schema] = {
     "executed": BOOL,
     "effect": STR,
+    "answer": STR,
     "action": STR,
     "mark": INT,
     "dialog_open": BOOL,

@@ -171,7 +171,7 @@ TEXTS = {
     "source_rule": "la règle {rule} du profil (permissions.rules)",
     "source_permissions": "le réglage des permissions",
     "outcome_nothing": "rien n'a été exécuté",
-    "outcome_reached": "le geste a atteint la page, qui a pu changer ou charger une autre page (observe-la, et ne refais jamais le geste à l'aveugle) ; les écritures qu'il a lancées, que le serveur retenait, ont échoué et ne sont pas parties ; ce que la page ne fait que lire, une page qu'elle ouvre comprise, n'est pas retenu",
+    "outcome_reached": "le geste a atteint la page, qui a pu changer ou charger une autre page (observe-la, et ne refais jamais le geste à l'aveugle) ; les écritures qu'il a lancées, que le serveur retenait, ont échoué et ne sont pas parties, mais la page a pu voir leur échec et les envoyer de nouveau ; ce que la page ne fait que lire, une page qu'elle ouvre comprise, n'est pas retenu",
     "permission_denied": "{who} : {source} refuse ce geste (catégorie {category}), sans fenêtre : {outcome} ; ne le redemande pas et ne cherche pas de détour ; dis à l'opérateur ce que ce geste aurait fait, c'est à lui de régler permissions dans son profil",
     "refusal_denied": "l'opérateur n'a pas autorisé ce geste (réponse « Ne pas autoriser », ou fenêtre fermée) : {outcome} ; ne le redemande pas ; continue le reste de la tâche, ou demande à l'opérateur ce qu'il veut",
     "refusal_cancelled": "la fenêtre s'est fermée sans réponse de l'opérateur : {outcome}, ce n'est pas un refus ; dis dans la conversation ce que ce geste fait, et ne le redemande que lorsque l'opérateur te le dit",

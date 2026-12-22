@@ -390,6 +390,30 @@ def test_a_group_of_writes_carries_its_state_and_only_a_known_state(tmp_path: Pa
     assert entry["executed"] is True and entry["effect"] == "partial"
 
 
+def test_the_answer_of_the_site_is_journaled_as_a_code_and_a_word_of_the_closed_list(tmp_path: Path) -> None:
+    paths, _fake, volume = mounted_volume(tmp_path)
+    line = "1 POST XHR https://example.invalid body_write sent"
+    Journal(volume, client).write(
+        JournalEntry(
+            operation_id="op-a",
+            tool="click",
+            result="ok",
+            mutating=True,
+            signals=("write_detected",),
+            writes=4,
+            write_detail=(f"{line} 403", f"{line} network_error", f"{line} 403 /account?token=planted", f"{line} planted-body"),
+            executed=True,
+            effect="sent",
+            answer="rejected",
+        )
+    )
+    Journal(volume, client).write(JournalEntry(operation_id="op-b", tool="click", result="ok", mutating=True, executed=True, effect="sent", answer="what the page says"))
+    first, second = read_lines(paths.project)
+    assert first["answer"] == "rejected"
+    assert first["gates"]["write_detail"] == [f"{line} 403", f"{line} network_error"]
+    assert "answer" not in second
+
+
 def test_an_effect_that_is_not_a_known_one_is_not_written(tmp_path: Path) -> None:
     paths, _fake, volume = mounted_volume(tmp_path)
     Journal(volume, client).write(JournalEntry(operation_id="op-e", tool="click", result="ok", mutating=True, executed=True, effect="whatever the page says"))

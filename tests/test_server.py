@@ -505,7 +505,7 @@ async def test_a_session_of_ten_tools_writes_ten_lines_without_any_credential(ri
     ]
     # La ligne d'un clic porte en plus ce que le geste a atteint, ce qu'il a fait partir, le rôle et le condensat de sa cible, jamais son
     # nom ; celle d'une saisie dit si elle a atteint la page.
-    extra = {"click": ("executed", "effect", "target_role", "target_digest"), "fill": ("executed",)}
+    extra = {"click": ("executed", "effect", "answer", "target_role", "target_digest"), "fill": ("executed",)}
     assert all(tuple(line) == FIELDS + extra.get(line["tool"], ()) for line in lines)
     raw = (rig.paths.project / "journal" / "operations.jsonl").read_text()
     leaked = FAKE_PASSWORD in raw or FAKE_USERNAME in raw

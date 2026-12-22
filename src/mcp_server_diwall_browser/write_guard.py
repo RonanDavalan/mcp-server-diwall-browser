@@ -20,13 +20,14 @@ import binascii
 import logging
 import time
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from typing import Any
 
 from . import bounds, i18n
 from . import credentials
 from .browser import DialogBlocking, Tab, TabRegistry
 from .cdp import CdpError
-from .gate import MAX_BODY_BYTES, WRITE_FAILED, WRITE_INTERRUPTED, WRITE_SENT, WriteRequest, is_write_request, read_verdict
+from .gate import MAX_BODY_BYTES, NETWORK_ERROR, WRITE_FAILED, WRITE_INTERRUPTED, WRITE_SENT, WriteRequest, is_write_request, read_verdict
 from .origin import Origin, OriginError, origin_of_url
 from .output import ToolError
 
@@ -43,7 +44,7 @@ class WriteWatch:
     """Les requêtes d'un onglet retenues le temps d'un geste.
 
     ``start`` pose la suspension, ``settle`` attend que la page se taise, ``release`` applique la décision aux écritures
-    retenues, ``stop`` lève la suspension. Un geste qui échoue ou qu'on annule fait échouer ce qui est retenu : aucune écriture
+    retenues, ``answers`` attend ce que le site leur répond, ``stop`` lève la suspension. Un geste qui échoue ou qu'on annule fait échouer ce qui est retenu : aucune écriture
     ne part sans une décision qui l'ait permise.
     """
 
@@ -83,6 +84,9 @@ class WriteWatch:
         self._listed: Callable[[Origin | None], bool] | None = None
         self._stopped = False
         self._pending: set[asyncio.Future[Any]] = set()
+        # Les écritures relâchées dont la réponse est encore attendue.
+        self._awaiting: set[str] = set()
+        self._answered = asyncio.Event()
 
     @property
     def writes(self) -> tuple[WriteRequest, ...]:
@@ -152,6 +156,16 @@ class WriteWatch:
         for request_id, write in list(self._held.items()):
             await self._settle_one(request_id, write)
 
+    async def answers(self) -> None:
+        """Attendre la réponse du site aux écritures relâchées, au plus la durée maximale d'un geste après la décision."""
+        if not self._awaiting:
+            return
+        self._answered.clear()
+        try:
+            await asyncio.wait_for(self._answered.wait(), self._max_s)
+        except TimeoutError:
+            return
+
     @property
     def holding(self) -> bool:
         """Vrai tant qu'une écriture attend la décision."""
@@ -187,6 +201,8 @@ class WriteWatch:
         request_id = params.get("requestId")
         if not isinstance(request_id, str) or not request_id:
             return None
+        if "responseStatusCode" in params or "responseErrorReason" in params:
+            return self._track(self._note_answer(request_id, params))
         self._last_request = self._clock()
         method = request.get("method") if isinstance(request.get("method"), str) else "GET"
         resource_type = params.get("resourceType") if isinstance(params.get("resourceType"), str) else ""
@@ -209,6 +225,17 @@ class WriteWatch:
             return None
         return self._track(self._settle_one(request_id, write, held=False))
 
+    async def _note_answer(self, request_id: str, params: dict[str, Any]) -> None:
+        """La réponse à une écriture relâchée : seul son code, ou la coupure du réseau, en est gardé ; puis elle suit son chemin."""
+        write = self._seen.get(request_id)
+        answer = _answer_of(params)
+        if write is not None and answer:
+            self._seen[request_id] = replace(write, answer=answer)
+        await self._continue(request_id)
+        self._awaiting.discard(request_id)
+        if not self._awaiting:
+            self._answered.set()
+
     def _track(self, work: Any) -> Any:
         future = asyncio.ensure_future(work)
         self._pending.add(future)
@@ -224,7 +251,10 @@ class WriteWatch:
         if violation:
             self._refused.append(write)
         if allowed:
-            reached = await self._continue(request_id)
+            self._awaiting.add(request_id)
+            reached = await self._continue(request_id, read_answer=True)
+            if not reached:
+                self._awaiting.discard(request_id)
             self._fates[request_id] = WRITE_SENT if reached else WRITE_INTERRUPTED
         else:
             reached = await self._fail(request_id)
@@ -237,10 +267,10 @@ class WriteWatch:
         """Une écriture que la décision n'a pas vue part seulement vers une origine que la politique laisse partir ; sans décision fixée, aucune ne part."""
         return self._listed is not None and self._listed(write.destination)
 
-    async def _continue(self, request_id: str) -> bool:
+    async def _continue(self, request_id: str, *, read_answer: bool = False) -> bool:
         """Laisser partir une requête retenue ; faux quand le navigateur ne la connaît plus."""
         try:
-            await self._registry.continue_request(self._tab, request_id)
+            await self._registry.continue_request(self._tab, request_id, read_answer=read_answer)
         except (CdpError, ToolError):
             return False
         return True
@@ -257,6 +287,14 @@ class WriteWatch:
         if self._remove is not None:
             self._remove()
             self._remove = None
+
+
+def _answer_of(params: dict[str, Any]) -> str:
+    """Le code de la réponse, ou la coupure du réseau. Une requête que la page a abandonnée (``Aborted``) n'a pas de réponse."""
+    status = params.get("responseStatusCode")
+    if isinstance(status, int):
+        return str(status)
+    return NETWORK_ERROR if params.get("responseErrorReason") not in (None, "Aborted") else ""
 
 
 def _body_of(request: dict[str, Any]) -> str | None:
@@ -374,7 +412,8 @@ class DocumentGuard:
         method = request.get("method") if isinstance(request.get("method"), str) else "GET"
         resource_type = params.get("resourceType") if isinstance(params.get("resourceType"), str) else ""
         refuse = changed = False
-        if is_write_request(method, resource_type):
+        answered = "responseStatusCode" in params or "responseErrorReason" in params
+        if not answered and is_write_request(method, resource_type):
             changed = await self._document_changed()
             refuse = not changed and not credentials.allows(self.origins, _origin_of(request.get("url")))
         try:

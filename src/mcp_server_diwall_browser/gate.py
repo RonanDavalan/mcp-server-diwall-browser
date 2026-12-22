@@ -648,6 +648,8 @@ class WriteRequest:
     resource_type: str
     destination: Origin | None
     why: str = ""
+    # Ce que le site a répondu à cette écriture : le code HTTP, ``network_error``, ou rien tant qu'aucune réponse n'est vue.
+    answer: str = ""
 
 
 @dataclass(frozen=True)
@@ -665,26 +667,52 @@ class WriteSummary:
 
 # Ce que le serveur sait d'une écriture qu'il a retenue : relâchée vers le réseau (``sent``), refusée par lui (``failed``), ou
 # que le navigateur ne connaissait plus quand il l'a relâchée ou refusée (``interrupted`` : la page a changé de document,
-# l'onglet est parti). ``sent`` ne dit pas que le site a répondu : la réponse se lit dans la page.
+# l'onglet est parti). ``sent`` ne dit pas que le site a répondu : la réponse, quand elle est vue, est dite à part.
 WRITE_SENT, WRITE_FAILED, WRITE_INTERRUPTED = "sent", "failed", "interrupted"
 WRITE_STATES = (WRITE_SENT, WRITE_FAILED, WRITE_INTERRUPTED)
 # Ce qu'un geste qui a atteint la page a fait partir, dit par les états de ses écritures.
 EFFECT_NONE_SEEN, EFFECT_SENT, EFFECT_NOT_SENT, EFFECT_PARTIAL, EFFECT_UNKNOWN = "none_seen", "sent", "not_sent", "partial", "unknown"
 EFFECTS = (EFFECT_NONE_SEEN, EFFECT_SENT, EFFECT_NOT_SENT, EFFECT_PARTIAL, EFFECT_UNKNOWN)
+# Ce que le site a répondu aux écritures parties d'un geste, résumé. ``rejected`` passe devant tout : un refus du site ne se
+# noie pas dans les réponses voisines ; ``answered`` ne se dit que si chaque écriture partie a reçu une réponse sous 400.
+ANSWER_ANSWERED, ANSWER_REJECTED, ANSWER_FAILED, ANSWER_NONE_SEEN = "answered", "rejected", "failed", "none_seen"
+ANSWERS = (ANSWER_ANSWERED, ANSWER_REJECTED, ANSWER_FAILED, ANSWER_NONE_SEEN)
+NETWORK_ERROR = "network_error"
+_STATUS_RE = re.compile(r"[1-5][0-9]{2}")
+# Le type que le navigateur donne à l'envoi d'un formulaire : la page n'apprend pas son échec par un script, et ne le refait pas d'elle-même.
+FORM_SUBMISSION = "Document"
 # Les outils dont le résultat dit si le geste a atteint la page (``executed``) : un client qui le lit sait s'il peut recommencer.
 GESTURE_TOOLS = frozenset({"click", "fill", "select_option", "press_key", "upload_file", "handle_dialog"})
 
 
-def effect_of(states: Sequence[str]) -> str:
+def answer_of(fates: Sequence[tuple[WriteRequest, str]]) -> str:
+    """Le résumé de ce que le site a répondu aux écritures parties."""
+    sent = [write.answer for write, state in fates if state == WRITE_SENT]
+    if any(_STATUS_RE.fullmatch(answer) and int(answer) >= 400 for answer in sent):
+        return ANSWER_REJECTED
+    if NETWORK_ERROR in sent:
+        return ANSWER_FAILED
+    if sent and all(sent):
+        return ANSWER_ANSWERED
+    return ANSWER_NONE_SEEN
+
+
+def another_way_for(writes: Sequence[WriteRequest]) -> bool:
+    """Vrai quand l'une de ces écritures vient d'un script de la page : il apprend son échec et peut la refaire une fois la retenue levée."""
+    return any(write.resource_type != FORM_SUBMISSION for write in writes)
+
+
+def effect_of(states: Sequence[str], *, another_way: bool = False) -> str:
     """Ce qu'un geste a fait partir d'après l'état de chaque écriture vue : une écriture interrompue rend tout incertain,
-    des écritures parties et d'autres refusées sont partielles."""
+    des écritures parties et d'autres refusées sont partielles. ``another_way`` : une écriture a pu partir sans que le serveur
+    la retienne, et « non parti » devient « inconnu »."""
     if not states:
         return EFFECT_NONE_SEEN
     if WRITE_INTERRUPTED in states:
         return EFFECT_UNKNOWN
     if WRITE_SENT in states:
         return EFFECT_PARTIAL if WRITE_FAILED in states else EFFECT_SENT
-    return EFFECT_NOT_SENT
+    return EFFECT_UNKNOWN if another_way else EFFECT_NOT_SENT
 
 
 def summarize_writes(
@@ -702,6 +730,8 @@ def summarize_writes(
         key = (_method_name(write.method), kind, _destination(write.destination), why)
         if states is not None and states[index] in WRITE_STATES:
             key = (*key, states[index])
+            if states[index] == WRITE_SENT and (write.answer == NETWORK_ERROR or _STATUS_RE.fullmatch(write.answer)):
+                key = (*key, write.answer)
         groups[key] = groups.get(key, 0) + 1
     detail = tuple(f"{count} {' '.join(key)}" for key, count in sorted(groups.items(), key=lambda item: (-item[1], item[0]))[: bounds.of("max_listed_write_groups", MAX_WRITE_DETAIL)])
     return WriteSummary(count=len(writes), methods=tuple(methods), destinations=tuple(destinations), unlisted=tuple(unlisted), detail=detail)

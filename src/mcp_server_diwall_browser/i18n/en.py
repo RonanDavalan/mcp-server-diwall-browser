@@ -171,7 +171,7 @@ TEXTS = {
     "source_rule": "rule {rule} of the profile (permissions.rules)",
     "source_permissions": "the permissions setting",
     "outcome_nothing": "nothing was executed",
-    "outcome_reached": "the gesture reached the page, which may have changed or loaded another page (observe it, and never repeat the gesture blindly); the writes it started, which the server was holding, failed and did not go out; what the page only reads, a page it opens included, is not held",
+    "outcome_reached": "the gesture reached the page, which may have changed or loaded another page (observe it, and never repeat the gesture blindly); the writes it started, which the server was holding, failed and did not go out, though the page may have seen them fail and send them again; what the page only reads, a page it opens included, is not held",
     "permission_denied": "{who}: {source} refuses this gesture (category {category}), without a window: {outcome}; do not ask again and do not look for a way around; tell the operator what this gesture would have done, it is up to them to set permissions in their profile",
     "refusal_denied": "the operator did not allow this gesture (answer “Do not allow”, or window closed): {outcome}; do not ask again; go on with the rest of the task, or ask the operator what they want",
     "refusal_cancelled": "the window closed without an answer from the operator: {outcome}, this is not a refusal; say in the conversation what this gesture does, and ask again only when the operator tells you to",

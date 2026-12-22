@@ -171,7 +171,7 @@ TEXTS = {
     "source_rule": "Regel {rule} des Profils (permissions.rules)",
     "source_permissions": "die Berechtigungseinstellung",
     "outcome_nothing": "nichts wurde ausgeführt",
-    "outcome_reached": "die Geste hat die Seite erreicht, die sich geändert oder eine andere Seite geladen haben kann (die Seite beobachten und die Geste nie blind wiederholen); die Schreibzugriffe, die sie ausgelöst hat und die der Server zurückhielt, sind gescheitert und nicht hinausgegangen; was die Seite nur liest, auch eine Seite, die sie öffnet, wird nicht zurückgehalten",
+    "outcome_reached": "die Geste hat die Seite erreicht, die sich geändert oder eine andere Seite geladen haben kann (die Seite beobachten und die Geste nie blind wiederholen); die Schreibzugriffe, die sie ausgelöst hat und die der Server zurückhielt, sind gescheitert und nicht hinausgegangen, die Seite kann ihr Scheitern aber bemerkt und sie erneut abgeschickt haben; was die Seite nur liest, auch eine Seite, die sie öffnet, wird nicht zurückgehalten",
     "permission_denied": "{who}: {source} verweigert diese Geste (Kategorie {category}), ohne Fenster: {outcome}; nicht erneut fragen und keinen Umweg suchen; dem Bediener sagen, was diese Geste getan hätte, er muss permissions in seinem Profil einstellen",
     "refusal_denied": "der Bediener hat diese Geste nicht erlaubt (Antwort „Nicht erlauben“ oder Fenster geschlossen): {outcome}; nicht erneut fragen; mit dem Rest der Aufgabe fortfahren oder den Bediener fragen, was er möchte",
     "refusal_cancelled": "das Fenster wurde ohne Antwort des Bedieners geschlossen: {outcome}, das ist keine Ablehnung; sage im Gespräch, was diese Geste bewirkt, und frage erst erneut, wenn der Bediener es dir sagt",

@@ -162,13 +162,38 @@ async def test_a_click_that_makes_the_page_write_says_the_write_was_sent(bench: 
     assert "continue:w1" in bench.browser.fetch_log()
 
 
+def the_click_submits_a_form(bench: Bench) -> None:  # noqa: F811
+    async def on_click(target_id: str, hit_id: int) -> None:
+        await bench.browser.pause(target_id, "f1", "POST", ORIGIN + "/write", "Document")
+
+    bench.browser.on_click = on_click
+
+
+async def test_a_refused_form_submission_is_said_not_sent(bench: Bench) -> None:  # noqa: F811
+    the_click_submits_a_form(bench)
+    bench.channel.decision = ConfirmationDecision.DENIED
+    with a_call() as fields:
+        await refused("confirmation_denied", click(bench))
+    assert fields["effect"] == "not_sent" and fields["answer"] == "none_seen"
+
+
+async def test_a_refused_form_submission_on_a_page_a_service_worker_holds_is_said_unknown(bench: Bench) -> None:  # noqa: F811
+    the_click_submits_a_form(bench)
+    bench.browser.worker_controlled = True
+    bench.channel.decision = ConfirmationDecision.DENIED
+    with a_call() as fields:
+        await refused("confirmation_denied", click(bench))
+    assert fields["effect"] == "unknown"
+
+
 async def test_a_write_the_operator_refuses_is_said_failed_and_the_error_carries_it(bench: Bench) -> None:  # noqa: F811
     the_click_writes(bench, ("w1", "POST", ORIGIN + "/write"), ("w2", "PUT", ORIGIN + "/write"))
     bench.channel.decision = ConfirmationDecision.DENIED
     with a_call() as fields:
         error = await refused("confirmation_denied", click(bench))
     assert fields["executed"] is True
-    assert fields["effect"] == "not_sent"
+    # Un script a vu l'échec et peut renvoyer après la levée.
+    assert fields["effect"] == "unknown"
     assert all(line.endswith(" failed") for line in error.extra_server["gate"]["write_detail"])
     assert error.extra_server["gate"]["writes"] == 2
 

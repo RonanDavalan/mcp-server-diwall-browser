@@ -87,7 +87,7 @@ weighed (section 5 of the guide). A model that has a shell writes one site's rul
 
 The server does not take a button's word for what it does. For a click, a key, a choice and an answer to a dialog, it holds the page's writing requests
 until the gesture is decided, once for all of them, whether or not the model declared a send: unless `check_destinations` is `false`, a write to a site outside your list asks for a window in every mode,
-`bypass` included (the first request of a window that the page itself opens leaves before the server knows that window: section 12 of the guide), and the result, the journal and `status` name that site (`destinations`). The limit is said before you open a setting: a payment that no word, no card field and no declaration signals goes out with the accepted
+`bypass` included (two sends escape this, said in section 12 of the guide: the first request of a window that the page itself opens, and what a service worker of the page sends by itself), and the result, the journal and `status` name that site (`destinations`). The limit is said before you open a setting: a payment that no word, no card field and no declaration signals goes out with the accepted
 sends in the modes that remove the window, so refuse the sends and the payments of a site where nothing must leave (sections 5, 9 and 12 of the guide).
 
 ## The model acts for you

@@ -191,7 +191,7 @@ class _Registry:
     async def resume_requests(self, tab) -> None:  # noqa: ANN001
         self.log.append("resume")
 
-    async def continue_request(self, tab, request_id: str) -> None:  # noqa: ANN001
+    async def continue_request(self, tab, request_id: str, *, read_answer: bool = False) -> None:  # noqa: ANN001
         self.log.append(f"continue:{request_id}")
 
     async def fail_request(self, tab, request_id: str) -> None:  # noqa: ANN001
@@ -282,3 +282,17 @@ async def test_a_gesture_slower_than_the_maximum_still_waits_one_silence_after_i
         asyncio.sleep = original  # type: ignore[assignment]
     assert slept and sum(slept) >= 0.5
     await watch.stop()
+
+
+async def test_an_answer_that_arrives_between_two_gestures_on_a_bound_document_is_released_never_failed() -> None:
+    from types import SimpleNamespace
+
+    from mcp_server_diwall_browser.origin import parse_origin
+    from mcp_server_diwall_browser.write_guard import DocumentGuard
+
+    registry = _Registry()
+    guard = DocumentGuard(registry, SimpleNamespace(dialog=None), "loader", frozenset({parse_origin("https://lie.example.invalid")}))  # type: ignore[arg-type]
+    await guard.start()
+    await _fire(registry, {**_paused("lente", "https://ailleurs.example.invalid/write"), "responseStatusCode": 200})
+    await _fire(registry, {**_paused("coupee", "https://ailleurs.example.invalid/write"), "responseErrorReason": "Failed"})
+    assert registry.log == ["suspend", "continue:lente", "continue:coupee"]

@@ -60,6 +60,10 @@ from .gate import (
     classify,
     destinations_of,
     effect_of,
+    EFFECT_NOT_SENT,
+    EFFECT_UNKNOWN,
+    another_way_for,
+    answer_of,
     field_decision,
     places_of,
     summarize_writes,
@@ -345,6 +349,7 @@ class _Run:
             fields = call_fields()
             fields["executed"] = False
             fields.pop("effect", None)
+            fields.pop("answer", None)
         if self.request_entry is not None:
             requests.not_executed(self.request_entry)
 
@@ -2116,14 +2121,22 @@ class Actions:
             if others and not typing:
                 # La décision des écritures est venue après le geste : leur départ est ce que ``status`` dit de la demande.
                 run.gesture_sent(context.requests)
+            try:
+                await watch.answers()
+            except asyncio.CancelledError:
+                # Le client abandonne pendant l'attente : ce qui est déjà parti doit rester au journal.
+                self._record_fates(run, watch, typing=typing)
+                raise
             await watch.stop()
             self._record_fates(run, watch, typing=typing)
+            await self._doubt_not_sent(run, tab)
             self._report_refused_writes(run, watch, alone=typing or not others, typing=typing)
             return result
         except ToolError as error:
             # Ce que la garde a fait des écritures retenues (refusées avec le geste) se lit sur le refus lui-même.
             await watch.stop()
             self._record_fates(run, watch, typing=typing)
+            await self._doubt_not_sent(run, tab)
             gate = error.extra_server.get("gate")
             if isinstance(gate, dict) and run.signals:
                 error.extra_server["gate"] = {**gate, **{key: value for key, value in run.gate_report().items() if key in _WRITE_KEYS}}
@@ -2140,7 +2153,8 @@ class Actions:
         fates = watch.fates
         run.fates = fates
         if run.dispatched and run.tool in GESTURE_TOOLS:
-            call_fields()["effect"] = effect_of([state for _write, state in fates])
+            call_fields()["effect"] = effect_of([state for _write, state in fates], another_way=another_way_for([write for write, _state in fates]))
+            call_fields()["answer"] = answer_of(fates)
         if fates and run.signals:
             summary = summarize_writes([write for write, _state in fates], self._context.origin_policy.listed, [state for _write, state in fates])
             run.writes = summary.count
@@ -2148,6 +2162,14 @@ class Actions:
             run.places.update(places_of(summary))
             if run.request_entry is not None:
                 self._context.requests.destinations(run.request_entry, run.destinations())
+
+    async def _doubt_not_sent(self, run: _Run, tab: Tab) -> None:
+        """« Non parti » ne tient pas quand un envoi a pu prendre un chemin que la retenue ne voit pas : un service worker qui
+        tient la page, un cadre qui a refusé la suspension. Lu après la levée, et seulement quand le mot allait être dit."""
+        if run.tool not in GESTURE_TOOLS or call_fields().get("effect") != EFFECT_NOT_SENT:
+            return
+        if tab.unheld_frame or await self._context.registry.controlled_by_worker(tab):
+            call_fields()["effect"] = EFFECT_UNKNOWN
 
     async def _forget_stale_deposits(self, tab: Tab) -> None:
         """Avant un geste, les fichiers posés dans un document que l'onglet ne montre plus sont oubliés. Le document se lit ici et

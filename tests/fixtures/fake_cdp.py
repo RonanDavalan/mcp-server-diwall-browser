@@ -203,6 +203,8 @@ class FakeBrowser:
         self.fetch_error: str | None = None
         # Les requêtes que le navigateur ne connaît plus quand le serveur les relâche : la page a changé de document ou l'onglet est parti.
         self.fetch_gone: set[str] = set()
+        # A service worker holds the page: what it sends is not held.
+        self.worker_controlled = False
         for fetch_method in ("Fetch.enable", "Fetch.disable", "Fetch.continueRequest", "Fetch.failRequest"):
             cdp.on(fetch_method, handler=self._fetch_call(fetch_method))
         # Les cadres d'un autre site : le rattachement automatique demandé, et la session de chaque appel de suspension.
@@ -599,6 +601,8 @@ class FakeBrowser:
         expression = params.get("expression")
         if expression == INTERNAL_SCRIPTS["tab_visibility"].text:
             return {"result": {"type": "string", "value": "hidden" if self._unseen(target_id) else "visible"}}
+        if expression == INTERNAL_SCRIPTS["worker_controlled"].text:
+            return {"result": {"type": "boolean", "value": self.worker_controlled}}
         if expression == INTERNAL_SCRIPTS["window_object"].text:
             self.objects["window-" + target_id] = _Window(target_id)
             return {"result": {"type": "object", "objectId": "window-" + target_id}}

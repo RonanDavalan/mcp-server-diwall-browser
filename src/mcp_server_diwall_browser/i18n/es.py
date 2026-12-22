@@ -171,7 +171,7 @@ TEXTS = {
     "source_rule": "la regla {rule} del perfil (permissions.rules)",
     "source_permissions": "el ajuste de permisos",
     "outcome_nothing": "no se ha ejecutado nada",
-    "outcome_reached": "el gesto llegó a la página, que puede haber cambiado o cargado otra página (obsérvala y nunca repitas el gesto a ciegas); las escrituras que lanzó, que el servidor retenía, fallaron y no salieron; lo que la página solo lee, incluida una página que abre, no se retiene",
+    "outcome_reached": "el gesto llegó a la página, que puede haber cambiado o cargado otra página (obsérvala y nunca repitas el gesto a ciegas); las escrituras que lanzó, que el servidor retenía, fallaron y no salieron, pero la página pudo ver el fallo y enviarlas de nuevo; lo que la página solo lee, incluida una página que abre, no se retiene",
     "permission_denied": "{who}: {source} rechaza este gesto (categoría {category}), sin ventana: {outcome}; no lo vuelvas a pedir ni busques un rodeo; dile al operador lo que este gesto habría hecho, le corresponde ajustar permissions en su perfil",
     "refusal_denied": "el operador no ha permitido este gesto (respuesta «No permitir», o ventana cerrada): {outcome}; no lo vuelvas a pedir; continúa con el resto de la tarea, o pregunta al operador qué quiere",
     "refusal_cancelled": "la ventana se cerró sin respuesta del operador: {outcome}, no es un rechazo; di en la conversación qué hace este gesto y no lo vuelvas a pedir hasta que el operador te lo diga",

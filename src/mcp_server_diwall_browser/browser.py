@@ -450,6 +450,8 @@ class Tab:
     world_id: int | None = field(default=None, repr=False)
     # Les sessions des cadres d'un autre site (un autre processus) que la suspension des requêtes a rattachées ; vide hors suspension.
     frame_sessions: set[str] = field(default_factory=set, repr=False)
+    # Un cadre d'un autre site a refusé la suspension en cours : ses envois ont pu partir sans être vus.
+    unheld_frame: bool = field(default=False, repr=False)
     closed: bool = False
 
 
@@ -850,6 +852,7 @@ class TabRegistry:
         Le navigateur ne retient pas l'envoi d'un formulaire (une requête de document) d'un onglet que la page d'une fenêtre
         ouverte a passé à l'arrière-plan ; l'émulation du focus, posée sur la même session, le lui fait retenir comme un onglet
         de premier plan sans rien changer pour l'opérateur (le focus du poste reste où il est)."""
+        tab.unheld_frame = False
         await self._tab_call(tab, "Fetch.enable", {"patterns": [{"urlPattern": "*", "requestStage": "Request"}]})
         await self._set_frame_attach(tab, _FRAME_ATTACH)
         if tab.dialog is None:
@@ -892,10 +895,21 @@ class TabRegistry:
         if not sent.cancelled():
             sent.exception()  # une boîte restée ouverte jusqu'au bout du délai : rien à rattraper
 
-    async def continue_request(self, tab: Tab, request_id: str) -> None:
-        """Laisser partir une requête retenue."""
+    async def continue_request(self, tab: Tab, request_id: str, *, read_answer: bool = False) -> None:
+        """Laisser partir une requête retenue ; ``read_answer`` la retient de nouveau à l'arrivée de sa réponse."""
         session, real = self._paused_session(tab, request_id)
-        await self._paused_call(tab, session, "Fetch.continueRequest", {"requestId": real})
+        params: dict[str, Any] = {"requestId": real}
+        if read_answer:
+            params["interceptResponse"] = True
+        await self._paused_call(tab, session, "Fetch.continueRequest", params)
+
+    async def controlled_by_worker(self, tab: Tab) -> bool:
+        """Vrai quand un service worker tient la page : ce qu'il envoie n'est ni vu ni retenu. Vrai aussi quand la page ne répond pas."""
+        try:
+            result = await self.run_script(tab, "worker_controlled")
+        except (DialogBlocking, CdpError, ToolError):
+            return True
+        return result.get("result", {}).get("value") is not False
 
     async def fail_request(self, tab: Tab, request_id: str) -> None:
         """Faire échouer une requête retenue du côté du navigateur : ``Aborted``, qu'une navigation ne remplace pas par une page d'erreur."""
@@ -1149,6 +1163,7 @@ class TabRegistry:
         except (CdpError, ToolError):
             # Un cadre où la suspension n'a pas pu être posée n'est pas gardé : le journal du processus le dit.
             tab.frame_sessions.discard(child)
+            tab.unheld_frame = True
             _log.warning("a frame of another site could not be held")
         finally:
             if waiting:

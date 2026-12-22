@@ -237,6 +237,8 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "selection.addRange(range); return true; } return false; }",
         ),
         # Le nom de la liste est relu dans la même tâche que le choix : renommée depuis l'observation, elle ne reçoit rien.
+        # Un service worker tient-il la page ? Ses envois échappent à la retenue des requêtes de l'onglet.
+        "worker_controlled": InternalScript("evaluate", "!!(navigator.serviceWorker && navigator.serviceWorker.controller)"),
         "set_select_option": InternalScript(
             "call_function_on",
             "function(wanted, name, most, width) { " + _NAME_HELPERS + "if (!named(this, name)) { return 'changed'; } "

@@ -387,7 +387,7 @@ async def test_call_internal_refuses_malformed_arguments(
 
 
 def test_production_script_table_holds_the_action_scripts_and_is_read_only() -> None:
-    assert set(INTERNAL_SCRIPTS) == {"contains", "select_text", "set_select_option", "active_element", "file_input_near", "upload_diagnosis", "is_connected", "is_pressed", "guard_input", "release_input_guard", "tab_visibility", "window_object", "scroll_window_by", "guard_identity", "identity_guard_state", "identity_guard_received", "focus_inside", "hide_frames", "show_frames", "projects_into", "crosses_control"}
+    assert set(INTERNAL_SCRIPTS) == {"contains", "select_text", "set_select_option", "active_element", "file_input_near", "upload_diagnosis", "is_connected", "is_pressed", "guard_input", "release_input_guard", "tab_visibility", "window_object", "scroll_window_by", "guard_identity", "identity_guard_state", "identity_guard_received", "focus_inside", "hide_frames", "show_frames", "projects_into", "crosses_control", "worker_controlled"}
     assert {name: script.kind for name, script in INTERNAL_SCRIPTS.items()} == {
         "contains": "call_function_on",
         "projects_into": "call_function_on",
@@ -395,6 +395,7 @@ def test_production_script_table_holds_the_action_scripts_and_is_read_only() -> 
         "select_text": "call_function_on",
         "set_select_option": "call_function_on",
         "active_element": "evaluate",
+        "worker_controlled": "evaluate",
         "file_input_near": "call_function_on",
         "upload_diagnosis": "call_function_on",
         "is_connected": "call_function_on",

@@ -2872,3 +2872,10 @@ list of delivered files for the four families), and the Spanish README and manua
 - Decision. The `overflow` that the browser applies to the window no longer hides anything. A container with no role and no name that repeats one named control has no mark; a long draft is given once, with its length; the background tab notice is given whole once per tab; `observe` takes `role`; the guide says what to ask for. No ceiling is added.
 - Measured. Twenty public pages, recorded once and rebuilt by both codes: no named control lost. On a real client, an image is about 1500 tokens, `contains` brings an observation of 13000 to 19000 tokens down to 3000 to 4600, `role` to about 1900.
 - Control. `tests/test_empty_body_integration.py`, `tests/test_observe_cost_integration.py`, `tests/test_perception.py`, `tests/test_guide.py`, each defect seen failing before its change.
+
+## 2026-12-22 — What the site answered to a send
+
+- Found in use. A click in `dont_ask` answered `not_sent`, and a reload of the page showed that the effect had happened. The two writes seen had failed; what followed was not watched.
+- Measured. `interceptResponse` on `Fetch.continueRequest`, set on a released write only, gives 200, 302, 403, 500 and a cut connection (`responseErrorReason`), with no new protocol method. A request that a service worker sends is not paused by the `Fetch` domain of the page; on the worker target it is, but not when the worker has just been started.
+- Decision. Each released write of `write_detail` carries its status code or `network_error`; `server.answer` sums them up. `not_sent` is said only when every failed write was a form submission, no service worker holds the page and every frame was held; otherwise `unknown`.
+- Control. `tests/test_site_answer_integration.py` (fourteen of fifteen seen failing before the code), `tests/test_site_answer.py`, `tests/test_write_guard.py`, `tests/test_gesture_result.py`, `tests/test_journal.py`. Median of thirty clicks on the local page, before and after: 589 and 592 ms without a send, 607 and 614 ms with a `fetch`, 669 and 677 ms with a form.

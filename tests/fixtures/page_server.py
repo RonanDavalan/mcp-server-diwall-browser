@@ -35,6 +35,14 @@ LATE_FILE_DELAY_S = 0.2
 
 
 RECEIVE = "/receive"
+# What a site answers to a send: ``POST /answer/<case>``. A status code, a connection cut without a word, or nothing at all.
+# Each answer carries planted words in its body, a header and the address it redirects to: nothing of them may reach a result.
+ANSWER = "/answer/"
+ANSWER_CODES = {"ok": 200, "moved": 302, "refused": 403, "broken": 500}
+ANSWER_SILENCE_S = 8.0
+PLANTED_BODY = "planted-body-5c1e"
+PLANTED_HEADER = "planted-header-9ab4"
+PLANTED_QUERY = "planted-query-37fd"
 
 
 def _received_file(content_type: str, body: bytes) -> tuple[str, bytes] | None:
@@ -52,6 +60,9 @@ class _QuietHandler(SimpleHTTPRequestHandler):
         """Receive a multipart form and answer a page that says what file arrived; the server keeps what it received."""
         length = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(length)
+        if self.path.startswith(ANSWER):
+            self._answer(body)
+            return
         file = _received_file(self.headers.get("Content-Type", ""), body) if self.path == RECEIVE else None
         received = getattr(self.server, "received", None)
         if received is not None:
@@ -69,6 +80,28 @@ class _QuietHandler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(page)))
         self.end_headers()
         self.wfile.write(page)
+
+    def _answer(self, body: bytes) -> None:
+        """Answer one send the way its path says, after noting that it arrived."""
+        posts = getattr(self.server, "posts", None)
+        if posts is not None:
+            posts.append((self.path, body))
+        case = self.path[len(ANSWER):].split("?")[0]
+        if case in ("cut", "silent"):
+            if case == "silent":
+                time.sleep(ANSWER_SILENCE_S)
+            self.close_connection = True
+            return
+        text = PLANTED_BODY.encode()
+        self.send_response(ANSWER_CODES.get(case, 200))
+        self.send_header("X-Planted", PLANTED_HEADER)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        if case == "moved":
+            self.send_header("Location", f"/neutral.html?token={PLANTED_QUERY}")
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", str(len(text)))
+        self.end_headers()
+        self.wfile.write(text)
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 - signature of the base class
         pass

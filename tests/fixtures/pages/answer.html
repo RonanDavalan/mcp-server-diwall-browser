@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Réponse du site</title>
+<script>
+  // Un bouton qui envoie à ``/answer/<cas>``, que le serveur de pages traite selon son nom. ``mode=form`` envoie par un formulaire,
+  // ``mode=retry`` renvoie de lui-même une seconde et demie après un échec, ``mode=worker`` est la page tenue par un service worker.
+  // L'adresse et le corps envoyés portent des mots plantés que rien du résultat ne doit reprendre.
+  var params = new URLSearchParams(location.search);
+  var cas = params.get("cas") || "ok";
+  var mode = params.get("mode") || "fetch";
+  var target = "/answer/" + cas + "?email=planted-sent-query-2b8d";
+  if (mode === "worker") { navigator.serviceWorker.register("/answer-sw.js", { scope: "/answer.html?mode=worker" }); }
+  function show(text) { document.getElementById("statut").textContent = text; }
+  function send() {
+    fetch(target, { method: "POST", body: "planted-sent-body-e140" }).then(function (response) {
+      show("Réponse reçue");
+    }).catch(function () {
+      show("Échec");
+      if (mode === "retry") { setTimeout(send, 1500); mode = "fetch"; }
+    });
+  }
+  function submitForm() {
+    var form = document.getElementById("envoi");
+    form.action = target;
+    form.submit();
+  }
+</script>
+</head>
+<body>
+<h1>Envoi</h1>
+<form id="envoi" method="post"><input type="hidden" name="champ" value="planted-sent-body-e140"></form>
+<p><button type="button">Rien</button></p>
+<p><button type="button" onclick="mode === 'form' || mode === 'worker' ? submitForm() : send()">Envoyer</button></p>
+<p id="statut" role="status"></p>
+</body>
+</html>
