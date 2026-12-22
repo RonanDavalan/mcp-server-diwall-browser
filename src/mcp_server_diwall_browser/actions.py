@@ -599,8 +599,10 @@ class Actions:
         )
         if run.dialog_opened:
             return
-        await self._recheck_before_press(tab, backend, x, y)
+        # La relecture du nom précède le contrôle de position, qui reste la dernière chose faite avant la pression : chaque
+        # aller-retour entre les deux laisse à la page le temps de mettre un autre élément sous le pointeur.
         wanted = await self._name_after_hover(tab, ref, backend, x, y)
+        await self._recheck_before_press(tab, backend, x, y)
         identity: _Identity | None = None
         try:
             async with self._identity_guard(tab, await self._object_or_stale(tab, backend), wanted, ref.icons) as guarded:
