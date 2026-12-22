@@ -115,7 +115,7 @@ async def test_an_editable_area_without_a_role_is_filled_by_its_mark(rig: Rig) -
 async def test_an_ordinary_area_without_a_role_is_still_not_filled(rig: Rig) -> None:  # noqa: F811
     tab, snapshot = await rig.open("editable-no-role.html")
     with pytest.raises(ToolError) as caught:
-        await rig.actions.fill(tab.tab_id, snapshot.snapshot_id, marked(snapshot, name="Zone ordinaire"), text="bonjour")
+        await rig.actions.fill(tab.tab_id, snapshot.snapshot_id, next(e.mark for e in snapshot.elements if e.bounds.height < 50), text="bonjour")
     assert caught.value.code == "unsupported_element"
 
 

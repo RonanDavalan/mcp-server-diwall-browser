@@ -9,10 +9,10 @@
   #pinned .extra { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
 </style>
 <!-- L'adresse dit quelle ligne essayer : #gains, #swap, #grows, #pinned. -->
-<div class="row" id="gains"><div role="option" tabindex="0">Qwen4-Max <span class="extra">Set as default</span></div></div>
+<div class="row" id="gains" role="listbox" aria-label="Modèles"><div role="option" tabindex="0">Qwen4-Max <span class="extra">Set as default</span></div></div>
 <div class="row" id="swap"><button>Fermer</button></div>
 <div class="row" id="grows"><button>Fermer</button></div>
-<div class="row" id="pinned"><div role="option" tabindex="0">Qwen4-Flash <button class="extra">Set as default</button></div></div>
+<div class="row" id="pinned" role="listbox" aria-label="Modèles"><div role="option" tabindex="0">Qwen4-Flash <button class="extra">Set as default</button></div></div>
 <script>
   window.__audit = { clicked: [], pinned: 0 };
   const which = location.hash.slice(1);
