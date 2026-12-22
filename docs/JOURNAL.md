@@ -2865,3 +2865,10 @@ list of delivered files for the four families), and the Spanish README and manua
 - Found by the review of those corrections. When the audit journal could not be written after a gesture had reached the page, the refusal and the guide given to the model said that nothing had reached it.
 - Decision. Each of these messages says what really happened. The packages carry revision `0.0.2-3`; the version stays 0.0.2.
 - Control. `tests/test_refusal_after_gesture.py`, `tests/test_refusal_names_the_mode.py`, `tests/test_profile_rule_order.py`, each seen failing before its change.
+
+## 2026-12-22 — A page with an empty tree, and what an observation costs
+
+- Found in use. An application that gives its `body` no height and `overflow: hidden` returned an empty tree. A long page took much of the model's context, and the same control, the same draft and the same notice came back several times.
+- Decision. The `overflow` that the browser applies to the window no longer hides anything. A container with no role and no name that repeats one named control has no mark; a long draft is given once, with its length; the background tab notice is given whole once per tab; `observe` takes `role`; the guide says what to ask for. No ceiling is added.
+- Measured. Twenty public pages, recorded once and rebuilt by both codes: no named control lost. On a real client, an image is about 1500 tokens, `contains` brings an observation of 13000 to 19000 tokens down to 3000 to 4600, `role` to about 1900.
+- Control. `tests/test_empty_body_integration.py`, `tests/test_observe_cost_integration.py`, `tests/test_perception.py`, `tests/test_guide.py`, each defect seen failing before its change.
