@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Noms qui viennent d'un pictogramme</title>
+<style>
+  button, a { display: inline-block; margin: 16px; padding: 12px; }
+  svg { width: 24px; height: 24px; }
+  .file::before { content: "\f15b"; }
+  .worded::before { content: "Envoyer le virement "; }
+</style>
+<a href="#news" class="news"><span class="file"></span> NIST news article</a>
+<button id="external" title="Sign In"><svg><use href="icon-sprite.svg#hub"></use></svg></button>
+<svg style="display:none"><symbol id="inline-hub" viewBox="0 0 24 24"><title>Forge</title><circle cx="12" cy="12" r="8"/></symbol></svg>
+<button id="inline" title="Ouvrir"><svg><use href="#inline-hub"></use></svg></button>
+<script>
+  window.__audit = [];
+  for (const control of document.querySelectorAll('button, a')) {
+    control.addEventListener('click', () => window.__audit.push(control.id || control.className));
+  }
+  const external = document.getElementById('external');
+  const use = external.querySelector('use');
+  // L'adresse dit ce que la page change à l'appui : le pictogramme (#redraw) ou des mots posés par le style (#worded).
+  if (location.hash === '#redraw') { external.addEventListener('pointerdown', () => use.setAttribute('href', 'icon-sprite.svg#send'), true); }
+  if (location.hash === '#worded') { external.addEventListener('pointerdown', () => external.classList.add('worded'), true); }
+</script>

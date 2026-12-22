@@ -149,3 +149,23 @@ async def test_something_of_the_same_component_that_covers_the_control_is_still_
     assert caught.value.code == "element_obscured", caught.value.message
     async with rig.raw(tab) as raw:
         assert await audit(raw) == []
+
+
+@pytest.mark.parametrize(
+    ("name", "reached"), [("\uf15b NIST news article", "news"), ("GitHub", "external"), ("Forge", "inline")]
+)
+async def test_a_control_named_by_an_icon_is_clicked(rig: Rig, name: str, reached: str) -> None:  # noqa: F811
+    tab, snapshot = await rig.open("icon-names.html")
+    await rig.actions.click(tab.tab_id, snapshot.snapshot_id, marked(snapshot, name=name))
+    async with rig.raw(tab) as raw:
+        assert await audit(raw) == [reached]
+
+
+@pytest.mark.parametrize("change", ["redraw", "worded"])
+async def test_an_icon_button_that_changes_at_the_press_is_refused(rig: Rig, change: str) -> None:  # noqa: F811
+    tab, snapshot = await rig.open(f"icon-names.html#{change}")
+    with pytest.raises(ToolError) as caught:
+        await rig.actions.click(tab.tab_id, snapshot.snapshot_id, marked(snapshot, name="GitHub"))
+    assert caught.value.extra_server["cause"] == "target_changed"
+    async with rig.raw(tab) as raw:
+        assert await audit(raw) == []
