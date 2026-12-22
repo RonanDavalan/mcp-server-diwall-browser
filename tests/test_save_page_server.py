@@ -13,7 +13,7 @@ async def test_the_tool_is_listed_with_its_arguments_and_a_closed_format(rig: Ri
     async with connected(rig) as client:
         listing = await client.session.list_tools()
     [tool] = [item for item in listing.tools if item.name == "save_page"]
-    assert set(tool.inputSchema["properties"]) == {"tab_id", "label", "format"}
+    assert set(tool.inputSchema["properties"]) == {"tab_id", "label", "format", "region"}
     assert tool.inputSchema["properties"]["format"]["enum"] == ["markdown", "html"]
     assert tool.annotations is not None and tool.annotations.readOnlyHint is True
     assert "never carries the text" in (tool.description or "") or "never carries the text" in " ".join((tool.description or "").split())
