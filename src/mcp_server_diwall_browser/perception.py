@@ -217,6 +217,8 @@ class ElementRef:
     editable: bool = False
     # Contrôle masqué derrière son libellé : le clic vise le libellé, que l'opérateur voit.
     press_backend_id: int | None = None
+    # Le nom vient de l'invite du champ (``placeholder``), qu'une page fait tourner : ce n'est pas l'identité du champ.
+    name_from_placeholder: bool = False
     # Ce que certains attributs d'un champ disent de lui (``sensitive_field.account_hints``), lu par la porte seule.
     field_hints: tuple[str, ...] = field(default=(), repr=False)
 
@@ -520,6 +522,15 @@ def _ax_nodes(raw: dict[str, Any]) -> tuple[dict[str, dict[str, Any]], str]:
 def _ax_value(node: dict[str, Any], key: str) -> Any:
     item = node.get(key)
     return item.get("value") if isinstance(item, dict) else None
+
+
+def name_from_placeholder(node: dict[str, Any]) -> bool:
+    """La source du nom que le navigateur a retenue est-elle l'invite du champ ?"""
+    name = node.get("name")
+    for source in name.get("sources", ()) if isinstance(name, dict) else ():
+        if isinstance(source, dict) and "value" in source and not source.get("superseded"):
+            return source.get("type") == "placeholder"
+    return False
 
 
 def _ax_property(node: dict[str, Any], name: str) -> Any:
@@ -1297,6 +1308,7 @@ def _element(
         editable=editable,
         press_backend_id=item.press.backend_id if item.press is not None else None,
         field_hints=_field_hints(node, editable),
+        name_from_placeholder=name_from_placeholder(item.ax),
     )
 
 

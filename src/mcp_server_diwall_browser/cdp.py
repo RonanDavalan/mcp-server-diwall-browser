@@ -157,7 +157,10 @@ _NAME_HELPERS = (
     "return chars.length > 200 ? chars.slice(0, 199).join('') + '\u2026' : collapsed; }; "
     "const unrendered = (el) => { if (el.hidden) { return true; } const style = getComputedStyle(el); "
     "return style.display === 'none' || style.visibility === 'hidden'; }; "
-    "const content = (node, skip) => { let out = ''; for (const child of node.childNodes) { if (child === skip) { continue; } "
+    # L'arbre composé, celui du nom que le navigateur calcule : la racine d'ombre d'un composant et ce que ses ``slot`` projettent.
+    "const shown = (node) => node.shadowRoot ? node.shadowRoot.childNodes : "
+    "node.tagName === 'SLOT' && node.assignedNodes().length ? node.assignedNodes() : node.childNodes; "
+    "const content = (node, skip) => { let out = ''; for (const child of shown(node)) { if (child === skip) { continue; } "
     "if (child.nodeType === 3) { out += child.data; } else if (child.nodeType === 1 && child.getAttribute('aria-hidden') !== 'true' && !unrendered(child)) { "
     "out += ' ' + (child.getAttribute('aria-label') || (child.tagName === 'IMG' ? child.getAttribute('alt') : '') || content(child, skip)) + ' '; } } "
     "return out; }; "
@@ -177,7 +180,29 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
     {
         "contains": InternalScript(
             "call_function_on",
-            "function(other) { return this === other || this.contains(other); }",
+            "function(other) { for (let node = other; node; node = node.assignedSlot || node.parentNode || node.host) { "
+            "if (node === this) { return true; } } return false; }",
+        ),
+        # Le point, en coordonnées du document, tombe sur un texte de l'hôte ``hit`` : ne vrai que si ce que le composant projette
+        # sous le point est dans la cible. Un autre texte du même hôte sous le point le recouvre, ou le point n'est sur aucun.
+        "projects_into": InternalScript(
+            "call_function_on",
+            "function(hit, x, y) { if (hit.nodeType !== 1) { return false; } const view = this.ownerDocument.defaultView; "
+            "const px = x - view.scrollX; const py = y - view.scrollY; let inside = false; "
+            "for (const child of hit.childNodes) { if (child.nodeType !== 3 || !child.data.trim()) { continue; } "
+            "const range = this.ownerDocument.createRange(); range.selectNodeContents(child); "
+            "if (!Array.from(range.getClientRects()).some((r) => px >= r.left && px < r.right && py >= r.top && py < r.bottom)) { continue; } "
+            "let node = child; while (node && node !== this) { node = node.assignedSlot || node.parentNode || node.host; } "
+            "if (!node) { return false; } inside = true; } return inside; }",
+        ),
+        # Entre le nœud sous le pointeur et la cible, un autre contrôle : la pression serait la sienne.
+        "crosses_control": InternalScript(
+            "call_function_on",
+            "function(hit) { let crossed = false; let node = hit; "
+            "const controls = 'a[href],button,input,select,textarea,summary,[onclick],[role=button],[role=link],[role=menuitem],"
+            "[role=option],[role=tab],[role=checkbox],[role=radio],[role=switch]'; "
+            "while (node && node !== this) { if (node.nodeType === 1 && node.matches(controls)) { crossed = true; } "
+            "node = node.assignedSlot || node.parentNode || node.host; } return !!node && crossed; }",
         ),
         # Le focus est-il dans l'élément visé ? L'élément actif, descendu à travers les racines d'ombre ouvertes, est l'élément ou l'un de ses
         # descendants : une seule attente à la place de la paire `active_element` et `contains`.

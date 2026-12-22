@@ -150,6 +150,8 @@ FILE_CHOOSER_WAIT_S = 2.0
 INTERACTIVE_ROLES = frozenset({"button", "link", "tab", "menuitem", "option", "checkbox", "radio", "switch"})
 # Les rôles d'un contrôle que le geste peut presser pour ouvrir le sélecteur de fichiers d'une page.
 UPLOAD_CONTROL_ROLES = frozenset({"button", "link", "menuitem", "option"})
+# Les rôles d'un champ de texte, dont l'invite peut faire le nom.
+TEXT_FIELD_ROLES = frozenset({"textbox", "searchbox", "combobox", "spinbutton"})
 # Les gestes après lesquels l'onglet peut se trouver chez un autre site : le serveur dit alors où il est arrivé.
 ARRIVAL_TOOLS = frozenset({"click", "press_key"})
 
@@ -231,6 +233,8 @@ class Verified:
     role: str
     name: str
     object_id: str
+    # Le repère tel qu'il est maintenant, quand son identité ne tient pas à son nom : un champ dont l'invite a tourné.
+    ref: ElementRef | None = None
 
 
 @dataclass
@@ -448,6 +452,31 @@ class _Identity:
         return _script_value(result) is True
 
 
+def _keeps_every_word(old: str, new: str) -> bool:
+    """Tous les mots de ``old`` sont-ils encore dans ``new``, dans le même ordre ?"""
+    rest = iter(new.split())
+    return all(word in rest for word in old.split())
+
+
+def _verdict_of_a_click(ref: ElementRef) -> GateDecision:
+    """Ce que la porte dirait d'un clic d'après les seuls textes du contrôle : sans déclaration du modèle ni champ de carte de la
+    page, qui vaudraient pour les deux noms comparés et cacheraient ce que le nouveau apporte."""
+    return classify(ref, action_kind="click", intent_category=None, snapshot=None)
+
+
+def _sensitive_field(tag: str, role: str, name: str, attributes: dict[str, str]) -> bool:
+    """Le champ est-il sensible, d'après ses attributs et son nom tels qu'ils sont maintenant ?"""
+    arguments = {keyword: attributes.get(attribute) for attribute, keyword in ATTRIBUTE_ARGUMENTS.items()}
+    return is_sensitive(tag=tag, role=role, **arguments).sensitive or (
+        bool(name) and is_sensitive(tag=tag, role=role, aria_label=name).sensitive
+    )
+
+
+def _attributes_of(node: dict[str, Any]) -> dict[str, str]:
+    flat = node.get("attributes") or []
+    return {str(flat[i]): str(flat[i + 1]) for i in range(0, len(flat) - 1, 2)}
+
+
 def _target_changed(message: str) -> ToolError:
     return ToolError("element_stale", message, extra_server={"cause": "target_changed"})
 
@@ -482,14 +511,15 @@ class Actions:
         run.mark = mark
         profile = context.profile()
         verified = await self.verify_element(tab, snapshot, ref)
+        current = verified.ref or ref
         self._refuse_replay(run, tab, ref)
         call_fields().update(_target_fields(verified.role, verified.name))
         run.origin = await self._require_allowed(verified.frame)
-        decision = classify(ref, action_kind="click", intent_category=intent_category, snapshot=snapshot)
+        decision = classify(current, action_kind="click", intent_category=intent_category, snapshot=snapshot)
         run.payment_link = SIGNAL_PAYMENT_LINK in decision.signals
-        if account_switch(ref.gate_texts):
+        if account_switch(current.gate_texts):
             run.notices.append(i18n.say("notice_account_switch"))
-        await self._guard(run, tab, profile, "click", ref, verified, decision)
+        await self._guard(run, tab, profile, "click", current, verified, decision)
         if run.gate["confirmation"] in WINDOW_GRANTS:
             verified = await self.verify_element(tab, snapshot, ref)
         await self._with_gate(run, context.downloads.prepare(run.operation_id))
@@ -570,9 +600,10 @@ class Actions:
         if run.dialog_opened:
             return
         await self._recheck_before_press(tab, backend, x, y)
+        wanted = await self._name_after_hover(tab, ref, backend, x, y)
         identity: _Identity | None = None
         try:
-            async with self._identity_guard(tab, await self._object_or_stale(tab, backend), ref.name) as guarded:
+            async with self._identity_guard(tab, await self._object_or_stale(tab, backend), wanted) as guarded:
                 identity = guarded
                 await self._press_and_release(run, tab, ref, backend, x, y, identity)
         finally:
@@ -585,6 +616,57 @@ class Actions:
             run.notices.append(i18n.say("notice_page_changed_after_click"))
         elif identity is not None and identity.state != GUARD_NOTHING:
             raise _target_changed(i18n.say("err_target_changed"))
+
+    async def _name_after_hover(self, tab: Tab, ref: ElementRef, pressed: int, x: int, y: int) -> str:
+        """Le nom que la pression doit trouver, relu une fois le pointeur posé : le survol ajoute des mots à certains contrôles.
+
+        Le nouveau nom ne remplace l'observé que si le rôle est le même, si tous les mots observés y sont dans le même ordre, si
+        la porte n'y lit rien de plus, et si ce qui a apparu sous le pointeur n'est pas un autre contrôle. Un champ nommé par son
+        invite garde son identité quelle que soit l'invite. Sinon, refus : un bouton qui devient un autre ne reçoit rien.
+        """
+        node = await self._ax_node(tab, ref.backend_node_id)
+        if node is None:
+            return ref.name
+        role = str((node.get("role") or {}).get("value") or "")
+        name = bounded_text((node.get("name") or {}).get("value"), bounds.of("max_name_chars", NAME_LIMIT))
+        if role == ref.role:
+            if name_hash(name) == ref.name_hash:
+                return ref.name
+            if ref.name_from_placeholder and role in TEXT_FIELD_ROLES:
+                return name
+            grown = replace(ref, name=name)
+            if (
+                _keeps_every_word(ref.name, name)
+                and _verdict_of_a_click(grown) == _verdict_of_a_click(ref)
+                and not await self._crosses_control(tab, ref, pressed, x, y)
+            ):
+                return name
+        raise _target_changed(i18n.say("err_target_changed"))
+
+    async def _crosses_control(self, tab: Tab, ref: ElementRef, pressed: int, x: int, y: int) -> bool:
+        """Entre le nœud sous le pointeur et la cible, y a-t-il un autre contrôle ? Illisible : oui."""
+        scroll_x, scroll_y = await self._viewport(tab, strict=True)
+        point = {"x": round(x + scroll_x), "y": round(y + scroll_y), "includeUserAgentShadowDOM": False}
+        hit = (await self._read(tab, "DOM.getNodeForLocation", point)).get("backendNodeId")
+        if hit in (pressed, ref.backend_node_id):
+            return False
+        if not isinstance(hit, int):
+            return True
+        try:
+            result = await self._script(
+                tab, "crosses_control", object_id=await self._object(tab, pressed), arguments=[{"objectId": await self._object(tab, hit)}]
+            )
+        except CdpError:
+            return True
+        return _script_value(result) is not False
+
+    async def _ax_node(self, tab: Tab, backend: int) -> dict[str, Any] | None:
+        """Ce que l'arbre d'accessibilité dit d'un nœud maintenant, ou ``None``."""
+        try:
+            tree = await self._read(tab, "Accessibility.getPartialAXTree", {"backendNodeId": backend, "fetchRelatives": False})
+        except CdpError:
+            return None
+        return next((item for item in tree.get("nodes", ()) if item.get("backendDOMNodeId") == backend and not item.get("ignored")), None)
 
     async def _press_and_release(self, run: _Run, tab: Tab, ref: ElementRef, backend: int, x: int, y: int, identity: _Identity) -> None:
         """La pression puis le relâchement d'un clic, sous la garde d'identité du contrôle visé."""
@@ -659,11 +741,7 @@ class Actions:
         nearest = next((item for item in dom.ancestors(target) if _interactive(item)), None) if target is not None else None
         if nearest is None or nearest.backend_id != hit:
             return None
-        try:
-            tree = await self._read(tab, "Accessibility.getPartialAXTree", {"backendNodeId": hit, "fetchRelatives": False})
-        except CdpError:
-            return None
-        named = next((item for item in tree.get("nodes", ()) if item.get("backendDOMNodeId") == hit and not item.get("ignored")), None)
+        named = await self._ax_node(tab, hit)
         if named is None or name_hash(bounded_text((named.get("name") or {}).get("value"), bounds.of("max_name_chars", NAME_LIMIT))) != ref.name_hash:
             return None
         return hit
@@ -711,6 +789,9 @@ class Actions:
                 return
             node = await self._describe(tab, hit_id)
             if node is not None and await self._is_pseudo_element_within(tab, backend, hit_id):
+                return
+            # Au point d'un libellé qu'un composant projette, le navigateur rend l'hôte du composant.
+            if await self._projects_into(tab, backend, hit_id, x, y):
                 return
             raise ToolError("element_obscured", i18n.say("err_obscured"), extra_server={"touched": _touched(node)})
 
@@ -778,6 +859,7 @@ class Actions:
             run.mark = mark
             verified = await self.verify_element(tab, snapshot, ref)
             run.origin = await self._require_allowed(verified.frame)
+            ref = await self._as_at_focus(tab, verified.ref or ref, verified)
 
             async def again() -> Verified:
                 return await self.verify_element(tab, snapshot, ref)
@@ -832,6 +914,16 @@ class Actions:
                     run.gesture_sent(context.requests)
             marker = "<typed>"
         return await self._finish(run, tab, mark=mark, typed_marker=marker)
+
+    async def _as_at_focus(self, tab: Tab, ref: ElementRef, verified: Verified) -> ElementRef:
+        """Un repère sur une zone éditable sans rôle de champ reçoit un texte, comme le même élément atteint par le focus."""
+        if ref.editable or ref.tag in ("input", "textarea"):
+            return ref
+        node = await self._describe(tab, ref.backend_node_id) or {}
+        attributes = _attributes_of(node)
+        if attributes.get("contenteditable", "none").lower() not in EDITABLE_VALUES:
+            return ref
+        return replace(ref, editable=True, sensitive=ref.sensitive or _sensitive_field(ref.tag, verified.role, verified.name, attributes))
 
     async def _type_keys(self, run: _Run, tab: Tab, ref: ElementRef, text: str, object_id: str, *, select: bool) -> None:
         """Taper un texte caractère par caractère, comme des touches : ce que certains éditeurs attendent pour enregistrer.
@@ -907,9 +999,7 @@ class Actions:
             raise ToolError("unsupported_element", i18n.say("err_no_focus"))
         if not isinstance(backend, int) or isinstance(backend, bool):
             raise ToolError("element_stale", i18n.say("err_stale_element"))
-        flat = node.get("attributes") or []
-        attributes = {str(flat[i]): str(flat[i + 1]) for i in range(0, len(flat) - 1, 2)}
-        return object_id, backend, tag, attributes
+        return object_id, backend, tag, _attributes_of(node)
 
     async def _unmarked_reference(
         self, tab: Tab, snapshot: Snapshot, backend: int, tag: str, attributes: dict[str, str]
@@ -932,10 +1022,7 @@ class Actions:
             role = "textbox"
         if not role:
             raise ToolError("unsupported_element", i18n.say("err_unidentified"))
-        arguments = {keyword: attributes.get(attribute) for attribute, keyword in ATTRIBUTE_ARGUMENTS.items()}
-        sensitive = is_sensitive(tag=tag, role=role, **arguments).sensitive or (
-            bool(name) and is_sensitive(tag=tag, role=role, aria_label=name).sensitive
-        )
+        sensitive = _sensitive_field(tag, role, name, attributes)
         return ElementRef(
             mark=0,
             backend_node_id=backend,
@@ -1202,6 +1289,7 @@ class Actions:
             async def again() -> Verified:
                 return await self.verify_element(tab, snapshot, ref)
 
+        ref = verified.ref or ref
         self._refuse_replay(run, tab, ref)
         call_fields().update(_target_fields(verified.role, verified.name))
         # Espace sur un contrôle agit comme un clic (il coche, il appuie), il ne soumet pas un formulaire par un champ : il se juge comme un clic.
@@ -1646,7 +1734,7 @@ class Actions:
             raise ToolError("snapshot_stale", i18n.say("err_stale_snapshot"))
         backend = ref.backend_node_id
         try:
-            await self._read(tab, "DOM.describeNode", {"backendNodeId": backend})
+            described = (await self._read(tab, "DOM.describeNode", {"backendNodeId": backend})).get("node") or {}
             object_id = await self._object(tab, backend)
             connected = await self._script(tab, "is_connected", object_id=object_id)
             tree = await self._read(tab, "Accessibility.getPartialAXTree", {"backendNodeId": backend, "fetchRelatives": False})
@@ -1662,12 +1750,29 @@ class Actions:
             raise ToolError("element_stale", i18n.say("err_stale_element"))
         role = str((node.get("role") or {}).get("value") or "")
         name = bounded_text((node.get("name") or {}).get("value"), bounds.of("max_name_chars", NAME_LIMIT))
-        if role != ref.role or name_hash(name) != ref.name_hash:
+        current = None
+        if role != ref.role:
             raise ToolError("element_stale", i18n.say("err_stale_element"))
+        if name_hash(name) != ref.name_hash:
+            current = self._renamed_field(ref, role, name, described)
+            if current is None:
+                raise ToolError("element_stale", i18n.say("err_stale_element"))
         if frame.origin != snapshot.origin:
             raise ToolError("snapshot_stale", i18n.say("err_stale_snapshot"))
         # Un conteneur d'image que le navigateur ne nomme pas garde le nom que l'observation a montré (``ref.name``).
-        return Verified(frame=frame, role=role, name=name or ref.name, object_id=object_id)
+        return Verified(frame=frame, role=role, name=name or ref.name, object_id=object_id, ref=current)
+
+    def _renamed_field(self, ref: ElementRef, role: str, name: str, described: dict[str, Any]) -> ElementRef | None:
+        """Un champ de texte que son invite nommait reste lui-même quand l'invite change : même nœud, même balise, même rôle,
+        même type. Ce qui le rend sensible se relit. ``None`` : ce n'est pas ce cas."""
+        if not ref.name_from_placeholder or role not in TEXT_FIELD_ROLES:
+            return None
+        attributes = _attributes_of(described)
+        tag = str(described.get("nodeName", "")).lower()
+        if tag != ref.tag or (tag == "input" and attributes.get("type", "").lower() != (ref.input_type or "")):
+            return None
+        sensitive = ref.sensitive or _sensitive_field(tag, role, name, attributes)
+        return replace(ref, name=name or ref.name, sensitive=sensitive)
 
     # --- le pipeline --------------------------------------------------------------------------
 
@@ -2427,6 +2532,18 @@ class Actions:
             container_object = await self._object(tab, container)
             inner_object = await self._object(tab, inner)
             result = await self._script(tab, "contains", object_id=container_object, arguments=[{"objectId": inner_object}])
+        except CdpError:
+            return False
+        return _script_value(result) is True
+
+    async def _projects_into(self, tab: Tab, target: int, host: int, x: int, y: int) -> bool:
+        try:
+            result = await self._script(
+                tab,
+                "projects_into",
+                object_id=await self._object(tab, target),
+                arguments=[{"objectId": await self._object(tab, host)}, {"value": x}, {"value": y}],
+            )
         except CdpError:
             return False
         return _script_value(result) is True
