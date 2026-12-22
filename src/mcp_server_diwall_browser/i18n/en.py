@@ -260,6 +260,7 @@ TEXTS = {
     "err_snapshot_gone": "this snapshot no longer exists or is not the latest: observe the page again",
     "err_image_not_published": "the image is not published: a mask could not be applied",
     "err_no_surface": "the browser window has no visible surface ({size}): nothing is read; launch the browser with a window",
+    "err_region_not_found": "no {region} region on this page: nothing is saved; call observe to see its landmarks, or save without region",
     "err_wait_timeout": "the awaited condition did not appear within the time limit",
     "notice_tree_unavailable": "tree_unavailable: the page tree is not published, its redaction failed",
     "notice_dialog_open": "dialog_open: a dialog box blocks the page; deal with it before observing",

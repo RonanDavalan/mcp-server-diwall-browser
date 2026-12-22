@@ -260,6 +260,7 @@ TEXTS = {
     "err_snapshot_gone": "esta instantánea ya no existe o no es la última: observar la página de nuevo",
     "err_image_not_published": "la imagen no se publica: no se pudo aplicar una máscara",
     "err_no_surface": "la ventana del navegador no tiene superficie visible ({size}): no se lee nada; lanzar el navegador con una ventana",
+    "err_region_not_found": "esta página no tiene la región {region}: no se guarda nada; llamar a observe para ver sus regiones, o guardar sin region",
     "err_wait_timeout": "la condición esperada no apareció dentro del plazo",
     "notice_tree_unavailable": "tree_unavailable: el árbol de la página no se publica, falló su depuración",
     "notice_dialog_open": "dialog_open: un cuadro de diálogo bloquea la página; tratarlo antes de observar",

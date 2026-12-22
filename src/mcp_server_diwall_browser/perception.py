@@ -110,6 +110,7 @@ COMPUTED_STYLES = (
     "clip-path",
     "contain",
 )
+SCROLLING_OVERFLOWS = ("auto", "scroll", "overlay")
 SNAPSHOT_PARAMS = {"computedStyles": list(COMPUTED_STYLES), "includeDOMRects": True, "includePaintOrder": True}
 LIGHT_SNAPSHOT_PARAMS = {"computedStyles": list(COMPUTED_STYLES)}
 
@@ -333,10 +334,30 @@ class Dom:
         except (KeyError, IndexError, TypeError, ValueError) as exc:
             raise SnapshotFormatError(type(exc).__name__) from None
         self.by_backend = {node.backend_id: node for node in self.nodes}
+        self.scrollers = self._read_scrollers(layout)
         self._opacity: dict[int, float] = {}
         self._children: dict[int, list[int]] | None = None
         self._ids: dict[str, DomNode] | None = None
         self._labels: dict[str, list[DomNode]] | None = None
+
+    def _read_scrollers(self, layout: dict[str, Any]) -> dict[int, tuple[float, float, float]]:
+        """Les conteneurs qui défilent en hauteur à l'intérieur de la page : position, hauteur du contenu et hauteur vue.
+
+        Seul l'instantané complet donne ces rectangles ; la racine n'en est pas, c'est la fenêtre.
+        """
+        scroll, client = layout.get("scrollRects") or [], layout.get("clientRects") or []
+        found: dict[int, tuple[float, float, float]] = {}
+        for position, index in enumerate(layout.get("nodeIndex") or []):
+            if position >= len(scroll) or position >= len(client) or len(scroll[position]) < 4 or len(client[position]) < 4:
+                continue
+            node = self.nodes[index]
+            if node.tag == "html" or node.styles.get("overflow-y") not in SCROLLING_OVERFLOWS:
+                continue
+            top, height = float(scroll[position][1]) / self.device_scale, float(scroll[position][3]) / self.device_scale
+            seen = float(client[position][3]) / self.device_scale
+            if seen > 0 and height > seen + 2:
+                found[index] = (top, height, seen)
+        return found
 
     @staticmethod
     def _read_nodes(strings: list[str], nodes: dict[str, Any], layout: dict[str, Any], device_scale: float) -> list[DomNode]:
@@ -1764,6 +1785,8 @@ class DocumentReading:
     origin: Origin
     viewport: Box
     dom: Dom
+    # Les nœuds sous la région demandée ; None sans région.
+    within: set[int] | None = None
 
 
 @dataclass
@@ -1995,7 +2018,7 @@ class Perception:
             raise origin_not_allowed(origin_label(frame))
         return frame, frame.origin
 
-    async def read_document(self, tab: Tab) -> DocumentReading:
+    async def read_document(self, tab: Tab, region: str | None = None) -> DocumentReading:
         """Le document seul, sans arbre d'accessibilité ni image : l'instantané du DOM et les mesures de la vue.
 
         Ce que `save_page` relit à chaque pas. L'origine est vérifiée avant et après, comme pour une observation ; une
@@ -2003,11 +2026,12 @@ class Perception:
         """
         for _attempt in range(2):
             try:
-                reading = await self._read(tab, image=False, full=True, with_ax=False)
+                reading = await self._read(tab, image=False, full=True, with_ax=region is not None)
             except _PageChanged:
                 continue
+            within = None if region is None else _region_within(reading.ax, reading.dom, region)
             return DocumentReading(
-                frame=reading.frame, origin=reading.origin, viewport=reading.viewport, dom=reading.dom
+                frame=reading.frame, origin=reading.origin, viewport=reading.viewport, dom=reading.dom, within=within
             )
         raise ToolError("page_changed_during_capture", i18n.say("err_page_changed_during_read"))
 

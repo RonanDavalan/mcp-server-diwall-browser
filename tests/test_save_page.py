@@ -526,3 +526,42 @@ async def test_a_partial_block_is_counted_in_the_html_file_too() -> None:
     chat.build = build  # type: ignore[method-assign]
     saved = await run(chat, fmt="html")
     assert saved.reason == "partial_blocks" and saved.not_saved["partial_blocks"] == 1
+
+
+# --- ce que les lectures ont vu et que le fichier n'a pas ----------------------------------------
+
+
+async def test_a_turn_seen_and_then_gone_makes_the_file_incomplete_and_counts_its_characters() -> None:
+    chat = VirtualChat(scroll=VirtualChat().end)
+
+    def vanish(page: VirtualChat) -> None:
+        if page.reads == 4:
+            page.count = TURNS - 1
+
+    chat.on_read = vanish
+    saved = await run(chat)
+    body = saved.data.decode()
+    assert saved.complete is False and saved.reason == "text_missing"
+    assert saved.missing_chars == len(turn_text(TURNS - 1))
+    fields = summary(saved)
+    assert fields["missing_chars"] == saved.missing_chars and fields["incomplete_reason"] == "text_missing"
+    assert f"missing_chars: {saved.missing_chars}" in body and "complete: false" in body
+
+
+async def test_a_wheel_lost_in_the_middle_keeps_what_the_document_holds_and_says_the_tab_state() -> None:
+    class Lost(VirtualChat):
+        async def wheel(self, dy: int) -> None:
+            if self.wheels >= 3:
+                raise WheelUnanswered("visible")
+            await super().wheel(dy)
+
+    saved = await run(Lost(count=12))
+    body = saved.data.decode()
+    assert saved.reason == "wheel_unanswered" and summary(saved)["tab_state"] == "visible"
+    assert "tab_state: visible" in body
+
+
+def test_a_block_rendered_between_two_kept_blocks_takes_its_place() -> None:
+    kept = [unit("menu"), unit("title"), unit("end"), unit("composer")]
+    outcome = merge(kept, [unit("menu"), unit("title"), unit("part1"), unit("part2"), unit("end"), unit("composer")])
+    assert outcome.gap is False and keys(kept) == ["menu", "title", "part1", "part2", "end", "composer"]

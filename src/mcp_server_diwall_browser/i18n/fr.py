@@ -260,6 +260,7 @@ TEXTS = {
     "err_snapshot_gone": "cet instantané n'existe plus ou n'est pas le dernier : observer à nouveau la page",
     "err_image_not_published": "l'image n'est pas publiée : un masque n'a pas pu être posé",
     "err_no_surface": "la fenêtre du navigateur n'a pas de surface visible ({size}) : rien n'est lu ; lancer le navigateur avec une fenêtre",
+    "err_region_not_found": "cette page n'a pas de région {region} : rien n'est enregistré ; appeler observe pour voir ses repères, ou enregistrer sans region",
     "err_wait_timeout": "la condition attendue n'est pas apparue dans le délai",
     "notice_tree_unavailable": "tree_unavailable : l'arbre de la page n'est pas publié, sa rédaction a échoué",
     "notice_dialog_open": "dialog_open : une boîte de dialogue bloque la page ; la traiter avant d'observer",

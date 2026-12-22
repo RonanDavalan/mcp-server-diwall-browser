@@ -16,6 +16,7 @@ import json
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from typing import Any, Literal, Protocol
 
 from . import bounds, i18n
@@ -27,6 +28,7 @@ from .page_markup import (
     Tally,
     Unit,
     page_units,
+    plain_text,
     render_html_blocks,
     render_markdown_blocks,
     turn_units,
@@ -57,6 +59,7 @@ INCOMPLETE_REASONS = (
     "unrendered_turns",
     "partial_blocks",
     "wheel_unanswered",
+    "text_missing",
 )
 # La marge, en pixels CSS, dont le premier tour peut dépasser le haut de la vue et le dernier le bas pour que le bout soit atteint.
 EDGE_SLACK_PX = 16
@@ -64,7 +67,11 @@ Format = Literal["markdown", "html"]
 
 
 class WheelUnanswered(Exception):
-    """Le navigateur n'a pas répondu à la molette : la fenêtre n'est pas peinte."""
+    """Le navigateur n'a pas répondu à la molette ; ``tab_state`` est la visibilité du document à cet instant."""
+
+    def __init__(self, tab_state: str | None = None) -> None:
+        super().__init__(tab_state)
+        self.tab_state = tab_state
 
 
 class PageChanged(Exception):
@@ -89,6 +96,7 @@ class Reading:
     url: str
     title: str
     viewport: Box
+    within: set[int] | None = None
 
 
 class PageDriver(Protocol):
@@ -112,6 +120,8 @@ class SavedPage:
     reason: str | None
     last_turn: int
     not_saved: dict[str, int] = field(default_factory=dict)
+    missing_chars: int = 0
+    tab_state: str | None = None
 
 
 @dataclass
@@ -158,8 +168,26 @@ def merge(kept: list[Unit], window: list[Unit]) -> MergeOutcome:
     for offset in range(run):
         _improve(kept[-1 - offset], window[end - offset])
     fresh = window[end + 1 :]
+    added = _insert_missed(kept, window[: end + 1]) + len(fresh)
     kept.extend(fresh)
-    return MergeOutcome(added=len(fresh))
+    return MergeOutcome(added=added)
+
+
+def _insert_missed(kept: list[Unit], seen: list[Unit]) -> int:
+    """Mettre à leur place les blocs qu'une page a rendus entre des blocs déjà gardés ; rend leur nombre."""
+    # La fin de ce qui est gardé suffit : une lecture ne montre rien de plus ancien que quelques fois sa taille.
+    start = max(0, len(kept) - 3 * len(seen) - 50)
+    matcher = SequenceMatcher(None, [unit.key for unit in kept[start:]], [unit.key for unit in seen], autojunk=False)
+    added = 0
+    matched = False
+    for tag, _i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            matched = True
+        # Rien avant le premier bloc reconnu : ce qui le précède dans la lecture n'a pas de place sûre.
+        elif matched and tag in ("insert", "replace"):
+            kept[start + i2 + added : start + i2 + added] = seen[j1:j2]
+            added += j2 - j1
+    return added
 
 
 def _improve(kept: Unit, seen: Unit) -> None:
@@ -175,7 +203,8 @@ def _improve(kept: Unit, seen: Unit) -> None:
 
 
 class _Walk:
-    def __init__(self, driver: PageDriver, ceilings: Ceilings) -> None:
+    def __init__(self, driver: PageDriver, ceilings: Ceilings, region: str | None = None) -> None:
+        self.region = region
         self.driver = driver
         self.ceilings = ceilings
         self.kept: list[Unit] = []
@@ -187,7 +216,8 @@ class _Walk:
         self.step_px = 0
         self.stuck: set[str] = set()
         self.phase: Literal["top", "down"] = "top"
-        self.view: tuple[Reading, list[Unit]] | None = None
+        self.seen: set[str] = set()
+        self.tab_state: str | None = None
 
     async def run(self) -> None:
         try:
@@ -196,11 +226,13 @@ class _Walk:
             await self._down()
         except _Stop as stop:
             self.reason = stop.reason
-        except WheelUnanswered:
+        except WheelUnanswered as unanswered:
             self.reason = "wheel_unanswered"
+            self.tab_state = unanswered.tab_state
         except PageChanged:
             self.reason = "page_changed"
-        if not self.kept and self.reason not in (None, "page_changed"):
+        # Sans molette, le document se lit encore : ce qu'il contient déjà est gardé.
+        if self.reason == "wheel_unanswered" or (not self.kept and self.reason not in (None, "page_changed")):
             await self._salvage()
         if self.reason is None and self.stuck and any(unit.keyed and unit.text_len == 0 and unit.key in self.stuck for unit in self.kept):
             self.reason = "unrendered_turns"
@@ -223,15 +255,16 @@ class _Walk:
             if self.extractor is not None and not self.extractor.turns(reading.dom):
                 self.extractor = None
             self.mode = "turns" if self.extractor is not None else "page"
-            self.step_px = _clamp(int(reading.viewport.height * FIRST_STEP_FRACTION))
+            self.step_px = _clamp(int(_view_height(reading) * FIRST_STEP_FRACTION))
         elif reading.loader_id != self.first.loader_id or reading.origin != self.first.origin:
             raise _Stop("page_changed")
         if self.mode == "turns":
             assert self.extractor is not None
-            window = turn_units(reading.dom, reading.origin, self.extractor)
+            window = turn_units(reading.dom, reading.origin, self.extractor, reading.within)
         else:
-            window = page_units(reading.dom, reading.origin)
-        self.view = (reading, window)
+            window = page_units(reading.dom, reading.origin, reading.within)
+        for unit in window:
+            self.seen.update(_lines(unit))
         return reading, window
 
     async def _wheel(self, dy: int) -> None:
@@ -327,7 +360,7 @@ class _Walk:
             return
         ratio = moved / max(1, self.step_px)
         if 0.25 <= ratio <= 6:
-            self.step_px = _clamp(int(reading.viewport.height * STEP_FRACTION / ratio))
+            self.step_px = _clamp(int(_view_height(reading) * STEP_FRACTION / ratio))
 
     def _oversized(self) -> bool:
         return bool(self.ceilings.max_bytes) and sum(unit.text_len + 64 for unit in self.kept) > self.ceilings.max_bytes
@@ -341,18 +374,56 @@ def _scrolls_in_window(reading: Reading) -> bool:
     return reading.dom.content_height > reading.viewport.height + 2
 
 
+def _main_scroller(reading: Reading) -> tuple[float, float, float] | None:
+    """Le conteneur que la molette, tournée au centre de la vue, fait défiler : le plus grand qui couvre ce centre,
+    sinon le plus grand qui occupe au moins le quart de la vue. Un menu ou un bloc de code qui défilent à part ne
+    disent rien de la fin de la page."""
+    view = reading.viewport
+    x, y = view.x + view.width / 2, view.y + view.height / 2
+    under: tuple[float, int] | None = None
+    large: tuple[float, int] | None = None
+    for index in reading.dom.scrollers:
+        box = reading.dom.nodes[index].box
+        if box is None:
+            continue
+        area = box.width * box.height
+        if box.x <= x < box.right and box.y <= y < box.bottom and (under is None or area > under[0]):
+            under = (area, index)
+        if area >= view.width * view.height / 4 and (large is None or area > large[0]):
+            large = (area, index)
+    chosen = under or large
+    return reading.dom.scrollers[chosen[1]] if chosen is not None else None
+
+
+def _view_height(reading: Reading) -> float:
+    scroller = _main_scroller(reading)
+    return reading.viewport.height if scroller is None else min(reading.viewport.height, scroller[2])
+
+
 def _at_top(reading: Reading, window: list[Unit]) -> bool:
-    """Le début de la page est atteint : la fenêtre est en haut, ou, quand un conteneur défile, le premier tour touche le haut."""
+    """Le début de la page est atteint : la fenêtre et le conteneur qui défile sont en haut ; sans rectangle de
+    défilement, le premier tour touche le haut."""
+    scroller = _main_scroller(reading)
+    if scroller is not None and scroller[0] > EDGE_SLACK_PX:
+        return False
     if _scrolls_in_window(reading):
         return reading.viewport.y <= 2
+    if scroller is not None:
+        return True
     first = next((unit for unit in window if unit.box is not None), None)
     return first is None or first.box.y >= -EDGE_SLACK_PX  # type: ignore[union-attr]
 
 
 def _at_bottom(reading: Reading, window: list[Unit]) -> bool:
-    """La fin de la page est atteinte : la fenêtre est en bas, ou, quand un conteneur défile, le dernier tour finit dans la vue."""
+    """La fin de la page est atteinte : la fenêtre et le conteneur qui défile sont en bas ; sans rectangle de
+    défilement, le dernier tour finit dans la vue."""
+    scroller = _main_scroller(reading)
+    if scroller is not None and scroller[0] + scroller[2] < scroller[1] - EDGE_SLACK_PX:
+        return False
     if _scrolls_in_window(reading):
         return reading.viewport.y + reading.viewport.height >= reading.dom.content_height - 2
+    if scroller is not None:
+        return True
     last = next((unit for unit in reversed(window) if unit.box is not None), None)
     return last is None or last.box.bottom <= reading.viewport.height + EDGE_SLACK_PX  # type: ignore[union-attr]
 
@@ -362,12 +433,17 @@ def _in_view(unit: Unit, viewport: Box) -> bool:
 
 
 def _signature(reading: Reading, window: list[Unit]) -> tuple[Any, ...]:
-    """Ce qui bouge quand la page défile et ne bouge pas quand elle ne le peut plus : les premiers tours et leur place."""
+    """Ce qui bouge quand la page défile et ne bouge pas quand elle ne le peut plus : la fenêtre, les conteneurs qui
+    défilent, les premiers tours et leur place."""
     head = tuple((unit.key, round(unit.box.y) if unit.box is not None else round(unit.pos)) for unit in window[:3])
-    return (reading.loader_id, len(window), round(reading.viewport.y), head)
+    scrolls = tuple(round(reading.dom.scrollers[index][0]) for index in sorted(reading.dom.scrollers))
+    scroller = _main_scroller(reading)
+    return (reading.loader_id, len(window), round(reading.viewport.y), head, scrolls, None if scroller is None else scroller[0])
 
 
 def _displacement(before: tuple[Any, ...], after: tuple[Any, ...]) -> float | None:
+    if before[5] is not None and after[5] is not None:
+        return abs(after[5] - before[5]) + abs(after[2] - before[2]) or None
     for key, y in before[3]:
         for other, z in after[3]:
             if key == other:
@@ -375,13 +451,32 @@ def _displacement(before: tuple[Any, ...], after: tuple[Any, ...]) -> float | No
     return abs(after[2] - before[2]) or None
 
 
+def _lines(unit: Unit) -> list[str]:
+    return [line for line in (" ".join(raw.split()) for raw in plain_text(unit.blocks).split("\n")) if line]
+
+
+def _missing(seen: set[str], units: list[Unit]) -> int:
+    """Le nombre de caractères que les lectures ont vus et que ce qui est gardé n'a pas."""
+    kept = {line for unit in units for line in _lines(unit)}
+    absent = seen - kept
+    if not absent:
+        return 0
+    joined = "\n".join(kept)
+    return sum(len(line) for line in absent if line not in joined)
+
+
 # --- écriture ------------------------------------------------------------------------------
 
 
 async def save_page(
-    driver: PageDriver, *, today: Callable[[], str], fmt: Format = "markdown", ceilings: Ceilings | None = None
+    driver: PageDriver,
+    *,
+    today: Callable[[], str],
+    fmt: Format = "markdown",
+    ceilings: Ceilings | None = None,
+    region: str | None = None,
 ) -> SavedPage:
-    walk = _Walk(driver, ceilings or Ceilings())
+    walk = _Walk(driver, ceilings or Ceilings(), region)
     await walk.run()
     assert walk.first is not None
     return _document(walk, fmt, today())
@@ -395,9 +490,12 @@ def _document(walk: _Walk, fmt: Format, day: str) -> SavedPage:
         tally.add(unit.tally)
     if walk.reason is None and tally.partial:
         walk.reason = "partial_blocks"
+    missing = _missing(walk.seen, units)
+    if walk.reason is None and missing:
+        walk.reason = "text_missing"
     complete = walk.reason is None
     turns = len(units) if walk.mode == "turns" else None
-    header = _header(walk, day, complete, turns)
+    header = _header(walk, day, complete, turns, missing)
     if fmt == "html":
         body, tally = _html_body(units, walk.mode == "turns", tally)
         text = _html_document(walk.first.title, header, body)
@@ -417,10 +515,12 @@ def _document(walk: _Walk, fmt: Format, day: str) -> SavedPage:
         reason=walk.reason,
         last_turn=len(units),
         not_saved=not_saved,
+        missing_chars=missing,
+        tab_state=walk.tab_state,
     )
 
 
-def _header(walk: _Walk, day: str, complete: bool, turns: int | None) -> list[tuple[str, str]]:
+def _header(walk: _Walk, day: str, complete: bool, turns: int | None, missing: int) -> list[tuple[str, str]]:
     assert walk.first is not None
     title = redact_text(bounded_text(walk.first.title, bounds.of("max_title_chars", TITLE_LIMIT)))
     rows = [
@@ -431,8 +531,14 @@ def _header(walk: _Walk, day: str, complete: bool, turns: int | None) -> list[tu
         ("turns", "null" if turns is None else str(turns)),
         ("complete", "true" if complete else "false"),
     ]
+    if walk.region is not None:
+        rows.append(("region", walk.region))
     if walk.reason is not None:
         rows.append(("incomplete_reason", walk.reason))
+    if missing:
+        rows.append(("missing_chars", str(missing)))
+    if walk.tab_state is not None:
+        rows.append(("tab_state", walk.tab_state))
     return rows
 
 
@@ -544,7 +650,11 @@ def summary(saved: SavedPage) -> dict[str, Any]:
         "complete": saved.complete,
         "not_saved": dict(saved.not_saved),
     }
+    if saved.tab_state is not None:
+        fields["tab_state"] = saved.tab_state
     if not saved.complete:
         fields["incomplete_reason"] = saved.reason
         fields["last_turn"] = saved.last_turn
+        if saved.missing_chars:
+            fields["missing_chars"] = saved.missing_chars
     return fields

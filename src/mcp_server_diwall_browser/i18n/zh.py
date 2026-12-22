@@ -260,6 +260,7 @@ TEXTS = {
     "err_snapshot_gone": "此快照已不存在，或不是最新的：请重新观察该页面",
     "err_image_not_published": "图像未发布：无法应用遮罩",
     "err_no_surface": "浏览器窗口没有可见区域（{size}）：不会读取任何内容；请带窗口启动浏览器",
+    "err_region_not_found": "本页面没有 {region} 区域：未保存任何内容；调用 observe 查看页面区域，或不带 region 保存",
     "err_wait_timeout": "期待的条件没有在规定时间内出现",
     "notice_tree_unavailable": "tree_unavailable：页面的树未发布，对其内容的清理失败",
     "notice_dialog_open": "dialog_open：有一个对话框阻塞了页面；请先处理它，再进行观察",

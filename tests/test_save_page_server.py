@@ -9,7 +9,7 @@ from test_server import LOGIN_URL, Rig, code_of, connected, open_and_observe, ri
 TEXT_WORDS = ("Connexion", "Mot de passe", "Se connecter")
 
 
-async def test_the_tool_is_listed_with_its_three_arguments_and_a_closed_format(rig: Rig) -> None:  # noqa: F811
+async def test_the_tool_is_listed_with_its_arguments_and_a_closed_format(rig: Rig) -> None:  # noqa: F811
     async with connected(rig) as client:
         listing = await client.session.list_tools()
     [tool] = [item for item in listing.tools if item.name == "save_page"]

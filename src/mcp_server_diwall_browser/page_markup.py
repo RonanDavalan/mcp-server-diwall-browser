@@ -144,6 +144,13 @@ def _trim(run: list[Any]) -> list[Any]:
     return items if any(not isinstance(item, str) or item.strip() for item in items) else []
 
 
+def _edge_spaces(run: list[Any]) -> tuple[str, str]:
+    """L'espace qu'un élément en ligne porte à son début et à sa fin : elle appartient à la phrase autour de lui."""
+    first = run[0] if run and isinstance(run[0], str) else ""
+    last = run[-1] if run and isinstance(run[-1], str) else ""
+    return (" " if first[:1].isspace() else ""), (" " if last[-1:].isspace() else "")
+
+
 @dataclass
 class _Ctx:
     keep_newlines: bool = False
@@ -185,10 +192,28 @@ class Reader:
         if box.right <= 0 or box.x >= dom.content_width:
             return False
         if self.bounds is None:
-            return not (box.bottom <= 0 or box.y >= dom.content_height)
+            return self._within_page(node)
         if ctx.out_of_flow:
             return box.bottom > self.bounds.y - 1 and box.y < self.bounds.bottom + 1
         return True
+
+    def _within_page(self, node: DomNode) -> bool:
+        """Dans la hauteur de la page, ou dans celle du contenu du conteneur qui défile et le porte.
+
+        Ce qu'un conteneur a fait sortir de la fenêtre reste lisible à une personne qui le fait défiler ; ce qu'une
+        page pose hors de ce contenu ne l'est pas.
+        """
+        box = node.box
+        assert box is not None
+        parent = node.parent
+        while parent >= 0:
+            holder = self.dom.nodes[parent]
+            scroll = self.dom.scrollers.get(parent)
+            if scroll is not None and holder.box is not None:
+                top = holder.box.y - scroll[0]
+                return box.bottom > top and box.y < top + scroll[1] and self._within_page(holder)
+            parent = holder.parent
+        return not (box.bottom <= 0 or box.y >= self.dom.content_height)
 
     def _skipped(self, node: DomNode) -> bool:
         return any(marker.matches(node) for marker in self.skipped)
@@ -276,8 +301,11 @@ class Reader:
         elif tag in EMPHASIS:
             sub = self._sub(node, inner)
             run = _trim(sub.run)
+            before, after = _edge_spaces(sub.run)
+            flow.text(before, None, keep_spaces=False)
             if run:
                 flow.inline((EMPHASIS[tag], run), sub.run_y if sub.run_y is not None else y)
+            flow.text(after, None, keep_spaces=False)
         elif style.get("display", "") in INLINE_DISPLAYS:
             self._children(node, flow, inner)
         else:
@@ -288,6 +316,10 @@ class Reader:
     # --- texte ------------------------------------------------------------------------
 
     def _text(self, node: DomNode, flow: _Flow, ctx: _Ctx) -> None:
+        # Une espace repliée en fin de ligne n'a pas de boîte : elle sépare pourtant les deux mots.
+        if not ctx.keep_spaces and not ctx.keep_newlines and node.text and node.text.isspace():
+            flow.text(" ", None, keep_spaces=False)
+            return
         if not self.shown(node, ctx):
             return
         raw = node.text
@@ -443,14 +475,16 @@ class Reader:
         href = node.attributes.get("href", "").strip()
         sub = self._sub(node, ctx)
         run = _trim(sub.run)
-        if not run:
-            return
-        address = sanitize_url(href) if href.lower().startswith(("http://", "https://")) else ""
-        if address and address != INVALID_URL:
-            flow.inline(("a", address, run), sub.run_y)
-        else:
-            for item in run:
-                flow.inline(item, sub.run_y)
+        before, after = _edge_spaces(sub.run)
+        flow.text(before, None, keep_spaces=False)
+        if run:
+            address = sanitize_url(href) if href.lower().startswith(("http://", "https://")) else ""
+            if address and address != INVALID_URL:
+                flow.inline(("a", address, run), sub.run_y)
+            else:
+                for item in run:
+                    flow.inline(item, sub.run_y)
+        flow.text(after, None, keep_spaces=False)
 
     def _image(self, node: DomNode, flow: _Flow, ctx: _Ctx) -> None:
         if not self.shown(node, ctx):
@@ -561,12 +595,12 @@ def fingerprint(role: str | None, blocks: list[tuple[Any, ...]]) -> str:
 # --- unités --------------------------------------------------------------------------------
 
 
-def turn_units(dom: Dom, origin: Origin, extractor: SiteExtractor) -> list[Unit]:
+def turn_units(dom: Dom, origin: Origin, extractor: SiteExtractor, within: set[int] | None = None) -> list[Unit]:
     """Les tours de la conversation, dans l'ordre de la page ; un tour sans boîte n'est pas rendu et n'est pas gardé."""
     units = []
     reader = Reader(dom, origin, skipped=extractor.skipped, language_after=extractor.language_after)
     for turn in extractor.turns(dom):
-        if turn.box is None:
+        if turn.box is None or (within is not None and turn.index not in within):
             continue
         blocks = reader.read(turn, bounds=turn.box).blocks
         tally = reader.tally
@@ -590,16 +624,26 @@ def turn_units(dom: Dom, origin: Origin, extractor: SiteExtractor) -> list[Unit]
     return units
 
 
-def page_units(dom: Dom, origin: Origin) -> list[Unit]:
-    """Les blocs de la page entière, quand le site n'a pas d'extracteur."""
+def page_units(dom: Dom, origin: Origin, within: set[int] | None = None) -> list[Unit]:
+    """Les blocs de la page entière, quand le site n'a pas d'extracteur ; ``within`` les borne aux nœuds d'une région."""
     body = next((node for node in dom.nodes if node.tag == "body" and node.node_type == ELEMENT_NODE), None)
     if body is None and not dom.nodes:
         return []
     reader = Reader(dom, origin)
-    flow = reader.read(body if body is not None else dom.nodes[0])
-    tally = reader.tally
+    if within is None:
+        roots = [body if body is not None else dom.nodes[0]]
+    else:
+        roots = [node for node in dom.nodes if node.index in within and node.parent not in within]
+    blocks: list[tuple[Any, ...]] = []
+    ys: list[float] = []
+    tally = Tally()
+    for root in roots:
+        flow = reader.read(root)
+        tally.add(reader.tally)
+        blocks.extend(flow.blocks)
+        ys.extend(flow.ys)
     units = []
-    for block, y in zip(flow.blocks, flow.ys, strict=True):
+    for block, y in zip(blocks, ys, strict=True):
         redacted = _redacted(block)
         units.append(Unit(key=fingerprint(None, [redacted]), role=None, variant=None, blocks=[redacted], text_len=len(plain_text([redacted]).strip()), pos=y, box=None, keyed=False))
     if units:

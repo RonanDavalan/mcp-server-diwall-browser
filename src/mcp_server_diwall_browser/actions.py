@@ -1718,7 +1718,9 @@ class Actions:
     # --- le contenu d'une page, gardé sans passer par le modèle ----------------------------------------
 
     @one_gesture_per_tab
-    async def save_page(self, tab_id: str, label: str, fmt: page_saver.Format = "markdown") -> ActionOutcome:
+    async def save_page(
+        self, tab_id: str, label: str, fmt: page_saver.Format = "markdown", region: str | None = None
+    ) -> ActionOutcome:
         context = self._context
         run = self._start("save_page", "")
         tab = context.registry.get(tab_id)
@@ -1727,8 +1729,8 @@ class Actions:
         # Le volume fermé refuse avant la moindre lecture et le moindre défilement.
         context.evidence.open_pages(run.operation_id)
         await context.pacer.before_action("save_page")
-        driver = _PageDriver(self, run, tab)
-        saved = await page_saver.save_page(driver, fmt=fmt, today=context.evidence.today)
+        driver = _PageDriver(self, run, tab, region)
+        saved = await page_saver.save_page(driver, fmt=fmt, today=context.evidence.today, region=region)
         path = context.evidence.page(run.operation_id, label, "html" if fmt == "html" else "md", saved.data)
         outcome = await self._finish(run, tab, mark=None, settle=False)
         outcome.server.update(page_saver.summary(saved))
@@ -2626,7 +2628,8 @@ class _PageDriver:
     SCROLL_POLL_S = 0.05
     SCROLL_POLLS = 40
 
-    def __init__(self, actions: Actions, run: _Run, tab: Tab) -> None:
+    def __init__(self, actions: Actions, run: _Run, tab: Tab, region: str | None = None) -> None:
+        self._region = region
         self._actions = actions
         self._run = run
         self._tab = tab
@@ -2635,11 +2638,14 @@ class _PageDriver:
     async def read(self) -> page_saver.Reading:
         context = self._actions._context
         try:
-            document = await context.perception.read_document(self._tab)
+            document = await context.perception.read_document(self._tab, self._region)
         except ToolError as exc:
             if self._started and exc.code in ("origin_not_allowed", "page_changed_during_capture"):
                 raise page_saver.PageChanged from None
             raise
+        # Une région absente refuse avant le premier défilement : un fichier vide ne dirait rien de la page.
+        if not self._started and document.within is not None and not document.within:
+            raise ToolError("invalid_arguments", i18n.say("err_region_not_found", region=self._region))
         self._started = True
         return page_saver.Reading(
             dom=document.dom,
@@ -2648,6 +2654,7 @@ class _PageDriver:
             url=document.frame.url,
             title=document.dom.title,
             viewport=document.viewport,
+            within=document.within,
         )
 
     async def wheel(self, dy: int) -> None:
@@ -2655,13 +2662,14 @@ class _PageDriver:
         # Une fenêtre derrière une autre ne répond pas à la molette, et défiler la fenêtre sans elle ne bouge pas un conteneur interne.
         if await actions._in_background(self._tab):
             self._notice(i18n.say("notice_save_page_background"))
-            raise page_saver.WheelUnanswered
+            raise page_saver.WheelUnanswered("hidden")
         try:
             await actions._wheel(self._run, self._tab, dy)
         except ToolError as exc:
             if exc.code == "browser_unreachable":
                 self._notice(i18n.say("notice_save_page_wheel"))
-                raise page_saver.WheelUnanswered from None
+                state = "hidden" if await actions._in_background(self._tab) else "visible"
+                raise page_saver.WheelUnanswered(state) from None
             raise
         await self._scrolled()
 

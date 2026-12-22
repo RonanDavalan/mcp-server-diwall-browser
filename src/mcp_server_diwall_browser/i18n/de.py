@@ -260,6 +260,7 @@ TEXTS = {
     "err_snapshot_gone": "dieser Schnappschuss existiert nicht mehr oder ist nicht der letzte: die Seite erneut beobachten",
     "err_image_not_published": "das Bild wird nicht veröffentlicht: eine Maske konnte nicht angebracht werden",
     "err_no_surface": "das Browserfenster hat keine sichtbare Fläche ({size}): nichts wird gelesen; den Browser mit einem Fenster starten",
+    "err_region_not_found": "diese Seite hat keinen Bereich {region}: nichts wird gespeichert; observe aufrufen, um ihre Bereiche zu sehen, oder ohne region speichern",
     "err_wait_timeout": "die erwartete Bedingung ist innerhalb der Frist nicht eingetreten",
     "notice_tree_unavailable": "tree_unavailable: der Seitenbaum wird nicht veröffentlicht, seine Bereinigung ist fehlgeschlagen",
     "notice_dialog_open": "dialog_open: ein Dialogfenster blockiert die Seite; es vor dem Beobachten bearbeiten",

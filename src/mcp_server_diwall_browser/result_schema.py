@@ -119,6 +119,8 @@ SAVED_PAGE: dict[str, Schema] = {
     "incomplete_reason": NULLABLE_STR,
     "last_turn": {"type": ["integer", "null"]},
     "not_saved": MAP,
+    "missing_chars": INT,
+    "tab_state": STR,
     "page_file": STR,
     "page_path": STR,
 }
