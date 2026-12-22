@@ -58,6 +58,7 @@ TARGET_ROLES = frozenset(
     }
 )
 _DIGEST_RE = re.compile(r"[0-9a-f]{12}")
+HANDOVERS = frozenset({"done", "declined", "timeout"})
 # Une origine telle que le serveur la nomme : schéma, hôte, port ; ou le mot qui dit que l'adresse ne se lit pas. Jamais de chemin.
 _ORIGIN_PATTERN = r"(?:https?://[A-Za-z0-9.\-]{1,253}(?::[0-9]{1,5})?|adresse illisible)"
 _ORIGIN_RE = re.compile(_ORIGIN_PATTERN)
@@ -130,6 +131,8 @@ class JournalEntry:
     # Ce que le site a répondu aux écritures parties, parmi ``gate.ANSWERS`` ; présent avec ``effect``.
     answer: str | None = None
     wait_ms: int | None = None
+    # Comment une remise à la personne s'est terminée, parmi ``HANDOVERS`` ; jamais ce qu'elle a saisi.
+    handover: str | None = None
     # Pour un clic et une touche : le nom de la touche, le rôle de la cible et les douze premiers caractères
     # hexadécimaux du SHA-256 de son nom accessible, jamais le nom.
     key: str | None = None
@@ -279,6 +282,8 @@ class Journal:
             record["answer"] = entry.answer
         if isinstance(entry.wait_ms, int) and not isinstance(entry.wait_ms, bool) and entry.wait_ms >= 0:
             record["wait_ms"] = entry.wait_ms
+        if entry.handover in HANDOVERS:
+            record["handover"] = entry.handover
         if entry.key is not None:
             record["key"] = entry.key if entry.key in KEY_NAMES else "other"
         if entry.target_role is not None:

@@ -57,7 +57,9 @@ async def run(ctx: ToolContext, *, tab_id: str, for_: str, value: Any, timeout_s
     tab = session.registry.get(tab_id)
     if isinstance(value, dict):
         value = {"role": value["role"], "name": value["name"]}
+    handovers = session.registry.handovers(tab_id)
     result = await session.perception.wait_for(tab, kind=for_, value=value, timeout_s=timeout_s)
+    session.registry.refuse_a_read_a_handover_crossed(tab_id, handovers)
     return ToolOutput(
         server={
             "tab_id": tab.tab_id,

@@ -51,6 +51,8 @@ ERROR_CODES = frozenset(
     {
         "gesture_in_progress",
         "gesture_already_executed",
+        "tab_handed_over",
+        "handover_unavailable",
         "not_configured",
         "profile_invalid",
         "redlist_in_profile",

@@ -180,6 +180,7 @@ _SERVER: dict[str, dict[str, Schema]] = {
     "save_evidence": {**GESTURE, "evidence_file": STR, "evidence_path": STR},
     "save_page": {**GESTURE, **SAVED_PAGE},
     "upload_file": GESTURE,
+    "hand_over": {"tab_id": STR, "handover": STR, "shown": BOOL, "origin": NULLABLE_STR, "origin_before": STR, "origin_after": STR, "dialog_open": BOOL},
 }
 
 _PAGE: dict[str, Schema] = {

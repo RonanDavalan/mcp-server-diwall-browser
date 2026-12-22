@@ -82,7 +82,7 @@ the operator guide (see **FILES**).
 
 # TOOLS
 
-The server offers sixteen tools to the model.
+The server offers seventeen tools to the model.
 
 **status**
 :   What is configured, open, attached and allowed, and what blocks. It works with nothing configured. When something blocks, `next_command` names the setup sub-command that lifts it (a profile that is missing or unreadable, the encrypted directory, the browser, a setting not yet accepted).
@@ -110,6 +110,9 @@ The server offers sixteen tools to the model.
 
 **upload_file**
 :   Put one file of the operator's deposit (`depot/` of the encrypted directory) into a file field of a page, after a confirmation window that names the file, its size, the start of its digest, the site and the destination of the form. The model never reads the file and never gets its path; one file per call (`limits.upload_max_bytes` may cap its size).
+
+**hand_over**
+:   Give a tab to the operator for a step that is theirs (a code they received, a visual challenge, a consent). A window of the server names the site and the reason the model gives; the browser comes to the front only when the operator presses **Show the tab**. Until the operator answers, every tool refuses that tab. The answer is `done`, `declined` or `timeout`, never what was typed. It needs `kdialog` or `zenity` and a screen.
 
 Every result comes as text and as `structuredContent`, which the output schema of the tool describes. One gesture runs at a time in a tab (`gesture_in_progress`) and one confirmation window is open at a time; a call that the client abandons does nothing more; a click or a key that may have sent something is not made again on that element before the tab is observed (`gesture_already_executed`). A client that runs code over the tools is described in section 2.2 of the operator guide.
 

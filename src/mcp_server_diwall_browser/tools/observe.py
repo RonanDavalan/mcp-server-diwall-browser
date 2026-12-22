@@ -85,12 +85,14 @@ async def run(
     parts = set(DEFAULT_PARTS if include is None else include)
     session = await ctx.browser()
     tab = session.registry.get(tab_id)
+    handovers = session.registry.handovers(tab_id)
     text_limit = ctx.profile().limits.max_text_chars if "text" in parts else None
     # Une lecture commencée pendant un geste de l'onglet n'en a pas vu la fin : elle ne libère rien.
     read_since = None if tab_id in session.gesturing else session.memory.now()
     observation = await session.perception.observe(
         tab, image="image" in parts, region=region, contains=contains, role=role, text_limit=text_limit, focus=True
     )
+    session.registry.refuse_a_read_a_handover_crossed(tab_id, handovers)
     if observation.snapshot is not None and read_since is not None:
         session.memory.observed(tab_id, read_since)
     page_content = observation.page_content

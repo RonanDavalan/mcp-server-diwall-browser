@@ -25,7 +25,7 @@ import secrets
 import socket
 import sys
 import time
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -557,6 +557,9 @@ class TabRegistry:
         self._unanswered: set[asyncio.Future[Any]] = set()
         self._previous: dict[str, PreviousTab] = {}
         self._previous_read = False
+        # Les onglets remis à la personne : chacun et la remise dont il vient ; le nombre de remises qu'un onglet a connues.
+        self._handed: dict[str, str] = {}
+        self._handovers: dict[str, int] = {}
         self._adopting: set[str] = set()
         self._adoptions_in_flight = 0
         self._notices: list[str] = []
@@ -614,7 +617,40 @@ class TabRegistry:
             if isinstance(tab_id, str) and tab_id in self._lost:
                 raise ToolError("tab_not_owned", i18n.say("err_tab_lost"))
             raise ToolError("tab_not_owned", i18n.say("err_tab_not_owned"))
+        if tab_id in self._handed:
+            raise ToolError("tab_handed_over", i18n.say("err_tab_handed_over"))
         return tab
+
+    def held(self, tab_id: str) -> Tab | None:
+        """L'onglet encore ouvert, remis ou non : pour la remise elle-même."""
+        tab = self._tabs.get(tab_id)
+        return None if tab is None or tab.closed else tab
+
+    @contextlib.contextmanager
+    def handed_over(self, tab_id: str) -> Iterator[None]:
+        """Retirer l'onglet, et les fenêtres qu'il ouvre pendant ce temps, à tout ce qui le lit ou y agit."""
+        self._hand(tab_id, tab_id)
+        try:
+            yield
+        finally:
+            self._handed = {held: root for held, root in self._handed.items() if root != tab_id}
+
+    def _hand(self, tab_id: str, root: str) -> None:
+        self._handed[tab_id] = root
+        self._handovers[tab_id] = self._handovers.get(tab_id, 0) + 1
+
+    def handovers(self, tab_id: str) -> int:
+        """Combien de fois cet onglet a été remis : une lecture le relève à son départ et le compare à sa fin."""
+        return self._handovers.get(tab_id, 0)
+
+    def refuse_a_read_a_handover_crossed(self, tab_id: str, before: int) -> None:
+        """Une lecture commencée avant une remise et finie pendant ou après elle a pu voir la saisie : elle ne rend rien."""
+        if self.handovers(tab_id) != before:
+            raise ToolError("tab_handed_over", i18n.say("err_tab_handed_over"))
+
+    async def bring_to_front(self, tab: Tab) -> None:
+        """Mettre l'onglet devant, fenêtre comprise : le clavier suit, d'où le seul emploi après un clic de la personne."""
+        await self._connection.send("Page.bringToFront", session_id=tab.session_id)
 
     async def list_tabs(self) -> list[TabInfo]:
         infos = []
@@ -1305,6 +1341,9 @@ class TabRegistry:
             return  # détruit pendant le rattachement
         self._adopting.discard(target_id)
         tab = self._register(target_id, session_id, adopted=True)
+        root = self._handed.get(opener_tab_id)
+        if root is not None:
+            self._hand(tab.tab_id, root)
         try:
             await self._prepare(tab)
         except (CdpError, ToolError) as exc:

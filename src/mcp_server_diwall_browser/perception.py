@@ -1909,6 +1909,10 @@ class Perception:
             return False
         return (result.get("result") or {}).get("value") == "hidden"
 
+    def forget(self, tab_id: str) -> None:
+        """Oublier les instantanés d'un onglet que la personne a eu en main : ses anciens repères ne servent plus."""
+        self._snapshots.pop(tab_id, None)
+
     def latest_snapshot(self, tab_id: str) -> Snapshot | None:
         """Le dernier instantané de l'onglet, s'il y en a un ; il peut décrire une page qui a bougé depuis."""
         kept = self._snapshots.get(tab_id)

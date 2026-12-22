@@ -409,6 +409,37 @@ def origin_window(text: str, origin: str, label: str | None = None, language: st
     )
 
 
+def handover_choices(*, shown: bool, language: str | None = None) -> Choices:
+    """Les réponses des deux fenêtres d'une remise : renoncer par défaut, puis montrer l'onglet, puis dire que c'est fait."""
+    language = language or ambient_language()
+    ahead = ("done", "button_handover_done") if shown else ("show", "button_show_tab")
+    entries = (("give_up", "button_give_up"), ahead)
+    return Choices(tuple((tag, i18n.text(key, language)) for tag, key in entries), ok=ahead[0])
+
+
+def handover_window(
+    origin: str, reason: str, *, shown: bool, unlisted: bool, label: str | None = None, language: str | None = None
+) -> WindowText:
+    """La fenêtre d'une remise : le site lu dans le navigateur, puis, avant de montrer l'onglet, la raison que le modèle donne, dite
+    non vérifiée, sans guillemet qui puisse la faire sortir de sa citation. ``shown`` : la seconde fenêtre, l'onglet déjà devant."""
+    language = language or ambient_language()
+    if shown:
+        lines = [i18n.text("handover_now", language), i18n.text("handover_after", language)]
+    else:
+        lines = [i18n.text("handover_ask", language), i18n.text("handover_reason", language, reason=page_text(reason, REASON_LIMIT))]
+        if unlisted:
+            lines.append(i18n.text("origin_not_listed", language))
+        lines += [i18n.text("handover_show", language), i18n.text("handover_hold", language)]
+    return WindowText(
+        title=_title(i18n.text("title_handover", language), label),
+        headline=i18n.text("handover_headline", language, site=_host(origin)),
+        lines=tuple(lines),
+        category="handover",
+        origin=origin,
+        label=label,
+    )
+
+
 def _as_window(text: WindowText | str, language: str) -> WindowText:
     if isinstance(text, WindowText):
         return text
@@ -587,6 +618,10 @@ class NativeDialogChannel:
         self._on_alert_failure = on_alert_failure
 
     @property
+    def label(self) -> str | None:
+        return self._label
+
+    @property
     def wait_s(self) -> int:
         return int(self._timeout_s or 0)
 
@@ -631,6 +666,14 @@ class NativeDialogChannel:
             return OriginAnswer.EXPIRED
         answers = {"once": OriginAnswer.ONCE, "session": OriginAnswer.SESSION, "add": OriginAnswer.ADD}
         return answers.get(ended.tag or "", OriginAnswer.REFUSED)
+
+    async def ask_handover(self, window: WindowText, choices: Choices) -> str:
+        """Le repère choisi dans une fenêtre de remise, ``expired`` ou ``unavailable`` ; tout ce qui n'est pas la réponse qui
+        avance vaut renoncer."""
+        ended = await self._show(window, choices)
+        if ended.kind in ("unavailable", "expired"):
+            return ended.kind
+        return choices.ok if ended.tag == choices.ok else choices.default
 
     async def _show(self, window: WindowText, choices: Choices) -> _Ended:
         """Montrer la fenêtre, attendre la réponse, tuer la fenêtre à l'échéance ou quand l'appel est abandonné. Tout ce

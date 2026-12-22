@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>A code to type</title>
+<main>
+  <h1>Check that it is you</h1>
+  <form id="ask">
+    <label for="code">Code received by text message</label>
+    <input id="code" name="reply" inputmode="numeric">
+    <button type="submit">Send the code</button>
+  </form>
+  <p id="state">Waiting for the code</p>
+  <button type="button" id="next" hidden>Continue</button>
+</main>
+<script>
+  document.getElementById("ask").addEventListener("submit", (event) => {
+    event.preventDefault();
+    document.getElementById("ask").remove();
+    document.getElementById("state").textContent = "Code accepted";
+    document.getElementById("next").hidden = false;
+  });
+</script>
+</html>

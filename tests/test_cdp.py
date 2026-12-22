@@ -221,6 +221,7 @@ EXPECTED_METHODS = frozenset(
         "Target.attachToTarget",
         "Target.closeTarget",
         "Page.enable",
+        "Page.bringToFront",
         "Page.createIsolatedWorld",
         "Inspector.enable",
         "Page.navigate",
@@ -261,7 +262,7 @@ def list_is_exactly_the_expected_one(allowed: frozenset[str]) -> bool:
 
 def test_the_list_of_allowed_methods_is_exactly_the_one_the_code_needs() -> None:
     assert list_is_exactly_the_expected_one(ALLOWED_METHODS)
-    assert len(ALLOWED_METHODS) == 38
+    assert len(ALLOWED_METHODS) == 39
 
 
 @pytest.mark.parametrize("extra", ["Target.activateTarget", "DOM.getDocument", "DOM.getBoxModel", "Target.getTargets"])

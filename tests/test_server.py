@@ -44,7 +44,7 @@ OTHER = "https://other.example.test"
 SETUP = "mcp-server-diwall-browser-setup"
 SOCLE_TOOLS = [
     "status", "list_tabs", "open_tab", "navigate", "close_tab", "observe", "scroll",
-    "wait", "click", "fill", "select_option", "press_key", "handle_dialog", "save_evidence", "save_page", "upload_file",
+    "wait", "click", "fill", "select_option", "press_key", "handle_dialog", "save_evidence", "save_page", "upload_file", "hand_over",
 ]
 # Le téléversement a un outil, borné au dépôt de l'opérateur (``upload_file``) : seuls les autres mots restent interdits.
 FORBIDDEN_WORDS = ("eval", "script", "cdp", "javascript", "clipboard")
@@ -189,7 +189,7 @@ def code_of(envelope: dict[str, Any]) -> str:
 # --- surface ----------------------------------------------------------------------------------------
 
 
-async def test_the_sixteen_tools_and_nothing_else(rig: Rig) -> None:
+async def test_the_seventeen_tools_and_nothing_else(rig: Rig) -> None:
     async with connected(rig) as client:
         tools = (await client.session.list_tools()).tools
     assert [tool.name for tool in tools] == SOCLE_TOOLS
@@ -219,6 +219,7 @@ async def test_the_parameters_are_those_of_the_operators_table(rig: Rig) -> None
         "save_evidence": {"tab_id", "label"},
         "save_page": {"tab_id", "label", "format", "region"},
         "upload_file": {"tab_id", "snapshot_id", "mark", "file", "intent"},
+        "hand_over": {"tab_id", "reason"},
     }
     async with connected(rig) as client:
         tools = (await client.session.list_tools()).tools

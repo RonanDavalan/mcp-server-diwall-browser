@@ -55,7 +55,7 @@ from .write_guard import DocumentGuards
 
 SERVER_NAME = "mcp-server-diwall-browser"
 
-# Les seize outils, dans l'ordre du tableau de l'opérateur, et si chacun change la page.
+# Les dix-sept outils, dans l'ordre du tableau de l'opérateur, et si chacun change la page.
 TOOLS: tuple[tuple[str, bool], ...] = (
     ("status", False),
     ("list_tabs", False),
@@ -73,6 +73,7 @@ TOOLS: tuple[tuple[str, bool], ...] = (
     ("save_evidence", False),
     ("save_page", False),
     ("upload_file", True),
+    ("hand_over", True),
 )
 
 _log = logging.getLogger(__name__)
@@ -351,6 +352,7 @@ class ServerState:
             effect=fields.get("effect") if isinstance(fields.get("effect"), str) else None,
             answer=fields.get("answer") if isinstance(fields.get("answer"), str) else None,
             wait_ms=fields.get("wait_ms") if isinstance(fields.get("wait_ms"), int) else None,
+            handover=fields.get("handover") if isinstance(fields.get("handover"), str) else None,
             key=fields.get("key") if isinstance(fields.get("key"), str) else None,
             target_role=fields.get("target_role") if isinstance(fields.get("target_role"), str) else None,
             target_digest=fields.get("target_digest") if isinstance(fields.get("target_digest"), str) else None,
@@ -577,6 +579,10 @@ class ToolContext:
         return self._state.pacer
 
     @property
+    def requests(self) -> RequestLog:
+        return self._state.requests
+
+    @property
     def origin_policy(self) -> OriginPolicy:
         return self._state.origin_policy
 
@@ -626,6 +632,10 @@ class ToolContext:
             self._elicit, announced=self.client_elicits(), timeout_s=self._state.wait_s(profile), turn=self._state.window_turn, **settings
         )
         return choose_channel(profile, self._state.native_channel(profile), elicitation)
+
+    def window(self, profile: Profile) -> NativeDialogChannel:
+        """La fenêtre du serveur, sans repli : la confirmation du client ne montre pas un onglet et ne prouve aucune personne."""
+        return self._state.native_channel(profile)
 
     def channel_name(self, profile: Profile) -> str:
         channel = self.channel(profile)
@@ -746,7 +756,8 @@ class _ServerTool(Tool):
             envelope, image = await self.refusal(_argument_problems(exc))
         else:
             values = parsed.model_dump()
-            call.intent = values.get("intent", "")
+            # La raison d'une remise est ce que le modèle dit vouloir : le journal la garde à la place de l'intention.
+            call.intent = values.get("intent", values.get("reason", ""))
             envelope, image = await self.entry(ToolContext(state, context), **values)
         self._say_what_ran(envelope, call.fields)
         # Un appel refusé faute de ligne n'a rien à ajouter : sa tentative est déjà comptée.
@@ -858,6 +869,7 @@ def tool_modules() -> dict[str, Any]:
         click,
         close_tab,
         fill,
+        hand_over,
         handle_dialog,
         list_tabs,
         navigate,
@@ -890,6 +902,7 @@ def tool_modules() -> dict[str, Any]:
         "save_evidence": save_evidence,
         "save_page": save_page,
         "upload_file": upload_file,
+        "hand_over": hand_over,
     }
     return {name: modules[name] for name, _mutating in TOOLS}
 

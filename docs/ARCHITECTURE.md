@@ -103,6 +103,7 @@ Tests check this, and that no tool bypasses the exit point.
   add a lock; nothing removes one, and the operator profile cannot configure them.
 - Confirmation: when the permission setting asks, an action waits for the operator's answer in a window the server opens.
 - Typing: for the time of a text, a password or an Enter key, the frames of the document are hidden with `display: none` and shown again as they were, and an input that no listener of the document saw reach its field is refused with `element_obscured`, never answered `ok`.
+- A step that is the operator's: `hand_over` asks in a window of the server, brings the tab to the front on the operator's click only, and the tab registry refuses that tab, and the windows it opens, to every tool until the operator answers; the answer says how it ended and never what was typed.
 - Files: `upload_file` sends a file only from a deposit that the operator fills inside the encrypted directory, one file per call, after the window that the permission setting asks for, which names the file and the site; the model never reads the file and never gets its path.
 - Fail closed: an unreadable mount table, a mask that cannot be drawn or a journal that cannot be
   written ends in a refusal, never in a weaker check.

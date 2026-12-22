@@ -42,6 +42,8 @@ ALLOWED_METHODS = frozenset(
         "Target.attachToTarget",
         "Target.closeTarget",
         "Page.enable",
+        # Devant, à la demande de la personne (``hand_over``) : le clavier suit la fenêtre, aucun autre emploi.
+        "Page.bringToFront",
         # Le monde isolé où tournent tous les scripts constants : ses prototypes natifs sont à lui, la page ne peut pas les redéfinir.
         "Page.createIsolatedWorld",
         # Sans elle, le navigateur n'envoie jamais Inspector.targetCrashed, et un onglet planté resterait

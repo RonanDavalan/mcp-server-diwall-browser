@@ -274,7 +274,7 @@ Then connect the server to your MCP client, as the next part describes.
 
 ### 2.1 Connecting an MCP client
 
-The server gives the model that receives its sixteen tools the hands of the operator in a browser
+The server gives the model that receives its seventeen tools the hands of the operator in a browser
 where the operator is signed in. The configuration of the client decides which model receives them,
 and with what else (a shell, the right to write files). The three configurations below are for
 OpenCode (version 2.0.29 was measured); the command that starts the server and its environment
@@ -329,17 +329,17 @@ for your answer. You switch to that agent when you want to browse, from any dire
 }
 ```
 
-What it gives the model: the sixteen tools only in the `navigateur` agent, and in that agent no
+What it gives the model: the seventeen tools only in the `navigateur` agent, and in that agent no
 shell and no file writing without your answer. Every other agent, in every project, sees no tool of
 the server.
 
 **One project only.** The declaration above, without the `tools` and `agent` blocks, in the
-`opencode.jsonc` of the one project where you browse. What it gives the model: the sixteen tools
+`opencode.jsonc` of the one project where you browse. What it gives the model: the seventeen tools
 to every agent that runs in that directory, with the permissions that agent already has (a shell
 included, if the global file allows it); nothing anywhere else.
 
 **Global, always on.** The declaration alone, in the global file. What it gives the model: the
-sixteen tools to every session of every project and every model, including a model that reads the
+seventeen tools to every session of every project and every model, including a model that reads the
 content of a repository that is not yours, with whatever shell and writing rights the global file
 grants. This is the least safe of the three; choose it knowing that.
 
@@ -362,7 +362,7 @@ your desktop gives (`echo $DISPLAY`) to the `environment` block above (section 9
 Some clients let the model write code that calls the tools (Code Mode): the code reads each result and returns only what it chooses. The server runs no code and adds no tool for this; every safeguard holds call by call.
 
 - Each result comes twice, identical: as the first text content, in JSON, and as `structuredContent`, which the `outputSchema` of the tool describes. The keys are under `server` (what the server states) and `page_content` (what the page contains); `list_tabs` gives its tabs in `server.tabs`. An image stays a second content: it reaches the model, not the code.
-- Measured: Claude Code 2.1.332 gives the model the structured result in place of the text and keeps the image; OpenCode 2.4.1 gives the code the same object with or without it, keeps the image and shows the output types in its catalogue (about 3 KB more of system prompt, paid once, and one of the sixteen tools shown there instead of two). The result of a call takes the same room in both.
+- Measured: Claude Code 2.1.332 gives the model the structured result in place of the text and keeps the image; OpenCode 2.4.1 gives the code the same object with or without it, keeps the image and shows the output types in its catalogue (about 3 KB more of system prompt, paid once, and one of the seventeen tools shown there instead of two). The result of a call takes the same room in both.
 - Under OpenCode 2.4.1, a refused call reaches the code as an error whose message is the whole result in JSON; the code parses it to read `server.error.code` and `server.executed`.
 - One gesture runs at a time in a tab: a second one is refused with `gesture_in_progress`. One confirmation window is open at a time: another call waits for its turn.
 - A click or a key that sent something, that was a send, a payment, a deletion or a change of secret, or that did not finish, is not made again on the same element before the tab has been observed once that gesture has answered: `gesture_already_executed`.
@@ -1494,7 +1494,7 @@ link is the way.
   in `allowed_origins`. No tool that the model calls changes the profile. The command `allow`, which you type yourself in a terminal, writes the same single entry.
 
 What it does not stop: a model that has a shell under your account. The list of sites, the locked
-actions and the binding of credentials hold a model that has only the sixteen tools. A model with
+actions and the binding of credentials hold a model that has only the seventeen tools. A model with
 a shell can edit `profile.json` (an origin added to `allowed_origins` that way is read by `status` at its next call), start the server from a script of its own, and,
 with the encrypted directory open, read the credential files. A change of the three origin lists,
 of the origin policy or of the permissions leaves a line `profile_changed` in the journal and a notice in `status` (section 5), found after the
@@ -1649,7 +1649,7 @@ process; never a text of the page.
 A window can open while you are away from the screen. `permissions.notify_command` (section 5) names a program of
 yours that the server starts each time a window opens, without a shell, with the server's environment and four
 variables: `DIWALL_MCP_LABEL` (the `label` of the profile, empty without one), `DIWALL_MCP_ORIGIN`,
-`DIWALL_MCP_CATEGORY` (`payment`, `deletion`, `secret_change`, `upload`, `submit`, `dialog`, `edit`, or `origin` for
+`DIWALL_MCP_CATEGORY` (`payment`, `deletion`, `secret_change`, `upload`, `submit`, `dialog`, `edit`, `handover` for a tab handed to you (section 9), or `origin` for
 the window of an origin outside the list) and `DIWALL_MCP_WAIT_S` (`0`: no deadline). Nothing of the page and nothing
 the model wrote reaches it. The program has `limits.alert_timeout_s` seconds: one that fails or takes longer leaves the window as it is, and
 the journal gets a line `notify_failed` with the reason (`exit_1`, `timeout`, `not_started`). The profile is refused
@@ -1788,6 +1788,14 @@ confirmed. If `status` says `none` while `kdialog` or `zenity` is installed, add
 `env` block of the connection, for example `"DISPLAY": ":0"`; `echo $DISPLAY` in your desktop
 session gives your value.
 
+### A tab handed to you: `hand_over`
+
+Some steps are yours: a code you received, a visual challenge, a consent, a step you keep for yourself. The model calls `hand_over` with the tab and a few words on what waits for you, and the call waits. A window of the server opens, in your language, with the site the browser is really on and the model's words, said to be its own and not verified; a site that your list does not hold is said to be so. **Show the tab** brings the browser to the front, on that tab; **I give up**, the default, the Enter key and the closed window do nothing. A second window follows: do your part in the browser, then answer **Done** or **I give up**. It may go behind the browser while you type; the taskbar brings it back.
+
+Until you answer, every tool refuses that tab, and the windows it opens meanwhile: no gesture, no observation, no capture, no save (`tab_handed_over`). A reading that had started before and ends after is refused too. The answer to the model says `done`, `declined` or `timeout` (`permissions.wait_s` applies to each window), and whether the tab was shown; never what you typed, and the journal has the same word, the model's reason and the origin. The marks from before no longer serve, so the model observes again: **that observation shows the page as you left it**. A password, a one-time code and a card field are masked as in any observation; a field that the server does not recognise as sensitive shows its value there, so submit or clear what you do not want seen before you press **Done**.
+
+The browser comes to the front only on your click: measured on X11 (openbox and KWin) and on Wayland (KWin), bringing a tab to the front gives its window the keyboard, so the server never does it on its own. A download that you start during the handover is refused, as between any two gestures. Without a screen, or without `kdialog` or `zenity`, the call answers `handover_unavailable` and the model tells you in the conversation what waits for you. The window of the client (elicitation) is not used here: it cannot show a tab.
+
 ## 10. Backups
 
 The open encrypted directory must enter no backup: a backup of `~/Vaults/Main` would hold
@@ -1896,6 +1904,10 @@ browser. An address that downloads a file is not a failed navigation: `open_tab`
 `server.downloads` and a notice, and the file lands in the encrypted directory.
 
 `gesture_in_progress`: `a gesture is in progress in this tab: wait for it to return its answer (or for the operator to answer its window) before the next one; nothing was done`. A tab takes one gesture at a time, so that a second gesture cannot lift the hold of the writes of the first; nothing was done. Wait for the answer of the first gesture, or for your answer in its window, and act again. `click`, `fill`, `select_option`, `press_key`, `upload_file`, `handle_dialog`, `scroll`, `navigate`, `save_page` and `close_tab` take the tab; `observe`, `wait` and `save_evidence` only read and are not refused.
+
+`tab_handed_over`: `this tab is handed to the operator: nothing is done or read there while their window is open; wait for the answer of hand_over, then observe`. The tab is yours until you answer its window (section 9).
+
+`handover_unavailable`: `no window can be opened (no screen, or neither kdialog nor zenity): tell the operator, in the conversation, which step waits for them in which tab, and wait for their answer before observing`. No screen is seen by the server, or neither `kdialog` nor `zenity` is installed (section 9).
 
 `gesture_already_executed`: `this element already sent something (or was a send, a payment, a deletion or a secret change, or did not finish) and the tab has not been observed since: observe and read what changed, and do not repeat it; nothing was done`. A click, Enter or Space on this element already had an effect that cannot be taken back, or may have had one; `server.previous_operation_id` names the call. The model observes and reads what changed; nothing for you to do.
 

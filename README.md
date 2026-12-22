@@ -208,7 +208,7 @@ Diwall MCP lends a model your own browser for the tasks you would do yourself, o
 - **A long page costs context.** `observe` returns the marks and the tree of the page, which is many lines on a long page, and a new installation sets no ceiling on them. `region`, `contains` and `role` narrow what it returns; `limits.max_marks`, `limits.max_tree_lines` and `limits.max_text_chars` of the profile bound it.
 - **A tab behind another is not painted.** The browser draws nothing there: a click is refused, `scroll` moves the view without the wheel, and `save_page` says when its file is incomplete.
 - **`fill` does not hand the value back.** It answers `<typed>`; observe again to read what the field holds.
-- **A check made for a person is yours.** The server has no tool that solves a visual challenge or reads a code sent to you: it stops and says so.
+- **A check made for a person is yours.** The server has no tool that solves a visual challenge or reads a code sent to you: the model gives you the tab (`hand_over`), waits, and never gets what you typed.
 - **Free is the setting of a new installation, not a promise for an account that matters.** Before you lend it a bank, a shop or a mailbox, choose `Ask me before acting` and limit the sites (`mcp-server-diwall-browser-setup permissions`).
 
 ## What is tested, what is not

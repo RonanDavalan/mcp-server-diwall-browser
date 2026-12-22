@@ -1712,7 +1712,9 @@ class Actions:
         tab = context.registry.get(tab_id)
         context.registry.ensure_no_dialog(tab)
         run.origin = await self._require_allowed(await self._frame(tab))
+        handovers = context.registry.handovers(tab_id)
         png = await context.perception.capture_masked_png(tab)
+        context.registry.refuse_a_read_a_handover_crossed(tab_id, handovers)
         path = context.evidence.manual(run.operation_id, label, png)
         outcome = await self._finish(run, tab, mark=None, settle=False)
         outcome.server["evidence_file"] = path.name

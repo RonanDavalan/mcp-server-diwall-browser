@@ -786,7 +786,7 @@ def _destination(origin: Origin | None) -> str:
 # --- Rythme et plafonds -------------------------------------------------------------------
 
 ACTION_KINDS = frozenset(
-    {"open_tab", "navigate", "scroll", "click", "fill", "select_option", "press_key", "handle_dialog", "upload_file", "save_page"}
+    {"open_tab", "navigate", "scroll", "click", "fill", "select_option", "press_key", "handle_dialog", "upload_file", "save_page", "hand_over"}
 )
 PAGE_KINDS = frozenset({"open_tab", "navigate"})
 

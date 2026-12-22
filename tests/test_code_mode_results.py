@@ -42,7 +42,7 @@ async def test_every_tool_declares_an_output_schema_that_a_validator_accepts(rig
         assert set(schema["properties"]) == {"ok", "server", "page_content"}, name
 
 
-async def test_each_of_the_sixteen_tools_answers_in_its_schema_on_success_and_on_refusal(rig: Rig) -> None:
+async def test_each_of_the_seventeen_tools_answers_in_its_schema_on_success_and_on_refusal(rig: Rig) -> None:
     rig.window.answer(granted=True)
     seen: dict[str, set[bool]] = {name: set() for name in SOCLE_TOOLS}
     async with connected(rig) as client:
@@ -74,6 +74,8 @@ async def test_each_of_the_sixteen_tools_answers_in_its_schema_on_success_and_on
         await rig.browser.open_dialog(next(iter(rig.browser.sessions.values())), "Continuer ?", kind="alert")
         await run("handle_dialog", tab_id=tab, accept=True)
         await run("navigate", tab_id=tab, url=PAY_URL)
+        rig.window.answer(choice="give_up")
+        await run("hand_over", tab_id=tab, reason="type the code")
         await run("close_tab", tab_id=tab)
         await run("close_tab", tab_id="unknown")
         for name in SOCLE_TOOLS:
