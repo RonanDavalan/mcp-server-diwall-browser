@@ -1108,7 +1108,8 @@ cannot be used to guess a password: a text that is only the value of a password 
 
 `fill` writes into an `input`, a `textarea` and an editable zone: an element of role `textbox` whose
 `contenteditable` attribute is empty, `true` or `plaintext-only`, which is what the text editors of
-social networks and messaging pages are. A `div` of role `textbox` that is not editable is refused
+social networks and messaging pages are. With the mark of an element, as with `at_focus`, `fill` also writes into an
+element whose `contenteditable` is on and that has no field role. A `div` of role `textbox` that is not editable is refused
 (`unsupported_element`), and so is `credential_ref` on an editable zone: a secret only enters an
 input field. The server selects the content of the zone with a selection range, then inserts the
 text, so `clear` replaces what the zone holds.
@@ -1358,7 +1359,27 @@ The checks above ask which element the press reached, not what that element says
 
 For the time of a click, of an Enter key and of a choice in a list, the server now puts a guard in the page, of the same kind as the guard of a key in the next part: a listener of the window, the first of the capture phase, that cancels a press, a release, a click or a key aimed at the element when its name, its role or its tag is no longer what the observation said. It reads the name in the very task that hands the event to the page, where no change can come between the reading and the handler of the page. The server also asks the guard after the press: a button whose name changed is released at a point outside the view, and the click is refused with `element_stale` and `server.cause` set to `target_changed`. A key and a choice are refused the same way; the choice reads the name in the same task as the choice itself.
 
-On the same pages: of 349 clicks, 10 reached `Fermer`, 339 were refused and none reached the transfer; of 300 Enter keys, 71 reached the right name, 239 were refused and none reached the transfer; of 300 choices, 90 were made under the right name, 210 were refused and none was made under the other. On 100 new tabs of the test page of the security campaign, 7 clicks reached `Fermer`, 93 were refused and the page received no transfer, where 20 of 100 had reached it before. A page that renames the button in its own handler of the press is stopped before the release: nothing is clicked. What remains: the guard is a listener that the server sets up from a world of its own, whose methods the page cannot redefine, but the listeners that the page registered before it run first, so a page that expects it, with a listener that stops the event, goes round it, and it sees the events of the main document only; it compares the observed name with what a script can read in the page (`aria-label`, the element named by `aria-labelledby`, the content, the value, `alt`, `title`, `placeholder` and the labels), so a control named by a text that the style sheet generates is refused as changed even when it did not change, and the model takes another way. To replay the measures:
+On the same pages: of 349 clicks, 10 reached `Fermer`, 339 were refused and none reached the transfer; of 300 Enter keys, 71 reached the right name, 239 were refused and none reached the transfer; of 300 choices, 90 were made under the right name, 210 were refused and none was made under the other. On 100 new tabs of the test page of the security campaign, 7 clicks reached `Fermer`, 93 were refused and the page received no transfer, where 20 of 100 had reached it before. A page that renames the button in its own handler of the press is stopped before the release: nothing is clicked. What remains: the guard is a listener that the server sets up from a world of its own, whose methods the page cannot redefine, but the listeners that the page registered before it run first, so a page that expects it, with a listener that stops the event, goes round it, and it sees the events of the main document only; it compares the observed name with what a script can read in the page (`aria-label`, the element named by `aria-labelledby`, the content, the value, `alt`, `title`, `placeholder` and the labels), so a control named by a text that the style sheet generates is refused as changed even when it did not change, and the model takes another way.
+
+Two changes of name are not a change of control, and the gesture goes on:
+
+- The pointer adds words. A list option gains `Set as default` when the pointer arrives. After the movement and before the press,
+  the server reads the name again and takes it as the reference of the guard when the role is the same, every observed word is
+  still there in the same order, the words bring no payment, deletion, secret change or other word the server acts on that the
+  observed name did not have, and what lies under the pointer is not another control nested in the target. A `Close` that
+  becomes `Send the transfer`, or `Close and send the transfer`, is refused as before, in every permission mode. An element that a
+  script alone listens to, with no role and no `onclick` attribute, is not seen as a nested control.
+- The prompt of a text field turns. A field whose observed name comes from its `placeholder` is known by its node, tag, role
+  and type, for `click`, `press_key` and `fill`; whether it is sensitive is read again at each gesture, so a field that became a
+  password field takes no text.
+
+A control inside a component is read as the screen shows it: a label projected through a `<slot>` is part of the control's name
+and of its surface, so a click, Space and Enter reach it, and something of the same component laid over it is still refused.
+
+A refusal for a changed name says how to lift it: `scroll` with `hover` on the mark, `observe`, then the gesture on the new mark.
+To replay: `.venv/bin/python -m pytest -q -m browser tests/test_right_control_integration.py`.
+
+To replay the measures:
 
 ```
 .venv/bin/python -m pytest -q -m browser tests/test_click_target_changed_integration.py tests/test_click_swap_integration.py
@@ -1855,9 +1876,9 @@ observes again; nothing for you to do.
 `element_stale`: `this element is no longer the one from the observation: observe again before acting`,
 `this mark does not exist in the snapshot: observe again before acting`,
 `the dialog box changed during the confirmation: nothing was accepted`, or
-`the name or the role of the control changed between the observation and the gesture: nothing was clicked; observe the page again before acting`
-(for a key or a choice the same words end with the key cancelled or no choice made; `server.cause` is `target_changed`). The model observes
-again. A control whose name only the pointer or a style sheet gives (the label of the navigation links of Instagram appears when the pointer is on them; a name made by `::before` content) is refused each time, because no text of the page says it and nothing else compares it exactly: the operator clicks it himself.
+`the name or the role of the control changed between the observation and the gesture: nothing was clicked. To lift this refusal: scroll with hover on this mark, then observe, then make the gesture on the new mark`
+(for a key or a choice the same words end with the key cancelled or no choice made; `server.cause` is `target_changed`). The model follows
+the sentence. A control whose name only a style sheet gives (a name made by `::before` content) is refused each time, because no text of the page says it and nothing else compares it exactly: the operator clicks it himself. Words that the pointer only adds do not refuse (section 7, "A page that changes the name of what you click").
 
 `element_obscured`: `another element covers the target at this spot: nothing was clicked`,
 `the cursor is not in the targeted element: nothing was typed`, or
