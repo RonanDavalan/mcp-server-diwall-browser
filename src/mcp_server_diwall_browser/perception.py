@@ -716,13 +716,32 @@ def _walk(ax_raw: dict[str, Any], dom: Dom, viewport: Box) -> _Walk:
     return _Walk(shown=shown, depths=depths, omitted=omitted, root=ax[root_id], ax=ax)
 
 
-def _clips(node: DomNode) -> bool:
+def _overflow_goes_to_the_window(dom: Dom, node: DomNode) -> bool:
+    """Vrai quand l'``overflow`` du nœud rogne la fenêtre et non sa boîte : ``html``, et ``body`` quand ``html`` ne le fait pas.
+
+    Le navigateur ne reporte celui de ``body`` que si ``html`` ne rogne rien et qu'aucun des deux ne déclare ``contain``.
+    """
+    if node.tag == "html":
+        return True
+    root = dom.parent(node)
+    if node.tag != "body" or root is None or root.tag != "html":
+        return False
+    styles = root.styles
+    return (
+        styles.get("overflow-x") == "visible"
+        and styles.get("overflow-y") == "visible"
+        and styles.get("contain") == "none"
+        and node.styles.get("contain") == "none"
+    )
+
+
+def _clips(dom: Dom, node: DomNode) -> bool:
     """Vrai quand le nœud rogne ce qui dépasse sa boîte, ou quand le navigateur ne dit pas s'il le rogne."""
     styles = node.styles
     contain = styles.get("contain")
+    overflows = styles.get("overflow-x") != "visible" or styles.get("overflow-y") != "visible"
     return (
-        styles.get("overflow-x") != "visible"
-        or styles.get("overflow-y") != "visible"
+        (overflows and not _overflow_goes_to_the_window(dom, node))
         or styles.get("clip") != "auto"
         or styles.get("clip-path") != "none"
         or contain is None
@@ -737,7 +756,7 @@ def _lets_children_speak(dom: Dom, node: DomNode, role: str, name: str) -> bool:
     dessine ailleurs ; chaque enfant passe ses propres conditions de visibilité. Un conteneur qui rogne, qui ne peint pas ou
     qui porte un nom garde tout son sous-arbre caché.
     """
-    return node.node_type == 1 and role in PASS_THROUGH_ROLES and not name and node.tag not in FIELD_TAGS and dom.paints(node) and not _clips(node)
+    return node.node_type == 1 and role in PASS_THROUGH_ROLES and not name and node.tag not in FIELD_TAGS and dom.paints(node) and not _clips(dom, node)
 
 
 def _adopted_by(ax: dict[str, dict[str, Any]], dom: Dom, child_id: str, owner: DomNode) -> bool:
