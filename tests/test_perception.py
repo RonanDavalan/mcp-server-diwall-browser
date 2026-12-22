@@ -1388,3 +1388,20 @@ def test_the_role_filter_finds_a_field_without_a_name_with_its_ancestors() -> No
 def test_the_role_filter_combines_with_contains() -> None:
     assert roles_and_names(built(form_with_a_nameless_field(), role="button", contains="send")) == [("button", "Send")]
     assert roles_and_names(built(form_with_a_nameless_field(), role="link", contains="send")) == []
+
+
+@pytest.mark.parametrize("ceiling", [None, 200], ids=["whole", "cut by a ceiling"])
+def test_a_long_text_area_gives_its_length_only_when_its_value_is_whole(ceiling: int | None) -> None:
+    from types import SimpleNamespace
+
+    from mcp_server_diwall_browser import bounds
+
+    note = "lorem ipsum " * 50
+    page = Page("Note", [El("TEXTAREA", role="textbox", name="Note", box=(10, 10, 400, 100), input_value=note)])
+    limits = SimpleNamespace(max_string_chars=ceiling, max_value_chars=None, max_name_chars=None, max_marks=None, max_tree_lines=None, max_container_nodes=None, max_content_depth=None)
+    bounds.use(limits)
+    try:
+        field = built(page).elements[0].public
+    finally:
+        bounds.use(None)
+    assert ("value_length" in field) is (ceiling is None)

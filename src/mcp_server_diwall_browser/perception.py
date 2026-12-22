@@ -1264,11 +1264,12 @@ def _without_repeated_drafts(walk: _Walk, dom: Dom, elements: list[ElementRef], 
         value = element.public["value"]
         if element.sensitive or len(value) <= VALUE_LIMIT:
             continue
-        if element.editable:
-            if value != redact_text(dom.text_content(item.dom, None)):
-                continue
-            editors.add(item.dom.index)
+        whole = dom.text_content(item.dom, None) if element.editable else _raw_value(item, item.dom, element.input_type)
+        if value != redact_text(bounded_text(whole, None)):
+            continue
         element.public["value_length"] = len(value)
+        if element.editable:
+            editors.add(item.dom.index)
     if not editors:
         return walk.shown, walk.depths
     positions = [
