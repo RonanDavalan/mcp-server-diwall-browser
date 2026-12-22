@@ -160,10 +160,21 @@ _NAME_HELPERS = (
     # L'arbre composé, celui du nom que le navigateur calcule : la racine d'ombre d'un composant et ce que ses ``slot`` projettent.
     "const shown = (node) => node.shadowRoot ? node.shadowRoot.childNodes : "
     "node.tagName === 'SLOT' && node.assignedNodes().length ? node.assignedNodes() : node.childNodes; "
-    "const content = (node, skip) => { let out = ''; for (const child of shown(node)) { if (child === skip) { continue; } "
+    # Un caractère d'icône posé par le style (zone à usage privé) entre dans le nom que le navigateur calcule ; des mots posés par
+    # le style n'y sont jamais lus : un nom qu'une feuille de style seule écrit reste refusé.
+    "const glyph = (el, which) => { const found = /^\"(.*)\"$/s.exec(getComputedStyle(el, which).content); "
+    "return found && /^[\\p{Co}\\s]+$/u.test(found[1]) ? found[1] : ''; }; "
+    # Un pictogramme dessiné dans le document se nomme par le titre de son symbole.
+    "const target_of = (use) => use.getAttribute('href') || use.getAttribute('xlink:href') || ''; "
+    "const drawn_title = (use) => { const link = target_of(use); const root = use.getRootNode(); "
+    "const symbol = link[0] === '#' && root.getElementById ? root.getElementById(link.slice(1)) : null; "
+    "const title = symbol && symbol.querySelector(':scope > title'); return title ? title.textContent : ''; }; "
+    "const content = (node, skip) => { let out = node.nodeType === 1 ? glyph(node, '::before') : ''; "
+    "for (const child of shown(node)) { if (child === skip) { continue; } "
     "if (child.nodeType === 3) { out += child.data; } else if (child.nodeType === 1 && child.getAttribute('aria-hidden') !== 'true' && !unrendered(child)) { "
-    "out += ' ' + (child.getAttribute('aria-label') || (child.tagName === 'IMG' ? child.getAttribute('alt') : '') || content(child, skip)) + ' '; } } "
-    "return out; }; "
+    "out += ' ' + (child.getAttribute('aria-label') || (child.tagName === 'IMG' ? child.getAttribute('alt') : '') || "
+    "(child.tagName === 'use' ? drawn_title(child) : '') || content(child, skip)) + ' '; } } "
+    "return out + (node.nodeType === 1 ? glyph(node, '::after') : ''); }; "
     "const sources = (el) => { const root = el.getRootNode(); "
     "const labelled = (el.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean).map((id) => { "
     "const ref = root.getElementById ? root.getElementById(id) : null; return ref ? content(ref) || ref.textContent : ''; }).join(' '); "
@@ -336,9 +347,17 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
         # d'envoi qui devient « Stop ») ; ``state`` rend la même chose sans lever la garde ; elle s'éteint seule après 3 s.
         "guard_identity": InternalScript(
             "call_function_on",
-            "function(wanted) { " + _NAME_HELPERS + "const target = this; const tag = target.tagName; "
+            "function(wanted, icons) { " + _NAME_HELPERS + "const target = this; const tag = target.tagName; "
             "const role = target.getAttribute('role'); "
-            "const same = () => target.tagName === tag && target.getAttribute('role') === role && named(target, wanted); "
+            # Le titre d'un symbole d'un autre fichier ne se lit pas depuis la page : le contrôle qui n'a que lui pour nom reste
+            # le même tant qu'il dessine les mêmes symboles et que rien d'autre ne lui écrit de nom.
+            "const uses = (node, found) => { for (const child of shown(node)) { if (child.nodeType !== 1) { continue; } "
+            "if (child.tagName === 'use') { found.push(target_of(child)); } else { uses(child, found); } } return found; }; "
+            "const styled = () => [target, ...target.querySelectorAll('*')].some((el) => ['::before', '::after'].some("
+            "(which) => !['none', 'normal', '\"\"'].includes(getComputedStyle(el, which).content))); "
+            "const redrawn = () => icons !== '' && !target.getAttribute('aria-label') && !target.getAttribute('aria-labelledby') && "
+            "clean(content(target)) === '' && !styled() && uses(target, []).join('\\n') === icons; "
+            "const same = () => target.tagName === tag && target.getAttribute('role') === role && (named(target, wanted) || redrawn()); "
             "let state = same() ? 0 : 1; let received = false; let cancelled = false; "
             "const types = ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'keydown', 'keypress', 'keyup']; "
             "const differ = () => { if (state === 0) { state = received ? (cancelled ? 2 : 3) : 1; } }; "

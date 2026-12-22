@@ -603,7 +603,7 @@ class Actions:
         wanted = await self._name_after_hover(tab, ref, backend, x, y)
         identity: _Identity | None = None
         try:
-            async with self._identity_guard(tab, await self._object_or_stale(tab, backend), wanted) as guarded:
+            async with self._identity_guard(tab, await self._object_or_stale(tab, backend), wanted, ref.icons) as guarded:
                 identity = guarded
                 await self._press_and_release(run, tab, ref, backend, x, y, identity)
         finally:
@@ -1308,7 +1308,7 @@ class Actions:
 
             async def press() -> None:
                 unseen: ToolError | None = None
-                async with self._identity_guard(tab, verified.object_id, verified.name) as identity:
+                async with self._identity_guard(tab, verified.object_id, verified.name, ref.icons) as identity:
                     try:
                         # Le focus se donne le dernier, gardes posées et cadres cachés, juste avant la touche : une page qui réagit au
                         # focus (elle redessine sa liste, elle écrit) n'a ni la décision de l'opérateur ni la touche derrière elle.
@@ -1451,14 +1451,14 @@ class Actions:
                 await asyncio.wait({asking})
 
     @contextlib.asynccontextmanager
-    async def _identity_guard(self, tab: Tab, object_id: str, wanted: str) -> AsyncIterator[_Identity]:
+    async def _identity_guard(self, tab: Tab, object_id: str, wanted: str, icons: str) -> AsyncIterator[_Identity]:
         """Garder, le temps d'un geste, le nom et le rôle du contrôle visé tels que l'observation les a rendus.
 
         La garde est posée dans la page, qui annule tout évènement destiné au contrôle quand il a changé de sens ; l'état
         qu'elle a retenu se lit pendant le geste (``changed``) et, une fois levée, après lui (``state``).
         """
         try:
-            installed = await self._script(tab, "guard_identity", object_id=object_id, arguments=[{"value": wanted}])
+            installed = await self._script(tab, "guard_identity", object_id=object_id, arguments=[{"value": wanted}, {"value": icons}])
         except CdpError:
             raise ToolError("element_stale", i18n.say("err_stale_element")) from None
         guard = (installed.get("result") or {}).get("objectId")

@@ -219,6 +219,8 @@ class ElementRef:
     press_backend_id: int | None = None
     # Le nom vient de l'invite du champ (``placeholder``), qu'une page fait tourner : ce n'est pas l'identité du champ.
     name_from_placeholder: bool = False
+    # Les symboles que dessine un contrôle qui n'a ni texte ni étiquette, un par ligne : son nom vient d'eux.
+    icons: str = field(default="", repr=False)
     # Ce que certains attributs d'un champ disent de lui (``sensitive_field.account_hints``), lu par la porte seule.
     field_hints: tuple[str, ...] = field(default=(), repr=False)
 
@@ -1309,7 +1311,25 @@ def _element(
         press_backend_id=item.press.backend_id if item.press is not None else None,
         field_hints=_field_hints(node, editable),
         name_from_placeholder=name_from_placeholder(item.ax),
+        icons=_icons(dom, node),
     )
+
+
+def _icons(dom: Dom, node: DomNode) -> str:
+    """Les cibles des ``use`` sous un contrôle sans texte ni étiquette, dans l'ordre du document ; ``""`` sinon."""
+    if node.attributes.get("aria-label") or node.attributes.get("aria-labelledby"):
+        return ""
+    found: list[str] = []
+    stack = [node]
+    while stack:
+        current = stack.pop()
+        if current.node_type == 3 and current.text.strip():
+            return ""
+        if current.tag == "use":
+            found.append(current.attributes.get("href") or current.attributes.get("xlink:href") or "")
+        else:
+            stack.extend(reversed(dom.children(current)))
+    return "\n".join(found)
 
 
 def _field_hints(node: DomNode, editable: bool) -> tuple[str, ...]:
