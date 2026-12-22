@@ -12,6 +12,8 @@ import re
 import pytest
 from test_actions_integration import Rig, browser_home, launched, other_pages, pages, rig  # noqa: F401 - fixtures
 
+from mcp_server_diwall_browser.output import ToolError
+
 pytestmark = pytest.mark.browser
 
 PARTS = 14
@@ -101,3 +103,11 @@ async def test_a_tab_behind_another_keeps_what_the_document_holds_and_says_it_is
     assert [line for line in expected_lines() if line not in text] == []
     assert server["complete"] is False and server["incomplete_reason"] == "wheel_unanswered"
     assert server["tab_state"] == "hidden"
+
+
+async def test_a_region_the_page_does_not_have_is_refused_and_writes_nothing(rig: Rig) -> None:  # noqa: F811
+    tab = await rig.registry.open_tab(rig.pages.url("save-links.html"))
+    with pytest.raises(ToolError) as caught:
+        await rig.actions.save_page(tab.tab_id, "reponse", region="search")
+    assert caught.value.code == "invalid_arguments" and "search" in str(caught.value)
+    assert not [item for item in (rig.paths.project / "pages").rglob("*") if item.is_file()]
