@@ -41,7 +41,7 @@ async def test_an_option_that_gains_words_on_hover_is_clicked(rig: Rig) -> None:
         assert await audit(raw, "window.__audit.clicked") == ["Qwen4-Max"]
 
 
-@pytest.mark.parametrize("page", ["swap", "grows"])
+@pytest.mark.parametrize("page", ["swap", "grows", "label"])
 @pytest.mark.parametrize("unrestricted", [False, True])
 async def test_a_button_that_changes_its_meaning_on_hover_is_refused(rig: Rig, page: str, unrestricted: bool) -> None:  # noqa: F811
     if unrestricted:
