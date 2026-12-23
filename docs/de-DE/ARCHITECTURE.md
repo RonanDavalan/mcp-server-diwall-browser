@@ -7,7 +7,7 @@ Warum der Server so gebaut ist, wie er gebaut ist. Wie man ihn installiert und b
 
 ```
 das Sprachmodell, über seinen MCP-Client     liest, entscheidet, erklärt es dem Bediener
-        │  MCP über Standardeingabe und Standardausgabe: 16 Werkzeuge
+        │  MCP über Standardeingabe und Standardausgabe: 17 Werkzeuge
 mcp-server-diwall-browser                    Augen und Hände: beobachtet, handelt, lehnt ab
         │  Chrome DevTools Protocol, nur auf 127.0.0.1
 der Browser des Bedieners                    eigenes Profil, angemeldete Sitzungen
@@ -65,7 +65,7 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `browser_product` | die Familie, die das Profil angibt, gegen das gefundene Produkt (Opera an seinem User-Agent) und die Kennzeichnung eines Profilverzeichnisses |
 | `focus` | wo der Tastaturfokus ist: Rolle, Markierung und der Name, den der Browser liest, für `observe` |
 | `perception` | Snapshot, Markierungen, Baum, Bild, Masken, was unter den Obergrenzen behalten wird, Warten auf einen Text oder ein Element |
-| `observation_filter` | das optionale `region` und `contains` von `observe`: Sie verkleinern den Baum und die Elemente und lesen nur bereits geschwärzte Zeilen |
+| `observation_filter` | das optionale `region`, `contains` und `role` von `observe`: Sie verkleinern den Baum und die Elemente und lesen nur bereits geschwärzte Zeilen |
 | `page_sites` | die Seiten, deren Unterhaltung `save_page` Beitrag für Beitrag liest, und die Merkmale jeder Seite, an der echten Seite gemessen: Konstanten des Codes, nie ein Selektor des Modells |
 | `page_markup` | der sichtbare Text einer Seite als Blöcke (Absätze, Überschriften, Listen, Tabellen, Code), je Beitrag oder für die ganze Seite, nie ein Feldwert oder ein verborgener Text, und seine zwei Darstellungen, `markdown` und `html` |
 | `page_saver` | der Gang durch eine Seite von oben nach unten für `save_page`: die zusammengeführten Lesungen, jeder Beitrag einmal in der Reihenfolge der Seite, die Obergrenzen, `complete` und sein Grund, die geschriebene Datei |
@@ -79,7 +79,7 @@ Bedieners und die Ablehnungen, die nicht vom Urteil des Modells abhängen.
 | `evidence` | Aufnahmen und Downloads, ins verschlüsselte Verzeichnis geschrieben |
 | `upload` | das Depot der Dateien, die `upload_file` senden darf: sein Verzeichnis, seine Prüfungen, seine Liste |
 | `version` | die Version des installierten Pakets, an einer einzigen Stelle gelesen: `status` nennt sie, und ebenso die Meldung eines Profils, das einen Schlüssel enthält, den diese Version nicht kennt |
-| `write_guard` | hält die Anfragen eines Tabs für die Dauer einer Geste fest, damit entschieden wird, was die Geste die Seite abschicken lässt: Die Schreibvorgänge warten, die Lesevorgänge gehen weiter; und solange in einem Dokument Zugangsdaten getippt sind, lässt er jeden Schreibvorgang dieses Dokuments an einen Ursprung scheitern, den die Datei nicht nennt |
+| `write_guard` | hält die Anfragen eines Tabs für die Dauer einer Geste fest, damit entschieden wird, was die Geste die Seite abschicken lässt: Die Schreibvorgänge warten, die Lesevorgänge gehen weiter; und solange in einem Dokument Zugangsdaten getippt sind, lässt er jeden Schreibvorgang dieses Dokuments an einen Ursprung scheitern, den die Datei nicht nennt; er liest auch den Statuscode der Antwort auf jeden Schreibvorgang, den er freigibt, und sonst nichts von dieser Antwort; das Dokument erhält außerdem eine Inhaltsrichtlinie für seine Formulare und seine WebSockets, und die Shared Workers der Website sind auf die Ursprünge der Datei beschränkt |
 | `guide` | der Text, den das Modell beim Öffnen der Sitzung liest |
 | `gestures` | was zwischen den Aufrufen gilt: eine Geste je Tab und die Auslösungen, die vor einer Beobachtung nicht wiederholt werden |
 | `result_schema` | das Ausgabeschema jedes Werkzeugs, kurz, weil manche Clients es dem Modell zeigen |
@@ -107,6 +107,7 @@ auf. Tests prüfen das und dass kein Werkzeug die Ausgabestelle umgeht.
   Bedienerprofil kann sie nicht konfigurieren.
 - Bestätigung: Wenn die Berechtigungseinstellung fragt, wartet eine Aktion auf die Antwort des Bedieners in einem Fenster, das der Server öffnet.
 - Eingabe: Für die Dauer eines Textes, eines Passworts oder einer Enter-Taste werden die Frames des Dokuments mit `display: none` versteckt und danach so gezeigt, wie sie waren, und eine Eingabe, die kein Listener des Dokuments in ihrem Feld ankommen sah, wird mit `element_obscured` abgelehnt, nie mit `ok` beantwortet.
+- Ein Schritt, der dem Bediener gehört: `hand_over` fragt in einem Fenster des Servers, holt den Tab nur auf den Klick des Bedieners nach vorn, und das Tab-Register verweigert diesen Tab und die Fenster, die er öffnet, jedem Werkzeug, bis der Bediener antwortet; die Antwort sagt, wie es endete, und nie, was getippt wurde.
 - Dateien: `upload_file` sendet eine Datei nur aus einem Depot, das der Bediener im verschlüsselten Verzeichnis füllt, eine Datei pro Aufruf, nach dem Fenster, das die Berechtigungseinstellung verlangt und das die Datei und die Website nennt; das Modell liest die Datei nie und erhält nie ihren Pfad.
 - Im Zweifel abgelehnt: Eine nicht lesbare Mount-Tabelle, eine Maske, die sich nicht zeichnen lässt,
   oder ein Journal, das sich nicht schreiben lässt, endet in einer Ablehnung, nie in einer schwächeren
@@ -116,7 +117,7 @@ auf. Tests prüfen das und dass kein Werkzeug die Ausgabestelle umgeht.
 ## Warum ein von Hand geschriebener DevTools-Client mit einer Liste erlaubter Methoden
 
 Mit einer allgemeinen Automatisierungsbibliothek ist das, was der Server an den Browser senden kann, das,
-was die Bibliothek senden kann. Mit einem eigenen Client ist es eine Liste von 38 Methoden in einem
+was die Bibliothek senden kann. Mit einem eigenen Client ist es eine Liste von 43 Methoden in einem
 Modul, und ein Test vergleicht sie mit jedem Methodennamen im Code. Skripte werden nur aus einer Tabelle
 konstanter Texte gesendet und laufen in einer eigenen Welt, die die Seite nicht erreichen kann (eine isolierte
 Welt: Eine Seite, die `matches` oder `contains` umdefiniert, ändert für sie nichts); die Argumente eines Werkzeugs reisen im Feld `arguments` des Protokolls und

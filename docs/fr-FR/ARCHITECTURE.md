@@ -7,7 +7,7 @@ Pourquoi le serveur est construit comme il l'est. Comment l'installer et le lanc
 
 ```
 modèle de langage, par son client MCP        lit, décide, explique à l'opérateur
-        │  MCP sur l'entrée et la sortie standard : 16 outils
+        │  MCP sur l'entrée et la sortie standard : 17 outils
 mcp-server-diwall-browser                    yeux et mains : observe, agit, refuse
         │  Chrome DevTools Protocol, 127.0.0.1 seulement
 le navigateur de l'opérateur                 profil dédié, sessions authentifiées
@@ -61,7 +61,7 @@ du jugement du modèle.
 | `browser_product` | la famille que le profil déclare face au produit trouvé (Opera par son agent utilisateur) et la marque que porte un dossier de profil |
 | `focus` | où est le focus du clavier : rôle, repère et nom que le navigateur lit, pour `observe` |
 | `perception` | instantané, repères, arbre, image, masques, ce qui est gardé sous les plafonds, attente d'un texte ou d'un élément |
-| `observation_filter` | les paramètres facultatifs `region` et `contains` de `observe` : ils réduisent l'arbre et les éléments, en ne lisant que des lignes déjà expurgées |
+| `observation_filter` | les paramètres facultatifs `region`, `contains` et `role` de `observe` : ils réduisent l'arbre et les éléments, en ne lisant que des lignes déjà expurgées |
 | `page_sites` | les sites dont `save_page` lit la conversation tour par tour et les repères de chacun, mesurés sur la page réelle : des constantes du code, jamais un sélecteur du modèle |
 | `page_markup` | le texte visible d'une page en blocs (paragraphes, titres, listes, tableaux, code), par tour ou pour la page entière, jamais une valeur de champ ni un texte caché, et ses deux rendus, `markdown` et `html` |
 | `page_saver` | le parcours d'une page de haut en bas pour `save_page` : les lectures fusionnées, chaque tour gardé une fois dans l'ordre de la page, les plafonds, `complete` et sa raison, le fichier écrit |
@@ -75,7 +75,7 @@ du jugement du modèle.
 | `evidence` | captures et téléchargements écrits dans le répertoire chiffré |
 | `upload` | le dépôt de fichiers que `upload_file` peut envoyer : son répertoire, ses contrôles, sa liste |
 | `version` | la version du paquet installé, lue à un seul endroit : `status` la dit, et le message d'un profil qui porte une clé que cette version ne connaît pas aussi |
-| `write_guard` | retient les requêtes d'un onglet le temps d'un geste, pour que ce que le geste fait partir de la page soit décidé une fois : les écritures attendent, les lectures repartent ; et, tant qu'un identifiant est saisi dans un document, fait échouer toute écriture de ce document vers une origine que le fichier ne nomme pas |
+| `write_guard` | retient les requêtes d'un onglet le temps d'un geste, pour que ce que le geste fait partir de la page soit décidé une fois : les écritures attendent, les lectures repartent ; et, tant qu'un identifiant est saisi dans un document, fait échouer toute écriture de ce document vers une origine que le fichier ne nomme pas ; il lit aussi le code de réponse de chaque écriture qu'il libère, et rien d'autre de cette réponse ; le document reçoit aussi une politique de contenu pour ses formulaires et ses WebSocket, et les travailleurs partagés du site sont confinés aux origines du fichier |
 | `guide` | le texte que lit le modèle à l'ouverture de la session |
 | `gestures` | ce qui tient d'un appel à l'autre : un geste par onglet, et les activations qui ne se refont pas avant une observation |
 | `result_schema` | le schéma de sortie de chaque outil, court parce que des clients le montrent au modèle |
@@ -102,6 +102,7 @@ tests vérifient cela, et qu'aucun outil ne contourne le point de sortie.
   peuvent qu'ajouter un verrou ; rien n'en retire, et le profil de l'opérateur ne peut pas les configurer.
 - Confirmation : quand le réglage des permissions demande, une action attend la réponse de l'opérateur dans une fenêtre que le serveur ouvre.
 - Saisie : le temps d'un texte, d'un mot de passe ou d'une touche Entrée, les cadres du document sont cachés par `display: none` puis montrés comme ils étaient, et une entrée qu'aucun écouteur du document n'a vue arriver dans son champ est refusée par `element_obscured`, jamais répondue `ok`.
+- Une étape qui est à l'opérateur : `hand_over` demande dans une fenêtre du serveur, n'amène l'onglet devant que sur le clic de l'opérateur, et le registre des onglets refuse cet onglet, et les fenêtres qu'il ouvre, à tous les outils jusqu'à la réponse de l'opérateur ; la réponse dit comment cela s'est fini et jamais ce qui a été tapé.
 - Fichiers : `upload_file` n'envoie un fichier que depuis un dépôt que l'opérateur remplit dans le répertoire chiffré, un fichier par appel, après la fenêtre que le réglage des permissions demande, qui nomme le fichier et le site ; le modèle ne lit jamais le fichier et ne reçoit jamais son chemin.
 - Échec fermé : une table des montages illisible, un masque qui ne peut pas être dessiné ou un journal qui ne peut pas être
   écrit aboutit à un refus, jamais à un contrôle plus faible.
@@ -110,7 +111,7 @@ tests vérifient cela, et qu'aucun outil ne contourne le point de sortie.
 ## Pourquoi un client DevTools écrit à la main, avec une liste de méthodes autorisées
 
 Avec une bibliothèque d'automatisation générale, ce que le serveur peut envoyer au navigateur est ce que la bibliothèque
-peut envoyer. Avec son propre client, c'est une liste de 38 méthodes dans un seul module, et un test la compare à chaque nom
+peut envoyer. Avec son propre client, c'est une liste de 43 méthodes dans un seul module, et un test la compare à chaque nom
 de méthode du code. Les scripts ne sont envoyés qu'à partir d'une table de textes constants, et ils tournent dans un monde à eux que la page ne peut pas atteindre (un monde
 isolé : une page qui redéfinit `matches` ou `contains` ne change rien pour eux) ; les arguments d'un outil
 voyagent dans le champ `arguments` du protocole et ne sont jamais formatés dans un script.

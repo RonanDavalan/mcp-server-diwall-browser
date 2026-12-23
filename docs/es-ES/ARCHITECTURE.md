@@ -7,7 +7,7 @@ Por qué el servidor está construido como está. Cómo instalarlo y ejecutarlo 
 
 ```
 el modelo de lenguaje, a través de su cliente MCP    lee, decide, se lo explica al operador
-        │  MCP por la entrada y la salida estándar: 16 herramientas
+        │  MCP por la entrada y la salida estándar: 17 herramientas
 mcp-server-diwall-browser                            ojos y manos: observa, actúa, rechaza
         │  Chrome DevTools Protocol, solo 127.0.0.1
 el navegador del operador                            perfil dedicado, sesiones autenticadas
@@ -63,7 +63,7 @@ rechazos que no dependen del criterio del modelo.
 | `browser_product` | la familia que declara el perfil frente al producto encontrado (Opera por su agente de usuario) y la marca de un directorio de perfil |
 | `focus` | dónde está el foco del teclado: rol, marca y el nombre que lee el navegador, para `observe` |
 | `perception` | instantánea, marcas, árbol, imagen, máscaras, lo que se conserva bajo los topes, espera de un texto o de un elemento |
-| `observation_filter` | los parámetros opcionales `region` y `contains` de `observe`: reducen el árbol y los elementos, leyendo solo líneas ya censuradas |
+| `observation_filter` | los parámetros opcionales `region`, `contains` y `role` de `observe`: reducen el árbol y los elementos, leyendo solo líneas ya censuradas |
 | `page_sites` | los sitios cuya conversación lee `save_page` turno a turno y las marcas de cada uno, medidas en la página real: constantes del código, nunca un selector del modelo |
 | `page_markup` | el texto visible de una página en bloques (párrafos, títulos, listas, tablas, código), por turno o para la página entera, nunca un valor de campo ni un texto oculto, y sus dos representaciones, `markdown` y `html` |
 | `page_saver` | el recorrido de una página de arriba abajo para `save_page`: las lecturas fusionadas, cada turno guardado una vez en el orden de la página, los límites, `complete` y su razón, el archivo escrito |
@@ -77,7 +77,7 @@ rechazos que no dependen del criterio del modelo.
 | `evidence` | capturas y descargas escritas en el directorio cifrado |
 | `upload` | el depósito de archivos que `upload_file` puede enviar: su directorio, sus comprobaciones, su lista |
 | `version` | la versión del paquete instalado, leída en un solo lugar: `status` la dice, y también el mensaje de un perfil que lleva una clave que esta versión no conoce |
-| `write_guard` | retiene las peticiones de una pestaña durante un gesto, para que lo que el gesto hace salir de la página se decida una vez: las escrituras esperan, las lecturas siguen; y, mientras se escribe una credencial en un documento, hace fallar toda escritura de ese documento hacia un origen que el archivo no nombra |
+| `write_guard` | retiene las peticiones de una pestaña durante un gesto, para que lo que el gesto hace salir de la página se decida una vez: las escrituras esperan, las lecturas siguen; y, mientras se escribe una credencial en un documento, hace fallar toda escritura de ese documento hacia un origen que el archivo no nombra; también lee el código de respuesta de cada escritura que libera, y nada más de esa respuesta; el documento recibe además una política de contenido para sus formularios y sus WebSockets, y los trabajadores compartidos del sitio quedan confinados a los orígenes del archivo |
 | `guide` | el texto que lee el modelo cuando se abre la sesión |
 | `gestures` | lo que se mantiene entre llamadas: un gesto por pestaña, y las activaciones que no se repiten antes de una observación |
 | `result_schema` | el esquema de salida de cada herramienta, corto porque algunos clientes lo muestran al modelo |
@@ -103,6 +103,7 @@ Las pruebas lo comprueban, y también que ninguna herramienta evita el punto de 
   añadir un bloqueo; nada quita uno, y el perfil del operador no puede configurarlos.
 - Confirmación: cuando el ajuste de permisos pregunta, una acción espera la respuesta del operador en una ventana que abre el servidor.
 - Escritura: mientras dura un texto, una contraseña o una tecla Enter, los marcos del documento se ocultan con `display: none` y se muestran de nuevo como estaban, y una entrada que ningún escuchador del documento vio llegar a su campo se rechaza con `element_obscured`, nunca se responde `ok`.
+- Un paso que es del operador: `hand_over` pregunta en una ventana del servidor, trae la pestaña delante solo con el clic del operador, y el registro de pestañas niega esa pestaña, y las ventanas que abre, a todas las herramientas hasta que el operador responde; la respuesta dice cómo terminó y nunca lo que se escribió.
 - Archivos: `upload_file` solo envía un archivo desde un depósito que el operador llena dentro del directorio cifrado, un archivo por llamada, tras la ventana que pide el ajuste de permisos, que nombra el archivo y el sitio; el modelo nunca lee el archivo y nunca recibe su ruta.
 - Fallo cerrado: una tabla de montajes ilegible, una máscara que no se puede dibujar o un diario que no se puede
   escribir acaban en un rechazo, nunca en una comprobación más débil.
@@ -111,7 +112,7 @@ Las pruebas lo comprueban, y también que ninguna herramienta evita el punto de 
 ## Por qué un cliente de DevTools escrito a mano, con una lista de métodos permitidos
 
 Con una biblioteca de automatización general, lo que el servidor puede enviar al navegador es lo que la biblioteca puede
-enviar. Con un cliente propio, es una lista de 38 métodos en un módulo, y una prueba la compara con
+enviar. Con un cliente propio, es una lista de 43 métodos en un módulo, y una prueba la compara con
 cada nombre de método del código. Los scripts se envían solo desde una tabla de textos constantes y se ejecutan en un mundo propio al que la página no llega (un mundo
 aislado: una página que redefine `matches` o `contains` no cambia nada para ellos); los argumentos
 de una herramienta viajan en el campo `arguments` del protocolo y nunca se formatean dentro de un script.

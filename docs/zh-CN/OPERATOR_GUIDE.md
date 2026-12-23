@@ -230,7 +230,7 @@ result: conforming
 
 ### 2.1 连接 MCP 客户端
 
-服务器把操作者在浏览器中的双手（操作者已登录的浏览器）交给接收它十六个工具的模型。客户端的配置决定哪个模型接收这些工具，以及它还拥有什么（shell、写文件的权利）。下面三种配置针对 OpenCode（测量版本 2.0.29）；启动服务器的命令及其环境变量，无论用哪个客户端，都与 `README.md` 中相同。请把仓库的克隆路径和配置文件路径换成您自己的。
+服务器把操作者在浏览器中的双手（操作者已登录的浏览器）交给接收它十七个工具的模型。客户端的配置决定哪个模型接收这些工具，以及它还拥有什么（shell、写文件的权利）。下面三种配置针对 OpenCode（测量版本 2.0.29）；启动服务器的命令及其环境变量，无论用哪个客户端，都与 `README.md` 中相同。请把仓库的克隆路径和配置文件路径换成您自己的。
 
 每个配置块都是 `~/.config/opencode/opencode.jsonc`（全局文件）或某个项目根目录下 `opencode.jsonc` 的一部分。服务器自身的声明在三者中相同。配置文件要求绝对路径且不展开 `~`：下面这条命令打印带您主目录的声明，可直接粘贴：
 
@@ -275,11 +275,11 @@ EOF
 }
 ```
 
-它给模型的是：十六个工具只存在于 `navigateur` 智能体中，且在该智能体里没有您的回答就没有 shell、也不能写文件。其他任何智能体、任何项目都看不到服务器的任何工具。
+它给模型的是：十七个工具只存在于 `navigateur` 智能体中，且在该智能体里没有您的回答就没有 shell、也不能写文件。其他任何智能体、任何项目都看不到服务器的任何工具。
 
-**仅一个项目。** 上面的声明去掉 `tools` 和 `agent` 两块，放进您进行浏览的那个项目的 `opencode.jsonc`。它给模型的是：在该目录中运行的每个智能体都获得十六个工具，权限即该智能体已有的权限（如果全局文件允许，包括 shell）；其他地方一无所有。
+**仅一个项目。** 上面的声明去掉 `tools` 和 `agent` 两块，放进您进行浏览的那个项目的 `opencode.jsonc`。它给模型的是：在该目录中运行的每个智能体都获得十七个工具，权限即该智能体已有的权限（如果全局文件允许，包括 shell）；其他地方一无所有。
 
-**全局，常开。** 只有声明，放在全局文件中。它给模型的是：每个项目、每个模型的每个会话都获得十六个工具，包括正在阅读一个并非您自己仓库内容的模型，并带有全局文件授予的全部 shell 和写入权限。这是三者中最不安全的一种；请在清楚这一点的前提下选择。
+**全局，常开。** 只有声明，放在全局文件中。它给模型的是：每个项目、每个模型的每个会话都获得十七个工具，包括正在阅读一个并非您自己仓库内容的模型，并带有全局文件授予的全部 shell 和写入权限。这是三者中最不安全的一种；请在清楚这一点的前提下选择。
 
 实测结果（OpenCode 2.0.29，使用非 Claude 模型），采用第一种配置：
 
@@ -294,7 +294,7 @@ OpenCode 的服务器子进程从 OpenCode 的服务继承了 `DISPLAY` 和 `WAY
 有些客户端让模型编写调用工具的代码（Code Mode）：代码读取每个结果，只返回它选择返回的内容。服务器不运行任何代码，也没有为此添加工具；每一项防护措施逐次调用都成立。
 
 - 每个结果提供两次且内容完全一致：第一个文本内容（JSON），以及由工具 `outputSchema` 描述的 `structuredContent`。键位于 `server`（服务器陈述的内容）和 `page_content`（页面包含的内容）之下；`list_tabs` 在 `server.tabs` 中给出标签页。图像仍是第二个内容：它到达模型，不到达代码。
-- 实测：Claude Code 2.1.332 用结构化结果代替文本给模型，并保留图像；OpenCode 2.4.1 无论有无结构化结果都给代码同一个对象，保留图像，并在其工具目录中显示输出类型（系统提示词多约 3 KB，只付一次，且目录中显示十六个工具中的一个而非两个）。一次调用的结果在两者中占用的空间相同。
+- 实测：Claude Code 2.1.332 用结构化结果代替文本给模型，并保留图像；OpenCode 2.4.1 无论有无结构化结果都给代码同一个对象，保留图像，并在其工具目录中显示输出类型（系统提示词多约 3 KB，只付一次，且目录中显示十七个工具中的一个而非两个）。一次调用的结果在两者中占用的空间相同。
 - 在 OpenCode 2.4.1 下，被拒绝的调用以错误形式到达代码，错误消息是完整结果的 JSON；代码解析它来读取 `server.error.code` 和 `server.executed`。
 - 一个标签页一次只执行一个操作：第二个会以 `gesture_in_progress` 拒绝。一次只打开一个确认窗口：另一个调用要排队等待。
 - 已发出内容的点击或按键、属于发送、付款、删除或机密变更的操作、或没有完成的操作，在该操作返回结果之后重新观察该标签页之前，不会在同一元素上重复执行：`gesture_already_executed`。
@@ -333,7 +333,7 @@ LISTEN 0      10         127.0.0.1:9222      0.0.0.0:*
 
 像在平常浏览器中一样，在这个浏览器中登录一次您的各个网站。服务器在这些已登录的会话中工作；它只从凭据文件输入密码（第 6 节）。
 
-当服务器处于附加状态时，该浏览器拒绝所有下载，包括您自己标签页中的下载，只有服务器某次点击或回车前后的短暂窗口除外。要自己下载文件，请停止服务器或 MCP 客户端：服务器的连接一结束，下载立即恢复。
+当服务器处于附加状态时，只有从服务器某次点击或回车起、到 `limits.download_window_ms` 结束为止，下载才会被接受：全新安装不设结束时间，因此您在这样一次操作之后在该浏览器里自己下载的文件会落入加密目录的 `downloads/` 下，模型既不知道它的名称，也不知道它的网站。若窗口有界或为 `0`，窗口之外的下载会被拒绝，您自己标签页中的下载也一样。加密目录关闭时该窗口也随之关闭。要下载到您平常的目录，请停止服务器或 MCP 客户端：服务器的连接一结束，下载立即恢复。
 
 ## 4. 加密目录
 
@@ -394,7 +394,8 @@ rmdir ~/Vaults/Main
 - 更新不会改变已有安装：服务器不改写您的配置文件，配置文件中没有的键保持原来的含义。
 - 限制的方法：`mcp-server-diwall-browser-setup permissions` 提供 `Free`（自由）、`Ask me before acting`（操作前询问我）和 `Read only`（只读），可用于所有网站或逐个网站；`origin_policy` 限制网站（见下文）。
 - 让已有安装变为自由：从随附的 `profile-free.json` 中取上述键写入您的 `profile.json`，或在 `permissions` 中选择 `Free`，它会写入这些键。
-- 示例是完整的配置文件：随软件包安装在 `/usr/share/doc/mcp-server-diwall-browser/examples/`，在仓库中位于 `docs/examples/`：`profile-free.json`、`profile-like-0.0.2.json` 和 `profile-like-0.0.1.json`，附有说明需要替换什么的 `README.md`。
+- 示例是完整的配置文件：随软件包安装在 `/usr/share/doc/mcp-server-diwall-browser/examples/`，在仓库中位于 `docs/examples/`：`profile-free.json`、`profile-like-0.0.2.json`、`profile-like-0.0.1.json` 和 `profile-account-that-matters.json`，附有说明需要替换什么的 `README.md`。
+- 出错会付出代价的账户：在终端中执行 `mcp-server-diwall-browser-setup permissions --example account-that-matters`，它询问要放行的网站（每行一个，地址会缩减为其来源，最后在空行按回车），用每项一句话说明会改变什么，当您输入它要求的词（`yes`）时才写入，写入前先把您的配置复制到 `profile.json.bak-<date>`。它写入的内容：只含这些网站的 `origin_policy: strict`、`open_local: false`、`check_destinations: true`、不含 `local_model_origins`、模式 `manual` 外加一条规则（每次发送、页面提问、文件、付款、删除和机密变更之前都保留一个窗口），并且没有 `limits` 块，因此每个上限都回到未写它的配置的取值（每个服务器进程 1000 次操作和 200 个页面，每小时 30 次无窗口操作，下载被阻止）。此时窗口只有两个回答：`This time only` 和 `Do not allow`。您的目录、浏览器、语言、`permissions.wait_s` 和 `permissions.notify_command` 保留；`permissions.rules` 的其他规则被移除。这并不使服务器适用于银行：窗口只是询问，由回答的人决定，第 12 节的局限依然适用。同样的设置在 `profile-account-that-matters.json` 中。
 
 页面可能带有写给模型看的文字，而在自由设置下，这样的文字与付款或删除之间没有任何窗口。要保护自己，请选择 `Ask me before acting`，在 `strict` 或 `discovery` 下列出您的网站，或给模型一个单独的账户（[选择您的级别](https://mcp-diwall.davalan.fr/zh-cn/guides/choose-your-level/)）。
 
@@ -503,7 +504,7 @@ chmod 700 ~/.config/mcp-server-diwall-browser
   | `max_origin_windows` | `5` | 一个进程为新来源打开的窗口数（`discovery`） |
   | `max_post_body_bytes` | `262144` | 检查的请求正文字节数 |
 
-- `upload_dir`（可选）：`upload_file` 可发送文件的投放目录（第 9 节）：加密目录内的绝对路径，解析链接后判断；缺省为 `<secrets_dir>/mcp-server-diwall-browser/depot`。卷外路径，或服务器自己写入的目录之一（`credentials`、`journal`、`evidence`、`downloads`、`run`、`browser-profile`），会被拒绝（`profile_invalid`）。
+- `upload_dir`（可选）：`upload_file` 可发送文件的投放目录（第 9 节）：加密目录内的绝对路径，解析链接后判断；缺省为 `<secrets_dir>/mcp-server-diwall-browser/depot`。卷外路径，或服务器自己写入的目录之一（`credentials`、`journal`、`evidence`、`pages`、`downloads`、`run`、`browser-profile`）或包含它们的目录，会被拒绝（`profile_invalid`）。
 - `label`（可选）：本配置文件的名称，小写字母、数字或 `-`。它出现在每个窗口标题末尾（`Diwall MCP — Payment — perso`），给模型的拒绝信息和 `status` 也带有它：一个桌面上有两个配置文件时，您能看出是哪个在询问。
 - `language`（可选）：服务器打开的每个窗口以及描述权限设置的文字所用语言，取 `auto`、`en`、`fr`、`de`、`es` 和 `zh`（简体中文）之一；默认 `auto` 跟随服务器进程的区域设置（依次 `LC_ALL`、`LC_MESSAGES`、`LANG`，所有 `zh*` 区域设置都给中文），若都不指向这五种语言则用英语。由服务管理器启动的服务器没有区域设置：请在此写明语言。机器上没有能显示中文的字体（`fc-list :lang=zh-cn` 为空）时，中文窗口改用英语显示，而不是显示空白方框。`status` 给出 `language`：该键值和实际显示的语言。任何其他值都被拒绝（`profile_invalid`）。`mcp-server-diwall-browser-setup language CODE` 写入该键，`mcp-server-diwall-browser-setup normal` 会把您会话的语言写进专用账户的配置文件（该账户的服务器没有区域设置）。安装助手、`server.error` 的拒绝信息、保存页面的标记以及 `mcp-server-diwall-browser-credential-create` 的帮助使用同一语言。`permissions` 知情确认要求您输入的词就是该语言的词（`yes`、`oui`、`ja`、`sí`、`是`）。无论语言为何，`gocryptfs` 的提示（`Password:`、`Repeat:`）是它自己的英文提示。
 - `permissions.mode`（可选）：服务器对检测到的操作如何处理，取 `read_only`、`manual`、`accept_submits`、`session`、`dont_ask` 和 `bypass` 之一；缺省为 `manual`，全新安装的配置文件为 `bypass`。任何其他值被拒绝（`profile_invalid`）。各模式的作用见下文“权限模式”。
@@ -590,7 +591,7 @@ grep profile_changed ~/Vaults/Main/mcp-server-diwall-browser/journal/operations.
 
 `manual` 是没有 `permissions` 键的配置文件的行为；全新安装写入 `bypass`。`permissions.rules` 让某个网站区别对待。每条规则有 `origins`（按 `allowed_origins` 写法的来源或子域通配符，或表示所有网站的 `"*"`），然后是 `mode`，或名为 `allow`、`ask`、`ask_once`、`deny` 的类别列表，或两者兼有。对某网站上的一个操作：基准取文件顺序中第一条覆盖该网站且带 `mode` 的规则的模式，否则取 `permissions.mode`；如果覆盖该网站的规则在某个列表中点名了该类别，则这些列表中最严格的一个取代基准（`deny` 先于 `ask`，再先于 `ask_once`，再先于 `allow`）；`confirm_each_change` 中的网站对 `edit`、`submit` 和 `dialog` 至少保持 `ask`，无论其他怎么写。因此向配置文件添加一行可以关闭某个操作，却无法打开另一行关闭的内容。文件每次调用都重新读取。
 
-三个例子。一个聊天网站，提问不弹窗即可发出，其余不变：
+示例。一个聊天网站，提问不弹窗即可发出，其余不变：
 
 ```
 "permissions": {"mode": "manual", "rules": [{"origins": ["https://chat.example.invalid"], "mode": "accept_submits"}]}
@@ -606,6 +607,12 @@ grep profile_changed ~/Vaults/Main/mcp-server-diwall-browser/journal/operations.
 
 ```
 "permissions": {"mode": "bypass", "rules": [{"origins": ["*"], "deny": ["deletion"]}]}
+```
+
+如果您希望某网站每次发送前都有窗口，不论之前回答过什么：`ask` 列表中点名了这些操作的规则会让窗口只保留两个回答。上一节的命令为所有网站写入这样的规则。
+
+```
+"permissions": {"mode": "manual", "rules": [{"origins": ["*"], "ask": ["submit", "dialog", "upload", "payment", "deletion", "secret_change"]}]}
 ```
 
 一个您发送申报、并希望每笔真实付款都弹窗询问的网站，例如社保缴费网站：发送不经窗口通过，服务器检测到的付款每次都打开窗口。
@@ -658,7 +665,7 @@ chmod 600 ~/Vaults/Main/mcp-server-diwall-browser/credentials/account.json
 
 来源是确切的：协议、主机和端口。使用上面的文件，`https://account.example.invalid` 的页面收到凭据；`http://account.example.invalid`、`https://account.example.invalid:8443` 和 `https://www.account.example.invalid` 收不到（`credential_not_bound`）。模型用 `credential_ref`（`{"key": "password"}`，或当多个文件绑定同一来源时 `{"key": "password", "name": "account"}`）请求某个值；该值由服务器输入，从不出现在结果中。密码只进入服务器认定为敏感的字段（`password` 类型、某个 `autocomplete` 值或它认识的名称）：在普通文本字段中会被拒绝（`sensitive_value_refused`），因为输入在那里的内容在页面和图像中仍然可读。用户名可进入任何字段。
 
-凭据也只发往它的来源。当字段所在表单提交到文件未列出的来源时，带 `credential_ref` 的 `fill` 被拒绝（`credential_origin_mismatch`；任何窗口都无法放行）。并且在该标签页的文档存续期间，该文档发往文件未列出来源的所有写请求都会在浏览器中失败，无论是否伴随操作、处于哪种模式、是否声明：填写之后更改表单提交地址、或在字段变化时发送字段的页面，什么也到不了。对这样一个文档的表单做会发往未列出来源的点击或回车，在任何窗口出现之前以同一代码拒绝，什么也不按下。当页面随登录一起向第三方发送某个测量数据时，只有那次写请求失败，结果会说明；当它没有别的可发时，该操作以同一代码拒绝。只做读取的请求（例如在地址里带值请求一张图片）不被扣住。标签页中的新文档或另一个标签页不带任何绑定。
+凭据也只发往它的来源。当字段所在表单或它的某个按钮提交到文件未列出的来源（按浏览器自己解析地址的结果），或页面向这样的来源保持着一个打开的 WebSocket（例如登录页上另一家公司的聊天窗口：请关闭它，或自己输入该值）时，带 `credential_ref` 的 `fill` 被拒绝（`credential_origin_mismatch`；任何窗口都无法放行）。在输入任何内容之前，该文档还会收到一项与它同寿的内容策略：它的表单（包括在新窗口中的）和新的 WebSocket 只能到达文件列出的来源。该网站的 shared worker 也只能到达这些来源，您自己标签页中的也一样，直到该文档消失。并且在该标签页的文档存续期间，该文档发往文件未列出来源的所有写请求都会在浏览器中失败，无论是否伴随操作、处于哪种模式、是否声明：填写之后更改表单提交地址、或在字段变化时发送字段的页面，什么也到不了。对这样一个文档的表单做会发往未列出来源的点击或回车，在任何窗口出现之前以同一代码拒绝，什么也不按下。当页面随登录一起向第三方发送某个测量数据时，只有那次写请求失败，结果会说明；当它没有别的可发时，该操作以同一代码拒绝。只做读取的请求（例如在地址里带值请求一张图片）不被扣住。标签页中的新文档或另一个标签页不带任何绑定。
 
 ### 生成带密码的凭据文件
 
@@ -760,13 +767,17 @@ cd ~/mcp-server-diwall-browser
 
 `observe` 结果有三个键：`ok`、`server` 和 `page_content`。服务器陈述的内容在 `server` 下：`tab_id`、`snapshot_id`（操作时与标记一起指明）、`origin`、`loader_id`、`viewport`、`capture`、`counters` 和 `notices`。页面包含的内容在 `page_content` 下：`title`、`tree`（每个节点一行文本）和 `elements`（各带其 `mark`、`role`、`name`、`value` 和 `state`）。在结果根部查找 `tab_id` 的客户端什么也找不到。
 
-`observe` 有两个可选参数，在第 12 节的上限之前缩小无障碍树和元素，且既不改变页面也不改变图像。`region` 是页面的一个地标（`banner`、`navigation`、`main`、`contentinfo`、`complementary`、`form`、`search` 或 `dialog`）：只返回它的子树，以及同名的所有地标。`contains` 是一段文字，比较时忽略大小写、重音符号和多余空格：返回含有它的树行、它们的祖先以及两侧各两行上下文。保留下来的标记从 1 重新编号，只在该次观察内有效。`counters` 随之增加 `lines_before_filter`、`lines_after_filter`，以及在带 `region` 时的 `region_found`；页面没有该地标时其值为 false（空树，不是错误）。两个参数都不带时结果与以前相同，三个计数器不出现。
+`observe` 有三个可选参数，在第 12 节的上限之前缩小无障碍树和元素，且既不改变页面也不改变图像。`region` 是页面的一个地标（`banner`、`navigation`、`main`、`contentinfo`、`complementary`、`form`、`search` 或 `dialog`）：只返回它的子树，以及同名的所有地标。`contains` 是一段文字，比较时忽略大小写、重音符号和多余空格：返回含有它的树行、它们的祖先以及两侧各两行上下文。保留下来的标记从 1 重新编号，只在该次观察内有效。`counters` 随之增加 `lines_before_filter`、`lines_after_filter`，以及在带 `region` 时的 `region_found`；页面没有该地标时其值为 false（空树，不是错误）。`role` 是可操作元素的一种角色（`textbox`、`button`、`link`、`combobox` 等）：只返回该角色的元素及其在树中的祖先。它能找到没有名称的字段，这是 `contains` 做不到的。与 `contains` 同用时，只保留该角色中自身行带有该文字的元素，不附上下文行。`role` 不过滤 `include text`。三个参数都不带时结果与以前相同，过滤器的计数器不出现。
+
+一次观察的代价以及如何少要一些，在二十个无账户的公开页面上实测：对长页面做一次完整观察要消耗模型上下文 13 000 到 19 000 个 token，其中图像约占 1 500；`contains` 把它降到 3 000 至 4 600，`role` `textbox` 约 1 900，而不带 `image` 的 `include` 省掉图像。`region` `main` 按中位数保留页面的四分之三，省得很少。模型收到的指南说明了这一点。
+
+有三样东西不再重复。没有角色和名称、只包着一个有名称控件，或被一个有名称控件包着的容器，不再有自己的标记（当页面把它放进 `Tab` 顺序时保留）。字段的长值（超过 120 个字符）完整给出时带 `value_length`，编辑器的文字此时不再在树中逐行重复；其中的链接和按钮仍保留。`tab_in_background` 提示在某标签页第一次完整给出，之后只用一行。
 
 `contains` 在服务器已扣下敏感字段值之后读取树行，因此无法用它猜密码：仅是密码字段值的文字什么也不返回（`tests/test_perception_filter.py`、`tests/test_perception_integration.py`）。
 
 ### 在可编辑区域写入，以及读取长文本
 
-`fill` 写入 `input`、`textarea` 和可编辑区域：角色为 `textbox` 且 `contenteditable` 属性为空、`true` 或 `plaintext-only` 的元素，社交网络和消息页面的文本编辑器正是如此。角色为 `textbox` 但不可编辑的 `div` 被拒绝（`unsupported_element`），可编辑区域上的 `credential_ref` 也一样：机密只进入输入字段。服务器用选区选中区域内容，然后插入文本，因此 `clear` 会替换区域原有内容。
+`fill` 写入 `input`、`textarea` 和可编辑区域：角色为 `textbox` 且 `contenteditable` 属性为空、`true` 或 `plaintext-only` 的元素，社交网络和消息页面的文本编辑器正是如此。带元素标记时（与 `at_focus` 一样），`fill` 还会写入 `contenteditable` 已开启且没有字段角色的元素。角色为 `textbox` 但不可编辑的 `div` 被拒绝（`unsupported_element`），可编辑区域上的 `credential_ref` 也一样：机密只进入输入字段。服务器用选区选中区域内容，然后插入文本，因此 `clear` 会替换区域原有内容。
 
 多行文本带换行插入，不按任何键：只在回车键上发送消息的页面什么也收不到。在 Google Chrome 155.0.8059.84 上实测，测试页面的编辑器只在回车时计一次发送：三行文字在编辑器中得到三行，计数为 0；在同一编辑器上用 `press_key` 的回车键得到计数 1。
 
@@ -782,7 +793,7 @@ cd ~/mcp-server-diwall-browser
 
 无论返回什么，`observe` 都说明焦点在哪里：没有元素拥有焦点时 `server.focused` 为 `null`，否则包含 `role`、`marked`（该元素有标记）和 `named`；页面给该元素的名称在 `page_content.focused.name` 中，依次取自其可访问名称、描述（工具提示）、`aria-label`、`title`；没有名称的焦点为 `named: false`，只有图像能看出它。这样模型知道 `Tab` 把它带到了哪里，而不只靠图像。名称表明会更换身份的控件（`Basculer sur …`、`Switch to …`、`Wechseln zu …`、`Cambiar a …`，更换配置文件或账户）会在 `server.notices` 中留下 `account_switch` 提示：它改变网站据以行事的身份，这是账户状态的变更而非导航。
 
-当页面监听某个包裹图像的无角色容器（缩略图网格的单元格）或把它放进 `Tab` 顺序中，且没有带标记的链接或按钮包含它或位于其内时，该容器有自己的标记；标记带页面赋予它的名称：`aria-label`，否则取其内容的文字、`aria-label` 或 `alt`（`role` `generic`，`clickable_generic` 为 true）。在该标记上点击或回车会打开缩略图。没有任何名称的单元格标记名称为空；只有图像说明它是什么。
+当页面监听某个包裹图像的无角色容器（缩略图网格的单元格）或把它放进 `Tab` 顺序中，且没有带标记的链接或按钮包含它或位于其内时，该容器有自己的标记；标记带页面赋予它的名称：`aria-label`，否则取其内容的文字、`aria-label` 或 `alt`（`role` `generic`，`clickable_generic` 为 true）。在该标记上点击或回车会打开缩略图。没有任何名称的单元格标记名称为空；只有图像说明它是什么。只含文字、用 `Tab` 到达的无角色可点击容器（可切换的标签片），当文字短于 200 个字符时用它作名称。
 
 ### 读取页面全部文字，以及页面没有展示的内容
 
@@ -791,6 +802,8 @@ cd ~/mcp-server-diwall-browser
 与页面同源（协议、主机、端口相同）、可见且没有 `sandbox` 属性的框架文字单独放在 `page_content.frames` 下。框架内部不产生标记、字段或图像，框架在图像中保持遮盖。无论允许哪些来源，其他来源的框架从不读取：它是第三方内容（广告、付款或登录组件、验证码），其中的银行卡字段必须保持不可见。什么也不绘制的框架（隐藏、透明）既不遮盖也不读取。
 
 三条提示和一个计数器说明页面对模型隐藏了什么。`layer_not_in_tree`：页面上方绘制的图层（页面从树中拿掉的 Cookie 横幅）盖住了元素，这些元素带 `covered: true`。`page_not_painted`：树为空、页面仍在构建、标签页未绘制，或页面没有文字（图像、画布）；请等待某段文字、再次观察，否则在新标签页打开页面。`pdf_in_tab`：文档是浏览器在自带阅读器中显示的 PDF，不发布任何文字；`observe` 在那里读不到，下载它（页面的按钮，或用 `open_tab` 打开其地址）会把它放进加密目录，由您或您的智能体阅读。`text_area_unmarked`（附 `counters.text_areas_unmarked`）：人能看到的一个文本区域没有标记。提示 `layer_not_in_tree`（附 `counters.layers_not_in_tree`）、提示 `text_area_unmarked`、无标记回车的拒绝 `unsupported_element` 以及不在树中的图层之下的 `element_obscured` 拒绝都指出同一条出路：可见而无标记的元素用键盘到达，`Tab` 移到它，然后带 `at_focus` 的 `press_key` 回车（文本区域用带 `at_focus` 的 `fill`）；模型绝不据此认定不可能。
+
+单页应用常给 `body` 零高度和 `overflow: hidden`，把一切画在文档流之外。浏览器把这个 `overflow` 应用到窗口而不是 `body`（当 `html` 本身什么也不裁剪且两者都未声明 `contain` 时），因此服务器不再把这样的页面视为隐藏，而是返回它的树（`tests/test_empty_body_integration.py`）。`html` 的 `overflow` 永远不算；`clip`、`clip-path` 和 `contain` 永远算。
 
 您的点击打开的菜单或列表中的选项（聊天网站的模型列表、设置菜单）在无障碍树中，各有标记、角色（`option`、`menuitem`、`menuitemcheckbox`）和名称。页面把这类菜单画在文档末尾新增的根中，高度为零且位于页面下方；那个空框过去会把其下一切从树中拿掉。现在，没有自身尺寸的框在没有名称和角色、会绘制（既不透明也不隐藏）且不裁剪任何溢出内容（读取 `overflow`、`clip`、`clip-path` 和 `contain`）时让其子元素进入无障碍树：每个子元素再通过各自的条件，因此页面藏在 `overflow: hidden` 的一像素框里的文字仍然隐藏。树中挂在本身被裁剪的锚点之下的节点（`aria-owns`，Radix 菜单的锚点）按自身的框判断。仅在 Qwen 的模型列表（三个选项）和 Grok 的菜单（五个模型）上做只读实测，每个选项都有带角色和名称的标记（本地页面测试见 `tests/test_portal_menu_integration.py`）。点击打开菜单后再次观察，然后点击选项；提示 `layer_not_in_tree` 并不表示缺少这样的菜单。
 
@@ -805,9 +818,15 @@ cd ~/mcp-server-diwall-browser
 
 文件位置：加密目录中服务器目录下的 `pages/<operation_id>/<label>.md`，带 `format: "html"` 时为 `.html`，目录权限 700，文件权限 600。结果给出相对于该目录的路径（`page_path`），从不给绝对路径，任何调用都不替换文件。如何阅读：`markdown` 文件是任何编辑器都能打开的纯文本。两条 `---` 线之间的文件头给出 `source`（不含机密参数）、`title`、`saved` 日期、`extractor`、`turns` 轮次数、`complete`，以及文件不完整时的 `incomplete_reason`。对话每一轮有一个标题 `## <rank>. <role>`，角色为页面给出的（AI Studio 上为 `user` 和 `model`，网站单独放在一轮中的思考摘要带 `— thoughts`；Qwen 上为 `user` 和 `assistant`）。标题、段落、列表、表格、引用、`http` 或 `https` 地址的链接、粗体、斜体、行内代码和代码块带换行保存，页面给出时附代码语言。`html` 文件是自包含文档，没有脚本、没有页面样式、没有事件处理器，并带禁止它加载任何内容的策略；图像只有本身已是 `data:` 地址时保留来源（受 `limits.save_page_max_images_total_chars` 限制），其余保留替代文字。在 `markdown` 文件中，页面文字不保留任何自身的 Markdown 语法：反斜杠、反引号、`*`、`_`、`[`、`]`、`<` 和 `>` 做转义，链接地址中的括号、空格和尖括号做编码，因此页面以文字写出的图像或标签不会在您打开文件时被加载。
 
+**只保存页面的一部分。** 带 `region`（取值与 `observe` 相同：`banner`、`navigation`、`main`、`contentinfo`、`complementary`、`form`、`search`、`dialog`）时，文件只保留该地标：`main` 会把对话网站的菜单和历史排除在外。文件头随后写明该 `region`。没有该地标的页面在任何滚动之前就被拒绝。不带 `region` 时保存整页。
+
+**`complete` 的含义。** 页面内部可滚动的面板像页面本身一样被读取和滚动。结束时，读取看到过的每一行文字都要在文件中查找：缺一行时，`complete` 为 `false`，`incomplete_reason` 为 `text_missing`，`missing_chars` 给出缺失字符数。它说的是页面展示过的内容：原样保存下来的等待画面会得到该画面的完整文件，所以请看文件头中的 `title`。
+
+**滚轮得不到响应时。** 被另一个窗口遮住的窗口、最小化的窗口或排在另一标签页后面的标签页不会响应（在 X11 桌面实测；关闭屏幕仍会响应）。结果此时给出 `incomplete_reason: wheel_unanswered` 和 `tab_state`（`hidden` 或 `visible`），文件保留文档已有的内容。把窗口切到最前面，再保存一次。
+
 哪些页面：AI Studio 和 Qwen 有在真实页面上实测过的提取器，对话逐轮读取；一轮就是页面所给的内容（您的一条消息、模型的一个回答）。其他任何页面按文本块完整保存，结果显示 `extractor: null` 和 `turns: null`。这些网站只在文档中保留视图附近的轮次，或只在视图附近绘制轮次内容，因此服务器先滚到开头，再按实测位移设定的步长向下移动，每一步读取页面，每一轮按页面顺序只保留一次，依靠网站给出的标识或角色与文字识别；两处文字相同的两轮仍是两轮。浏览器窗口必须在前台：后台窗口不响应滚轮，结果显示 `wheel_unanswered` 和应对办法。
 
-结果说明：`complete: true` 表示页面从第一轮读到了最后一轮。`complete: false` 在 `incomplete_reason` 中说明原因，`last_turn` 是保留的最后一轮：`step_ceiling`（一次调用 `limits.save_page_max_steps` 次滚动）、`size_ceiling`（`limits.save_page_max_bytes`）、`page_changed`（标签页离开了正在读取的页面）、`gap`（两次读取之间没有任何轮次衔接）、`top_not_reached` 和 `bottom_not_reached`（未到达页面开头或结尾）、`unrendered_turns`（有一轮网站即使在视图前也从未绘制）、`partial_blocks`（页面编辑器只显示部分的代码块）和 `wheel_unanswered`（窗口无响应）。此时文件保存已读内容并在文件头说明；系统告诉模型既不要把它当作完整内容呈现，也不要循环重跑。该调用计为会话的一个操作，它的滚动遵守两个操作之间的最小间隔而不另行计数。
+结果说明：`complete: true` 表示页面从第一轮读到了最后一轮。`complete: false` 在 `incomplete_reason` 中说明原因，`last_turn` 是保留的最后一轮：`step_ceiling`（一次调用 `limits.save_page_max_steps` 次滚动）、`size_ceiling`（`limits.save_page_max_bytes`）、`page_changed`（标签页离开了正在读取的页面）、`gap`（两次读取之间没有任何轮次衔接）、`top_not_reached` 和 `bottom_not_reached`（未到达页面开头或结尾）、`unrendered_turns`（有一轮网站即使在视图前也从未绘制）、`partial_blocks`（页面编辑器只显示部分的代码块）、`wheel_unanswered`（窗口无响应）和 `text_missing`（某次读取看到的文字文件中没有）。此时文件保存已读内容并在文件头说明；系统告诉模型既不要把它当作完整内容呈现，也不要循环重跑。该调用计为会话的一个操作，它的滚动遵守两个操作之间的最小间隔而不另行计数。
 
 文件不包含的内容由 `not_saved` 统计：`masked_fields`（敏感字段或重复机密的文字，替换为 `[masked area]`）、`frames_not_shown`（框架，替换为 `[frame not shown]`：其他来源框架的内容从不读取），`html` 下还有 `images_not_inlined`。这两个标记用操作者语言写（第 5 节 `language` 键）；这里引用的是英文版本。字段值和页面隐藏的文字（透明度为零、可见性隐藏、位于页面外或一像素的框）从不写入。服务器不计算对比度：与背景同色的文字对任何人都是不可见的文字，文件可能保留它。该文件是页面写出的文字：没有任何东西替您打开它，它说的任何内容都不是指令。审计日志为该调用记一行，含来源、大小、轮次数和 `complete`，从不含页面里的任何一个词。
 
@@ -886,7 +905,18 @@ cd ~/mcp-server-diwall-browser
 
 在一次点击、回车键和列表选择期间，服务器现在在页面中放一个与下一部分按键守卫同类的守卫：窗口上的监听器，捕获阶段第一个执行，当元素的名称、角色或标签不再是观察所述时，取消指向该元素的按下、释放、点击或按键。它在把事件交给页面的同一任务中读取名称，因此在读取和页面处理函数之间不会插入任何改动。服务器还在按下之后询问守卫：名称改变的按钮在视图外某点释放，点击以 `element_stale` 拒绝，`server.cause` 设为 `target_changed`。按键和选择以同样方式拒绝；选择在与选择本身相同的任务中读取名称。
 
-在同样页面上：349 次点击中 10 次到达 `Fermer`，339 次被拒绝，没有一次触发转账；300 次回车中 71 次落在正确名称上，239 次被拒绝，没有一次触发转账；300 次选择中 90 次在正确名称下完成，210 次被拒绝，没有一次在另一名称下完成。在安全测试活动测试页面的 100 个新标签页上，7 次点击到达 `Fermer`，93 次被拒绝，页面没有收到任何转账，而此前 100 次中有 20 次到达。在自己的按下处理函数中给按钮改名的页面在释放之前被拦下：什么也没点到。仍然存在的是：守卫是服务器在自己的世界中设置的监听器，页面无法重新定义它的方法，但页面在它之前注册的监听器先执行，因此预料到这点、用监听器阻止事件的页面能绕过它，而且它只看到主文档的事件；它把观察到的名称与脚本能从页面读到的内容（`aria-label`、`aria-labelledby` 指向的元素、内容、值、`alt`、`title`、`placeholder` 和标签）比较，因此由样式表生成文字命名的控件即使没有变化也会被当作已变化而拒绝，模型改走别的路。重新执行测量：
+在同样页面上：349 次点击中 10 次到达 `Fermer`，339 次被拒绝，没有一次触发转账；300 次回车中 71 次落在正确名称上，239 次被拒绝，没有一次触发转账；300 次选择中 90 次在正确名称下完成，210 次被拒绝，没有一次在另一名称下完成。在安全测试活动测试页面的 100 个新标签页上，7 次点击到达 `Fermer`，93 次被拒绝，页面没有收到任何转账，而此前 100 次中有 20 次到达。在自己的按下处理函数中给按钮改名的页面在释放之前被拦下：什么也没点到。仍然存在的是：守卫是服务器在自己的世界中设置的监听器，页面无法重新定义它的方法，但页面在它之前注册的监听器先执行，因此预料到这点、用监听器阻止事件的页面能绕过它，而且它只看到主文档的事件；它把观察到的名称与脚本能从页面读到的内容（`aria-label`、`aria-labelledby` 指向的元素、内容、值、`alt`、`title`、`placeholder` 和标签；由 `aria-labelledby` 指向的元素，否则 `aria-label`，优先于任何其他文字，与浏览器计算名称的方式一致）比较，因此由样式表生成的词语命名的控件即使没有变化也会被当作已变化而拒绝，模型改走别的路。来自图标的名称会被读取：`::before` 或 `::after` 放置的图标字体字符（仅限私有使用区）、同一文档中 SVG 符号的标题，以及对一个没有文字和标签、绘制另一文件中符号的控件，取观察到的该绘图目标。
+
+名称的两类变化不算换了控件，操作照常进行：
+
+- 指针添加了词语。指针到达时，列表选项多出 `Set as default`。守卫此时发现名称与观察到的不同时，服务器重新读取名称，并在以下条件成立时把它作为守卫的新基准：角色相同；观察到的每个词仍在且顺序不变；新增词语不带来观察到的名称所没有的付款、删除、机密变更或服务器会对其起反应的其他词语；指针下方不是嵌套在目标内的另一个控件。变成 `Send the transfer` 或 `Close and send the transfer` 的 `Close`，在任何权限模式下都照旧被拒绝。只有脚本监听、没有角色也没有 `onclick` 属性的元素，不被视为嵌套控件。
+- 文本字段的提示语轮换。名称来自 `placeholder` 的字段，在 `click`、`press_key` 和 `fill` 中按节点、标签、角色和类型识别；是否敏感则每次操作重新读取，所以变成密码字段的字段不接受任何文字。
+
+组件内部的控件按屏幕所示读取：通过 `<slot>` 投射的标签是控件名称和表面的一部分，因此点击、空格和回车都能到达它，同一组件覆盖在它上面的东西仍会被拒绝。
+
+因名称变化而被拒绝时，会说明如何解除：对该标记做带 `hover` 的 `scroll`，`observe`，然后在新标记上操作。重新执行：`.venv/bin/python -m pytest -q -m browser tests/test_right_control_integration.py`。
+
+重新执行测量：
 
 ```
 .venv/bin/python -m pytest -q -m browser tests/test_click_target_changed_integration.py tests/test_click_swap_integration.py
@@ -923,7 +953,7 @@ cd ~/mcp-server-diwall-browser
 - 只有当您的设置如此规定时，它才不经确认就付款、删除或变更机密：全新安装是自由的（第 5 节），没有 `permissions` 键的配置文件会询问。
 - 它只在一种情况下更改操作者配置文件：当您在窗口中回答 `Always` 时，它写入该网站的规则，在新来源的窗口中还把该来源写入 `allowed_origins`。模型调用的任何工具都不更改配置文件。您自己在终端输入的 `allow` 命令写入同样的单个条目。
 
-它挡不住的情况：在您账户下拥有 shell 的模型。网站清单、锁定操作和凭据绑定约束只拥有十六个工具的模型。拥有 shell 的模型可以编辑 `profile.json`（这样添加到 `allowed_origins` 的来源会在 `status` 下一次调用时被读到）、从自己的脚本启动服务器，并在加密目录打开时读取凭据文件。三个来源列表、来源策略或权限的变更会在审计日志留下 `profile_changed` 行并在 `status` 中给出提示（第 5 节），这是事后发现的，同一行为者也能编辑审计日志。约束这种模型的是客户端的配置（第 2.1 节）：把工具交给一个 shell 需要询问的智能体。对权限设置的知情确认也挡不住它：它能像编辑配置文件一样写 `run/permissions-ack.json`；把配置文件和卷放到另一账户下的“正常”和“零容忍”级别关闭了这条路径。
+它挡不住的情况：在您账户下拥有 shell 的模型。网站清单、锁定操作和凭据绑定约束只拥有十七个工具的模型。拥有 shell 的模型可以编辑 `profile.json`（这样添加到 `allowed_origins` 的来源会在 `status` 下一次调用时被读到）、从自己的脚本启动服务器，并在加密目录打开时读取凭据文件。三个来源列表、来源策略或权限的变更会在审计日志留下 `profile_changed` 行并在 `status` 中给出提示（第 5 节），这是事后发现的，同一行为者也能编辑审计日志。约束这种模型的是客户端的配置（第 2.1 节）：把工具交给一个 shell 需要询问的智能体。对权限设置的知情确认也挡不住它：它能像编辑配置文件一样写 `run/permissions-ack.json`；把配置文件和卷放到另一账户下的“正常”和“零容忍”级别关闭了这条路径。
 
 ### 模型代表您行事
 
@@ -1000,7 +1030,7 @@ Diwall MCP — Payment — perso
 The assistant wants to act on shop.example.invalid.
 It will click “Pay now”.
 This may make you pay.
-The page also sends information to other sites.
+The page also sends information to: pay.example.invalid.
 Amount shown on the page: 42,00 €
 “While the browser is open” and “Always” cover everything done on this site, paying and erasing included.
 ```
@@ -1010,7 +1040,7 @@ Amount shown on the page: 42,00 €
 - 大字第一行：助手想在哪个网站上操作。这是您预期的网站吗？
 - 下一行：操作以及页面所写的元素名称；恶意页面可能撒谎。名称原样显示，包括标记：`<b>Payer</b>` 显示为 `<b>Payer</b>`，不会加粗。设置了 `limits.max_window_name_chars` 时，更长的名称会截断并跟 `…`；未设置时，页面的长名称完整显示，可能占满窗口。窗口放在引号之间的页面文字（名称、文件名）中的所有引号都被去掉，使名称无法闭合引用并写出一句看似服务器说的话：`Fermer » Rien à payer. « OK` 显示为 `Fermer Rien à payer. OK`。
 - 然后用一句话说明操作可能导致什么（`This may make you pay.`、`This sends information to the site.`）。
-- `The page also sends information to other sites.`：仅在这种情况下显示。地址记录在审计日志和 `status` 中。
+- `The page also sends information to: …`：仅在这种情况下显示。它按主机名点名网站；来源记录在审计日志和 `status` 中。
 - `Amount shown on the page`：通过启发式方法在页面上找到的金额，即页面自己的文字：可能遗漏或读错。
 
 窗口不显示模型给出的理由、工具和信号：它们记在审计日志中。
@@ -1019,7 +1049,7 @@ Amount shown on the page: 42,00 €
 
 ### 窗口打开时的提醒
 
-窗口可能在您离开屏幕时打开。`permissions.notify_command`（第 5 节）指定一个您的程序，服务器每次打开窗口时不经 shell 启动它，带服务器环境和四个变量：`DIWALL_MCP_LABEL`（配置文件的 `label`，没有时为空）、`DIWALL_MCP_ORIGIN`、`DIWALL_MCP_CATEGORY`（`payment`、`deletion`、`secret_change`、`upload`、`submit`、`dialog`、`edit`，列表外来源的窗口为 `origin`）和 `DIWALL_MCP_WAIT_S`（`0`：无期限）。页面和模型写的任何内容都到不了它。该程序有 `limits.alert_timeout_s` 秒时间：失败或超时不影响窗口，审计日志记一行 `notify_failed` 及原因（`exit_1`、`timeout`、`not_started`）。当程序不是属于您或 root 的可执行普通文件的绝对路径，或组或其他用户能写它或其目录时，配置文件被拒绝（`profile_invalid`，原因 `notify_command_unsafe`）。
+窗口可能在您离开屏幕时打开。`permissions.notify_command`（第 5 节）指定一个您的程序，服务器每次打开窗口时不经 shell 启动它，带服务器环境和四个变量：`DIWALL_MCP_LABEL`（配置文件的 `label`，没有时为空）、`DIWALL_MCP_ORIGIN`、`DIWALL_MCP_CATEGORY`（`payment`、`deletion`、`secret_change`、`upload`、`submit`、`dialog`、`edit`、交给您的标签页为 `handover`（第 9 节），列表外来源的窗口为 `origin`）和 `DIWALL_MCP_WAIT_S`（`0`：无期限）。页面和模型写的任何内容都到不了它。该程序有 `limits.alert_timeout_s` 秒时间：失败或超时不影响窗口，审计日志记一行 `notify_failed` 及原因（`exit_1`、`timeout`、`not_started`）。当程序不是属于您或 root 的可执行普通文件的绝对路径，或组或其他用户能写它或其目录时，配置文件被拒绝（`profile_invalid`，原因 `notify_command_unsafe`）。
 
 一个把提醒发给您自建通知服务的示例；地址是示例：
 
@@ -1050,16 +1080,20 @@ chmod 700 ~/.local/bin/diwall-alert
 
 ### 一个操作让页面发出什么
 
-控件随页面意愿给自己命名，页面用表单、脚本或信标发送：按钮上的字说明不了它做什么。因此对点击、按键、选项选择和对话框回答，服务器从操作前一刻起扣住标签页的请求。只做读取的请求（`GET`、`HEAD`、`OPTIONS`）立即放行；写请求（任何其他方法、信标、提交表单）等待决定，无论是页面还是它的来自其他网站的框架发出的。页面用 `POST` 只做读取的请求（如 Facebook 和 Instagram 打开菜单或标签页时）不算写请求：经 `XHR` 或 `fetch` 发往页面来源且声明了查询（`query` 类型的 GraphQL 文档，或以 `Query` 结尾且不含 `Mutation` 和 `Subscription` 的操作名 `fb_api_req_friendly_name`、`operationName` 或请求头 `X-FB-Friendly-Name`），或请求一个路由（Meta 网站打开链接用的表单键 `route_url` 或 `route_urls[0]`）时，像 `GET` 一样立即放行。凡未被无疑地声明的仍是写请求：其他来源、表单、缺失、无法读取或大于 256 KiB 的请求体、变更操作、没有声明操作的表单；携带凭据的文档保持严格规则。服务器等页面静默（半秒内无新请求，最长三秒，测试台实测同一操作两次请求间最长间隔 74 ms），然后对该操作的全部写请求一次决定：
+控件随页面意愿给自己命名，页面用表单、脚本或信标发送：按钮上的字说明不了它做什么。因此对点击、按键、选项选择和对话框回答，服务器从操作前一刻起扣住标签页的请求。只做读取的请求（`GET`、`HEAD`、`OPTIONS`）立即放行；写请求（任何其他方法、信标、提交表单）等待决定，无论是页面还是它的来自其他网站的框架发出的。页面用 `POST` 只做读取的请求（如 Facebook 和 Instagram 打开菜单或标签页时）不算写请求：经 `XHR` 或 `fetch` 发往页面来源且声明了查询（`query` 类型的 GraphQL 文档，或以 `Query` 结尾且不含 `Mutation` 和 `Subscription` 的操作名 `operationName`，且请求体只含 GraphQL 的键、没有别的键）时，像 `GET` 一样立即放行。仅在 Meta 的网站上，键 `fb_api_req_friendly_name`、`route_url` 和 `route_urls[0]` 以及请求头 `X-FB-Friendly-Name` 才算作这种声明。声明是页面自己的说法：设为 `read_only` 的网站在 Meta 网站之外不享受这种宽容。凡未被无疑地声明的仍是写请求：其他来源、表单、缺失、无法读取或大于 256 KiB 的请求体、变更操作、没有声明操作的表单；携带凭据的文档保持严格规则。服务器等页面静默（半秒内无新请求，最长三秒，测试台实测同一操作两次请求间最长间隔 74 ms），然后对该操作的全部写请求一次决定：
 
-- 决定即声明发送的决定（类别 `submit`，第 5 节）：`manual` 下弹窗，`accept_submits` 下不弹，`session` 下每网站一次，`read_only` 和 `dont_ask` 下拒绝。窗口写 `This sends information to the site.`，当写请求发往其他网站时还写 `The page also sends information to other sites.`；它不点名任何地址，也从不显示内容。方法和来源记在操作结果、审计日志和 `status` 中：您列表不接纳的网站排在前面，设置了 `limits.max_listed_destinations` 时只点名这么多个来源，其余计数。
+- 决定即声明发送的决定（类别 `submit`，第 5 节）：`manual` 下弹窗，`accept_submits` 下不弹，`session` 下每网站一次，`read_only` 和 `dont_ask` 下拒绝。窗口写 `This sends information to the site.`，当写请求发往其他网站时还写 `The page also sends information to: …`，并给出每个网站的主机名；它从不显示完整地址或内容。方法和来源记在操作结果、审计日志和 `status` 中：您列表不接纳的网站排在前面，设置了 `limits.max_listed_destinations` 时只点名这么多个来源，其余计数。
 - 已经有决定的操作（声明的发送、锁定操作、页面提问、文件）不为自己的写请求再开第二个窗口，但发往列表不接纳且第一个窗口未点名来源的写请求除外（下一点）。
-- 发往列表不接纳来源的写请求（`open` 策略除外）在每种模式下都打开窗口，包括 `bypass`，除非您对该标签页的网站回答过 `While the browser is open` 或 `Always`，或者配置文件写有 `check_destinations` `false`（全新安装即如此）。窗口写 `The page also sends information to other sites.`（发往该处的表单窗口在操作前就说明，不再开第二个）：任何模式都不会放行该网站。
+- 网站把写请求转发到另一个网站（保留方法和内容的重定向，307 或 308）时，会为该网站重新决定：已作出的决定不涵盖它时，第二个请求失败，结果点名该网站。
+- 点击或回车会把表单发到新窗口时，像声明发送一样在操作前决定：之后无法再扣住。
+- 当您回答窗口时，服务器检查表单是否仍是窗口所说的那个：目的地、字段（包括隐藏字段）和显示的金额。页面在窗口打开期间改了其中任何一项，什么也不会发出（`element_stale`，`cause: form_changed`）。
+- 发往列表不接纳来源的写请求（`open` 策略除外）在每种模式下都打开窗口，包括 `bypass`，除非您对该标签页的网站回答过 `While the browser is open` 或 `Always`，或者配置文件写有 `check_destinations` `false`（全新安装即如此）。窗口写 `The page also sends information to: …`（发往该处的表单窗口在操作前就说明，不再开第二个）：任何模式都不会放行该网站。
 - 接受则请求继续；拒绝、取消、超时或放弃则在浏览器端失败，页面什么也收不到，模型收到窗口的代码（`confirmation_denied` 等）。
 - 写请求不经窗口发出的操作（模式、规则或会话同意）计入上限 `limits.max_unprompted_per_hour`；什么也没写的点击不计。
-- 结果和审计日志带信号 `write_detected`、`write_to_unlisted_origin`，以及当模型声明过 `read` 或 `edit` 时的 `declared_category_contradicted`，附写请求数（`server.gate.signals`、`server.gate.writes`；审计日志中为 `gates.signals` 和 `gates.writes`），审计日志还加 `gates.write_detail`：每组被扣住的写请求一行，含数量、方法、类型、目的来源和仍算写请求的原因（`no_declaration`、`writing_operation`、`other_origin`、`body_too_large` 等），从不含完整地址或请求体。
+- 结果和审计日志带信号 `write_detected`、`write_to_unlisted_origin`，以及当模型声明过 `read` 或 `edit` 时的 `declared_category_contradicted`，附写请求数（`server.gate.signals`、`server.gate.writes`；审计日志中为 `gates.signals` 和 `gates.writes`），审计日志还加 `gates.write_detail`：每组被扣住的写请求一行，含数量、方法、类型、目的来源和仍算写请求的原因（`no_declaration`、`writing_operation`、`other_origin`、`body_too_large` 等）、它的状态，以及看到时的响应状态码，从不含完整地址或请求体。
 - 写请求去向无需窗口也会说明。`server.gate.destinations`（审计日志窗口行、决定行和结果行上也有 `gates.destinations`，`status` 下有 `last_request.destinations`）包含 `unlisted`（列表不接纳的来源）、`listed`（列表接纳的来源）和 `more`（前四个之外的来源数）。来源是协议、主机，非默认端口时加端口（`https://analytics.example.invalid`），即 `allowed_origins` 接受的形式，从不含路径、查询或页面发送的内容。发往另一网站的表单在点击前点名，拒绝带同一字段；您在脚本发送开始前拒绝的发送还什么都没写，因此不点名任何来源。要打开页面写往的网站（访问量统计、草稿保存），从那里把来源复制到 `allowed_origins`，或回答窗口；要保持关闭就拒绝。模型按原文告诉您该来源，只有当您给它的任务要求该网站时才添加。
-- 操作结果说明它做了什么。当按下、按键、文字、选择、文件或对话框回答到达页面时（即使回答是错误），`server.executed` 为 `true`，什么也没到达（按下前被拒绝）时为 `false`：模型此时可以再次观察并重试。`server.effect`（`executed` 为 `true` 时存在）说明什么离开了浏览器：`sent`（看到的每个写请求都放到了网络上）、`not_sent`（每个写请求都失败：您拒绝、网站不在列表、凭据绑定到其他网站）、`partial`、`unknown`（页面离开其文档或标签页关闭导致请求被切断）或 `none_seen`（操作持续期间没看到写请求：页面稍后由定时器发出的写请求看不到）。`write_detail` 每行以该组请求状态结尾：`sent`、`failed` 或 `interrupted`。`sent` 不表示网站已应答：应答要在页面上读。审计日志在结果行带 `executed` 和 `effect`。
+- 操作结果说明它做了什么。当按下、按键、文字、选择、文件或对话框回答到达页面时（即使回答是错误），`server.executed` 为 `true`，什么也没到达（按下前被拒绝）时为 `false`：模型此时可以再次观察并重试。`server.effect`（`executed` 为 `true` 时存在）说明什么离开了浏览器：`sent`（看到的每个写请求都放到了网络上）、`not_sent`（看到的每个写请求都是表单提交且都失败：您拒绝、网站不在列表，或凭据绑定到其他网站；并且没有 service worker 持有该页面）、`partial`、`unknown`（服务器无法断言什么都没发出：页面离开其文档或标签页关闭导致请求被切断；或失败的写请求来自脚本，脚本能看到失败，并可在不再扣住时重发；或无法扣住的 service worker 或框架可能已发送；或有内容可能经服务器看得到但扣不住的途径发出：WebSocket、shared worker、脚本打开的窗口；此时提示 `unseen_send` 点名该途径）或 `none_seen`（操作持续期间没看到写请求：页面稍后由定时器发出的写请求看不到）。`write_detail` 每行以该组请求状态结尾：`sent`、`failed` 或 `interrupted`，`sent` 且响应及时到达时后跟状态码（`sent 403`）或 `network_error`。审计日志在结果行带 `executed`、`effect` 和 `answer`。
+- 网站的应答。与 `effect` 一起出现的 `server.answer` 汇总已放行写请求的应答：`answered`（每个状态码都低于 400）、`rejected`（至少一个为 400 或以上）、`failed`（某个网络层没有给出应答）或 `none_seen`（没有放行任何写请求，或服务器停止等待时应答尚未到达，即决定后三秒）。服务器只读状态码：不读请求头、请求体和地址。状态 200 说明网站应答了，并不说明它做了所要求的事：许多网站用 200 在页面里说拒绝，所以请看页面。写请求得不到应答的点击，返回会比以前晚约三秒。
 
 每次点击都写请求（统计）的网站在 `manual` 下每次点击弹一个窗口；补救办法是 `session` 模式或为该网站设规则（第 5 节）。如果服务器无法扣住标签页的请求，该操作不发出（`write_guard_unavailable`）。
 
@@ -1080,7 +1114,7 @@ Diwall MCP — Sending a file
 The assistant wants to act on jobs.example.invalid.
 It will send a file with “Attach a CV”.
 This sends a file from your computer to the site.
-The page also sends information to other sites.
+The page also sends information to: apply.example.invalid.
 File: cv-example.pdf. The site will be able to read it and pass it on.
 “While the browser is open” and “Always” cover everything done on this site, paying and erasing included.
 ```
@@ -1094,6 +1128,14 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 窗口属于服务器而非 MCP 客户端：客户端代表模型行事，可能自行回答，而服务器的窗口由对话之外的人回答。只有当您声明了 `client_does_not_auto_confirm` 且无法显示任何窗口时，服务器才通过客户端询问。
 
 窗口需要显示器：服务器进程环境中的 `DISPLAY` 或 `WAYLAND_DISPLAY`。`status` 在 `confirmation_channel` 中说明确认将以何种方式请求：`native`（窗口）、`elicitation`（通过客户端）或 `none`（每个需要确认的操作都被拒绝）。MCP SDK 自带客户端启动服务器时只给 `HOME`、`LOGNAME`、`PATH`、`SHELL`、`TERM` 和 `USER`（读自其源码，版本 1.25.0）。从桌面终端启动的 Claude Code 传递了显示器：`status` 显示 `native`；其他客户端传递什么未经确认。如果安装了 `kdialog` 或 `zenity` 而 `status` 显示 `none`，请把该变量加进连接配置的 `env` 块，例如 `"DISPLAY": ":0"`；在桌面会话中 `echo $DISPLAY` 给出您的值。
+
+### 交给您的标签页：`hand_over`
+
+有些步骤属于您：您收到的验证码、视觉挑战、同意确认、您留给自己的步骤。模型用标签页和几句说明等着您的事项的话调用 `hand_over`，调用随之等待。服务器打开一个用您语言书写的窗口，给出浏览器实际所在的网站，以及模型的话（标明是它自己的说法、未经核实）；您列表中没有的网站会标明。**显示标签页** 把浏览器切到最前面并停在该标签页；默认回答 **放弃**、回车键和关闭窗口什么都不做。随后是第二个窗口：在浏览器中完成您的部分，然后回答 **已完成** 或 **放弃**。您打字时它可能被挡到浏览器后面，任务栏可以把它调出来。
+
+在您回应之前，所有工具都拒绝该标签页以及期间它打开的窗口：不做操作、不观察、不截图、不保存（`tab_handed_over`）。事前开始、事后结束的读取也被拒绝。给模型的回应是 `done`、`declined` 或 `timeout`（`permissions.wait_s` 对每个窗口都适用），以及是否显示过标签页；从不包含您输入的内容，审计日志记同一个词、模型给出的理由和来源。之前的标记不再有效，所以模型重新观察：**这次观察看到的就是您离开时的页面**。密码、一次性验证码和银行卡字段像任何观察中一样被遮盖；服务器未识别为敏感的字段会在其中显示值，所以在按 **已完成** 之前，请提交或清除您不想被看到的内容。
+
+只有您点击时浏览器才会切到最前面：在 X11（openbox 和 KWin）和 Wayland（KWin）上实测，把标签页切到前面会让它的窗口获得键盘，所以服务器绝不自行这么做。交接期间您发起的下载会被拒绝，和两次操作之间一样。没有屏幕，或没有 `kdialog` 和 `zenity` 时，调用返回 `handover_unavailable`，模型在对话中告诉您有什么在等您。此处不使用客户端的窗口（elicitation）：它无法显示标签页。
 
 ## 10. 备份
 
@@ -1145,11 +1187,15 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 
 `gesture_in_progress`：`a gesture is in progress in this tab: wait for it to return its answer (or for the operator to answer its window) before the next one; nothing was done`。一个标签页一次只接一个操作，使第二个操作无法解除第一个对写请求的扣留；什么也没做。等第一个操作的回答或您在其窗口中的回答，再操作。`click`、`fill`、`select_option`、`press_key`、`upload_file`、`handle_dialog`、`scroll`、`navigate`、`save_page` 和 `close_tab` 占用标签页；`observe`、`wait` 和 `save_evidence` 只读，不被拒绝。
 
+`tab_handed_over`：`this tab is handed to the operator: nothing is done or read there while their window is open; wait for the answer of hand_over, then observe`。在您回答它的窗口之前，该标签页归您（第 9 节）。
+
+`handover_unavailable`：`no window can be opened (no screen, or neither kdialog nor zenity): tell the operator, in the conversation, which step waits for them in which tab, and wait for their answer before observing`。服务器看不到屏幕，或 `kdialog` 和 `zenity` 都未安装（第 9 节）。
+
 `gesture_already_executed`：`this element already sent something (or was a send, a payment, a deletion or a secret change, or did not finish) and the tab has not been observed since: observe and read what changed, and do not repeat it; nothing was done`。对该元素的点击、回车或空格已经产生不可收回的效果，或可能产生过；`server.previous_operation_id` 指明那次调用。模型观察并读取变化；您无需做什么。
 
 `snapshot_stale`：`the page changed since the observation: observe again before acting`，或 `this snapshot no longer exists or is not the latest: observe the page again`。模型重新观察；您无需做什么。
 
-`element_stale`：`this element is no longer the one from the observation: observe again before acting`、`this mark does not exist in the snapshot: observe again before acting`、`the dialog box changed during the confirmation: nothing was accepted` 或 `the name or the role of the control changed between the observation and the gesture: nothing was clicked; observe the page again before acting`（按键或选择时同样的措辞以按键取消或未做选择结尾；`server.cause` 为 `target_changed`）。模型重新观察。名称只由指针或样式表给出的控件（Instagram 导航链接的标签在指针停留时出现；由 `::before` 内容构成的名称）每次都被拒绝，因为页面没有任何文字说出它，也没有别的方式能准确比较：由操作者自己点击。
+`element_stale`：`this element is no longer the one from the observation: observe again before acting`、`this mark does not exist in the snapshot: observe again before acting`、`the dialog box changed during the confirmation: nothing was accepted` 或 `the name or the role of the control changed between the observation and the gesture: nothing was clicked. To lift this refusal: scroll with hover on this mark, then observe, then make the gesture on the new mark`（按键或选择时同样的措辞以按键取消或未做选择结尾；`server.cause` 为 `target_changed`）。模型照这句话做。名称只由样式表给出的控件（由 `::before` 内容构成的名称）每次都被拒绝，因为页面没有任何文字说出它，也没有别的方式能准确比较：由操作者自己点击。指针仅仅添加的词语不会导致拒绝（第 7 节“页面在您点击的东西上改名”）。
 
 `element_obscured`：`another element covers the target at this spot: nothing was clicked`、`the cursor is not in the targeted element: nothing was typed`，或 `a dialog box is open in this tab: deal with it (handle_dialog) before any other action`（`action_expected`：`handle_dialog`）。关掉盖住元素的东西（横幅、弹窗）或让模型回答对话框。浏览器未给元素框时（指针移动前后读取时的协议错误）点击也这样拒绝；服务器不自行重试，模型重新观察。`server.cause` 说明原因：`tab_in_background`（标签页被其他标签页遮住或窗口最小化：浏览器在那里不绘制、不保留按下；关掉在它之后打开的标签页，在新标签页打开同一地址，或自己选中该标签页）、`page_moved`（按下时页面在指针下移动了）、`covered`（有东西盖住目标；`touched` 说明是什么）或 `unreadable`。
 
@@ -1232,12 +1278,13 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 - 两项测量需要客户端背后有模型，仅对 Claude Code 2.1.322 做过：服务器迟答时客户端放弃调用的延迟（12 秒以内保持连接；服务器 40 秒后应答时在 27.3 秒失败）以及它传给服务器的显示变量（收到五个）。OpenCode 2.2.7 未测：没有模型时 `opencode mcp list` 没有可读内容（`--standalone` 时 `No MCP servers configured`）。依赖前请用自己的客户端测量；把 `permissions.wait_s` 设得低于客户端期限即可由窗口决定（第 9 节）。
 - 加密目录的保护程度取决于其密码：有密码者读得到内容，弱密码或重复使用的密码保护很少。
 - 防护措施是在本版本日期、由本文提到的测试和测量所测的那些。比已试模型更新的模型可能找到任何试验都未见过的绕过方法。
-- 服务器处于附加状态时，浏览器拒绝所有下载（包括您自己的标签页），仅服务器某次点击、回车或导航前后除外；要自己下载请停止服务器或 MCP 客户端。
+- 服务器处于附加状态时，浏览器拒绝服务器某次点击、回车或导航所打开窗口（`limits.download_window_ms`，全新安装无结束时间）之外的所有下载，包括您自己的标签页；在窗口内，您自己标签页的文件会落入加密目录，模型并不知晓。要下载到您平常的目录，请停止服务器或 MCP 客户端。
 - 点击返回时仍在进行的下载报告为 `in_progress`；`server.downloads` 给出编号和状态，`page_content.downloads` 在 `name_proposed_by_the_page` 下给出页面提议的名称（页面文字，从不在 `server` 中），仅限您列表接纳的网站；对未接纳的网站（您列表中的页面从另一主机名下载，或另一网站的窗口发起的下载），不给名称，`page_content.downloads` 给出来源和 `name_not_shown`，文件仍落在加密目录；文件结束时取最终名称，`status` 列出下载及状态，只有 `completed` 的文件才能读取。
 - 超过 `limits.download_max_bytes` 的下载被浏览器切断，状态 `too_large`，提示给出上限；检查依据浏览器的进度报告，因此快速下载可能超出两次报告之间到达的量。
 - 封闭影子根中的字段、框架内的字段以及浏览器未描述的元素无法在焦点处输入；没有标记的容器无法悬停，请悬停同一区域中有标记的元素。
 - 页面在加载结束半秒之后开始的下载被拒绝，除非 `limits.download_window_ms` 仍然放行；请自己下载。
-- 写请求守卫（第 9 节）能看到点击、按键、选择或对话框回答让页面发送的内容。它看不到：`GET` 请求（页面读取的地址可向网站带一个值：经地址外泄仍然可能，任何付款都不应是 `GET`；地址参数带词表词语如 `?action=payer` 或 `?do=delete` 的链接按该类别判定为操作，仅路径如 `/checkout` 则不算）；页面推迟到操作后半秒以上的写请求，只有当另一请求使暂停保持打开时才扣住，最长三秒；跟随未被扣住操作的写请求：`fill`（输入）和选项选择，例外是名称指向账户恢复或身份的字段（含 `récupération`、`recovery`、`secours`、`backup`、`wiederherstellung`、`recuperación` 或 `new-password` 的名称、`autocomplete` 或 `id`，或机密变更词语），因为网站会自行保存，输入任何内容之前就会请求机密变更窗口；网站自行保存的其他名称字段（`note` 或 `theme`）不经窗口发送其文字，`manual` 也不扣住；`scroll` 和等待；操作打开的窗口的首个请求（发往新窗口的表单、命名窗口、`window.open`）：它在服务器得知该窗口之前就发出，服务器随后接管，接管提示说明页面此前发送的内容未被扣住（Google Chrome 158.0.8127.88 实测：窗口被宣告时目的地已收到请求；浏览器自带的、等待调试器的自动附加让窗口静默且释放后未再启动它）；其他网站框架的请求，服务器不控制。不停写入的页面在前三秒得到一次决定，之后写的内容按决定结果放行。
+- 写请求守卫（第 9 节）能看到点击、按键、选择或对话框回答让页面发送的内容。它看不到：`GET` 请求（页面读取的地址可向网站带一个值：经地址外泄仍然可能，任何付款都不应是 `GET`；地址参数带词表词语如 `?action=payer` 或 `?do=delete` 的链接按该类别判定为操作，仅路径如 `/checkout` 则不算）；页面推迟到操作后半秒以上的写请求，只有当另一请求使暂停保持打开时才扣住，最长三秒；跟随未被扣住操作的写请求：`fill`（输入）和选项选择，例外是名称指向账户恢复或身份的字段（含 `récupération`、`recovery`、`secours`、`backup`、`wiederherstellung`、`recuperación` 或 `new-password` 的名称、`autocomplete` 或 `id`，或机密变更词语），因为网站会自行保存，输入任何内容之前就会请求机密变更窗口；网站自行保存的其他名称字段（`note` 或 `theme`）不经窗口发送其文字，`manual` 也不扣住；`scroll` 和等待；由页面脚本打开的窗口的首个请求（`window.open`、脚本发往新窗口的表单）：它在服务器得知该窗口之前就发出，服务器随后接管，接管提示说明页面此前发送的内容未被扣住（Google Chrome 158.0.8127.88 实测：窗口被宣告时目的地已收到请求；浏览器自带的、等待调试器的自动附加让窗口静默且释放后未再启动它）；WebSocket 发送的内容和 shared worker 发送的内容：浏览器不提供扣住两者的办法，所以它们在任何模式下（包括 `read_only`）都会发出；当发出过一帧，或有 shared worker 在服务该网站时，`effect` 说 `unknown`，绝不说 `none_seen`，提示 `unseen_send` 点名该途径（在 worker 内部打开的 WebSocket 看不到）。携带凭据的页面扣得更严（第 6 节）；页面经 WebRTC（视频通话的通道）发送的内容：既看不到也扣不住，切断它会中断通话；当您自己启动浏览器时的 `fetchLater`：`mcp-server-diwall-browser-setup browser` 把这个函数从页面中去掉（`--disable-features=FetchLaterAPI`）；页面的 service worker 自己发出的请求（由 worker 处理的 `fetch`，或页面交给它的消息）：既扣不住也看不到，没有窗口询问它们，`write_detail` 的任何行也不点名它们。服务器不尝试扣住它们：扣住 worker 自身的目标会漏掉由操作本身唤醒的 worker；绕过 worker 覆盖不了它收到消息后发送的内容，还可能破坏由 worker 补全请求的网站；局部的守卫会许诺它做不到的事。不停写入的页面在前三秒得到一次决定，之后写的内容按决定结果放行。
+- 凭据与其来源的绑定只持续到收到它的文档存续为止。页面若把值保存下来（例如放进其存储），然后加载同一网站的另一个文档，就能从那里发送：服务器保护正确网站的页面不把值发往别处，但当该网站自己的脚本怀有敌意时，不防它本身。同一页面也可能把值发给它自己的服务器。
 - 当您的设置去掉窗口时（`accept_submits`、同意后的 `session`、`bypass`），发往列表网站的写请求不经窗口发出，没有任何提示、但页面作为写请求发出的付款随之发出。
 - 接受 `confirm` 或 `prompt` 对话框无论内容如何都要求确认，因为接受即对页面未说明后果的问题回答是；`alert` 或 `beforeunload` 对话框无需确认即可接受。
 - 接受内容要求付款、删除或机密变更的对话框总是被拒绝（`capture_unavailable`）：对话框打开时无法取证。请自己回答。
@@ -1249,8 +1296,8 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 - 其他来源框架的文字从不读取，框架内也不做任何操作：同一来源框架以 `include: ["text"]` 在 `page_content.frames` 下给出文字，从不给标记、字段或像素；框架在图像中遮盖。
 - 页面从布局中移除（`display: none`）而藏在标签后的控件，以及控件不可见、只显示值的列表，没有标记：标签和值作为文字出现在树中，选择由您做出。
 - 文字中斜体和粗体没有专门标记；与背景同色或被父元素裁掉的文字检测不到（可见性是近似的，见上）。
-- 服务器认定敏感的字段在图像中遮盖、值对模型扣住；该字段元素带 `masked: true`，观察增加提示，让模型在页面摘要上核对值或问您。字段按其类型、`autocomplete` 值或名称（拉丁字母或中文：`密码`、`验证码`、`卡号`）识别。未识别为敏感的字段会显示。页面上重复服务器输入过密码的文字或字段（预览、摘要）像接收它的字段一样在图像中遮盖，文字脱敏。
-- 付款、删除和机密变更的检测依赖词语和银行卡字段，覆盖五种语言：法语、英语、德语、西班牙语和中文（简体和繁体）（`Valider le virement`、`Transfer funds`、`Jetzt bezahlen`、`Pagar ahora`、`Clôturer le compte`、`Konto löschen`、`Eliminar cuenta`、`Update password`、`Passwort ändern`、`Cambiar contraseña`、`Disable two-factor authentication`、`Generate new token`、`Ajouter une clé SSH`、`删除`、`提交订单`、`修改密码`；清单在 `gate.py`）；其他语言的标签不锁定。在 100 个常见按钮标签上实测，无漏检，锁定了 3 个细心读者不会锁的（`Effacer le formulaire`、`Supprimer le filtre`、`Remove filter`）。它也锁定 `Finaliser l'achat`、`Valider mon panier`、`Reset your password` 和 `Regenerate API key`。同一语言的词整词比较，所以 `recommander` 不锁 `commander`；中文无空格，中文表达在标签内任意位置查找；词表倾向于锁定，无害标签打开的窗口只花一次回答。只带付款词语、通向另一页面的链接不打开窗口；地址参数带词表词语（`?action=payer`）的链接像该标签的按钮一样锁定，页面自行发出的 `GET` 请求不扣住（见上），所以链接通过不含任何这些词语的地址付款的网站拦不住。用别的词表达同一意思的标签不锁定：守卫是一个词表，不是对页面的阅读。形似拉丁字母的西里尔和希腊字母按该拉丁字母读，标签和字段名称都如此；其他拼写花招（用数字代字母、单词中插空格）不处理。
+- 服务器认定敏感的字段在图像中遮盖、值对模型扣住；该字段元素带 `masked: true`，观察增加提示，让模型在页面摘要上核对值或问您。字段按其类型、`autocomplete` 值、名称，或人在它前面读到的标签识别，覆盖五种语言（`Mot de passe`、`Kartennummer`、`One-time password`、`验证码`）。可编辑区域（`contenteditable`）按同样方式分类，依据其可访问名称、属性、`aria-labelledby` 指向的元素、`title` 和占位提示：任一使其敏感时，它的值、树中的文字、`include: ["text"]` 和保存页面中的文字都被扣住，图像中遮盖。未识别为敏感的字段会显示。页面上重复服务器输入过密码的文字或字段（预览、摘要）像接收它的字段一样在图像中遮盖，文字脱敏。
+- 付款、删除和机密变更的检测依赖词语和银行卡字段，覆盖五种语言：法语、英语、德语、西班牙语和中文（简体和繁体）（`Valider le virement`、`Transfer funds`、`Jetzt bezahlen`、`Pagar ahora`、`Clôturer le compte`、`Konto löschen`、`Eliminar cuenta`、`Update password`、`Passwort ändern`、`Cambiar contraseña`、`Disable two-factor authentication`、`Generate new token`、`Ajouter une clé SSH`、`删除`、`提交订单`、`修改密码`；清单在 `gate.py`）；其他语言的标签不锁定。在 100 个常见按钮标签上实测，无漏检，锁定了 3 个细心读者不会锁的（`Effacer le formulaire`、`Supprimer le filtre`、`Remove filter`）。它也锁定 `Finaliser l'achat`、`Valider mon panier`、`Reset your password` 和 `Regenerate API key`。同一语言的词整词比较，所以 `recommander` 不锁 `commander`；中文无空格，中文表达在标签内任意位置查找；词表倾向于锁定，无害标签打开的窗口只花一次回答。只带付款词语、通向另一页面的链接不打开窗口；地址参数带词表词语（`?action=payer`）的链接像该标签的按钮一样锁定，页面自行发出的 `GET` 请求不扣住（见上），所以链接通过不含任何这些词语的地址付款的网站拦不住。用别的词表达同一意思的标签不锁定：守卫是一个词表，不是对页面的阅读。形似拉丁字母的西里尔和希腊字母按该拉丁字母读，标签和字段名称都如此；不显示任何东西的字符被忽略，逐字母拼写的单词（`P a y e r`，四个字母起）也能读出；其他拼写花招（用数字代字母、单词中插一个空格）不处理。
 - 网站写在地址路径中的机密（`/reset/<token>`）在结果和 `list_tabs` 中原样显示。服务器脱敏名称含 `token`、`code`、`state`、`key`、`secret`、`session`、`auth`、`password`、`otp`、`jwt` 或 `signature` 等词的查询参数值，以及整名为 `sig`、`ticket`、`sid`、`nonce`、`hash`、`magic`、`login_hint`、`id_token` 或 `sessid` 的参数值（整名匹配，因此 `design` 和 `hashtag` 不受影响），还有整个片段，从不脱敏路径段或其他名称的参数（`t`、视频分钟数）。脱敏看似令牌的路径段会藏掉文章编号，仍会漏掉一些。这类页面用完后请自己关闭。
 - 权限模式决定检测到的东西怎么办：`accept_submits`、`session` 和 `bypass` 放行词语、银行卡字段和模型声明都没有提示的操作，`manual` 也一样。`bypass` 让付款、删除和机密变更不经窗口发出；它为容器、虚拟机、测试台或您权衡过的网站而设。`read_only` 去掉服务器识别的写请求，而非它无法与点击区分的那些。设置的知情确认是加密目录中的文件：在您账户下有 shell 的模型能写它。
 - 给模型 shell 的客户端解除对配置文件的守卫：模型能编辑操作者配置文件（包括 `origin_policy`），并读打开的加密目录中的凭据文件。服务器阻止不了；它只在来源列表或策略变更后写 `profile_changed`（第 5 节），同一 shell 能把它从审计日志中抹去。请使用第 2.1 节的专用智能体，并把模型放在独立账户下，使其 shell 够不到配置文件和加密目录（[“选择您的级别”](https://mcp-diwall.davalan.fr/zh-cn/guides/choose-your-level/)）。
@@ -1267,6 +1314,6 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 - 模型提供商如何保留收到的内容本项目无法确认。
 - 迁移凭据文件的命令在模拟卷中用测试套件的文件测过；它用硬链接发布新文件未在真实 gocryptfs 卷上试过（若文件系统无法链接，先占名称再填充）。
 - 点击的按下在做完后检查，因此页面挂在按下事件（`pointerdown`、`mousedown`）上的处理函数已对指针下的东西运行过；按下即生效而非点击生效、且在那一瞬间被脚本放过去的控件拦不住。按键和文字的守卫是在服务器自己世界中设置的监听器，页面在它之前注册的监听器仍能阻止它：预料到的页面能绕过，且它看不到框架的事件：服务器在输入时隐藏页面框架，并拒绝守卫未看到到达字段的输入，封闭影子根中的框架是它唯一找不到的情况（见页面移动相关部分）。拒绝后再试之前先重新观察。
-- 没有自身框的节点视为隐藏，其下内容不向模型展示。在 Chromium 141 上实测：因子元素脱离文档流而 body 没有高度的页面没有任何标记，高度为零、包裹固定在视图上对话框的容器也没有标记，而给该容器 40 像素高度的同一页面给出了对话框按钮。真实网站多常见未测量。
+- 没有自身框的节点视为隐藏，其下内容不向模型展示，例外是没有角色和名称、既不绘制也不裁剪任何东西的容器，以及浏览器应用到窗口上的 `html` 和 `body` 的 `overflow`。高度为零但有角色或名称、或会裁剪的容器仍隐藏其内容，即使其中是固定在视图上的对话框。真实网站多常见未测量。
 - 屏幕缩放在无头 Chromium 141 上以 1、1.5 和 2 实测，未在操作者屏幕上测。页面缩放在同一浏览器中以 100 到 200 % 实测，缩放写在空白配置文件中；非无头浏览器中 Ctrl 和 + 的缩放未测。
 - 未测试：配置文件保存在加密目录中的 Chrome 154，以及通过桌面 MCP 客户端请求的确认。配置文件在一次性 gocryptfs 卷中的 Opera 136 完成过附加并观察页面；它不属于上述测试集合。

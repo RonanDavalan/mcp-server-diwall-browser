@@ -24,7 +24,7 @@ mcp-server-diwall-browser - servidor MCP que da a un modelo de lenguaje los ojos
 
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *DIRECTORIO* **\--mount-dir** *DIRECTORIO*] [**\--browser** *FAMILIA*]
 
-**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODO* | **\--site** *ORIGIN* **\--mode** *MODO*]
+**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODO* | **\--site** *ORIGIN* **\--mode** *MODO* | **\--example** **account-that-matters**]
 
 **mcp-server-diwall-browser-setup** **allow** *DIRECCIÓN*
 
@@ -70,7 +70,7 @@ guía del operador (véase **ARCHIVOS**).
 
 # HERRAMIENTAS
 
-El servidor ofrece dieciséis herramientas al modelo.
+El servidor ofrece diecisiete herramientas al modelo.
 
 **status**
 :   Lo que está configurado, abierto, conectado y permitido, y lo que bloquea. Funciona sin nada configurado. Cuando algo bloquea, `next_command` nombra el subcomando del asistente que lo levanta (un perfil ausente o ilegible, el directorio cifrado, el navegador, un ajuste aún no aceptado).
@@ -94,10 +94,13 @@ El servidor ofrece dieciséis herramientas al modelo.
 :   Guardar una captura en el directorio cifrado.
 
 **save_page**
-:   Guardar todo el contenido de una página, o una conversación de AI Studio o de Qwen, en el directorio cifrado: el servidor desplaza la página de arriba abajo y escribe un archivo, `markdown` por defecto o `html`, sin que el texto pase por el modelo. El resultado da la ruta, el tamaño, el número de turnos y dice si el archivo está entero, nunca el texto. El valor de un campo, un texto oculto y el contenido de un marco de otro origen nunca se escriben.
+:   Guardar todo el contenido de una página, o una conversación de AI Studio o de Qwen, en el directorio cifrado: el servidor desplaza la página de arriba abajo y escribe un archivo, `markdown` por defecto o `html`, sin que el texto pase por el modelo. `region`, con los valores de `observe`, guarda un solo *landmark* de la página: `main` deja fuera el menú y el historial de un sitio. El resultado da la ruta, el tamaño, el número de turnos y dice si el archivo está entero (con la razón y el número de caracteres que faltan cuando no lo está), nunca el texto. El valor de un campo, un texto oculto y el contenido de un marco de otro origen nunca se escriben.
 
 **upload_file**
 :   Poner un archivo del depósito del operador (`depot/` del directorio cifrado) en un campo de archivo de una página, tras una ventana de confirmación que nombra el archivo, su tamaño, el comienzo de su huella, el sitio y el destino del formulario. El modelo nunca lee el archivo y nunca recibe su ruta; un archivo por llamada (`limits.upload_max_bytes` puede limitar su tamaño).
+
+**hand_over**
+:   Entregar una pestaña al operador para un paso que le corresponde (un código que ha recibido, un desafío visual, un consentimiento). Una ventana del servidor nombra el sitio y la razón que da el modelo; el navegador solo viene delante cuando el operador pulsa **Mostrar la pestaña**. Hasta que el operador responda, todas las herramientas rechazan esa pestaña. La respuesta es `done`, `declined` o `timeout`, nunca lo tecleado. Necesita `kdialog` o `zenity` y una pantalla.
 
 Cada resultado llega como texto y como `structuredContent`, que el esquema de salida de la herramienta describe. Solo corre un gesto a la vez en una pestaña (`gesture_in_progress`) y solo hay una ventana de confirmación abierta a la vez; una llamada que el cliente abandona no hace nada más; un clic o una tecla que puede haber enviado algo no se repite sobre ese elemento antes de observar la pestaña (`gesture_already_executed`). El cliente que ejecuta código sobre las herramientas se describe en la sección 2.2 de la guía del operador.
 
@@ -137,8 +140,8 @@ Cada resultado llega como texto y como `structuredContent`, que el esquema de sa
 **close**
 :   Detiene el navegador, espera a que termine y después desmonta con `fusermount3 -u`, nunca de forma diferida; con Opera, detiene también el asistente de actualización que Opera lanza al cerrarse. Un volumen de ensayo se destruye.
 
-**permissions** [**\--show** | **\--mode** *MODO* | **\--site** *ORIGIN* **\--mode** *MODO*]
-:   Dice el ajuste de permisos vigente en lenguaje corriente y lo configura. Sin opción, en una terminal, propone tres opciones, `Free` (Libre), `Ask me before acting` (Preguntar antes de actuar) y `Read only` (Solo lectura), para todos los sitios y luego sitio por sitio, o «como el resto»; copia el perfil a `profile.json.bak-<date>`, lo escribe por sustitución y vuelve a decir lo que pasará sin ventana. `Free` escribe lo que escribe una instalación nueva, acuse incluido. **\--show** no escribe nada y no pide terminal. **\--mode** *MODO* (`manual`, `read_only` o `dont_ask`) endurece sin preguntar. La única forma sin terminal que abre algo es **\--site** *ORIGEN* **\--mode** `accept_submits` o `session`, para un origen exacto: escribe la regla de ese sitio tras copiar el perfil a `profile.json.bak-<date>`, no escribe el acuse (el servidor sigue en `manual` hasta que el operador acepta la ventana que abre el primer gesto afectado) y rechaza `bypass`, `"*"`, un comodín, más de un sitio y un perfil que dejaría pasar sin ventana un pago, una eliminación o un cambio de secreto (`site_not_exact`, `one_site_only`, `red_list_open`).
+**permissions** [**\--show** | **\--mode** *MODO* | **\--site** *ORIGIN* **\--mode** *MODO* | **\--example** **account-that-matters**]
+:   Dice el ajuste de permisos vigente en lenguaje corriente y lo configura. Sin opción, en una terminal, propone tres opciones, `Free` (Libre), `Ask me before acting` (Preguntar antes de actuar) y `Read only` (Solo lectura), para todos los sitios y luego sitio por sitio, o «como el resto»; copia el perfil a `profile.json.bak-<date>`, lo escribe por sustitución y vuelve a decir lo que pasará sin ventana. `Free` escribe lo que escribe una instalación nueva, acuse incluido. **\--show** no escribe nada y no pide terminal. **\--mode** *MODO* (`manual`, `read_only` o `dont_ask`) endurece sin preguntar. La única forma sin terminal que abre algo es **\--site** *ORIGEN* **\--mode** `accept_submits` o `session`, para un origen exacto: escribe la regla de ese sitio tras copiar el perfil a `profile.json.bak-<date>`, no escribe el acuse (el servidor sigue en `manual` hasta que el operador acepta la ventana que abre el primer gesto afectado) y rechaza `bypass`, `"*"`, un comodín, más de un sitio y un perfil que dejaría pasar sin ventana un pago, una eliminación o un cambio de secreto (`site_not_exact`, `one_site_only`, `red_list_open`). **\--example** **account-that-matters**, en un terminal, pide los sitios que admitir, dice en una frase cada uno de los cambios y, cuando el operador teclea la palabra que pide, copia el perfil y lo escribe: solo esos sitios, una ventana antes de cada envío, pregunta de una página, archivo, pago, eliminación y cambio de secreto, con dos respuestas, y ningún bloque `limits`, de modo que cada tope vuelve al valor de un perfil que no lo escribe (`no_terminal`, `example_no_site`).
 
 **allow** *DIRECCIÓN*
 :   Añade un sitio a `allowed_origins` del perfil del operador, para un perfil con `strict` o `discovery`, sin editar JSON. Una dirección entera se reduce a su origen, un sitio que ya figura en la lista no se escribe dos veces, un comodín de subdominio, un nombre de usuario o un esquema distinto de `http` y `https` se rechazan (`invalid_origin`). Exige un terminal (`no_terminal` si no), no reescribe nada más del perfil y deja la política de orígenes como está; el servidor lee el sitio en su siguiente llamada.
@@ -208,7 +211,7 @@ titulada «Diwall MCP — <categoría>» (y el `label` del perfil). Su primera l
 una pantalla en el entorno del servidor (`DISPLAY` o `WAYLAND_DISPLAY`); **status** indica el canal
 en `confirmation_channel`.
 
-El servidor retiene además, desde justo antes de un clic, una tecla, la elección de una opción o la respuesta a un diálogo y hasta medio segundo después de que la página se calla (tres segundos como máximo), las peticiones que escriben (todo método distinto de **GET**, **HEAD** y **OPTIONS**, una baliza, un formulario que hace POST): reciben una decisión para el gesto, como un envío declarado (`submit`), lo haya declarado o no el modelo, y fallan del lado del navegador cuando el operador rechaza. Una escritura hacia un origen fuera de `allowed_origins` pide una ventana en todos los modos, `bypass` incluido (`The page also sends information to other sites.`), salvo para un sitio al que el operador haya respondido `While the browser is open` o `Always`, y con `check_destinations` `false`. El resultado y el diario llevan `write_detected`, `write_to_unlisted_origin` y `declared_category_contradicted`, y `destinations`, que nombra a dónde van las escrituras (`unlisted`, `listed`, `more`: solo los orígenes, cuatro como máximo, los demás contados), también bajo `permissions.last_request` de **status**. Una petición **GET** no se retiene, ni una petición **POST** que solo lee (una consulta que la página declara y envía a su propio origen); **fill**, **scroll** y **wait** tampoco. El resultado de un gesto dice si llegó a la página (`executed`) y, si llegó, lo que salió del navegador (`effect`: `sent`, `not_sent`, `partial`, `unknown` o `none_seen`); cada línea de `write_detail` termina con el estado de sus peticiones, `sent`, `failed` o `interrupted`.
+El servidor retiene además, desde justo antes de un clic, una tecla, la elección de una opción o la respuesta a un diálogo y hasta medio segundo después de que la página se calla (tres segundos como máximo), las peticiones que escriben (todo método distinto de **GET**, **HEAD** y **OPTIONS**, una baliza, un formulario que hace POST): reciben una decisión para el gesto, como un envío declarado (`submit`), lo haya declarado o no el modelo, y fallan del lado del navegador cuando el operador rechaza. Una escritura hacia un origen fuera de `allowed_origins` pide una ventana en todos los modos, `bypass` incluido (`The page also sends information to: …`, que nombra su host), salvo para un sitio al que el operador haya respondido `While the browser is open` o `Always`, y con `check_destinations` `false`. El resultado y el diario llevan `write_detected`, `write_to_unlisted_origin` y `declared_category_contradicted`, y `destinations`, que nombra a dónde van las escrituras (`unlisted`, `listed`, `more`: solo los orígenes, cuatro como máximo, los demás contados), también bajo `permissions.last_request` de **status**. Una petición **GET** no se retiene, ni una petición **POST** que solo lee (una consulta GraphQL que la página declara y envía a su propio origen, fuera de un sitio puesto en `read_only`); **fill**, **scroll** y **wait** tampoco. El resultado de un gesto dice si llegó a la página (`executed`) y, si llegó, lo que salió del navegador (`effect`: `sent`, `not_sent`, `partial`, `unknown` o `none_seen`) y lo que respondió el sitio (`answer`: `answered`, `rejected`, `failed` o `none_seen`); cada línea de `write_detail` termina con el estado de sus peticiones, `sent`, `failed` o `interrupted`, y el código de respuesta cuando se vio. Una escritura que un service worker envía él mismo no se retiene ni se ve; lo que sale por un WebSocket o un trabajador compartido no se retiene, y `effect` dice entonces `unknown`.
 
 # CREACIÓN DE CREDENCIALES
 
@@ -295,7 +298,7 @@ El paquete de esta versión se instaló y se probó en una máquina virtual con 
 :   El programa y su entorno virtual de Python, que el paquete crea en la instalación y para lo cual necesita una conexión de red.
 
 `/usr/share/doc/mcp-server-diwall-browser/examples/`
-:   Perfiles de ejemplo completos: libre, como la versión 0.0.2, como la versión 0.0.1.
+:   Perfiles de ejemplo completos: libre, como la versión 0.0.2, como la versión 0.0.1, y para una cuenta en la que un error cuesta algo.
 
 `/usr/share/doc/mcp-server-diwall-browser/es/OPERATOR_GUIDE.md`
 :   La guía del operador: instalación, navegador, directorio cifrado, perfil, credenciales y códigos de rechazo.

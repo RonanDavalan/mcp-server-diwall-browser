@@ -24,7 +24,7 @@ mcp-server-diwall-browser - serveur MCP qui donne à un modèle de langage les y
 
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *RÉPERTOIRE* **\--mount-dir** *RÉPERTOIRE*] [**\--browser** *FAMILLE*]
 
-**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
+**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE* | **\--example** **account-that-matters**]
 
 **mcp-server-diwall-browser-setup** **allow** *ADRESSE*
 
@@ -71,7 +71,7 @@ guide de l'opérateur (voir **FICHIERS**).
 
 # OUTILS
 
-Le serveur offre seize outils au modèle.
+Le serveur offre dix-sept outils au modèle.
 
 **status**
 : Ce qui est configuré, ouvert, rattaché et autorisé, et ce qui bloque. Il fonctionne sans rien de configuré. Quand quelque chose bloque, `next_command` nomme la sous-commande de l'assistant qui le lève (un profil absent ou illisible, le répertoire chiffré, le navigateur, un réglage pas encore accusé).
@@ -95,10 +95,13 @@ Le serveur offre seize outils au modèle.
 : Garder une capture dans le répertoire chiffré.
 
 **save_page**
-: Garder tout le contenu d'une page, ou une conversation d'AI Studio ou de Qwen, dans le répertoire chiffré : le serveur fait défiler la page de haut en bas et écrit un fichier, `markdown` par défaut ou `html`, sans que le texte passe par le modèle. Le résultat donne le chemin, la taille, le nombre de tours et dit si le fichier est entier, jamais le texte. La valeur d'un champ, un texte caché et le contenu d'un cadre d'une autre origine ne sont jamais écrits.
+: Garder tout le contenu d'une page, ou une conversation d'AI Studio ou de Qwen, dans le répertoire chiffré : le serveur fait défiler la page de haut en bas et écrit un fichier, `markdown` par défaut ou `html`, sans que le texte passe par le modèle. `region`, avec les valeurs de `observe`, garde un seul repère de la page : `main` laisse dehors le menu et l'historique d'un site. Le résultat donne le chemin, la taille, le nombre de tours et dit si le fichier est entier (avec la raison et le nombre de caractères manquants quand il ne l'est pas), jamais le texte. La valeur d'un champ, un texte caché et le contenu d'un cadre d'une autre origine ne sont jamais écrits.
 
 **upload_file**
 : Déposer un fichier du dépôt de l'opérateur (`depot/` du répertoire chiffré) dans un champ de fichier d'une page, après une fenêtre de confirmation qui nomme le fichier, sa taille, le début de son empreinte, le site et la destination du formulaire. Le modèle ne lit jamais le fichier et ne reçoit jamais son chemin ; un fichier par appel (`limits.upload_max_bytes` peut borner sa taille).
+
+**hand_over**
+: Donner un onglet à l'opérateur pour une étape qui lui revient (un code reçu, un défi visuel, un consentement). Une fenêtre du serveur nomme le site et la raison que donne le modèle ; le navigateur ne passe devant que lorsque l'opérateur appuie sur **Montrer l'onglet**. Tant que l'opérateur n'a pas répondu, tous les outils refusent cet onglet. La réponse est `done`, `declined` ou `timeout`, jamais ce qui a été tapé. Il faut `kdialog` ou `zenity` et un écran.
 
 Chaque résultat arrive en texte et en `structuredContent`, que le schéma de sortie de l'outil décrit. Un seul geste à la fois dans un onglet (`gesture_in_progress`) et une seule fenêtre de confirmation ouverte à la fois ; un appel que le client abandonne ne fait plus rien ; un clic ou une touche qui a pu envoyer quelque chose ne se refait pas sur cet élément avant que l'onglet soit observé (`gesture_already_executed`). Le client qui exécute du code sur les outils est décrit à la section 2.2 du guide de l'opérateur.
 
@@ -139,8 +142,8 @@ Chaque résultat arrive en texte et en `structuredContent`, que le schéma de so
 **close**
 : Arrête le navigateur, attend qu'il se termine, puis démonte avec `fusermount3 -u`, jamais paresseusement ; avec Opera, il arrête aussi l'assistant de mise à jour qu'Opera lance en s'arrêtant. Un volume d'essai est détruit.
 
-**permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
-: Dit en langue courante le réglage des permissions en vigueur et le pose. Sans option, dans un terminal, il propose trois choix, `Free` (Libre), `Ask me before acting` (Me demander avant d'agir) et `Read only` (Lecture seule), pour tous les sites puis site par site, ou « comme le reste » ; il copie le profil vers `profile.json.bak-<date>`, l'écrit par remplacement et redit ce qui passera sans fenêtre. `Free` écrit ce qu'écrit une installation neuve, accusé compris. **\--show** n'écrit rien et ne demande pas de terminal. **\--mode** *MODE* (`manual`, `read_only` ou `dont_ask`) resserre sans question. La seule forme sans terminal qui ouvre quelque chose est **\--site** *ORIGINE* **\--mode** `accept_submits` ou `session`, pour une origine exacte : elle écrit la règle de ce site après avoir copié le profil vers `profile.json.bak-<date>`, n'écrit pas l'accusé (le serveur reste en `manual` tant que l'opérateur n'a pas accepté la fenêtre que le premier geste concerné ouvre) et refuse `bypass`, `"*"`, un joker, plus d'un site et un profil qui laisserait passer sans fenêtre un paiement, une suppression ou un changement de secret (`site_not_exact`, `one_site_only`, `red_list_open`).
+**permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE* | **\--example** **account-that-matters**]
+: Dit en langue courante le réglage des permissions en vigueur et le pose. Sans option, dans un terminal, il propose trois choix, `Free` (Libre), `Ask me before acting` (Me demander avant d'agir) et `Read only` (Lecture seule), pour tous les sites puis site par site, ou « comme le reste » ; il copie le profil vers `profile.json.bak-<date>`, l'écrit par remplacement et redit ce qui passera sans fenêtre. `Free` écrit ce qu'écrit une installation neuve, accusé compris. **\--show** n'écrit rien et ne demande pas de terminal. **\--mode** *MODE* (`manual`, `read_only` ou `dont_ask`) resserre sans question. La seule forme sans terminal qui ouvre quelque chose est **\--site** *ORIGINE* **\--mode** `accept_submits` ou `session`, pour une origine exacte : elle écrit la règle de ce site après avoir copié le profil vers `profile.json.bak-<date>`, n'écrit pas l'accusé (le serveur reste en `manual` tant que l'opérateur n'a pas accepté la fenêtre que le premier geste concerné ouvre) et refuse `bypass`, `"*"`, un joker, plus d'un site et un profil qui laisserait passer sans fenêtre un paiement, une suppression ou un changement de secret (`site_not_exact`, `one_site_only`, `red_list_open`). **\--example** **account-that-matters**, dans un terminal, demande les sites à autoriser, dit en une phrase chacun des changements et, quand l'opérateur tape le mot demandé, copie le profil puis l'écrit : ces seuls sites, une fenêtre avant chaque envoi, question d'une page, fichier, paiement, suppression et changement de secret, à deux réponses, et aucun bloc `limits`, de sorte que chaque borne reprend la valeur d'un profil qui ne l'écrit pas (`no_terminal`, `example_no_site`).
 
 **allow** *ADRESSE*
 : Ajoute un site à `allowed_origins` du profil de l'opérateur, pour un profil en `strict` ou `discovery`, sans éditer de JSON. Une adresse entière est réduite à son origine, un site déjà dans la liste n'est pas écrit deux fois, un joker de sous-domaine, un nom d'utilisateur ou un schéma autre que `http` et `https` sont refusés (`invalid_origin`). Elle exige un terminal (`no_terminal` sinon), ne réécrit rien d'autre du profil et laisse la politique d'origines telle quelle ; le serveur lit le site à son appel suivant.
@@ -185,7 +188,7 @@ aucun secret. Une clé que cette version ne connaît pas est refusée aussi, jam
 : `family` (`chrome`, `chromium`, `brave` ou `opera`), `profile_dir` (le `--user-data-dir` du profil dédié) et `debug_port` (de 1 024 à 65 535, 9 222 par défaut).
 
 `limits`
-: `min_action_delay_ms` (250 par défaut), `max_actions_per_session` (1 000), `max_pages_per_session` (200) et `max_unprompted_per_hour` (30 : les gestes autres que `edit` qui passent sans fenêtre pendant une heure glissante) ; les valeurs entre parenthèses valent quand la clé manque, `0` veut dire sans plafond, et une installation neuve écrit `0` pour les trois. Un plafond atteint nomme la clé à relever dans `server.error.limit_key` ; la relever agit à l'appel suivant. Toute autre borne de taille, de nombre, de durée ou de largeur est aussi une clé de `limits` : une installation neuve n'en pose aucune sur les tailles et les nombres et garde quelques protections ; le guide de l'opérateur, section 5, les donne toutes.
+: `min_action_delay_ms` (250 par défaut), `max_actions_per_session` (1 000), `max_pages_per_session` (200) et `max_unprompted_per_hour` (30 : les gestes autres que `edit` qui passent sans fenêtre pendant une heure glissante) ; les valeurs entre parenthèses valent quand la clé manque, `0` veut dire sans plafond, et une installation neuve écrit `0` pour les trois. Un plafond atteint nomme la clé à relever dans `server.error.limit_key` ; la relever agit à l'appel suivant. Toute autre borne de taille, de nombre, de durée ou de largeur est aussi une clé de `limits` : une installation neuve n'en pose aucune sur les tailles et les nombres et garde quelques protections ; le guide de l'opérateur, section 5, les donne toutes.
 
 `upload_dir`
 : Le dépôt de fichiers que **upload_file** peut envoyer : un chemin absolu dans le répertoire chiffré, `depot/` du dossier du serveur par défaut (facultatif).
@@ -210,7 +213,7 @@ changement sur une origine de `confirm_each_change`, le serveur ouvre, par **kdi
 d'une fenêtre, avec `DIWALL_MCP_LABEL`, `DIWALL_MCP_ORIGIN`, `DIWALL_MCP_CATEGORY` et `DIWALL_MCP_WAIT_S`. Elle exige un affichage dans l'environnement du serveur (`DISPLAY` ou
 `WAYLAND_DISPLAY`) ; **status** indique le canal dans `confirmation_channel`.
 
-Le serveur retient aussi, depuis juste avant un clic, une touche, le choix d'une option ou la réponse à une boîte de dialogue et jusqu'à une demi-seconde après que la page se tait (trois secondes au plus), les requêtes qui écrivent (toute méthode autre que **GET**, **HEAD** et **OPTIONS**, une balise, un formulaire qui poste) : elles reçoivent une décision pour le geste, comme un envoi déclaré (`submit`), que le modèle l'ait déclaré ou non, et elles échouent du côté du navigateur quand l'opérateur refuse. Une écriture vers une origine hors de `allowed_origins` demande une fenêtre dans tous les modes, `bypass` compris (`The page also sends information to other sites.`), sauf pour un site auquel l'opérateur a répondu `While the browser is open` ou `Always`, et avec `check_destinations` `false`. Le résultat et le journal portent `write_detected`, `write_to_unlisted_origin` et `declared_category_contradicted`, et `destinations`, qui nomme où vont les écritures (`unlisted`, `listed`, `more` : les origines seules, quatre au plus, les autres comptées), aussi sous `permissions.last_request` de **status**. Une requête **GET** n'est pas retenue, ni une requête **POST** qui ne fait que lire (une interrogation que la page déclare et envoie vers sa propre origine) ; **fill**, **scroll** et **wait** ne le sont pas non plus. Le résultat d'un geste dit s'il a atteint la page (`executed`) et, quand il l'a atteinte, ce qui a quitté le navigateur (`effect` : `sent`, `not_sent`, `partial`, `unknown` ou `none_seen`) ; chaque ligne de `write_detail` se termine par l'état de ses requêtes, `sent`, `failed` ou `interrupted`.
+Le serveur retient aussi, depuis juste avant un clic, une touche, le choix d'une option ou la réponse à une boîte de dialogue et jusqu'à une demi-seconde après que la page se tait (trois secondes au plus), les requêtes qui écrivent (toute méthode autre que **GET**, **HEAD** et **OPTIONS**, une balise, un formulaire qui poste) : elles reçoivent une décision pour le geste, comme un envoi déclaré (`submit`), que le modèle l'ait déclaré ou non, et elles échouent du côté du navigateur quand l'opérateur refuse. Une écriture vers une origine hors de `allowed_origins` demande une fenêtre dans tous les modes, `bypass` compris (`The page also sends information to: …`, qui nomme son hôte), sauf pour un site auquel l'opérateur a répondu `While the browser is open` ou `Always`, et avec `check_destinations` `false`. Le résultat et le journal portent `write_detected`, `write_to_unlisted_origin` et `declared_category_contradicted`, et `destinations`, qui nomme où vont les écritures (`unlisted`, `listed`, `more` : les origines seules, quatre au plus, les autres comptées), aussi sous `permissions.last_request` de **status**. Une requête **GET** n'est pas retenue, ni une requête **POST** qui ne fait que lire (une interrogation GraphQL que la page déclare et envoie vers sa propre origine, hors d'un site réglé sur `read_only`) ; **fill**, **scroll** et **wait** ne le sont pas non plus. Le résultat d'un geste dit s'il a atteint la page (`executed`) et, quand il l'a atteinte, ce qui a quitté le navigateur (`effect` : `sent`, `not_sent`, `partial`, `unknown` ou `none_seen`) et ce que le site a répondu (`answer` : `answered`, `rejected`, `failed` ou `none_seen`) ; chaque ligne de `write_detail` se termine par l'état de ses requêtes, `sent`, `failed` ou `interrupted`, et le code de la réponse quand il a été vu. Une écriture qu'un service worker envoie lui-même n'est ni retenue ni vue ; ce qui part par un WebSocket ou un worker partagé n'est pas retenu, et `effect` dit alors `unknown`.
 
 # CRÉATION D'IDENTIFIANTS
 
@@ -286,7 +289,7 @@ openSUSE Leap 16.0
 Arch Linux
 : `sudo pacman -U ./mcp-server-diwall-browser-0.0.3-1-any.pkg.tar.zst`
 
-Le paquet de cette version a été installé et essayé dans une machine virtuelle avec son bureau sous Debian 12, 13 et 14, Fedora 44, openSUSE Leap 16.0 et Arch Linux, et sur un Raspberry Pi 4 (ARM 64 bits, Debian 13) ; sous Ubuntu 24.04 et 26.04, l'installation et le retrait sont contrôlés en conteneur. Ubuntu 22.04 n'est pas pris en charge : son Python est plus ancien que 3.11.
+Le paquet de cette version a été installé et essayé dans une machine virtuelle avec son bureau sous Debian 12, 13 et 14, Fedora 44, openSUSE Leap 16.0 et Arch Linux, et sur un Raspberry Pi 4 (ARM 64 bits, Debian 13) ; sous Ubuntu 24.04 et 26.04, l'installation et le retrait sont contrôlés en conteneur. Ubuntu 22.04 n'est pas pris en charge : son Python est plus ancien que 3.11.
 
 # FICHIERS
 
@@ -297,7 +300,7 @@ Le paquet de cette version a été installé et essayé dans une machine virtuel
 : Le programme et son environnement virtuel Python, créé par le paquet à l'installation, qui demande une connexion au réseau pour cette étape.
 
 `/usr/share/doc/mcp-server-diwall-browser/examples/`
-: Profils d'exemple complets : libre, comme la version 0.0.2, comme la version 0.0.1.
+: Profils d'exemple complets : libre, comme la version 0.0.2, comme la version 0.0.1, et pour un compte où une erreur coûte quelque chose.
 
 `/usr/share/doc/mcp-server-diwall-browser/fr/OPERATOR_GUIDE.md`
 : Le guide de l'opérateur : installation, navigateur, répertoire chiffré, profil, identifiants et codes de refus.

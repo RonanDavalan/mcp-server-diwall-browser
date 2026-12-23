@@ -24,7 +24,7 @@ mcp-server-diwall-browser - 一个 MCP 服务器，让语言模型在操作者�
 
 **mcp-server-diwall-browser-setup** **create** [**\--temporary** | **\--crypt-dir** *DIR* **\--mount-dir** *DIR*] [**\--browser** *FAMILY*]
 
-**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
+**mcp-server-diwall-browser-setup** **permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE* | **\--example** **account-that-matters**]
 
 **mcp-server-diwall-browser-setup** **allow** *ADDRESS*
 
@@ -61,7 +61,7 @@ mcp-server-diwall-browser - 一个 MCP 服务器，让语言模型在操作者�
 
 # 工具
 
-服务器向模型提供十六个工具。
+服务器向模型提供十七个工具。
 
 **status**
 :   哪些已配置、已打开、已附加、已允许，以及什么在阻塞。什么都没配置时它也能工作。有阻塞时，`next_command` 给出能解除它的安装子命令（配置文件缺失或无法读取、加密目录、浏览器、尚未确认的设置）。
@@ -85,10 +85,13 @@ mcp-server-diwall-browser - 一个 MCP 服务器，让语言模型在操作者�
 :   在加密目录中保存一张截图。
 
 **save_page**
-:   把一个页面的全部内容，或 AI Studio、Qwen 的一段对话保存到加密目录：服务器从上到下滚动页面并写出一个文件，默认 `markdown`，也可选 `html`，文字不经过模型。结果给出路径、大小、轮次数以及文件是否完整，从不给出文字。字段的值、隐藏文字和其他来源框架的内容永远不会写入。
+:   把一个页面的全部内容，或 AI Studio、Qwen 的一段对话保存到加密目录：服务器从上到下滚动页面并写出一个文件，默认 `markdown`，也可选 `html`，文字不经过模型。`region`（取值与 `observe` 相同）只保留页面的一个地标：`main` 排除网站的菜单和历史。结果给出路径、大小、轮次数以及文件是否完整（不完整时附原因和缺失字符数），从不给出文字。字段的值、隐藏文字和其他来源框架的内容永远不会写入。
 
 **upload_file**
 :   在一个确认窗口之后，把操作者投放目录（加密目录的 `depot/`）中的一个文件放进页面上的某个文件字段；窗口写明文件、大小、摘要开头、网站和表单的目的地。模型从不读取文件，也从不拿到它的路径；每次调用一个文件（`limits.upload_max_bytes` 可限制其大小）。
+
+**hand_over**
+:   把标签页交给操作者，完成属于操作者的步骤（收到的验证码、视觉挑战、同意确认）。服务器窗口给出网站和模型给出的理由；只有当操作者按下 **显示标签页** 时浏览器才会切到最前面。在操作者回应之前，所有工具都拒绝该标签页。回应为 `done`、`declined` 或 `timeout`，从不包含输入的内容。需要 `kdialog` 或 `zenity` 和一个屏幕。
 
 每个结果都以文本和 `structuredContent` 两种形式给出，后者由该工具的输出结构定义说明。一个标签页一次只做一个操作（`gesture_in_progress`），一次只打开一个确认窗口；客户端放弃的调用不再做任何事；可能已经发出内容的点击或按键，在观察该标签页之前不会在该元素上重复执行（`gesture_already_executed`）。用代码串联工具的客户端，见操作指南第 2.2 节。
 
@@ -120,8 +123,8 @@ mcp-server-diwall-browser - 一个 MCP 服务器，让语言模型在操作者�
 **close**
 :   停止浏览器，等它结束，然后用 `fusermount3 -u` 卸载，从不使用延迟卸载；对于 Opera，它还会停止 Opera 退出时启动的更新辅助程序。试用卷会被销毁。
 
-**permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE*]
-:   用平实的语言说明当前生效的权限设置，并进行设置。不带选项时，在终端中它提供三个选择：`Free`（自由）、`Ask me before acting`（操作前询问我）和 `Read only`（只读），先用于所有网站，再逐个网站选择，或“与其余相同”；它把配置文件复制为 `profile.json.bak-<date>`，以替换方式写入，并再次说明哪些操作将不经窗口通过。`Free` 写入的内容与全新安装相同，包括知情确认。**\--show** 什么都不写，也不需要终端。**\--mode** *MODE*（`manual`、`read_only` 或 `dont_ask`）直接收紧，不提问。唯一能在没有终端时放宽任何内容的形式是 **\--site** *ORIGIN* **\--mode** `accept_submits` 或 `session`，针对一个确切来源：它先把配置文件复制为 `profile.json.bak-<date>`，再写入该网站的规则，不写知情确认（在操作者接受第一个相关操作弹出的窗口之前，服务器保持 `manual`），并拒绝 `bypass`、`"*"`、通配符、多个网站，以及会让付款、删除或机密变更不经窗口通过的配置文件（`site_not_exact`、`one_site_only`、`red_list_open`）。
+**permissions** [**\--show** | **\--mode** *MODE* | **\--site** *ORIGIN* **\--mode** *MODE* | **\--example** **account-that-matters**]
+:   用平实的语言说明当前生效的权限设置，并进行设置。不带选项时，在终端中它提供三个选择：`Free`（自由）、`Ask me before acting`（操作前询问我）和 `Read only`（只读），先用于所有网站，再逐个网站选择，或“与其余相同”；它把配置文件复制为 `profile.json.bak-<date>`，以替换方式写入，并再次说明哪些操作将不经窗口通过。`Free` 写入的内容与全新安装相同，包括知情确认。**\--show** 什么都不写，也不需要终端。**\--mode** *MODE*（`manual`、`read_only` 或 `dont_ask`）直接收紧，不提问。唯一能在没有终端时放宽任何内容的形式是 **\--site** *ORIGIN* **\--mode** `accept_submits` 或 `session`，针对一个确切来源：它先把配置文件复制为 `profile.json.bak-<date>`，再写入该网站的规则，不写知情确认（在操作者接受第一个相关操作弹出的窗口之前，服务器保持 `manual`），并拒绝 `bypass`、`"*"`、通配符、多个网站，以及会让付款、删除或机密变更不经窗口通过的配置文件（`site_not_exact`、`one_site_only`、`red_list_open`）。**\--example** **account-that-matters** 在终端中询问要放行的网站，用每项一句话说明变化，当操作者输入它要求的词时复制并写入配置文件：只含这些网站，每次发送、页面提问、文件、付款、删除和机密变更之前都有一个两个回答的窗口，且没有 `limits` 块，因此每个上限回到未写它的配置的取值（`no_terminal`、`example_no_site`）。
 
 **allow** *ADDRESS*
 :   向操作者配置文件的 `allowed_origins` 添加一个网站，用于 `strict` 或 `discovery` 的配置文件，无需编辑 JSON。完整地址会截取为其来源，已列出的网站不会写两次，子域通配符、用户名或 `http`、`https` 以外的协议会被拒绝（`invalid_origin`）。它需要终端（否则为 `no_terminal`），不改写配置文件的其他内容，来源策略保持原样；服务器在下一次调用时读取该网站。
@@ -179,7 +182,7 @@ mcp-server-diwall-browser - 一个 MCP 服务器，让语言模型在操作者�
 
 在付款、不可撤销删除或机密变更之前，在模型声明的发送（`submit`）之前，在 **upload_file** 发送的每个文件之前，以及在 `confirm_each_change` 某个来源上的每次改动之前，服务器用 **kdialog** 或 **zenity** 打开一个标题为 `Diwall MCP` 加类别（以及配置文件 `label`）的窗口。第一行写明助手想在哪个网站上操作。回答选项为 `Do not allow`（不允许，默认：回车、Escape、关闭窗口；`confirmation_denied`）、`This time only`（仅这一次）、`While the browser is open`（浏览器打开期间：该网站上的一切操作都不再弹窗，直到浏览器或服务器停止）和 `Always`（始终：服务器先备份配置文件，再写入该网站的规则 `{"origins": ["…"], "always": true}`；模型调用的任何工具都不会写它）。当某条规则的 `ask` 列表或 `confirm_each_change` 要求保留窗口、达到每小时上限、设置仍在等待知情确认，以及使用客户端自己的表单时，只提供前两个回答。窗口一直等到操作者回答，或在配置文件设置了 `permissions.wait_s` 时等待相应秒数（`confirmation_expired`）；客户端放弃的调用会关闭它。某种模式或规则可以让一个操作不经窗口通过，或不经窗口拒绝（`permission_denied`）；各模式见操作指南。窗口打开时启动 `permissions.notify_command`，带 `DIWALL_MCP_LABEL`、`DIWALL_MCP_ORIGIN`、`DIWALL_MCP_CATEGORY` 和 `DIWALL_MCP_WAIT_S`。服务器环境中需要有显示器（`DISPLAY` 或 `WAYLAND_DISPLAY`）；**status** 在 `confirmation_channel` 中报告该通道。
 
-此外，从点击、按键、选择选项或回答对话框之前的瞬间起，直到页面静默半秒之后（最长三秒），服务器扣住发出写入的请求（除 **GET**、**HEAD** 和 **OPTIONS** 以外的任何方法、信标请求、以 POST 提交的表单）：无论模型是否声明，它们都作为一次声明的发送（`submit`）接受该操作的一次决定；操作者拒绝时，它们在浏览器端失败。写往 `allowed_origins` 之外来源的请求在任何模式下都会弹出窗口，包括 `bypass`（`The page also sends information to other sites.`；操作者对某网站回答过 `While the browser is open` 或 `Always` 时，以及 `check_destinations` 为 `false` 时除外）。结果和审计日志带有 `write_detected`、`write_to_unlisted_origin` 和 `declared_category_contradicted`，以及给出写入去向的 `destinations`（`unlisted`、`listed`、`more`：仅来源，最多四个，其余计数），**status** 的 `permissions.last_request` 下也有。**GET** 请求不被扣住，只做读取的 **POST** 请求（页面声明并发往自身来源的查询）也不被扣住；**fill**、**scroll** 和 **wait** 同样不被扣住。操作结果说明它是否到达页面（`executed`），到达时还说明什么离开了浏览器（`effect`：`sent`、`not_sent`、`partial`、`unknown` 或 `none_seen`）；`write_detail` 每一行末尾是其请求的状态：`sent`、`failed` 或 `interrupted`。
+此外，从点击、按键、选择选项或回答对话框之前的瞬间起，直到页面静默半秒之后（最长三秒），服务器扣住发出写入的请求（除 **GET**、**HEAD** 和 **OPTIONS** 以外的任何方法、信标请求、以 POST 提交的表单）：无论模型是否声明，它们都作为一次声明的发送（`submit`）接受该操作的一次决定；操作者拒绝时，它们在浏览器端失败。写往 `allowed_origins` 之外来源的请求在任何模式下都会弹出窗口，包括 `bypass`（`The page also sends information to: …`，给出主机名；操作者对某网站回答过 `While the browser is open` 或 `Always` 时，以及 `check_destinations` 为 `false` 时除外）。结果和审计日志带有 `write_detected`、`write_to_unlisted_origin` 和 `declared_category_contradicted`，以及给出写入去向的 `destinations`（`unlisted`、`listed`、`more`：仅来源，最多四个，其余计数），**status** 的 `permissions.last_request` 下也有。**GET** 请求不被扣住，只做读取的 **POST** 请求（页面声明并发往自身来源的 GraphQL 查询，设为 `read_only` 的网站除外）也不被扣住；**fill**、**scroll** 和 **wait** 同样不被扣住。操作结果说明它是否到达页面（`executed`），到达时还说明什么离开了浏览器（`effect`：`sent`、`not_sent`、`partial`、`unknown` 或 `none_seen`）以及网站的应答（`answer`：`answered`、`rejected`、`failed` 或 `none_seen`）；`write_detail` 每一行末尾是其请求的状态：`sent`、`failed` 或 `interrupted`，看到时附应答状态码。service worker 自己发出的写请求既扣不住也看不到；经 WebSocket 或 shared worker 发出的内容不被扣住，此时 `effect` 说 `unknown`。
 
 # 凭据导入
 
@@ -261,7 +264,7 @@ Arch Linux
 :   程序及其 Python 虚拟环境，由软件包在安装时创建，该步骤需要网络连接。
 
 `/usr/share/doc/mcp-server-diwall-browser/examples/`
-:   完整的示例配置文件：自由、与 0.0.2 版本相同、与 0.0.1 版本相同。
+:   完整的示例配置文件：自由、与 0.0.2 版本相同、与 0.0.1 版本相同，以及用于出错会付出代价的账户。
 
 `/usr/share/doc/mcp-server-diwall-browser/OPERATOR_GUIDE.md`
 :   操作指南：安装、浏览器、加密目录、配置文件、凭据和拒绝代码。

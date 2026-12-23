@@ -24,7 +24,7 @@ Un modèle qui pilote votre navigateur lit ce que la page affiche, numéro de ca
 
 ## Navigation libre à l'installation, réglable comme dans un navigateur
 
-À partir de la version 0.0.3, une installation neuve laisse la navigation libre : le modèle ouvre tout site, cet ordinateur et son réseau compris, et agit sans vous demander. Vous réglez ces permissions comme celles d'un navigateur : `mcp-server-diwall-browser-setup permissions` propose `Free` (Libre), `Ask me before acting` (Me demander avant d'agir) et `Read only` (Lecture seule), et le profil de l'opérateur peut limiter les sites. Quand une fenêtre s'ouvre, elle offre quatre réponses : `Do not allow`, `This time only`, `While the browser is open` et `Always`. Des profils d'exemple complets sont dans [docs/examples/](../examples/) et, avec un paquet, dans `/usr/share/doc/mcp-server-diwall-browser/examples/`. Une mise à jour ne change rien à une installation en place.
+À partir de la version 0.0.3, une installation neuve laisse la navigation libre : le modèle ouvre tout site, cet ordinateur et son réseau compris, et agit sans vous demander. Vous réglez ces permissions comme celles d'un navigateur : `mcp-server-diwall-browser-setup permissions` propose `Free` (Libre), `Ask me before acting` (Me demander avant d'agir) et `Read only` (Lecture seule), et le profil de l'opérateur peut limiter les sites. Pour un compte où une erreur coûte quelque chose, `mcp-server-diwall-browser-setup permissions --example account-that-matters` n'admet que les sites que vous nommez, ouvre une fenêtre avant chaque envoi et ne lève aucune borne. Quand une fenêtre s'ouvre, elle offre quatre réponses : `Do not allow`, `This time only`, `While the browser is open` et `Always`. Des profils d'exemple complets sont dans [docs/examples/](../examples/) et, avec un paquet, dans `/usr/share/doc/mcp-server-diwall-browser/examples/`. Une mise à jour ne change rien à une installation en place.
 
 Une page peut porter un texte écrit pour le modèle, et sur une installation libre aucune fenêtre ne se tient entre ce texte et un paiement ou une suppression : choisissez `Ask me before acting`, ou donnez au modèle un compte à lui (section 5 du [guide](OPERATOR_GUIDE.md)).
 
@@ -86,12 +86,12 @@ pesé (section 5 du guide).
 
 Le serveur ne croit pas un bouton sur parole. Pour un clic, une touche, un choix et une réponse à une boîte de dialogue, il retient les requêtes d'écriture de la page
 jusqu'à la décision du geste, une fois pour toutes, que le modèle ait déclaré un envoi ou non : sauf si `check_destinations` vaut `false`, une écriture vers un site hors de votre liste demande une fenêtre dans tous les modes,
-`bypass` compris (la première requête d'une fenêtre que la page ouvre elle-même part avant que le serveur connaisse cette fenêtre : section 12 du guide), et le résultat, le journal et `status` nomment ce site (`destinations`). La limite se dit avant d'ouvrir un réglage : un paiement qu'aucun mot, aucun champ de carte et aucune déclaration ne signalent part avec les envois
+`bypass` compris (certains envois y échappent, ce que dit la section 12 du guide : la première requête d'une fenêtre qu'un script de la page ouvre, ce qu'envoie un WebSocket, un service worker ou un worker partagé de la page, et ce qui passe par WebRTC), et le résultat, le journal et `status` nomment ce site (`destinations`). La limite se dit avant d'ouvrir un réglage : un paiement qu'aucun mot, aucun champ de carte et aucune déclaration ne signalent part avec les envois
 acceptés dans les modes qui retirent la fenêtre ; refusez donc les envois et les paiements d'un site où rien ne doit partir (sections 5, 9 et 12 du guide).
 
 ## Le modèle agit pour vous
 
-Le modèle pilote votre navigateur pour votre compte : dans les sessions où vous êtes connecté, sur la tâche que vous lui avez confiée, au rythme d'une personne. Ce n'est pas un robot. Ce que fait le serveur pour que la navigation reste celle d'une personne : il se rattache à votre navigateur et n'en lance aucun ; il ne change ni l'identité ni les en-têtes de ce navigateur ; il attend au moins 250 ms entre deux actions et respecte les plafonds d'actions et de pages que votre profil pose (une installation neuve n'en pose aucun) ; par défaut, il vous demande avant un paiement, une suppression, un changement de secret, un envoi ou un fichier qui part. Le guide que le serveur donne au modèle dit la même chose : une page à la fois, rien de collecté en masse, aucune demande répétée à une personne ou à un service. Le serveur ne passe aucune épreuve à votre place : une épreuve visuelle ou un code envoyé à vous est le vôtre, et le modèle s'arrête et le dit ([section 8 du guide de l'opérateur](OPERATOR_GUIDE.md#le-modèle-agit-pour-vous)).
+Le modèle pilote votre navigateur pour votre compte : dans les sessions où vous êtes connecté, sur la tâche que vous lui avez confiée, au rythme d'une personne. Ce n'est pas un robot. Ce que fait le serveur pour que la navigation reste celle d'une personne : il se rattache à votre navigateur et n'en lance aucun ; il ne change ni l'identité ni les en-têtes de ce navigateur ; il attend au moins 250 ms entre deux actions et respecte les plafonds d'actions et de pages que votre profil pose (une installation neuve n'en pose aucun) ; par défaut, il vous demande avant un paiement, une suppression, un changement de secret, un envoi ou un fichier qui part. Le guide que le serveur donne au modèle dit la même chose : une page à la fois, rien de collecté en masse, aucune demande répétée à une personne ou à un service. Le serveur ne passe aucune épreuve à votre place : une épreuve visuelle ou un code envoyé à vous est le vôtre, le modèle s'arrête et vous passe l'onglet (`hand_over`), que tous les outils refusent alors jusqu'à votre réponse à une fenêtre du serveur ([section 8 du guide de l'opérateur](OPERATOR_GUIDE.md#le-modèle-agit-pour-vous)).
 
 ## Installer
 
@@ -107,8 +107,8 @@ qui le contient :
 | Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.3-1-any.pkg.tar.zst` |
 
 Le paquet de cette version a été installé et essayé dans une machine virtuelle avec son bureau sous Debian 12, 13
-et 14, Fedora 44, openSUSE Leap 16.0 et Arch Linux, et sur un Raspberry Pi 4 (ARM 64 bits, Debian 13) ; sous Ubuntu
-24.04 et 26.04, l'installation et le retrait sont contrôlés en conteneur. Ubuntu 22.04 n'est pas pris en charge : son
+et 14, Fedora 44, openSUSE Leap 16.0 et Arch Linux, et sur un Raspberry Pi 4 (ARM 64 bits, Debian 13) ; sous Ubuntu
+24.04 et 26.04, l'installation et le retrait sont contrôlés en conteneur. Ubuntu 22.04 n'est pas pris en charge : son
 Python est plus ancien que 3.11.
 L'installation demande une connexion au réseau : le paquet crée un environnement virtuel Python et y installe
 les dépendances, aux versions que le projet a testées. La page de manuel est `man mcp-server-diwall-browser`.
@@ -202,13 +202,13 @@ d'identifiants avec un mot de passe généré qu'il ne montre nulle part. Le dé
 
 ## Ce que Diwall MCP n'est pas
 
-Diwall MCP prête à un modèle votre propre navigateur pour les tâches que vous feriez vous-même, sur de vrais comptes. Ce n'est pas un banc pour tester des applications web, et il ne prétend pas en être un :
+Diwall MCP prête à un modèle votre propre navigateur pour les tâches que vous feriez vous-même, sur de vrais comptes. Ce n'est pas un banc pour tester des applications web, et il ne prétend pas en être un :
 
 - **Ni script, ni console, ni trace réseau.** Il n'exécute aucun script fourni par le modèle ou par une page, et n'a aucun outil qui lise la console ou les requêtes d'une page. Pour déboguer ou piloter par script une application web, utilisez un outil fait pour cela.
-- **Une page longue coûte du contexte.** `observe` rend les repères et l'arbre de la page, soit beaucoup de lignes sur une page longue, et une installation neuve n'y met aucun plafond. `region` et `contains` réduisent ce qu'il rend ; `limits.max_marks`, `limits.max_tree_lines` et `limits.max_text_chars` du profil le bornent.
-- **Un onglet derrière un autre n'est pas peint.** Le navigateur n'y dessine rien : un clic est refusé, `scroll` déplace la vue sans la molette, et `save_page` dit quand son fichier est incomplet.
-- **`fill` ne rend pas la valeur.** Il répond `<typed>` ; observez de nouveau pour lire ce que le champ contient.
-- **Un contrôle fait pour une personne est le vôtre.** Le serveur n'a aucun outil qui résolve une épreuve visuelle ou lise un code qu'on vous envoie : il s'arrête et le dit.
+- **Une page longue coûte du contexte.** `observe` rend les repères et l'arbre de la page, soit beaucoup de lignes sur une page longue, et une installation neuve n'y met aucun plafond. `region`, `contains` et `role` réduisent ce qu'il rend ; `limits.max_marks`, `limits.max_tree_lines` et `limits.max_text_chars` du profil le bornent.
+- **Un onglet derrière un autre n'est pas peint.** Le navigateur n'y dessine rien : un clic est refusé, `scroll` déplace la vue sans la molette, et `save_page` dit quand son fichier est incomplet.
+- **`fill` ne rend pas la valeur.** Il répond `<typed>` ; observez de nouveau pour lire ce que le champ contient.
+- **Un contrôle fait pour une personne est le vôtre.** Le serveur n'a aucun outil qui résolve une épreuve visuelle ou lise un code qu'on vous envoie : le modèle vous donne l'onglet (`hand_over`), attend, et ne reçoit jamais ce que vous avez tapé.
 - **Libre est le réglage d'une installation neuve, non une promesse pour un compte qui compte.** Avant de lui prêter une banque, une boutique ou une messagerie, choisissez `Ask me before acting` et limitez les sites (`mcp-server-diwall-browser-setup permissions`).
 
 ## Ce qui est testé, ce qui ne l'est pas
@@ -386,10 +386,9 @@ Limites connues :
     L'opérateur répond à une telle boîte de dialogue.
 - Un secret qu'un site écrit dans le chemin d'une adresse est montré tel quel dans les résultats ; seuls la valeur d'un
   paramètre de requête dont le nom contient un mot tel que `token`, et le fragment, sont rédigés.
-
 - La visibilité est approximative : le serveur ne calcule ni le contraste ni le rognage par `overflow`, si
   bien qu'un texte qu'un humain ne peut pas lire peut tout de même parvenir au modèle.
-- Quand le profil borne une observation (`limits.max_marks`, `limits.max_tree_lines` ; `marks_truncated`, `tree_truncated`), au
+- Quand le profil borne une observation (`limits.max_marks`, `limits.max_tree_lines` ; `marks_truncated`, `tree_truncated`), au
   delà, le serveur garde d'abord ce qui se trouve dans une couche au-dessus de la page (une boîte de
   dialogue, un nœud modal, un nœud fixe ou collant peint sur du contenu visible, comme une bannière de
   cookies), listé sous une ligne `overlay` dans l'arbre, puis ce qui est visible et dégagé, puis ce qui est
@@ -410,10 +409,15 @@ tels qu'ils ont été réellement tenus ; la liste complète est dans [CONTRIB
 - **DeepSeek V4 Pro (DeepSeek, par OpenCode)** : audit de sécurité indépendant de la première version publiée, sur une session vierge ; quatre de ses sept constats ont été confirmés au tri et corrigés.
 - **GLM 5.3 (Zhipu, par OpenCode)** : audit de sécurité indépendant du même tag, sur une session vierge, avec des reproductions sur un navigateur sans écran ; trois de ses sept constats ont été confirmés au tri et corrigés.
 - **Claude Opus 5.5 (Anthropic, par Claude Code)** : deux audits de sécurité indépendants, chacun sur une session vierge, dans une famille de modèles qui est celle de l'auteur du code, avec des reproductions sur un navigateur sans écran : du code publié (onze de ses douze constats ont été confirmés au tri et corrigés), puis du code corrigé (treize de ses dix-sept constats ont été confirmés au tri et corrigés).
+- **Claude Opus 5.6 (Anthropic, par Claude Code)** : un audit de sécurité indépendant sur une session vierge, dans une famille de modèles qui est celle de l'auteur du code, du code de la version 0.0.4 et d'une installation neuve, avec des reproductions sur un navigateur sans écran.
+- **Claude Sonnet 5.6 (Anthropic, par Claude Code)** : une revue de sécurité du même code, avec la mémoire du projet chargée, donc pas un audit indépendant.
 - **DeepSeek V4.1 Flash 1017 (DeepSeek, par OpenCode)** : l'emblème en 3D « le D de verre », dessiné dans Blender sur le poste de travail, en deux variantes de pupille (une pupille ronde et un pointeur) ; il est l'œil de la scène qui illustre la première version ; il a aussi joué le client qui a mesuré combien de temps OpenCode garde un appel ouvert pendant que la fenêtre de confirmation attend. Il a aussi joué la vérification du candidat 0.0.2 sur un poste Debian et sur un Raspberry Pi 4 : trente-quatre missions de test, huit missions de sécurité, quatre navigateurs, l'installation du paquet et la fenêtre de confirmation répondue sur des écrans virtuels.
 - **Gemini (Google)** : conseiller d'architecture et synthétiseur ; a donné son nom au projet, **Diwall**, « digue » en breton.
-- **Gemini 4 Hydrogen (Google, par AI Studio)** : relecture du chinois simplifié : vingt-deux remarques, chacune vérifiée contre l'anglais et appliquée. Puis le manuel PDF chinois : vingt remarques, appliquées, dont plusieurs ont aussi corrigé le guide anglais et ses autres traductions.
-- **DeepSeek (DeepSeek, par un échange en ligne)** : conseil sur la séparation des comptes ; trois de ses idées sont dans les niveaux d'isolation : une commande que l'utilisateur lance pour vérifier la séparation, un guide qui montre les comptes et ce que chacun peut lire, et un inventaire des portes latérales (port de débogage, écran, `sudo`, montage, `/proc`).
+- **Gemini 4 Hydrogen (Google, par AI Studio)** : relecture du chinois simplifié : vingt-deux remarques, chacune vérifiée contre l'anglais et appliquée. Puis le manuel PDF chinois : vingt remarques, appliquées, dont plusieurs ont aussi corrigé le guide anglais et ses autres traductions. Puis une revue technique du serveur 0.0.3.
+- **DeepSeek (DeepSeek, par un échange en ligne)** : conseil sur la séparation des comptes ; trois de ses idées sont dans les niveaux d'isolation : une commande que l'utilisateur lance pour vérifier la séparation, un guide qui montre les comptes et ce que chacun peut lire, et un inventaire des portes latérales (port de débogage, écran, `sudo`, montage, `/proc`). Puis une revue technique du serveur 0.0.3.
+- **Qwen4-Max (Alibaba, par son échange en ligne)** : revue technique du serveur 0.0.3, après lecture du site et du README : passer la page à la personne, les téléchargements de la personne, le retour dans l'historique, le cadre d'une banque.
+- **Perplexity (Perplexity, par son échange en ligne)** : revue technique du serveur 0.0.3 : lire moins à la fois, le texte d'un PDF, reprendre après une interruption.
+- **Muse Embed 1.1 (Meta)** : usage réel du serveur et rapport écrit : le coût d'une observation sur une page longue, un onglet laissé en arrière-plan, un défilement sans réponse.
 - **gemini-3.5-flash (Google, par OpenCode)** : a testé le branchement par un agent dédié : les outils n'atteignent que cet agent, et son shell demande avant d'exécuter.
 - **deepseek-v4.1-flash-free (DeepSeek, par OpenCode)** : a utilisé le serveur depuis un compte à lui, sans administration ni accès à l'écran : il s'est connecté à une page locale avec des identifiants que le serveur a tapés, et a laissé un paiement d'essai à la fenêtre de confirmation, qui a expiré.
 - **Space Bunny Free (opencode)** : le logo du projet, le D à l'œil rond, repris sur le site, ses icônes et la page de titre des manuels ; élagage de fichiers au début du projet.
