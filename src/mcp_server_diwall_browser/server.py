@@ -24,6 +24,7 @@ import anyio
 from anyio.streams.memory import MemoryObjectReceiveStream, MemoryObjectSendStream
 from mcp import types
 from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.fastmcp.server import Settings as FastMCPSettings
 from mcp.server.fastmcp.tools import Tool
 from mcp.server.stdio import stdio_server
 from mcp.shared.message import SessionMessage
@@ -931,6 +932,9 @@ def registered_tool(state: ServerState, name: str, mutating: bool, module: Any) 
 
 def create_server(deps: Dependencies) -> FastMCP:
     """L'unique fabrique : la production l'appelle avec les vraies dépendances, les tests avec les leurs."""
+    # Le SDK annote ``lifespan`` par un nom déclaré après sa classe de réglages : sans reconstruction, chaque lancement
+    # écrit un avertissement sur la sortie d'erreur, avant tout message utile à qui lit une panne.
+    FastMCPSettings.model_rebuild()
     state = ServerState(deps)
     modules = tool_modules()
 

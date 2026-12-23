@@ -327,7 +327,7 @@ The package of this version was installed and tried in a virtual machine with it
 :   The program and its Python virtual environment, created by the package at installation, which needs a network connection for that step.
 
 `/usr/share/doc/mcp-server-diwall-browser/examples/`
-:   Complete example profiles: free, as version 0.0.2, as version 0.0.1.
+:   Complete example profiles: free, as version 0.0.2, as version 0.0.1, and for an account where a mistake costs something.
 
 `/usr/share/doc/mcp-server-diwall-browser/OPERATOR_GUIDE.md`
 :   The operator guide: installation, browser, encrypted directory, profile, credentials and refusal codes.

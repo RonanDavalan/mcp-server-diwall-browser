@@ -8,6 +8,7 @@ import base64
 import contextlib
 import json
 import os
+import subprocess
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -1127,3 +1128,12 @@ async def test_the_end_of_the_client_s_input_closes_the_waiting_window_runs_noth
     clicks = [line for line in rig.journal_lines() if line["tool"] == "click"]
     assert [line["result"] for line in clicks] == ["requested", "abandoned"]
     assert all(line.get("target_role") == "button" and len(line.get("target_digest") or "") == 12 for line in clicks)
+
+
+def test_a_launch_writes_no_warning_on_the_error_output() -> None:
+    """Every launch of the installed program wrote a warning of a dependency before anything else (REX-68)."""
+    done = subprocess.run(
+        [sys.executable, "-m", "mcp_server_diwall_browser"], input="", capture_output=True, text=True, timeout=120,
+    )
+    assert done.returncode == 0
+    assert "Warning" not in done.stderr, done.stderr

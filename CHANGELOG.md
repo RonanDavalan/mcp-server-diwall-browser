@@ -10,6 +10,7 @@ Generated from the changelog of the packages. Do not edit by hand.
 - A send says what the site answered (server.answer, the status code of each write), and not_sent is said only when no other way could have sent.
 - Seventeenth tool, hand_over: give a tab to the operator for a step that is theirs.
 - mcp-server-diwall-browser-setup permissions --example account-that-matters: the named sites only, a window before each send, no bound lifted. A new installation is unchanged.
+- A launch of the server no longer writes a warning of a dependency on the error output.
 
 ## 0.0.3 — 18 Dec 2026 12:00:00 +0100
 
