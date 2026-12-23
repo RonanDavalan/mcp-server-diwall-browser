@@ -809,7 +809,7 @@ the site name the category in a list, the most restrictive of those lists replac
 the rest says. A line added to a profile can therefore close a gesture, and cannot open what another line closes. The file is
 read again on every call.
 
-Three examples. A chat site where the questions leave without a window, the rest unchanged:
+Examples. A chat site where the questions leave without a window, the rest unchanged:
 
 ```
 "permissions": {"mode": "manual", "rules": [{"origins": ["https://chat.example.invalid"], "mode": "accept_submits"}]}
