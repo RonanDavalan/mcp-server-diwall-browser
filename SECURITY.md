@@ -21,7 +21,7 @@ If that path is unavailable to you, open a regular issue that asks for another p
 without any detail of the vulnerability.
 
 What counts as a vulnerability here includes a page whose content makes the server act, a secret
-that reaches a tool result, a log or a capture, a way around the list of allowed sites or around a confirmation window that the profile asks for, and a debugging port that the
+that reaches a tool result, a log or a capture, a way around the list of allowed sites or around a confirmation window that the profile asks for, a gesture or a reading made in a tab handed to the operator, something of a site's answer other than its status code that reaches the model or the journal, and a debugging port that the
 server accepts although it is reachable beyond the loopback interface.
 
 ## What to expect

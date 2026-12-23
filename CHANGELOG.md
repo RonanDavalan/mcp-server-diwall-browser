@@ -2,6 +2,15 @@
 
 Generated from the changelog of the packages. Do not edit by hand.
 
+## 0.0.4 — 23 Dec 2026 15:00:00 +0100
+
+- Fewer refusals that nothing justified: a name that grows under the pointer, a prompt that turns, a label projected through a slot, an editable area without a role and a name made by an icon are accepted; a name that changes into another action is still refused.
+- observe returns a page whose body has no height, costs less on long pages and takes a role filter; an editor whose label makes it sensitive is masked everywhere.
+- save_page says incomplete when a line it read is missing from the file, keeps the spaces around links, takes a region, and says why a wheel goes unanswered.
+- A send says what the site answered (server.answer, the status code of each write), and not_sent is said only when no other way could have sent.
+- Seventeenth tool, hand_over: give a tab to the operator for a step that is theirs.
+- mcp-server-diwall-browser-setup permissions --example account-that-matters: the named sites only, a window before each send, no bound lifted. A new installation is unchanged.
+
 ## 0.0.3 — 18 Dec 2026 12:00:00 +0100
 
 - A new installation is free: mcp-server-diwall-browser-setup create writes a profile that opens every site, this machine and its network included, opens no confirmation window and sets no ceiling. An installation in place keeps its behaviour: an update does not rewrite a profile, and a key that a profile does not hold keeps the meaning it had.

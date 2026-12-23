@@ -489,7 +489,8 @@ A new installation leaves the model's browsing unrestricted, and you set these p
 - An update changes nothing in an installation in place: the server does not rewrite your profile, and a key that your profile does not hold keeps the meaning it had.
 - To restrain: `mcp-server-diwall-browser-setup permissions` offers `Free`, `Ask me before acting` and `Read only`, for every site or one by one; `origin_policy` limits the sites (below).
 - To make an installation in place free: take the keys above from the delivered `profile-free.json` and write them in your `profile.json`, or choose `Free` in `permissions`, which writes them.
-- The examples are complete profiles, in `/usr/share/doc/mcp-server-diwall-browser/examples/` with a package and in `docs/examples/` in the repository: `profile-free.json`, `profile-like-0.0.2.json` and `profile-like-0.0.1.json`, with a `README.md` that says what to replace.
+- The examples are complete profiles, in `/usr/share/doc/mcp-server-diwall-browser/examples/` with a package and in `docs/examples/` in the repository: `profile-free.json`, `profile-like-0.0.2.json`, `profile-like-0.0.1.json` and `profile-account-that-matters.json`, with a `README.md` that says what to replace.
+- An account where a mistake costs something: `mcp-server-diwall-browser-setup permissions --example account-that-matters`, in a terminal, asks for the sites to allow (one per line, an address is reduced to its origin, then Enter on an empty line), says in one sentence each what changes, and writes when you type the word it asks for (`yes`), after copying your profile to `profile.json.bak-<date>`. What it writes: `origin_policy: strict` with those sites only, `open_local: false`, `check_destinations: true`, no `local_model_origins`, the mode `manual` with a rule that keeps a window before each send, question of a page, file, payment, deletion and change of secret, and no `limits` block, so that every bound goes back to the value of a profile that does not write it (1000 gestures and 200 pages per server process, 30 gestures without a window per hour, downloads blocked). The window then has two answers, `This time only` and `Do not allow`. Your directories, browser, language, `permissions.wait_s` and `permissions.notify_command` are kept; the other rules of `permissions.rules` are removed. It does not make the server fit for a bank: a window asks, the person who answers it decides, and section 12 still applies. The same settings are in `profile-account-that-matters.json`.
 
 A page can carry a text written for the model, and under the free settings no window stands between such a text and a payment or a deletion. To protect yourself, choose `Ask me before acting`, list your sites under `strict` or `discovery`, or give the model an account of its own ([choose your level](https://mcp-diwall.davalan.fr/guides/choose-your-level/)).
 
@@ -824,6 +825,12 @@ Everything open except the deletions, for a test bench:
 
 ```
 "permissions": {"mode": "bypass", "rules": [{"origins": ["*"], "deny": ["deletion"]}]}
+```
+
+A site where you want a window before each send, whatever you answered before: a rule whose `ask` list names the gestures keeps the window at two answers. The command of the section above writes it for every site.
+
+```
+"permissions": {"mode": "manual", "rules": [{"origins": ["*"], "ask": ["submit", "dialog", "upload", "payment", "deletion", "secret_change"]}]}
 ```
 
 A site where you send a declaration and expect each real payment to ask, a social-contribution site for instance: the sends
@@ -2114,7 +2121,7 @@ parameter the tool does not have, or a value of the wrong kind; nothing was done
   `recuperación` or `new-password`, or a word of a change of secret), which asks the window of a change of secret before anything is typed
   because the site saves it by itself; a field of another name that a site saves by itself, a `note` or a `theme`, sends its text without
   a window, and `manual` does not hold it; `scroll` and the wait; the first request of a window that the gesture opens (a form sent to a new window, a named window, `window.open`): it leaves before the server knows the window, which it adopts afterwards, and the notice of the adoption says that what the page sent before was not held (measured on Google Chrome 158.0.8127.88: the destination had received the request when the window was announced; the browser's own automatic attachment, which waits for the debugger, kept the window silent and did not start it again once released);
-  the requests that a service worker of the page sends itself (a `fetch` handled by the worker, or a message the page gives it): they are neither held nor seen, no window asks for them and no line of `write_detail` names them. A page that writes without end gets one decision for the first three seconds, and what it
+  the requests that a service worker of the page sends itself (a `fetch` handled by the worker, or a message the page gives it): they are neither held nor seen, no window asks for them and no line of `write_detail` names them. The server does not try to hold them: retaining the worker's own target misses a worker that the gesture itself wakes, and bypassing the worker does not cover what the worker sends on a message and can break a site whose worker completes the requests; a partial guard would promise what it does not do. A page that writes without end gets one decision for the first three seconds, and what it
   writes after goes out as the decision said.
 - Where your setting removes the window (`accept_submits`, `session` after an accord, `bypass`), a write to a site of your list goes out without a window, and
   a payment that nothing signals but that the page sends as a write goes out with it.
