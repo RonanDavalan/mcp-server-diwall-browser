@@ -101,6 +101,21 @@ TIGHTENING_MODES = ("manual", "read_only", "dont_ask")
 # Les deux modes qu'une commande sans terminal peut poser, pour un seul site : l'accusé reste à l'opérateur.
 SITE_OPENING_MODES = ("accept_submits", "session")
 OPENED_BY_THE_RED_LIST = ("payment", "deletion", "secret_change")
+# Le profil d'exemple « compte qui compte » (``docs/examples/profile-account-that-matters.json``) : les sites que l'opérateur
+# nomme et eux seuls, une fenêtre avant chaque envoi, aucun plafond levé. La liste ``ask`` retient le geste : la fenêtre n'offre
+# alors que « Cette fois seulement » et « Ne pas autoriser ». Le bloc ``limits`` du profil est retiré, chaque borne reprend sa
+# valeur d'origine.
+EXAMPLE_NAME = "account-that-matters"
+ACCOUNT_THAT_MATTERS: dict[str, Any] = {
+    "origin_policy": "strict",
+    "open_local": False,
+    "check_destinations": True,
+    "local_model_origins": [],
+    "permissions": {
+        "mode": "manual",
+        "rules": [{"origins": ["*"], "ask": ["submit", "dialog", "upload", "payment", "deletion", "secret_change"]}],
+    },
+}
 INTERRUPTED = 130
 
 def _usage() -> str:
@@ -1520,9 +1535,99 @@ def _permissions_site(options: argparse.Namespace, env: Environment, profile: op
     out.write(_acknowledgement_line(env, written) + "\n")
 
 
+def _default_limit_fields() -> dict[str, int]:
+    """Les bornes d'une installation qui ne les écrit pas, nommées dans la phrase qui dit leur retour."""
+    fields = operator_profile.Limits.model_fields
+    return {
+        "actions": fields["max_actions_per_session"].default,
+        "pages": fields["max_pages_per_session"].default,
+        "hour": fields["max_unprompted_per_hour"].default,
+    }
+
+
+def _ask_sites(env: Environment, out: TextIO) -> list[str]:
+    """Les sites à admettre, un par ligne jusqu'à une ligne vide ; une adresse est ramenée à son origine, jamais un joker."""
+    sites: list[str] = []
+    while True:
+        text = _ask_text(env, i18n.say("ask_example_site"))
+        if text == "":
+            return sites
+        try:
+            origin, reduced = _origin_of_address(text)
+        except Refused:
+            out.write(i18n.say("notice_not_an_origin", text=text))
+            continue
+        if reduced:
+            out.write(i18n.say("notice_address_reduced", canonical=origin.canonical))
+        if origin.canonical not in sites:
+            sites.append(origin.canonical)
+
+
+def _named_list(names: Sequence[str]) -> str:
+    if len(names) == 1:
+        return names[0]
+    return i18n.say("perm_list_sep").join(names[:-1]) + i18n.say("perm_list_and") + names[-1]
+
+
+def _example_document(document: dict[str, Any], sites: list[str]) -> dict[str, Any]:
+    """Le profil en place avec le réglage de l'exemple : le reste (dossiers, navigateur, langue, attente, alerte) ne change pas."""
+    new: dict[str, Any] = json.loads(json.dumps(document))
+    kept = {name: value for name, value in new.get("permissions", {}).items() if name in ("wait_s", "notify_command")}
+    wanted = json.loads(json.dumps(ACCOUNT_THAT_MATTERS))
+    new.update(wanted)
+    new["permissions"] = {**wanted["permissions"], **kept}
+    new["allowed_origins"] = sites
+    new.pop("limits", None)
+    return new
+
+
+def _tell_example_changes(before: dict[str, Any], sites: list[str], out: TextIO) -> None:
+    """Une phrase par réglage que la commande écrit, et une pour chaque chose écrite qu'elle retire."""
+    out.write(i18n.say("example_changes_title"))
+    out.write(i18n.say("example_change_sites", sites=_named_list(sites)))
+    removed = [entry for entry in before.get("allowed_origins", []) if entry not in sites]
+    removed += [entry for entry in before.get("local_model_origins", []) if entry not in sites and entry not in removed]
+    if removed:
+        out.write(i18n.say("example_change_removed_sites", sites=_named_list(removed)))
+    out.write(i18n.say("example_change_windows"))
+    if before.get("permissions", {}).get("rules") not in (None, [], ACCOUNT_THAT_MATTERS["permissions"]["rules"]):
+        out.write(i18n.say("example_change_rules"))
+    out.write(i18n.say("example_change_other_sites"))
+    out.write(i18n.say("example_change_local"))
+    out.write(i18n.say("example_change_limits", **_default_limit_fields()))
+
+
+def _permissions_example(env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:
+    _require_terminal(env, i18n.say("err_profile_is_security_config"))
+    target = _profile_target(env)
+    try:
+        before: dict[str, Any] = json.loads(target.read_text())
+    except (OSError, ValueError):
+        raise Refused("profile_invalid", i18n.say("err_profile_not_reread_modify")) from None
+    out.write(i18n.say("example_intro"))
+    sites = _ask_sites(env, out)
+    if not sites:
+        raise Refused("example_no_site", i18n.say("err_example_no_site"))
+    new = _example_document(before, sites)
+    if new == before:
+        out.write(i18n.say("notice_example_already"))
+        return
+    _tell_example_changes(before, sites, out)
+    if _ask_text(env, i18n.say("ask_example_write", word=i18n.say("word_yes"))).lower() not in _yes_words():
+        out.write(i18n.say("notice_example_not_written"))
+        return
+    saved = _backup_profile(env)
+    _write_profile(env, new)
+    written = _load_profile(env)
+    out.write(i18n.say("done_backup_and_profile", shown=_shown(env, saved), shown2=_shown(env, written.source)))
+    _tell_permissions(written, out)
+
+
 def _permissions(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
     profile = _load_profile(env)
-    if options.show:
+    if options.example:
+        _permissions_example(env, profile, out)
+    elif options.show:
         _permissions_show(env, profile, out)
     elif options.site:
         _permissions_site(options, env, profile, out)
@@ -1673,6 +1778,7 @@ def _parser() -> argparse.ArgumentParser:
     # Sans terminal, `--mode` seul ne fait que resserrer ; ouvrir un site demande `--site` : une origine exacte, jamais `bypass`.
     tuned.add_argument("--site", action="append")
     tuned.add_argument("--mode", choices=[*TIGHTENING_MODES, *SITE_OPENING_MODES])
+    tuned.add_argument("--example", choices=[EXAMPLE_NAME])
     allowed = commands.add_parser("allow", add_help=False, allow_abbrev=False)
     allowed.add_argument("address")
     spoken = commands.add_parser("language", add_help=False, allow_abbrev=False)
@@ -1692,6 +1798,8 @@ def _options(argv: Sequence[str]) -> argparse.Namespace:
     if options.command == "isolation" and not 1 <= options.port <= 65535:
         raise UsageError
     if options.command == "permissions":
+        if options.example and (options.show or options.mode is not None or options.site):
+            raise UsageError
         if options.show and (options.mode is not None or options.site):
             raise UsageError
         if options.site and options.mode is None:

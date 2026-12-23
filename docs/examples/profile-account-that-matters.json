@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "secrets_dir": "/srv/vaults/Main",
+  "secrets_crypt_dir": "/srv/vaults/Main.enc",
+  "allowed_origins": [
+    "https://example.invalid"
+  ],
+  "confirm_each_change": [],
+  "origin_policy": "strict",
+  "open_local": false,
+  "check_destinations": true,
+  "local_model_origins": [],
+  "permissions": {
+    "mode": "manual",
+    "rules": [
+      {
+        "origins": [
+          "*"
+        ],
+        "ask": [
+          "submit",
+          "dialog",
+          "upload",
+          "payment",
+          "deletion",
+          "secret_change"
+        ]
+      }
+    ]
+  },
+  "browser": {
+    "family": "chromium",
+    "profile_dir": "/srv/vaults/Main/mcp-server-diwall-browser/browser-profile/chromium",
+    "debug_port": 9222
+  }
+}

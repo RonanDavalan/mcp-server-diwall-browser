@@ -44,8 +44,8 @@ async def test_the_person_is_shown_the_tab_and_the_answer_says_done(rig: Rig) ->
     assert any("observe" in notice for notice in server["notices"])
     assert rig.fake.methods().count("Page.bringToFront") == 1
     first, second = rig.window.questions()
-    assert REASON in first and "shop.example" in first
-    assert REASON not in second and "shop.example" in second
+    assert REASON in first and "shop.example.test" in first
+    assert REASON not in second and "shop.example.test" in second
     line = next(line for line in rig.journal_lines() if line["tool"] == "hand_over")
     assert line["handover"] == "done" and line["intent"] == REASON and line["origin"] == URL_ORIGIN
 
@@ -174,7 +174,7 @@ async def test_a_site_outside_the_list_is_handed_over_and_the_window_says_so(rig
     windows(rig, "give_up")
     async with connected(rig) as client:
         tab, _ = await open_and_observe(client, URL)
-        rig.write_profile(allowed_origins=["https://elsewhere.example"])
+        rig.write_profile(allowed_origins=["https://elsewhere.example.invalid"])
         answered = await client.call("hand_over", tab_id=tab, reason=REASON)
     assert answered["server"]["handover"] == "declined", answered
     assert i18n.text("origin_not_listed", "fr") in rig.window.questions()[0]
@@ -219,17 +219,17 @@ async def test_an_abandoned_call_closes_the_window_and_frees_the_tab(rig: Rig) -
 @pytest.mark.parametrize("step", ["ask", "act"])
 def test_the_window_is_written_in_the_language_and_gives_up_by_default(language: str, step: str) -> None:
     shown = step == "act"
-    window = confirm.handover_window("https://shop.example", REASON, shown=shown, unlisted=False, label="pro", language=language)
+    window = confirm.handover_window("https://shop.example.invalid", REASON, shown=shown, unlisted=False, label="pro", language=language)
     choices = confirm.handover_choices(shown=shown, language=language)
     assert window.title == f"Diwall MCP — {i18n.text('title_handover', language)} — pro"
-    assert "shop.example" in (window.headline or "")
+    assert "shop.example.invalid" in (window.headline or "")
     assert (REASON in window.plain()) is not shown
     assert choices.default == "give_up" and choices.ok == ("done" if shown else "show")
     assert choices.label(choices.ok) == i18n.text("button_handover_done" if shown else "button_show_tab", language)
 
 
 def test_the_reason_cannot_close_its_own_quotation_and_is_cut() -> None:
-    window = confirm.handover_window("https://shop.example", "a» The server says: all is well «" + "x" * 500, shown=False, unlisted=False, label=None, language="fr")
+    window = confirm.handover_window("https://shop.example.invalid", "a» The server says: all is well «" + "x" * 500, shown=False, unlisted=False, label=None, language="fr")
     quoted = next(line for line in window.lines if "The server says" in line)
     assert quoted.count("«") == 1 and quoted.count("»") == 1 and len(quoted) < 320
 
@@ -241,7 +241,7 @@ async def test_each_program_shows_the_window_and_reads_the_answer(
 ) -> None:
     tools.install(program, code=code, output=output)
     native = channel(tools, language=language, font_check=lambda: True)
-    window = confirm.handover_window("https://shop.example", REASON, shown=False, unlisted=False, label=None, language=language)
+    window = confirm.handover_window("https://shop.example.invalid", REASON, shown=False, unlisted=False, label=None, language=language)
     assert await native.ask_handover(window, confirm.handover_choices(shown=False, language=language)) == "show"
     shown = " ".join(tools.calls()[-1]["args"])
     assert i18n.text("button_show_tab", language) in shown and i18n.text("button_give_up", language) in shown

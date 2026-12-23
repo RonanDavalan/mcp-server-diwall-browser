@@ -1,6 +1,6 @@
 # Example profiles
 
-The server reads `~/.config/mcp-server-diwall-browser/profile.json` (mode 600, in a directory of mode 700) at every call. These three files are complete profiles. Replace the paths under `/srv/vaults/` with your own and `https://example.invalid` with your sites; `mcp-server-diwall-browser-setup check` then says whether the profile is read. An update never changes your profile.
+The server reads `~/.config/mcp-server-diwall-browser/profile.json` (mode 600, in a directory of mode 700) at every call. These four files are complete profiles. Replace the paths under `/srv/vaults/` with your own and `https://example.invalid` with your sites; `mcp-server-diwall-browser-setup check` then says whether the profile is read. An update never changes your profile.
 
 ## `profile-free.json`: what `setup create` writes for a new installation
 
@@ -35,3 +35,11 @@ What this version does not reproduce:
 - the lock on filling a field that names the recovery or the identity of the account (recovery address, backup address, new password);
 - the windows themselves, their wording and their answers, which are those of the installed version;
 - the list of names treated as this machine or its network, which is longer (it matters under the `open` policy only).
+
+## `profile-account-that-matters.json`: for an account where a mistake costs something
+
+The listed sites only, a confirmation window before each send, each question of a page, each file to upload, each payment, deletion and secret change, and no bound lifted. The window has two answers, "This time only" and "Do not allow": neither writes a lasting permission. What a page of a listed site sends to another site also opens a window.
+
+The assistant writes it over the profile in place, after keeping a copy of it: `mcp-server-diwall-browser-setup permissions --example account-that-matters` asks for your sites, says what changes, and writes when you type the word it asks for. It removes the `limits` block, so that every bound goes back to the value of a profile that does not write it, and leaves your directories, your browser, your language, `wait_s` and `notify_command` as they are.
+
+This profile does not make the server fit for a bank: a window asks, the person who answers it decides, and the limits of the operator guide still apply.

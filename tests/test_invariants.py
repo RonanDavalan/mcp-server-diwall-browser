@@ -726,7 +726,7 @@ ISOLATION_MODULE = "isolation.py"
 ENVIRONMENT_MODULES = {"operator_profile.py", "confirm.py", SETUP_MODULE, ISOLATION_MODULE}
 # Les commandes qu'un opérateur lance à la main, hors du processus du serveur (aucun module du serveur ne les importe) :
 # l'import d'identifiants a une ligne de commande de quatre options et écrit une ligne de résultat par fichier ;
-# l'assistant d'installation a neuf sous-commandes (``allow`` ne prend qu'une adresse), dont l'essai des voies d'isolation, le niveau normal (``--retirer`` et ``--pause``) et le réglage des permissions (``--show`` et ``--mode``,
+# l'assistant d'installation a neuf sous-commandes (``allow`` ne prend qu'une adresse), dont l'essai des voies d'isolation, le niveau normal (``--retirer`` et ``--pause``) et le réglage des permissions (``--show``, ``--example`` et ``--mode``,
 # qui ne resserre que), et ne lit de l'environnement que les noms de ENVIRONMENT_NAMES.
 OPERATOR_COMMAND = "credential_import.py"
 OPERATOR_COMMAND_OPTIONS = frozenset({"--source", "--name", "--origin", "--source-dir"})
@@ -735,7 +735,7 @@ OPERATOR_COMMANDS = {
     "credential_create.py": frozenset({"--name", "--origin", "--username", "--generate-password", "--help"}),
     # Les quatre dernières sont les options du navigateur dédié, que l'assistant lance et dont il reconnaît les processus.
     SETUP_MODULE: frozenset(
-        {"--json", "--temporary", "--crypt-dir", "--mount-dir", "--browser", "--port", "--show", "--mode", "--site", "--retirer", "--remove", "--pause", "--user-data-dir=", "--remote-debugging-port=", "--password-store=basic", "--type="}
+        {"--json", "--temporary", "--crypt-dir", "--mount-dir", "--browser", "--port", "--show", "--mode", "--site", "--example", "--retirer", "--remove", "--pause", "--user-data-dir=", "--remote-debugging-port=", "--password-store=basic", "--type="}
     ),
 }
 _ENVIRONMENT_RE = re.compile(r"\bos\.environ\b|\bgetenv\b|\bputenv\b")
