@@ -478,6 +478,11 @@ def _sensitive_field(tag: str, role: str, name: str, attributes: dict[str, str])
     )
 
 
+def _named_by_its_prompt(ref: ElementRef) -> bool:
+    """Un champ de texte que son invite nommait à l'observation : l'invite peut tourner, le champ reste le même."""
+    return ref.name_from_placeholder and ref.role in TEXT_FIELD_ROLES
+
+
 def _attributes_of(node: dict[str, Any]) -> dict[str, str]:
     flat = node.get("attributes") or []
     return {str(flat[i]): str(flat[i + 1]) for i in range(0, len(flat) - 1, 2)}
@@ -649,7 +654,7 @@ class Actions:
             wanted = ref.name
             for early in (True, False):
                 target = await self._object_or_stale(tab, backend)
-                async with self._identity_guard(tab, target, wanted, ref.icons, early=early) as guarded:
+                async with self._identity_guard(tab, target, wanted, ref.icons, early=early, prompt=_named_by_its_prompt(ref)) as guarded:
                     if guarded is not None:
                         identity = guarded
                         await self._press_and_release(run, tab, ref, backend, x, y, identity)
@@ -684,7 +689,7 @@ class Actions:
         if role == ref.role:
             if name_hash(name) == ref.name_hash:
                 return ref.name
-            if ref.name_from_placeholder and role in TEXT_FIELD_ROLES:
+            if _named_by_its_prompt(ref):
                 return name
             grown = replace(ref, name=name)
             if (
@@ -1361,7 +1366,7 @@ class Actions:
 
             async def press() -> None:
                 unseen: ToolError | None = None
-                async with self._identity_guard(tab, verified.object_id, verified.name, ref.icons) as identity:
+                async with self._identity_guard(tab, verified.object_id, verified.name, ref.icons, prompt=_named_by_its_prompt(ref)) as identity:
                     try:
                         # Le focus se donne le dernier, gardes posées et cadres cachés, juste avant la touche : une page qui réagit au
                         # focus (elle redessine sa liste, elle écrit) n'a ni la décision de l'opérateur ni la touche derrière elle.
@@ -1505,16 +1510,16 @@ class Actions:
 
     @contextlib.asynccontextmanager
     async def _identity_guard(
-        self, tab: Tab, object_id: str, wanted: str, icons: str, *, early: bool = False
+        self, tab: Tab, object_id: str, wanted: str, icons: str, *, early: bool = False, prompt: bool = False
     ) -> AsyncIterator[_Identity | None]:
         """Garder, le temps d'un geste, le nom et le rôle du contrôle visé tels que l'observation les a rendus.
 
         La garde est posée dans la page, qui annule tout évènement destiné au contrôle quand il a changé de sens ; l'état
         qu'elle a retenu se lit pendant le geste (``changed``) et, une fois levée, après lui (``state``). ``early`` : ``None``,
-        rien n'étant posé, quand le nom est déjà autre à la pose.
+        rien n'étant posé, quand le nom est déjà autre à la pose. ``prompt`` : l'invite nommait le champ, et peut tourner.
         """
         try:
-            installed = await self._script(tab, "guard_identity", object_id=object_id, arguments=[{"value": wanted}, {"value": icons}, {"value": early}])
+            installed = await self._script(tab, "guard_identity", object_id=object_id, arguments=[{"value": wanted}, {"value": icons}, {"value": early}, {"value": prompt}])
         except CdpError:
             raise ToolError("element_stale", i18n.say("err_stale_element")) from None
         guard = (installed.get("result") or {}).get("objectId")

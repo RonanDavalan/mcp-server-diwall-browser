@@ -418,7 +418,7 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
         # d'envoi qui devient « Stop ») ; elle rend ``null`` sans rien poser quand on le lui demande et que le nom diffère déjà ; ``state`` rend la même chose sans lever la garde ; elle s'éteint seule après 3 s.
         "guard_identity": InternalScript(
             "call_function_on",
-            "function(wanted, icons, early) { " + _NAME_HELPERS + "const target = this; const tag = target.tagName; "
+            "function(wanted, icons, early, prompt) { " + _NAME_HELPERS + "const target = this; const tag = target.tagName; "
             "const role = target.getAttribute('role'); "
             # Le titre d'un symbole d'un autre fichier ne se lit pas depuis la page : le contrôle qui n'a que lui pour nom reste
             # le même tant qu'il dessine les mêmes symboles et que rien d'autre ne lui écrit de nom.
@@ -428,7 +428,12 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "(which) => !['none', 'normal', '\"\"'].includes(getComputedStyle(el, which).content))); "
             "const redrawn = () => icons !== '' && !target.getAttribute('aria-label') && !target.getAttribute('aria-labelledby') && "
             "clean(content(target, null, true)) === '' && !styled() && uses(target, []).join('\\n') === icons; "
-            "const same = () => target.tagName === tag && target.getAttribute('role') === role && (named(target, wanted) || redrawn()); "
+            # ``prompt`` : l'invite nommait le champ à l'observation. Elle peut tourner entre la pose et la pression sans que le champ
+            # change ; un type changé, un libellé apparu ou un autre titre en font un autre contrôle.
+            "const type = target.type; const title = target.getAttribute('title'); "
+            "const prompted = () => prompt && target.type === type && target.getAttribute('title') === title && "
+            "!target.getAttribute('aria-label') && !target.getAttribute('aria-labelledby') && !(target.labels && target.labels.length); "
+            "const same = () => target.tagName === tag && target.getAttribute('role') === role && (named(target, wanted) || redrawn() || prompted()); "
             # ``early`` : un nom déjà autre à la pose ne pose rien et se dit, pour que le serveur le relise.
             "if (early && !same()) { return null; } "
             "let state = same() ? 0 : 1; let received = false; let cancelled = false; "

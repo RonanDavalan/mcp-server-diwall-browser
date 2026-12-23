@@ -34,27 +34,27 @@ def test_letters_that_make_no_word_of_the_list_say_nothing(name: str) -> None:
 @pytest.mark.parametrize(
     "address",
     [
-        "https://a.example/login?next=https%3A%2F%2Fb.example%2Fcb%3Ftoken%3DSECRETabc123",
-        "https://a.example/login?next=%2Fcb%3Ftoken%3DSECRETabc123",
-        "https://a.example/login?next=https%3A%2F%2Fb.example%2Fcb%23access_token%3DSECRETabc123",
-        "https://a.example/l?u=https%3A%2F%2Fb.example%2F%3Fnext%3Dhttps%253A%252F%252Fc.example%252F%253Ftoken%253DSECRETabc123",
+        "https://example.test/login?next=https%3A%2F%2Fb.test%2Fcb%3Ftoken%3DSECRETabc123",
+        "https://example.test/login?next=%2Fcb%3Ftoken%3DSECRETabc123",
+        "https://example.test/login?next=https%3A%2F%2Fb.test%2Fcb%23access_token%3DSECRETabc123",
+        "https://example.test/l?u=https%3A%2F%2Fb.test%2F%3Fnext%3Dhttps%253A%252F%252Fc.test%252F%253Ftoken%253DSECRETabc123",
     ],
 )
 def test_a_token_inside_an_address_carried_by_another_address_is_redacted(address: str) -> None:
     cleaned = sanitize_url(address)
     assert "SECRETabc123" not in cleaned and REDACTED in cleaned
-    assert cleaned.startswith("https://a.example/l")
+    assert cleaned.startswith("https://example.test/l")
 
 
-@pytest.mark.parametrize("address", ["https://a.example/?q=what+is+this%3F&page=2", "https://a.example/login?next=https%3A%2F%2Fb.example%2Fcb%3Fpage%3D2"])
+@pytest.mark.parametrize("address", ["https://example.test/?q=what+is+this%3F&page=2", "https://example.test/login?next=https%3A%2F%2Fb.test%2Fcb%3Fpage%3D2"])
 def test_an_address_without_a_secret_keeps_its_parameters(address: str) -> None:
     assert sanitize_url(address) == address
 
 
 def test_nested_addresses_without_end_are_redacted_whole() -> None:
-    address = "https://z.example/?token=SECRETabc123"
+    address = "https://z.test/?token=SECRETabc123"
     for _ in range(12):
-        address = "https://a.example/?next=" + quote(address, safe="")
+        address = "https://example.test/?next=" + quote(address, safe="")
     assert "SECRETabc123" not in sanitize_url(address)
 
 

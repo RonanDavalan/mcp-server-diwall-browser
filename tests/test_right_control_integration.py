@@ -92,6 +92,46 @@ async def test_a_field_whose_prompt_turns_every_second_is_filled_clicked_and_sen
         await rig.actions.press_key(tab.tab_id, "Enter", snapshot_id=snapshot.snapshot_id, mark=mark)
 
 
+async def test_a_prompt_that_turns_between_the_guard_and_the_press_stops_neither_a_click_nor_a_key(rig: Rig) -> None:  # noqa: F811
+    """Toutes les 2 ms l'invite change : elle est toujours autre à la pression, le champ ne l'est jamais."""
+    tab = await rig.registry.open_tab(rig.pages.url("rotating-placeholder.html#every-moment"))
+    async with rig.raw(tab) as raw:
+        await audit(raw, "window.__keys = 0; document.getElementById('ask').addEventListener('keydown', () => { window.__keys += 1; })")
+        for attempt in range(1, 4):
+            await audit(raw, "document.activeElement.blur()")
+            snapshot = await rig.observe(tab)
+            mark = next(e.mark for e in snapshot.elements if e.tag == "input" and e.bounds.y < 40)
+            await rig.actions.click(tab.tab_id, snapshot.snapshot_id, mark)
+            assert await audit(raw, "document.activeElement.id") == "ask"
+            snapshot = await rig.observe(tab)
+            mark = next(e.mark for e in snapshot.elements if e.tag == "input" and e.bounds.y < 40)
+            await rig.actions.press_key(tab.tab_id, "Enter", snapshot_id=snapshot.snapshot_id, mark=mark)
+            assert await audit(raw, "window.__keys") == attempt
+
+
+@pytest.mark.parametrize(
+    ("change", "refused"),
+    [
+        ("field.placeholder = 'Cherchez un vol'", False),
+        ("field.placeholder = ''", False),
+        ("field.type = 'password'", True),
+        ("field.setAttribute('aria-label', 'Mot de passe')", True),
+        ("field.title = 'Mot de passe'", True),
+        ("field.setAttribute('role', 'button')", True),
+        ("{ const label = document.createElement('label'); label.htmlFor = field.id; label.textContent = 'Mot de passe'; document.body.append(label); }", True),
+    ],
+)
+async def test_only_the_prompt_may_change_under_the_guard_of_a_field_named_by_it(rig: Rig, change: str, refused: bool) -> None:  # noqa: F811
+    tab, snapshot = await rig.open("rotating-placeholder.html")
+    ref = snapshot.element(marked(snapshot, name="Posez une question"))
+    assert ref.name_from_placeholder
+    # L'invite tourne avec chaque changement : c'est lui, et non elle, qui doit faire refuser.
+    target = await rig.actions._object_or_stale(tab, ref.backend_node_id)
+    async with rig.raw(tab) as raw, rig.actions._identity_guard(tab, target, ref.name, ref.icons, prompt=True) as guard:
+        await audit(raw, f"(() => {{ const field = document.getElementById('ask'); field.placeholder = 'Résumez un texte'; {change}; }})()")
+        assert await guard.changed() is refused
+
+
 @pytest.mark.parametrize("change", ["window.__secret()", "window.__named_secret()"])
 async def test_a_field_that_became_a_password_field_takes_no_text(rig: Rig, change: str) -> None:  # noqa: F811
     tab, snapshot = await rig.open("rotating-placeholder.html")

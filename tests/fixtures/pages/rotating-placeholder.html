@@ -11,4 +11,5 @@
   window.__secret = () => { const field = document.getElementById('turns-secret'); field.type = 'password'; field.placeholder = 'Mot de passe'; };
   window.__named_secret = () => { document.getElementById('turns-secret').placeholder = 'Mot de passe'; };
   if (location.hash === '#every-second') { setInterval(window.__turn, 1000); }
+  if (location.hash === '#every-moment') { setInterval(window.__turn, 2); }
 </script>

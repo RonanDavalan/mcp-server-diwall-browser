@@ -2887,3 +2887,10 @@ list of delivered files for the four families), and the Spanish README and manua
 - Decision. The browser says where a form sends, through the accessors of its own prototypes. A credential needs a page with no WebSocket to another site; its document gets the policy, and the shared workers of the site are confined. `Network.enable` stays set on the tabs of the server: it is the only way to know the open WebSockets; no header and no content of it is read. What cannot be held is said `unknown` and written in the limits.
 - Set aside. Cutting every WebSocket in `read_only`: an open one cannot be cut, and the promise would be half kept. Cutting WebRTC: it breaks calls. Binding a credential beyond its document: it breaks sites after the login, and a hostile page of the right site can use its own server.
 - Control. `tests/test_send_ways_integration.py` (28 of 40 seen failing on the code before), `tests/test_hidden_words_and_labels.py`, `tests/test_read_over_post.py`, `tests/test_download_window.py`, `tests/test_confirm.py`, `tests/test_operator_profile.py`.
+
+## 2026-12-23 — A prompt that turns between the last check and the press
+
+- Found by the complete suite. A field whose prompt turns every second was refused (`element_stale`) once on a busy machine. The refusal was already there before the corrections of the audit: in a loop on a busy machine, both codes refuse it.
+- Cause. The guard set in the page compared the name of the field with the one read just before. A prompt that turned between that reading and the press made another name.
+- Decision. For a field that its prompt named at the observation, the guard no longer reads the prompt. It still refuses when the tag, the role, the type or the title changes, or when a label appears.
+- Control. `tests/test_right_control_integration.py`: a prompt that turns every 2 ms (seen failing on the code before), seven changes under the guard. Ninety-six passes in a loop on four processes, no refusal.
