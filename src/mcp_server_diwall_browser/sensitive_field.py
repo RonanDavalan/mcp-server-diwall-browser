@@ -65,6 +65,11 @@ SENSITIVE_SUBSTRINGS = (
     "codedeverification",
     "socialsecurity",
     "securitesociale",
+    # Les mots des libellés, tels qu'une personne les lit devant le champ, dans les langues à lettres latines du serveur.
+    "passwort", "kennwort", "contrasena", "usageunique", "onetimepass", "einmalcode", "einmalpasswort", "codigodeunsolouso",
+    "codeconfirmation", "codedeconfirmation", "confirmationcode", "bestatigungscode", "codigodeconfirmacion", "verifizierungscode",
+    "codigodeverificacion", "coderecu", "codesecret", "numerodesecuritesociale", "sozialversicherungsnummer",
+    "codedesecurite", "sicherheitscode", "codigodeseguridad", "kartennummer", "kreditkarte", "numerodetarjeta", "numerotarjeta", "prufnummer",
 )
 CARD_SUBSTRINGS = (
     "cardnumber",
@@ -75,6 +80,7 @@ CARD_SUBSTRINGS = (
     "cardno",
     "cryptogramme",
     "securitycode",
+    "codedesecurite", "sicherheitscode", "codigodeseguridad", "kartennummer", "kreditkarte", "numerodetarjeta", "numerotarjeta", "prufnummer",
 )
 
 # Le chinois s'écrit sans espaces et ne passe pas par le découpage en lettres latines : chaque expression (caractères simplifiés

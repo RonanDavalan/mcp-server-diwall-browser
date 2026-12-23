@@ -245,6 +245,10 @@ EXPECTED_METHODS = frozenset(
         "Input.insertText",
         "Runtime.evaluate",
         "Runtime.callFunctionOn",
+        "Network.enable",
+        "Network.setBlockedURLs",
+        "Target.detachFromTarget",
+        "Page.getNavigationHistory",
         "Fetch.enable",
         "Fetch.disable",
         "Fetch.continueRequest",
@@ -262,7 +266,7 @@ def list_is_exactly_the_expected_one(allowed: frozenset[str]) -> bool:
 
 def test_the_list_of_allowed_methods_is_exactly_the_one_the_code_needs() -> None:
     assert list_is_exactly_the_expected_one(ALLOWED_METHODS)
-    assert len(ALLOWED_METHODS) == 39
+    assert len(ALLOWED_METHODS) == 43
 
 
 @pytest.mark.parametrize("extra", ["Target.activateTarget", "DOM.getDocument", "DOM.getBoxModel", "Target.getTargets"])
@@ -284,6 +288,24 @@ def test_the_list_is_frozen_and_does_not_hold_the_dangerous_methods() -> None:
     assert isinstance(ALLOWED_METHODS, frozenset)
     for method in DISALLOWED:
         assert method not in ALLOWED_METHODS
+
+
+async def test_a_call_in_progress_ends_as_soon_as_its_session_does(fake: FakeCdp, conn: CdpConnection) -> None:
+    async def never(_params: dict[str, Any], _session: str | None) -> dict[str, Any]:
+        await asyncio.sleep(30)
+        return {}
+
+    fake.on("Page.getFrameTree", handler=never)
+    call = asyncio.ensure_future(conn.send("Page.getFrameTree", session_id="S1"))
+    other = asyncio.ensure_future(conn.send("Page.getFrameTree", session_id="S2"))
+    await settle()
+    conn.end_session("S1")
+    for waiting in (call, conn.send("Page.getFrameTree", session_id="S1")):
+        with pytest.raises(CdpError) as caught:
+            await asyncio.wait_for(waiting, 1)
+        assert caught.value.code == -32001
+    assert not other.done()
+    other.cancel()
 
 
 # --- page scripts ------------------------------------------------------------------------
@@ -388,7 +410,7 @@ async def test_call_internal_refuses_malformed_arguments(
 
 
 def test_production_script_table_holds_the_action_scripts_and_is_read_only() -> None:
-    assert set(INTERNAL_SCRIPTS) == {"contains", "select_text", "set_select_option", "active_element", "file_input_near", "upload_diagnosis", "is_connected", "is_pressed", "guard_input", "release_input_guard", "tab_visibility", "window_object", "scroll_window_by", "guard_identity", "identity_guard_state", "identity_guard_received", "focus_inside", "hide_frames", "show_frames", "projects_into", "crosses_control", "worker_controlled"}
+    assert set(INTERNAL_SCRIPTS) == {"contains", "select_text", "set_select_option", "active_element", "file_input_near", "upload_diagnosis", "is_connected", "is_pressed", "guard_input", "release_input_guard", "tab_visibility", "window_object", "scroll_window_by", "guard_identity", "identity_guard_state", "identity_guard_received", "focus_inside", "hide_frames", "show_frames", "projects_into", "crosses_control", "worker_controlled", "form_submission", "seal_form", "form_unchanged", "bind_document"}
     assert {name: script.kind for name, script in INTERNAL_SCRIPTS.items()} == {
         "contains": "call_function_on",
         "projects_into": "call_function_on",
@@ -412,9 +434,13 @@ def test_production_script_table_holds_the_action_scripts_and_is_read_only() -> 
         "focus_inside": "call_function_on",
         "hide_frames": "call_function_on",
         "show_frames": "call_function_on",
+        "form_submission": "call_function_on",
+        "seal_form": "call_function_on",
+        "form_unchanged": "call_function_on",
+        "bind_document": "call_function_on",
     }
     assert INTERNAL_SCRIPTS["active_element"].by_value is False
-    assert INTERNAL_SCRIPTS["guard_identity"].by_value is False
+    assert INTERNAL_SCRIPTS["guard_identity"].by_value is False and INTERNAL_SCRIPTS["seal_form"].by_value is False
     assert INTERNAL_SCRIPTS["window_object"].by_value is False
     assert INTERNAL_SCRIPTS["file_input_near"].by_value is False and INTERNAL_SCRIPTS["upload_diagnosis"].by_value is True
     with pytest.raises(TypeError):

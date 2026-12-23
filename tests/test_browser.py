@@ -648,7 +648,7 @@ async def test_open_tab_creates_attaches_enables_then_navigates(
 ) -> None:
     tab = await registry.open_tab("https://example.test/start")
     methods = fake.methods()[2:]
-    assert methods == ["Target.createTarget", "Target.attachToTarget", "Page.enable", "Inspector.enable", "Page.getFrameTree", "Page.navigate"]
+    assert methods == ["Target.createTarget", "Target.attachToTarget", "Page.enable", "Inspector.enable", "Network.enable", "Page.getFrameTree", "Page.navigate"]
     assert fake.received[2]["params"] == {"url": "about:blank"}
     assert fake.received[3]["params"]["flatten"] is True
     assert len(tab.tab_id) == 16 and int(tab.tab_id, 16) >= 0
@@ -803,7 +803,7 @@ async def test_a_window_opened_by_an_owned_page_is_adopted(
     attach_index = [m["params"] for m in fake.received].index({"targetId": popup_target, "flatten": True})
     adopted_session = fake_browser.session_of(popup_target)
     prepared = [m["method"] for m in fake.received[attach_index + 1 :] if m.get("sessionId") == adopted_session]
-    assert prepared[:3] == ["Page.enable", "Inspector.enable", "Page.getFrameTree"]
+    assert prepared[:4] == ["Page.enable", "Inspector.enable", "Network.enable", "Page.getFrameTree"]
 
 
 async def test_a_window_opened_by_a_foreign_page_is_ignored(

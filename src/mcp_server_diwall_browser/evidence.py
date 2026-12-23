@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import logging
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -51,6 +52,10 @@ _log = logging.getLogger(__name__)
 
 def _today() -> str:
     return datetime.date.today().isoformat()
+
+
+# Entre deux gestes, l'intervalle auquel le montage du volume est relu tant que la fenêtre des téléchargements est ouverte.
+MOUNT_CHECK_S = 0.5
 
 
 class EvidenceWriter:
@@ -97,6 +102,7 @@ class DownloadManager:
         free_space: Callable[[Path], int] | None = None,
         listed: Callable[[Origin | None], bool] | None = None,
         window_ms: Callable[[], int] = lambda: 0,
+        owned: Callable[[str], bool] | None = None,
     ) -> None:
         self._volume = volume
         self._connection = connection
@@ -105,6 +111,11 @@ class DownloadManager:
         # qui prépare le fichier avant de le lancer (justificatif produit à la demande) le lance plusieurs secondes après le clic.
         self._window_ms = window_ms
         self._closing: asyncio.Task[None] | None = None
+        # Entre deux gestes, la fenêtre reste ouverte à tout le navigateur : seul un fichier lancé par un onglet du serveur est dit
+        # au modèle, celui d'un onglet de l'opérateur ne l'est jamais. Sans règle donnée, aucun ne l'est.
+        self._owned = owned or (lambda _frame: False)
+        self._between_gestures = False
+        self._foreign: set[str] = set()
         # Un site que la liste n'admet pas peut faire entrer un fichier dans le volume (un réseau de distribution sert les fichiers
         # d'une page admise), mais le nom qu'il propose n'est pas dit au modèle. Sans règle donnée, aucun nom n'est dit.
         self._listed = listed or (lambda _origin: False)
@@ -131,6 +142,7 @@ class DownloadManager:
         """Avant un geste qui peut déclencher un téléchargement : où il irait, ou ``deny``."""
         parts = (DOWNLOADS_DIR, safe_name(operation_id))
         self._cancel_closing()
+        self._between_gestures = False
         self._begun.clear()
         self._unacknowledged.clear()
         self._acknowledged.set()
@@ -192,7 +204,7 @@ class DownloadManager:
 
     def recent(self) -> list[dict[str, str]]:
         """Les derniers téléchargements de la session avec leur état, du plus ancien au plus récent."""
-        return [dict(item) for item in list(self._reports.values())[-(bounds.of("max_listed_downloads", RECENT_DOWNLOADS) or 0):]]
+        return [dict(item) for item in [report for guid, report in self._reports.items() if guid not in self._foreign][-(bounds.of("max_listed_downloads", RECENT_DOWNLOADS) or 0):]]
 
     def _cancel_closing(self) -> None:
         if self._closing is not None and not self._closing.done():
@@ -211,12 +223,18 @@ class DownloadManager:
             await self.forbid()
             return
         self._cancel_closing()
-        if window_ms < 0:
-            return
-        delay_s = window_ms / 1000
+        self._between_gestures = True
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + window_ms / 1000 if window_ms > 0 else math.inf
 
         async def close_later() -> None:
-            await asyncio.sleep(delay_s)
+            # Le volume fermé ferme la fenêtre : le navigateur recréerait le répertoire au même endroit, en clair.
+            while (left := deadline - loop.time()) > 0:
+                await asyncio.sleep(min(left, MOUNT_CHECK_S))
+                try:
+                    self._volume.require_mounted()
+                except ToolError:
+                    break
             self._closing = None
             await self.forbid()
 
@@ -268,7 +286,10 @@ class DownloadManager:
                     "origin": source.canonical if source is not None else "",
                     "listed": "yes" if self._listed(source) else "no",
                 }
-                self._operation.append(guid)
+                if self._between_gestures and not self._owned(str(params.get("frameId", ""))):
+                    self._foreign.add(guid)
+                else:
+                    self._operation.append(guid)
                 self._unacknowledged.add(guid)
                 self._acknowledged.clear()
                 self._begun.set()
@@ -329,6 +350,8 @@ class DownloadManager:
             return
         self._reports[guid].update(state=COMPLETED, file=final.name)
         # Le nom est un texte de la page : il ne se dit jamais dans ``server`` (``page_content`` le porte, étiqueté).
+        if guid in self._foreign:
+            return
         number = self._reports[guid]["number"]
         if self._reports[guid]["listed"] == "yes":
             self._notices.append(i18n.say("notice_download_saved", number=number))

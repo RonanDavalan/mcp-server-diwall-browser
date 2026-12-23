@@ -291,16 +291,38 @@ def sanitize_url(url: str, *, for_journal: bool = False) -> str:
     return result
 
 
-def _sanitize_query(query: str) -> str:
+# Une adresse portée par un paramètre (« next=… ») se nettoie comme l'adresse elle-même ; au-delà, elle est rédigée entière.
+_NESTED_ADDRESSES = 3
+
+
+def _sanitize_query(query: str, depth: int = 0) -> str:
     pieces = []
     for piece in query.split("&"):
-        name, eq, _value = piece.partition("=")
+        name, eq, value = piece.partition("=")
         decoded = fold(urllib.parse.unquote(name))
         if eq and (any(word in decoded for word in SENSITIVE_QUERY_WORDS) or decoded.strip() in SENSITIVE_QUERY_NAMES):
             pieces.append(f"{name}={REDACTED}")
         else:
-            pieces.append(piece)
+            pieces.append(f"{name}={_sanitize_nested(value, depth)}" if eq else piece)
     return "&".join(pieces)
+
+
+def _sanitize_nested(value: str, depth: int) -> str:
+    """La valeur d'un paramètre, telle quelle, sauf quand l'adresse qu'elle porte cache un secret dans sa requête ou son fragment."""
+    decoded = urllib.parse.unquote(value)
+    head, mark, rest = decoded.partition("?")
+    if not mark:
+        head, mark, rest = decoded.partition("#")
+        return f"{urllib.parse.quote(head, safe='')}%23{REDACTED}" if mark and rest and "/" in head else value
+    if depth >= _NESTED_ADDRESSES:
+        return REDACTED
+    query, fragment, tail = rest.partition("#")
+    cleaned = _sanitize_query(query, depth + 1)
+    if cleaned == query and not tail:
+        return value
+    ending = f"%23{REDACTED}" if tail else ""
+    parts = [urllib.parse.quote(part, safe="") for part in cleaned.split(REDACTED)]
+    return f"{urllib.parse.quote(head, safe='')}%3F{REDACTED.join(parts)}{ending}"
 
 
 # --- Erreurs et sorties d'outils ------------------------------------------------

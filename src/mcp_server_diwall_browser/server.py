@@ -478,6 +478,7 @@ class ServerState:
                 volume, attachment.connection, ceiling=lambda: self.profile().limits.download_max_bytes,
                 listed=self.origin_policy.listed,
                 window_ms=lambda: self.profile().limits.download_window_ms,
+                owned=lambda frame: registry.owns_frame(frame),
             )
             # Tant qu'un geste ne l'ouvre pas, le réglage de téléchargement est fermé : un téléchargement de page
             # entre le rattachement et la première action irait là où les réglages propres du navigateur le disent,

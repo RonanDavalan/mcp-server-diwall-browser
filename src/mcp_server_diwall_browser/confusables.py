@@ -49,6 +49,19 @@ _LOOKALIKES = (
 _TO_LATIN = str.maketrans({chr(code): latin for code, latin in _LOOKALIKES})
 
 
+# Les caractères qu'Unicode dit « ignorables par défaut » : rien ne s'affiche, et le mot qu'ils coupent se lit entier.
+_INVISIBLE = (
+    (0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C, 0x061C), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F), (0x200B, 0x200F),
+    (0x202A, 0x202E), (0x2060, 0x206F), (0x3164, 0x3164), (0xFE00, 0xFE0F), (0xFEFF, 0xFEFF), (0xFFA0, 0xFFA0), (0xFFF0, 0xFFF8),
+    (0x1BCA0, 0x1BCA3), (0x1D173, 0x1D17A), (0xE0000, 0xE0FFF),
+)
+
+
+def _invisible(char: str) -> bool:
+    code = ord(char)
+    return code >= 0xAD and any(first <= code <= last for first, last in _INVISIBLE)
+
+
 def fold(text: str) -> str:
     """Le texte en minuscules, sans accents, où chaque lettre confondable d'un autre alphabet est sa lettre latine.
 
@@ -57,4 +70,4 @@ def fold(text: str) -> str:
     table qu'une fois leur accent retiré (la lettre cyrillique yi, U+0457).
     """
     decomposed = unicodedata.normalize("NFKD", text.lower().translate(_TO_LATIN))
-    return "".join(char for char in decomposed if not unicodedata.combining(char)).translate(_TO_LATIN)
+    return "".join(char for char in decomposed if not unicodedata.combining(char) and not _invisible(char)).translate(_TO_LATIN)

@@ -85,6 +85,14 @@ ALLOWED_METHODS = frozenset(
         # onglet passé à l'arrière-plan par une fenêtre que sa page a ouverte.
         "Emulation.setFocusEmulationEnabled",
         "Fetch.continueRequest",
+        # Dit, dans un onglet possédé, quels WebSocket sont ouverts et qu'une trame en est partie, ce que la suspension ne voit pas.
+        # Ni le contenu d'une trame, ni les en-têtes d'une requête ne sont lus.
+        "Network.enable",
+        # Tant qu'un document porte un identifiant : les travailleurs partagés de son site n'atteignent que les origines du fichier.
+        "Network.setBlockedURLs",
+        "Target.detachFromTarget",
+        # Dit si une fenêtre neuve s'est ouverte sur un formulaire envoyé, dont la requête est partie avant que la fenêtre soit connue.
+        "Page.getNavigationHistory",
         "Fetch.failRequest",
         # Les cadres d'un autre site, d'un autre processus et d'une autre session : rattachés pendant la suspension, arrêtés à
         # leur démarrage le temps d'y poser la suspension, puis relâchés ; sans cela leurs envois partiraient sans décision.
@@ -100,6 +108,19 @@ ScriptKind = Literal["evaluate", "call_function_on"]
 
 # Méthode qui exécute un script, sorte de script qu'elle prend, paramètre qui porte le texte du script,
 # et chaque paramètre que call_internal peut poser.
+# Le formulaire d'un contrôle, trouvé par la propriété du navigateur (``form="id"`` compris), et ses boutons d'envoi ; ``elements``
+# ne liste pas les boutons à image.
+_FORM_HELPERS = (
+    "const kinds = [HTMLFormElement, HTMLButtonElement, HTMLInputElement, HTMLSelectElement, HTMLTextAreaElement]; "
+    "const get = (o, key) => { const kind = kinds.find(k => o instanceof k); "
+    "const found = kind && Object.getOwnPropertyDescriptor(kind.prototype, key); return found ? found.get.call(o) : null; }; "
+    "const control = e => (e.nodeType === 1 ? e : e.parentElement).closest('button, input, select, textarea') || e; "
+    "const formOf = e => get(e, 'form') || (e.nodeType === 1 ? e : e.parentElement).closest('form'); "
+    "const submitters = form => [...Array.from(get(form, 'elements')), "
+    "...Array.from(form.getRootNode().querySelectorAll('input[type=image i]')).filter(e => formOf(e) === form)]"
+    ".filter(e => e instanceof HTMLButtonElement || e instanceof HTMLInputElement).filter(e => e.type === 'submit' || e.type === 'image'); "
+)
+
 _SCRIPT_METHODS: dict[str, tuple[str, str, frozenset[str]]] = {
     "Runtime.evaluate": ("evaluate", "expression", frozenset({"expression", "returnByValue", "contextId"})),
     "Runtime.callFunctionOn": (
@@ -241,6 +262,46 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
         # Le nom de la liste est relu dans la même tâche que le choix : renommée depuis l'observation, elle ne reçoit rien.
         # Un service worker tient-il la page ? Ses envois échappent à la retenue des requêtes de l'onglet.
         "worker_controlled": InternalScript("evaluate", "!!(navigator.serviceWorker && navigator.serviceWorker.controller)"),
+        # Où l'élément envoie son formulaire, dit par le navigateur : l'adresse résolue (base du document, ``formaction``, barres
+        # inverses, tabulations), la méthode et la fenêtre visée. Les accesseurs se prennent sur les prototypes : un champ nommé
+        # « action » masque la propriété du formulaire. ``null`` : l'élément n'a pas de formulaire.
+        "form_submission": InternalScript(
+            "call_function_on",
+            "function() { " + _FORM_HELPERS + "const own = control(this), form = formOf(own); if (!form) { return null; } "
+            "const base = this.ownerDocument.querySelector('base[target]'); "
+            "const of = b => { const has = n => b !== null && b.hasAttribute(n); "
+            "return { action: has('formaction') ? get(b, 'formAction') : get(form, 'action'), "
+            "method: String(has('formmethod') ? get(b, 'formMethod') : get(form, 'method')).toLowerCase(), "
+            "target: String(has('formtarget') ? b.getAttribute('formtarget') : form.hasAttribute('target') ? form.getAttribute('target') "
+            ": base ? base.getAttribute('target') : '').trim().toLowerCase() }; }; "
+            "const all = submitters(form), submits = all.includes(own); "
+            "return { submits: submits, ways: submits ? [of(own)] : [of(null), ...all.map(of)] }; }",
+        ),
+        # Ce que le formulaire enverrait, gardé dans la page le temps de la fenêtre : l'appel de la fonction rendue dit s'il n'a pas
+        # changé. Aucune valeur ne sort du navigateur.
+        "seal_form": InternalScript(
+            "call_function_on",
+            "function() { " + _FORM_HELPERS + "const own = control(this), form = formOf(own); "
+            "const read = () => { if (!form) { return ''; } const all = submitters(form); return JSON.stringify([get(form, 'action'), get(form, 'method'), get(form, 'target'), "
+            "form.isConnected, formOf(own) === form, all.map(b => [b.getAttribute('formaction'), b.getAttribute('formmethod'), b.getAttribute('formtarget')]), "
+            "Array.from(get(form, 'elements')).map(e => [e.name, e.type, e.disabled, e.checked === true, e.type === 'file' ? e.files.length : e.value])]); }; "
+            "const before = read(); return () => read() === before; }",
+            by_value=False,
+        ),
+        "form_unchanged": InternalScript("call_function_on", "function() { return this() === true; }"),
+        # Le document qui reçoit un identifiant, et ceux de la même origine qui l'entourent, n'envoient plus un formulaire ni n'ouvrent
+        # un WebSocket que vers les origines du fichier : une politique ajoutée au document ne se retire plus, et vaut aussi pour une
+        # fenêtre neuve, qu'aucune suspension n'atteint à temps.
+        "bind_document": InternalScript(
+            "call_function_on",
+            "function(policy) { const seen = new Set(); let bound = true; "
+            "const bind = view => { let page; try { page = view.document; } catch (error) { return; } "
+            "if (!page || seen.has(page)) { return; } seen.add(page); "
+            "if (!page.head) { bound = bound && page !== this.ownerDocument; } else { const rule = page.createElement('meta'); "
+            "rule.httpEquiv = 'Content-Security-Policy'; rule.content = policy; page.head.append(rule); rule.remove(); } "
+            "for (let i = 0; i < view.frames.length; i++) { bind(view.frames[i]); } if (view.parent !== view) { bind(view.parent); } }; "
+            "bind(this.ownerDocument.defaultView); return bound; }",
+        ),
         "set_select_option": InternalScript(
             "call_function_on",
             "function(wanted, name, most, width) { " + _NAME_HELPERS + "if (!named(this, name)) { return 'changed'; } "
@@ -389,6 +450,9 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
     }
 )
 
+# Le code du navigateur pour une session qui n'existe pas.
+_NO_SESSION = -32001
+
 
 class CdpError(Exception):
     """Le navigateur a répondu à un appel par une erreur de protocole."""
@@ -480,6 +544,8 @@ class CdpConnection:
         self._reader: asyncio.Task[None] | None = None
         self._ids = itertools.count(1)
         self._pending: dict[int, asyncio.Future[dict[str, Any]]] = {}
+        self._session_calls: dict[int, str] = {}
+        self._ended: set[str] = set()
         self._handlers: list[EventHandler] = []
         self._waiters: set[EventWaiter] = set()
         self._tasks: set[asyncio.Future[Any]] = set()
@@ -641,6 +707,8 @@ class CdpConnection:
         ws = self._ws
         if ws is None or self._closed:
             raise _unreachable()
+        if session_id in self._ended:
+            raise CdpError(_NO_SESSION, "session ended")
         message_id = next(self._ids)
         message: dict[str, Any] = {"id": message_id, "method": method, "params": params}
         if session_id is not None:
@@ -648,6 +716,8 @@ class CdpConnection:
         text = json.dumps(message, allow_nan=False)
         future: asyncio.Future[dict[str, Any]] = asyncio.get_running_loop().create_future()
         self._pending[message_id] = future
+        if session_id is not None:
+            self._session_calls[message_id] = session_id
         _log.debug("cdp call %s #%d", method, message_id)
         try:
             await ws.send(text)
@@ -662,6 +732,7 @@ class CdpConnection:
             raise _unreachable() from None
         finally:
             self._pending.pop(message_id, None)
+            self._session_calls.pop(message_id, None)
         error = response.get("error")
         if error is not None:
             code = error.get("code") if isinstance(error, dict) else None
@@ -671,6 +742,14 @@ class CdpConnection:
             raise CdpError(code, text_message if isinstance(text_message, str) else "")
         result = response.get("result", {})
         return result if isinstance(result, dict) else {}
+
+    def end_session(self, session_id: str) -> None:
+        """La cible n'est plus (page plantée, onglet fermé) : ses appels en cours finissent tout de suite, aucun autre ne part."""
+        self._ended.add(session_id)
+        for message_id, session in list(self._session_calls.items()):
+            future = self._pending.get(message_id)
+            if session == session_id and future is not None and not future.done():
+                future.set_result({"error": {"code": _NO_SESSION, "message": "session ended"}})
 
     async def _read_loop(self) -> None:
         ws = self._ws

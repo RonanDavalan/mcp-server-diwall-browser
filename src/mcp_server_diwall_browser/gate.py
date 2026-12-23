@@ -321,13 +321,20 @@ def phrase_in(phrase: tuple[str, ...], words: list[str]) -> bool:
     return any(tuple(words[i : i + size]) == phrase for i in range(len(words) - size + 1))
 
 
+def _spaced_out(words: list[str]) -> list[str]:
+    """Les mots écrits une lettre à la fois (« P a y e r »), recollés : une suite de quatre lettres seules au moins."""
+    runs = "".join(word if len(word) == 1 and word.isalpha() else " " for word in words).split()
+    return [run for run in runs if len(run) >= 4]
+
+
 def vocabulary_categories(texts: Iterable[object]) -> list[str]:
     found = []
     for text in texts:
         words = normalize(text).split()
         compact = "".join(words)
+        spaced = _spaced_out(words)
         for category, phrases in _PHRASES.items():
-            if category not in found and any(phrase_in(phrase, words) for phrase in phrases):
+            if category not in found and any(phrase_in(phrase, words) or any("".join(phrase) in word for word in spaced) for phrase in phrases):
                 found.append(category)
         for category, phrases in CJK_VOCABULARY.items():
             if category not in found and any(phrase in compact for phrase in phrases):
@@ -562,6 +569,22 @@ def _document_reads(document: object) -> bool:
     return bool(_QUERY_DOCUMENT_RE.match(text)) and not _WRITING_OPERATION_RE.search(document)
 
 
+_GRAPHQL_KEYS = frozenset({"operationName", "query", "variables", "extensions", "id", "documentId", "queryId"})
+_META_SITES = ("facebook.com", "instagram.com", "messenger.com", "threads.com", "threads.net", "meta.com", "whatsapp.com", "workplace.com")
+
+
+def is_meta_site(origin: Origin | None) -> bool:
+    """Vrai pour un site de Meta, dont les pages disent la nature de leurs ``POST`` par des clés qui leur sont propres."""
+    return origin is not None and origin.scheme == "https" and any(origin.host == site or origin.host.endswith(f".{site}") for site in _META_SITES)
+
+
+def _only_graphql_keys(body: str, *, json_body: bool) -> bool:
+    if json_body:
+        parsed = json.loads(body)
+        return all(_GRAPHQL_KEYS.issuperset(operation) for operation in (parsed if isinstance(parsed, list) else [parsed]))
+    return all(unquote_plus(pair.partition("=")[0]) in _GRAPHQL_KEYS for pair in body.split("&"))
+
+
 def _json_declarations(body: str) -> list[bool] | None:
     """Une déclaration par opération d'un corps JSON ; ``None`` quand le corps n'est pas du JSON de la forme attendue."""
     try:
@@ -584,12 +607,20 @@ def _json_declarations(body: str) -> list[bool] | None:
 
 
 def read_verdict(
-    method: str, resource_type: str, *, same_origin: bool, headers: Mapping[str, str] | None, body: str | None
+    method: str,
+    resource_type: str,
+    *,
+    same_origin: bool,
+    headers: Mapping[str, str] | None,
+    body: str | None,
+    meta: bool = False,
+    read_only: bool = False,
 ) -> str:
     """``read`` pour un ``POST`` qui ne fait que lire : de type ``XHR`` ou ``Fetch``, vers l'origine du document, au corps lisible de
     256 Ko au plus, dont chaque opération déclarée (document GraphQL, ``fb_api_req_friendly_name``, ``operationName``, en-tête
     ``X-FB-Friendly-Name`` ou ``X-Apollo-Operation-Name``) est une lecture et dont aucune n'est une écriture, ou qui demande une route
-    (``route_url``, ``route_urls[n]``) sans déclarer d'opération. Sinon la raison
+    (``route_url``, ``route_urls[n]``) sans déclarer d'opération. C'est la page qui déclare : les clés propres à Meta ne valent que sur les sites de Meta (``meta``), ailleurs le corps n'a que les
+    clés de GraphQL, et un site réglé en ``read_only`` n'a pas cette tolérance. Sinon la raison
     pour laquelle la requête reste une écriture, parmi ``WRITE_REASONS``."""
     if str(method).upper() != "POST":
         return "not_post"
@@ -601,12 +632,16 @@ def read_verdict(
         return "no_body"
     if len(body.encode("utf-8", "replace")) > (bounds.of("max_post_body_bytes", MAX_BODY_BYTES) or math.inf):
         return "body_too_large"
+    if read_only and not meta:
+        return "no_declaration"
     verdicts: list[bool] = []
     routes = False
     for header, value in (headers or {}).items():
         if str(header).lower() in _OPERATION_NAME_HEADERS:
             verdicts.append(_name_reads(value))
     declared = _json_declarations(body) if body.lstrip().startswith(("{", "[")) else None
+    if not meta and not _only_graphql_keys(body, json_body=declared is not None):
+        return "no_declaration"
     if declared is not None:
         verdicts.extend(declared)
     else:
@@ -620,7 +655,7 @@ def read_verdict(
                 document = unquote_plus(value)
                 if _DOCUMENT_START_RE.match(_COMMENT_RE.sub("", document).strip()):
                     verdicts.append(_document_reads(document))
-            elif _ROUTE_KEY_RE.fullmatch(decoded):
+            elif meta and _ROUTE_KEY_RE.fullmatch(decoded):
                 routes = True
     if routes and not verdicts:
         return "read"

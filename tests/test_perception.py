@@ -485,7 +485,7 @@ def publishes_no_sensitive_value(monkeypatch: pytest.MonkeyPatch | None) -> bool
     page = Page("Login", [field_input("Password", (10, 10, 200, 20), attrs={"type": "password"}, value=FAKE_PASSWORD)])
     if monkeypatch is not None:
         # Défectueux : la valeur est publiée sans interroger le prédicat.
-        monkeypatch.setattr(perception, "_field_verdict", lambda node, ax_role: perception._Field(sensitive=False, card=False))
+        monkeypatch.setattr(perception, "_labelled_verdict", lambda dom, node, ax_role, ax_name: perception._Field(sensitive=False, card=False))
     result = built(page)
     return FAKE_PASSWORD not in json.dumps([e.public for e in result.elements] + result.tree_lines)
 

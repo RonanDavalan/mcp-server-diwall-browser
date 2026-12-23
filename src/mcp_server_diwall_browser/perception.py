@@ -963,7 +963,7 @@ def field_verdicts(dom: Dom, ax: dict[str, dict[str, Any]] | None = None) -> dic
             roles[backend] = str(_ax_value(node, "role") or "")
             names[backend] = str(_ax_value(node, "name") or "")
     verdicts = {
-        node.index: _field_verdict(node, ax_role=roles.get(node.backend_id))
+        node.index: _labelled_verdict(dom, node, ax_role=roles.get(node.backend_id), ax_name=names.get(node.backend_id, ""))
         for node in dom.nodes
         if node.tag in FIELD_TAGS and node.node_type == 1
     }
@@ -1399,6 +1399,24 @@ def _field_verdict(node: DomNode, *, ax_role: str | None) -> _Field:
     arguments = {keyword: node.attributes.get(attribute) for attribute, keyword in ATTRIBUTE_ARGUMENTS.items()}
     verdict = is_sensitive(tag=node.tag, role=ax_role, **arguments)
     return _Field(sensitive=verdict.sensitive, card=verdict.card)
+
+
+# Ces contrôles n'ont pas de texte saisi : leur libellé dit ce qu'ils font (« Afficher le mot de passe »), pas ce qu'ils contiennent.
+_VALUELESS_TYPES = frozenset({"submit", "button", "reset", "image", "checkbox", "radio", "file", "range", "color"})
+
+
+def _labelled_verdict(dom: Dom, node: DomNode, *, ax_role: str | None, ax_name: str) -> _Field:
+    """Le prédicat sur les attributs du champ, puis sur ce que la personne lit devant lui : son ``label`` et son nom accessible."""
+    verdict = _field_verdict(node, ax_role=ax_role)
+    if verdict.sensitive and verdict.card or node.attributes.get("type", "").lower() in _VALUELESS_TYPES:
+        return verdict
+    labels = list(dom.labels_for(node.attributes["id"])) if node.attributes.get("id") else []
+    enclosing = dom.enclosing(node, "label")
+    if enclosing is not None:
+        labels.append(enclosing)
+    texts = [ax_name, *(dom.text_content(label, NAME_LIMIT) for label in labels)]
+    found = [verdict, *(is_sensitive(aria_label=text) for text in texts if text)]
+    return _Field(sensitive=any(item.sensitive for item in found), card=any(item.card for item in found))
 
 
 def _element(

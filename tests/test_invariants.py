@@ -735,7 +735,7 @@ OPERATOR_COMMANDS = {
     "credential_create.py": frozenset({"--name", "--origin", "--username", "--generate-password", "--help"}),
     # Les quatre dernières sont les options du navigateur dédié, que l'assistant lance et dont il reconnaît les processus.
     SETUP_MODULE: frozenset(
-        {"--json", "--temporary", "--crypt-dir", "--mount-dir", "--browser", "--port", "--show", "--mode", "--site", "--example", "--retirer", "--remove", "--pause", "--user-data-dir=", "--remote-debugging-port=", "--password-store=basic", "--type="}
+        {"--json", "--temporary", "--crypt-dir", "--mount-dir", "--browser", "--port", "--show", "--mode", "--site", "--example", "--retirer", "--remove", "--pause", "--user-data-dir=", "--remote-debugging-port=", "--password-store=basic", "--disable-features=FetchLaterAPI", "--type="}
     ),
 }
 _ENVIRONMENT_RE = re.compile(r"\bos\.environ\b|\bgetenv\b|\bputenv\b")
@@ -1311,6 +1311,10 @@ CDP_EVENTS = frozenset(
         "Browser.downloadWillBegin",
         "Inspector.targetCrashed",
         "Fetch.requestPaused",
+        "Network.webSocketFrameSent",
+        "Network.webSocketCreated",
+        "Network.webSocketClosed",
+        "Page.frameNavigated",
         "Page.fileChooserOpened",
         "Page.frameStartedLoading",
         "Page.frameStoppedLoading",

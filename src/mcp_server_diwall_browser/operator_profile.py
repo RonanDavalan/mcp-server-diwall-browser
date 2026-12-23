@@ -40,7 +40,7 @@ MAX_PATH_LENGTH = 4096
 DEPOSIT_DIR_NAME = "depot"
 # Les répertoires que le serveur écrit lui-même : un fichier de l'un d'eux ne doit jamais pouvoir partir par ``upload_file``
 # (les identifiants, le journal, les preuves, les téléchargements de pages, le profil du navigateur).
-SERVER_DIR_NAMES = ("credentials", "journal", "evidence", "downloads", "run", "browser-profile")
+SERVER_DIR_NAMES = ("credentials", "journal", "evidence", "pages", "downloads", "run", "browser-profile")
 # Les six modes, du plus fermé au plus ouvert, et les sept catégories de gestes que l'opérateur règle ; ce que chaque mode
 # décide pour chaque catégorie est dit à un seul endroit, ``permissions.MODE_TABLE``.
 PermissionMode = Literal["read_only", "manual", "accept_submits", "session", "dont_ask", "bypass"]
@@ -620,7 +620,7 @@ def _deposit(secrets_dir: Path, value: str | None) -> Path:
         _invalid(i18n.say("err_profile_upload_dir_outside"), "upload_dir_outside_volume")
     for name in SERVER_DIR_NAMES:
         reserved = root / PROFILE_DIR_NAME / name
-        if real == reserved or reserved in real.parents:
+        if real == reserved or reserved in real.parents or real in reserved.parents:
             _invalid(i18n.say("err_profile_upload_dir_reserved", name=name), "upload_dir_reserved")
     return real
 

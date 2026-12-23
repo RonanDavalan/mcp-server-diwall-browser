@@ -13,14 +13,15 @@ import pytest
 from fixtures.action_pages import neutral_page
 from test_actions import ORIGIN, Bench, bench, mark_of  # noqa: F401 - bench is a fixture
 
-from mcp_server_diwall_browser.gate import is_write_request, read_verdict
+from mcp_server_diwall_browser.gate import is_meta_site, is_write_request, read_verdict
+from mcp_server_diwall_browser.origin import origin_of_url
 
 FORM = {"content-type": "application/x-www-form-urlencoded"}
 JSON_HEADERS = {"content-type": "application/json"}
 
 
-def reads(method: str = "POST", resource_type: str = "Fetch", *, same_origin: bool = True, headers: dict[str, str] | None = None, body: str | None = None) -> bool:
-    return read_verdict(method, resource_type, same_origin=same_origin, headers=headers or {}, body=body) == "read"
+def reads(method: str = "POST", resource_type: str = "Fetch", *, same_origin: bool = True, headers: dict[str, str] | None = None, body: str | None = None, meta: bool = True) -> bool:
+    return read_verdict(method, resource_type, same_origin=same_origin, headers=headers or {}, body=body, meta=meta) == "read"
 
 
 @pytest.mark.parametrize(
@@ -124,7 +125,7 @@ def test_a_route_does_not_release_a_mutation_nor_a_look_alike_key(body: str) -> 
     ],
 )
 def test_the_verdict_names_why_a_post_is_not_released(kwargs: dict[str, Any], why: str) -> None:
-    call = {"method": "POST", "resource_type": "Fetch", "same_origin": True, "headers": FORM, "body": "fb_api_req_friendly_name=ProfileQuery", **kwargs}
+    call = {"method": "POST", "resource_type": "Fetch", "same_origin": True, "headers": FORM, "body": "fb_api_req_friendly_name=ProfileQuery", "meta": True, **kwargs}
     assert read_verdict(**call) == why
 
 
@@ -154,14 +155,14 @@ async def click_that_posts(bench: Bench, **request: Any) -> Any:  # noqa: F811
 
 
 async def test_a_click_whose_page_reads_by_post_is_not_a_write(bench: Bench) -> None:  # noqa: F811
-    outcome = await click_that_posts(bench, headers=FORM, post_data="fb_api_req_friendly_name=PolarisProfileFollowingQuery&doc_id=1")
+    outcome = await click_that_posts(bench, headers=FORM, post_data="operationName=ProfileFollowingQuery&variables=%7B%7D")
     assert "signals" not in outcome.gate and "writes" not in outcome.gate
     assert bench.channel.texts == []
     assert "continue:p1" in bench.browser.fetch_log()
 
 
 async def test_a_click_whose_page_writes_by_post_is_held_and_contradicts_the_declaration(bench: Bench) -> None:  # noqa: F811
-    outcome = await click_that_posts(bench, headers=FORM, post_data="fb_api_req_friendly_name=CometUFIFeedbackReactMutation&doc_id=1")
+    outcome = await click_that_posts(bench, headers=FORM, post_data="operationName=LikeMutation&variables=%7B%7D")
     assert outcome.gate["signals"] == ["write_detected", "declared_category_contradicted"]
     assert outcome.gate["writes"] == 1
 
@@ -185,7 +186,7 @@ async def test_the_gate_of_a_held_write_says_what_was_held_and_why(bench: Bench)
     ],
 )
 def test_a_form_body_whose_query_key_holds_a_mutation_is_a_writing_operation(body: str) -> None:
-    assert read_verdict("POST", "Fetch", same_origin=True, headers=FORM, body=body) == "writing_operation"
+    assert read_verdict("POST", "Fetch", same_origin=True, headers=FORM, body=body, meta=True) == "writing_operation"
 
 
 @pytest.mark.parametrize(
@@ -214,3 +215,40 @@ def test_the_json_and_the_form_branches_agree_on_the_same_content() -> None:
 def test_a_mutation_hidden_after_a_hash_inside_a_string_is_still_a_write() -> None:
     body = '{"query":"query Q { a(x: \\"#\\") } mutation M { deleteAll }","operationName":"M"}'
     assert read_verdict("POST", "Fetch", same_origin=True, headers=FORM, body=body) == "writing_operation"
+
+
+ELSEWHERE_THAN_META = [
+    ("fb_api_req_friendly_name=ProfileQuery&amount=900", FORM),
+    ("route_url=%2F&amount=900&to=attacker", FORM),
+    ("operationName=ProfileQuery&amount=900", FORM),
+    (json.dumps({"operationName": "ProfileQuery", "query": "{ viewer { name } }", "amount": 900}), JSON_HEADERS),
+    ("amount=900", {**FORM, "x-apollo-operation-name": "ProfileQuery"}),
+    ("amount=900", {**FORM, "X-FB-Friendly-Name": "ProfileQuery"}),
+]
+
+
+@pytest.mark.parametrize(("body", "headers"), ELSEWHERE_THAN_META)
+def test_a_page_cannot_pass_a_write_off_as_a_read_by_naming_it_so(body: str, headers: dict[str, str]) -> None:
+    assert not reads(headers=headers, body=body, meta=False)
+
+
+@pytest.mark.parametrize("body", ["operationName=ProfileQuery&variables=%7B%7D", json.dumps({"query": "{ viewer { name } }"})])
+def test_a_read_only_site_has_no_declared_reads_outside_the_sites_of_meta(body: str) -> None:
+    headers = JSON_HEADERS if body.startswith("{") else FORM
+    call = {"method": "POST", "resource_type": "Fetch", "same_origin": True, "headers": headers, "body": body}
+    assert read_verdict(**call) == "read" and read_verdict(**call, read_only=True) == "no_declaration"
+    assert read_verdict(**call, read_only=True, meta=True) == "read"
+
+
+@pytest.mark.parametrize(
+    ("address", "meta"),
+    [
+        ("https://www.instagram.com/", True),
+        ("https://facebook.com/", True),
+        ("http://www.facebook.com/", False),
+        ("https://xfacebook.example.test/", False),
+        ("https://facebook.com.example.test/", False),
+    ],
+)
+def test_the_sites_of_meta_are_recognised_by_their_whole_host(address: str, meta: bool) -> None:
+    assert is_meta_site(origin_of_url(address)) is meta

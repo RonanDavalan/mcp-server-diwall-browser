@@ -117,7 +117,7 @@ def test_optional_import_check_catches_a_fallback() -> None:
 # Names reserved for examples and tests: they can never designate a real host.
 # `www.w3.org` is not an address that is reached: it is the XML namespace identifier that every SVG file carries.
 # Les deux sites dont ``save_page`` connaît les marques de conversation : leur nom est une donnée du produit, pas celle d'un opérateur.
-ALLOWED_HOSTS = {"example.invalid", "example.test", "localhost", "127.0.0.1", "[::1]", "www.w3.org", "aistudio.google.com", "chat.qwen.ai"}
+ALLOWED_HOSTS = {"example.invalid", "example.test", "localhost", "127.0.0.1", "[::1]", "www.w3.org", "aistudio.google.com", "chat.qwen.ai", "www.instagram.com", "facebook.com", "www.facebook.com"}
 # The addresses of the project itself, which the documentation gives to the reader: any other path on the same hosts is judged as a host.
 OWN_ADDRESSES = ("https://github.com/RonanDavalan/mcp-server-diwall-browser", "https://mcp-diwall.davalan.fr",
                  # The README plays its clip from a video uploaded to GitHub: the forge serves it under this prefix, and nowhere else.

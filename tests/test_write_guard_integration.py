@@ -244,7 +244,7 @@ async def test_a_write_to_a_site_the_list_does_not_admit_asks_in_accept_submits_
         await click(rig, tab, snapshot, "Écrire ailleurs")
     assert caught.value.code == "confirmation_denied"
     text = rig.channel.texts[0]
-    assert "La page envoie aussi des informations à d\'autres sites." in text
+    assert "La page envoie aussi des informations à :" in text
     assert await gone(third_pages, "elsewhere", 0) == 0
 
 
@@ -252,7 +252,7 @@ async def test_a_write_to_a_site_the_list_does_not_admit_asks_in_bypass_too(rig:
     set_mode(rig, "bypass")
     tab, snapshot = await open_writes(rig, third_pages)
     await click(rig, tab, snapshot, "Écrire ailleurs")
-    assert len(rig.channel.texts) == 1 and "La page envoie aussi des informations à d'autres sites." in rig.channel.texts[0]
+    assert len(rig.channel.texts) == 1 and "La page envoie aussi des informations à :" in rig.channel.texts[0]
     assert await gone(third_pages, "elsewhere", 1) == 1
 
 
@@ -269,7 +269,7 @@ async def test_a_granted_declared_send_still_asks_for_a_write_to_an_unlisted_sit
     set_mode(rig, "accept_submits")
     tab, snapshot = await open_writes(rig, third_pages)
     await click(rig, tab, snapshot, "Écrire ailleurs", intent_category="submit")
-    assert len(rig.channel.texts) == 1 and "La page envoie aussi des informations à d'autres sites." in rig.channel.texts[0]
+    assert len(rig.channel.texts) == 1 and "La page envoie aussi des informations à :" in rig.channel.texts[0]
 
 
 async def test_a_declared_send_by_a_form_to_an_unlisted_site_opens_one_window_that_names_the_site(rig: Rig, third_pages: PageServer) -> None:  # noqa: F811
@@ -277,7 +277,7 @@ async def test_a_declared_send_by_a_form_to_an_unlisted_site_opens_one_window_th
     tab, snapshot = await open_writes(rig, third_pages)
     await click(rig, tab, snapshot, "Envoyer ailleurs le formulaire", intent_category="submit")
     assert len(rig.channel.texts) == 1
-    assert "La page envoie aussi des informations à d\'autres sites." in rig.channel.texts[0]
+    assert "La page envoie aussi des informations à :" in rig.channel.texts[0]
     assert len([path for path, _ in third_pages.posts if path == "/write?e=form-elsewhere"]) == 1
 
 

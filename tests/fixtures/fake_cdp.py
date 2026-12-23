@@ -19,6 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from typing import Any
+from urllib.parse import urljoin
 
 from websockets.asyncio.server import Server, ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
@@ -205,8 +206,16 @@ class FakeBrowser:
         self.fetch_gone: set[str] = set()
         # A service worker holds the page: what it sends is not held.
         self.worker_controlled = False
+        # The policies the server added to a document that carries a credential.
+        self.document_policies: list[tuple[str, str]] = []
         for fetch_method in ("Fetch.enable", "Fetch.disable", "Fetch.continueRequest", "Fetch.failRequest"):
             cdp.on(fetch_method, handler=self._fetch_call(fetch_method))
+        # The watch on the WebSockets and the limits of the shared workers: no part of the suspension, with their own log.
+        self.network_calls: list[tuple[str, str | None, dict[str, Any]]] = []
+        for watch in ("Network.enable", "Network.setBlockedURLs"):
+            cdp.on(watch, handler=lambda params, session, name=watch: self.network_calls.append((name, session, dict(params))) or {})
+        self.window_entry = "link"
+        cdp.on("Page.getNavigationHistory", handler=lambda _params, _session: {"entries": [{"transitionType": self.window_entry}]})
         # Les cadres d'un autre site : le rattachement automatique demandé, et la session de chaque appel de suspension.
         self.auto_attach: list[tuple[str | None, bool]] = []
         self.fetch_sessions: list[str | None] = []
@@ -592,9 +601,22 @@ class FakeBrowser:
             if index >= 0:
                 this.input_value = options[index].attrs.get("value", _text_of(options[index]))
                 self.dom_events += [(target_id, this.backend_id, "input"), (target_id, this.backend_id, "change")]
+        elif name == "form_submission":
+            value = _submission(page, this, self.targets[target_id]["url"])
+            if value is None:
+                return {"result": {"type": "object", "subtype": "null", "value": None}}
+        elif name == "seal_form":
+            seal = f"seal-{len(self.objects)}"
+            self.objects[seal] = _Seal(page, this, repr(_form_state(page, this)))
+            return {"result": {"type": "function", "objectId": seal}}
+        elif name == "form_unchanged":
+            value = repr(_form_state(this.page, this.element)) == this.state
+        elif name == "bind_document":
+            self.document_policies.append((target_id, arguments[0].get("value")))
+            value = True
         else:
             raise FakeCdpError(-32000, "a script the fake does not know")
-        kind = "object" if isinstance(value, list) else "boolean"
+        kind = "object" if isinstance(value, (list, dict)) else "boolean"
         return {"result": {"type": kind, "value": value}}
 
     def _evaluate(self, target_id: str, page: Any, params: dict[str, Any]) -> Any:
@@ -870,6 +892,61 @@ class _IdentityGuard:
         if self._state == 0 and self.released and not self.matches():
             return 3
         return self._state
+
+
+@dataclass(eq=False)
+class _Seal:
+    page: Any
+    element: Any
+    state: str
+
+
+def _elements(root: Any) -> Any:
+    for child in getattr(root, "children", ()):
+        yield child
+        yield from _elements(child)
+
+
+def _all(page: Any) -> list[Any]:
+    return [found for top in page.body for found in (top, *_elements(top))]
+
+
+def _form_of(page: Any, element: Any) -> Any:
+    forms = [found for found in _all(page) if found.tag == "FORM"]
+    named = element.attrs.get("form")
+    if named is not None:
+        return next((form for form in forms if form.attrs.get("id") == named), None)
+    return next((form for form in reversed(forms) if form is element or _descends(form, element)), None)
+
+
+def _submitters(page: Any, form: Any) -> list[Any]:
+    kinds = {"BUTTON": ("", "submit"), "INPUT": ("submit", "image")}
+    return [e for e in _all(page) if e.attrs.get("type", "").lower() in kinds.get(e.tag, ()) and _form_of(page, e) is form]
+
+
+def _submission(page: Any, element: Any, base: str) -> dict[str, Any] | None:
+    """What the browser says of a form: its addresses resolved, one way per submitter."""
+    form = _form_of(page, element)
+    if form is None:
+        return None
+
+    def way(button: Any) -> dict[str, str]:
+        own = button.attrs if button is not None else {}
+        action = own.get("formaction") or form.attrs.get("action") or ""
+        return {
+            "action": urljoin(base, action),
+            "method": (own.get("formmethod") or form.attrs.get("method") or "get").lower(),
+            "target": (own.get("formtarget") or form.attrs.get("target") or "").lower(),
+        }
+
+    buttons = _submitters(page, form)
+    submits = any(button is element for button in buttons)
+    return {"submits": submits, "ways": [way(element)] if submits else [way(None), *map(way, buttons)]}
+
+
+def _form_state(page: Any, element: Any) -> Any:
+    form = _form_of(page, element)
+    return None if form is None else [form.attrs, [(e.attrs, e.input_value) for e in _elements(form)]]
 
 
 def _descends(container: Any, inner: Any) -> bool:

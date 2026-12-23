@@ -87,7 +87,7 @@ async def test_a_write_to_a_site_the_list_does_not_admit_names_it(bench: Bench) 
     make_the_click_write(bench, "", ("w1", "POST", "https://tiers.example.test/collecte"))
     await clicked(bench)
     text = bench.channel.texts[0]
-    assert "La page envoie aussi des informations à d'autres sites." in text
+    assert "La page envoie aussi des informations à :" in text
     assert "/collecte" not in text
 
 

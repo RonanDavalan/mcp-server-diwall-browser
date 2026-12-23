@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+import pytest
 from conftest import mounted_volume
 from fixtures.fake_cdp import FakeCdp, settle
 from test_download_acknowledgement import ChoosingBrowser, connection, fake, saved  # noqa: F401  (fixtures)
@@ -37,7 +38,7 @@ async def late_gesture(manager: DownloadManager, browser: ChoosingBrowser) -> bo
 async def test_a_late_download_lands_in_the_volume_inside_the_window(tmp_path: Path, fake: FakeCdp, connection: CdpConnection) -> None:
     paths, _mount, volume = mounted_volume(tmp_path)
     browser = ChoosingBrowser(fake)
-    manager = DownloadManager(volume, connection, window_ms=lambda: 1000)
+    manager = DownloadManager(volume, connection, window_ms=lambda: 1000, owned=lambda _frame: True)
     assert await late_gesture(manager, browser) is True
     assert saved(paths.project / "downloads" / "op1") == ["justificatif.pdf"]
     assert manager.recent()[-1]["state"] == "completed"
@@ -68,3 +69,35 @@ async def test_the_next_gesture_and_a_plain_forbid_close_the_window_early(
     await settle()
     assert fake.received[-1]["params"] == DENY
     assert manager._closing is None
+
+
+# --- entre deux gestes : à qui est le fichier, et le volume qui se ferme ------------------------------------------------
+
+
+@pytest.mark.parametrize("window_ms", [1000, -1])
+async def test_a_file_that_no_tab_of_the_server_started_is_kept_and_never_said(
+    tmp_path: Path, fake: FakeCdp, connection: CdpConnection, window_ms: int
+) -> None:
+    paths, _mount, volume = mounted_volume(tmp_path)
+    browser = ChoosingBrowser(fake)
+    said: list[str] = []
+    manager = DownloadManager(volume, connection, window_ms=lambda: window_ms, owned=lambda frame: said.append(frame) or False)
+    assert await late_gesture(manager, browser) is True
+    assert saved(paths.project / "downloads" / "op1") == ["justificatif.pdf"], "the file of the operator is not lost"
+    assert manager.recent() == [] and said, "the model is not told what the operator downloads"
+    assert manager.drain_notices() == []
+    await manager.forbid()
+
+
+@pytest.mark.parametrize("window_ms", [30000, -1])
+async def test_the_window_closes_when_the_volume_does(tmp_path: Path, fake: FakeCdp, connection: CdpConnection, window_ms: int) -> None:
+    _paths, mount, volume = mounted_volume(tmp_path)
+    ChoosingBrowser(fake)
+    manager = DownloadManager(volume, connection, window_ms=lambda: window_ms, owned=lambda _frame: True)
+    await manager.prepare("op1")
+    await manager.wait_begin(0.05)
+    await manager.forbid_after_gesture()
+    assert fake.received[-1]["params"] != DENY
+    mount.rewrite("")
+    await asyncio.sleep(1.0)
+    assert fake.received[-1]["params"] == DENY

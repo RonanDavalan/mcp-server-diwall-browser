@@ -261,29 +261,6 @@ def entry_listed(entry: OriginEntry, listed: Iterable[OriginEntry]) -> bool:
     return any(isinstance(item, OriginPattern) and item.contains(entry) for item in listed)
 
 
-def form_target_origin(page_url: str, action: str | None) -> Origin | None:
-    """L'origine à laquelle un formulaire envoie : son ``action`` lue par rapport à l'adresse de la page.
-
-    ``None`` quand elle est illisible ou n'est pas une origine web (une adresse de script, par exemple) ;
-    une action vide ou relative envoie à l'origine même de la page.
-    """
-    try:
-        page: Origin | None = origin_of_url(page_url)
-    except OriginError:
-        page = None
-    target = (action or "").strip()
-    if not target:
-        return page
-    try:
-        if target.startswith("//"):
-            return None if page is None else origin_of_url(f"{page.scheme}:{target}")
-        if _SCHEME_RE.fullmatch(target):
-            return origin_of_url(target)
-    except OriginError:
-        return None
-    return page
-
-
 def split_host_port(hostport: str) -> tuple[str, str | None]:
     """Hôte (une adresse IPv6 garde ses crochets) et texte du port d'une autorité."""
     return _split_hostport(hostport)

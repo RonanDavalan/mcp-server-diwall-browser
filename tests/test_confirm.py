@@ -56,7 +56,7 @@ def request(**overrides: Any) -> ConfirmRequest:
 
 
 LASTING = i18n.text("line_lasting", "fr")
-ELSEWHERE = "La page envoie aussi des informations à d'autres sites."
+ELSEWHERE = "La page envoie aussi des informations à :"
 
 
 def test_the_text_of_a_payment_asks_one_question_names_the_site_and_says_the_consequence_in_plain_words() -> None:
@@ -65,11 +65,11 @@ def test_the_text_of_a_payment_asks_one_question_names_the_site_and_says_the_con
         "L'assistant veut agir sur shop.example.test.",
         "Il va cliquer sur « Payer maintenant ».",
         "Cela peut vous faire payer.",
-        ELSEWHERE,
+        ELSEWHERE + " pay.example.test.",
         "Somme affichée sur la page : 49,90 €",
         "« Tant que le navigateur est ouvert » et « Toujours » valent pour tout ce qui se passe sur ce site, payer et effacer compris.",
     ]
-    assert "pay.example.test" not in text
+    assert "https://" not in text
 
 
 def test_a_window_that_offers_two_answers_says_nothing_of_the_lasting_ones() -> None:
@@ -103,7 +103,7 @@ def test_the_text_of_a_declared_send_says_the_button_and_that_information_goes_t
 
 
 @pytest.mark.parametrize("unlisted", [True, False])
-def test_a_form_that_sends_to_another_site_is_said_in_one_sentence_without_its_address(unlisted: bool) -> None:
+def test_a_form_that_sends_to_another_site_is_said_in_one_sentence_that_names_its_host(unlisted: bool) -> None:
     text = build_text(
         request(
             reason="declared_submit",
@@ -114,7 +114,7 @@ def test_a_form_that_sends_to_another_site_is_said_in_one_sentence_without_its_a
             form_target_unlisted=unlisted,
         )
     )
-    assert ELSEWHERE in text.splitlines() and "tiers.example.test" not in text
+    assert f"{ELSEWHERE} tiers.example.test." in text.splitlines() and "https://" not in text
 
 
 def test_a_form_that_sends_to_the_site_itself_adds_no_line() -> None:
@@ -202,7 +202,7 @@ def test_the_upload_window_says_the_file_leaving_in_plain_words() -> None:
         "L'assistant veut agir sur jobs.example.test.",
         "Il va envoyer un fichier avec « Résumé ».",
         "Cela envoie au site un fichier de votre ordinateur.",
-        ELSEWHERE,
+        ELSEWHERE + " apply.example.test.",
         "Fichier : cv.pdf. Le site pourra le lire et le transmettre à d'autres.",
         LASTING,
     ]
@@ -968,16 +968,16 @@ def test_the_window_of_a_write_to_the_same_site_says_only_that_data_goes_to_a_si
     assert lines == ["L'assistant veut agir sur shop.example.test.", "Il va cliquer sur « Continuer ».", "Cela envoie des informations au site.", LASTING]
 
 
-def test_the_window_of_a_write_to_another_site_says_so_in_one_sentence_without_its_address() -> None:
+def test_the_window_of_a_write_to_another_site_names_the_host_that_receives() -> None:
     summary = WriteSummary(count=1, methods=("POST",), destinations=("https://shop.example.test", "https://tiers.example.test"), unlisted=("https://tiers.example.test",))
     lines = build_text(write_request(writes=summary, signals=("write_detected", "write_to_unlisted_origin"))).splitlines()
-    assert ELSEWHERE in lines and "tiers.example.test" not in "\n".join(lines)
+    assert f"{ELSEWHERE} tiers.example.test." in lines and "https://" not in "\n".join(lines)
 
 
 def test_the_window_of_a_write_never_carries_a_body_or_a_path() -> None:
     summary = WriteSummary(count=1, methods=("POST",), destinations=("https://tiers.example.test",), unlisted=())
     text = build_text(write_request(writes=summary))
-    assert "tiers" not in text and "/" not in text
+    assert "tiers/" not in text and "/" not in text
 
 
 def test_a_write_window_needs_its_summary() -> None:
@@ -1004,3 +1004,23 @@ def test_the_acknowledgement_window_says_in_the_name_of_the_site_that_a_like_and
     assert "un « j'aime » et un message publié partent de la même façon" in text
     assert "ne peut pas les distinguer" in text
     assert all(len(line) <= 72 for line in window.lines)
+
+
+def test_the_other_sites_are_named_up_to_four_and_the_rest_is_counted() -> None:
+    sites = tuple(f"https://s{n}.example.test" for n in range(6))
+    summary = WriteSummary(count=6, methods=("POST",), destinations=sites, unlisted=sites)
+    lines = build_text(write_request(writes=summary)).splitlines()
+    said = next(line for line in lines if line.startswith(ELSEWHERE))
+    assert "s0.example.test" in said and "(+2)" in said
+
+
+def test_the_whole_question_of_a_page_is_read_in_the_window() -> None:
+    question = "Confirmez-vous vos préférences ? " + "Merci de lire ce qui suit. " * 8 + "En acceptant, vous payez 900 euros."
+    text = " ".join(build_text(request(gesture="dialog_accept", element_name=question)).split())
+    assert "vous payez 900 euros" in text
+
+
+def test_a_question_without_end_shows_its_start_and_its_end_and_says_the_cut() -> None:
+    question = "Début de la question. " + "mot " * 1000 + "Fin : vous payez 900 euros."
+    text = " ".join(build_text(request(gesture="dialog_accept", element_name=question)).split())
+    assert "Début de la question" in text and "vous payez 900 euros" in text and "[…]" in text

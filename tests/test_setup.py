@@ -632,7 +632,7 @@ def test_the_browser_starts_detached_on_the_profile_of_the_volume(poste: Poste) 
     assert code == 0, err
     profile = load(poste)
     assert poste.spawned == [
-        ["/usr/bin/google-chrome", f"--user-data-dir={profile.browser.profile_dir}", "--remote-debugging-port=9222", "--password-store=basic"]
+        ["/usr/bin/google-chrome", f"--user-data-dir={profile.browser.profile_dir}", "--remote-debugging-port=9222", "--password-store=basic", "--disable-features=FetchLaterAPI"]
     ]
     assert "remote-debugging-address" not in " ".join(poste.spawned[0])
     assert "Navigateur lancé" in out
@@ -1294,7 +1294,7 @@ def test_the_browser_of_the_family_opera_starts_the_opera_executable(poste: Post
     profile_dir = declare_family(poste, "opera")
     code, out, err = play(poste, "browser")
     assert code == 0, err
-    assert poste.spawned == [["/usr/bin/opera", f"--user-data-dir={profile_dir}", "--remote-debugging-port=9222", "--password-store=basic"]]
+    assert poste.spawned == [["/usr/bin/opera", f"--user-data-dir={profile_dir}", "--remote-debugging-port=9222", "--password-store=basic", "--disable-features=FetchLaterAPI"]]
     assert "Navigateur lancé" in out
 
 

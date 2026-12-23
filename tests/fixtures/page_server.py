@@ -17,6 +17,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import TracebackType
 from typing import Any
+from urllib.parse import parse_qs
 
 PAGES_DIR = Path(__file__).resolve().parent / "pages"
 
@@ -60,6 +61,16 @@ class _QuietHandler(SimpleHTTPRequestHandler):
         """Receive a multipart form and answer a page that says what file arrived; the server keeps what it received."""
         length = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(length)
+        if self.path.startswith("/redirect?"):
+            # The same write is sent on, method and body kept, to the address given.
+            query = parse_qs(self.path.partition("?")[2])
+            self.server.posts.append((self.path, body))  # type: ignore[attr-defined]
+            self.send_response(int(query.get("code", ["307"])[0]))
+            self.send_header("Location", query["to"][0])
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if self.path.startswith(ANSWER):
             self._answer(body)
             return

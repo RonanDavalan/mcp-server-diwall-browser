@@ -37,6 +37,8 @@ From version 0.0.3 a new installation is free: every site, no confirmation windo
 
 
 
+- What a page sends by a WebSocket, a shared worker, a service worker, WebRTC or the first request of a window that its script opens is not held by the confirmation window, in any mode, `read_only` included; the result of a gesture says `unknown` when one of the first two or such a window may have sent something. Section 12 of the operator guide says each case.
+- A credential is guarded against a page of the right site that sends it elsewhere: its forms, its writes, its WebSockets and its shared workers reach only the origins that the file names, as long as the document lasts. It is not guarded against that site itself when its own scripts are hostile.
 - The encrypted directory protects as much as its password does: whoever has the password reads its content, and a weak or reused password protects little.
 - The safeguards are those measured on the date of this version, by the tests and measurements this document names. A model more recent than the ones tried can find a way around them that no trial has seen.
 - Whoever does not want these safeguards will find other MCP servers that drive a browser without them.

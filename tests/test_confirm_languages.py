@@ -44,7 +44,7 @@ def test_the_window_of_a_payment_is_entirely_in_the_language_asked(language: str
     assert list(window.lines) == [
         i18n.text("target_click", language, name="Payer maintenant"),
         i18n.text("consequence_payment", language),
-        i18n.text("line_sends_elsewhere", language),
+        i18n.text("line_sends_elsewhere", language, sites="pay.example.test"),
         i18n.text("line_amounts", language, amounts="49,90 €"),
         i18n.text("line_lasting", language),
     ]

@@ -77,7 +77,7 @@ refusals that do not depend on the model's judgement.
 | `evidence` | captures and downloads written in the encrypted directory |
 | `upload` | the deposit of files that `upload_file` may send: its directory, its checks, its listing |
 | `version` | the version of the installed package, read in one place: `status` says it, and so does the message of a profile that holds a key this version does not know |
-| `write_guard` | holds the requests of a tab for the time of a gesture, so that what the gesture makes the page send is decided once: the writes wait, the reads go on; and, while a credential is typed in a document, fails every write of that document toward an origin the file does not name; it also reads the status code of the answer to each write it releases, and nothing else of that answer |
+| `write_guard` | holds the requests of a tab for the time of a gesture, so that what the gesture makes the page send is decided once: the writes wait, the reads go on; and, while a credential is typed in a document, fails every write of that document toward an origin the file does not name; it also reads the status code of the answer to each write it releases, and nothing else of that answer; the document also receives a content policy for its forms and its WebSockets, and the shared workers of the site are confined to the origins of the file |
 | `guide` | the text the model reads when the session opens |
 | `gestures` | what holds between calls: one gesture per tab, and the activations that are not made again before an observation |
 | `result_schema` | the output schema of each tool, short because some clients show it to the model |
@@ -112,7 +112,7 @@ Tests check this, and that no tool bypasses the exit point.
 ## Why a DevTools client written by hand, with a list of allowed methods
 
 With a general automation library, what the server can send to the browser is what the library can
-send. With its own client, it is a list of 38 methods in one module, and a test compares it with
+send. With its own client, it is a list of 43 methods in one module, and a test compares it with
 every method name in the code. Scripts are sent only from a table of constant texts, and they run in a world of their own that the page cannot reach (an isolated
 world: a page that redefines `matches` or `contains` changes nothing for them); the arguments
 of a tool travel in the protocol's `arguments` field and are never formatted into a script.

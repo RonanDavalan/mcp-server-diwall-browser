@@ -63,6 +63,12 @@ _SERVER_ERROR = -32000
 _WORLD_NAME = "mcp-server-diwall-browser"
 # Un appel qui laisse partir ou fait échouer une requête retenue : la page l'attend, il ne dure pas.
 REQUEST_CALL_TIMEOUT_S = 5.0
+# Le navigateur ne garde aucun corps de requête pour le serveur, qui n'en lit pas.
+_NO_BODIES = {"maxTotalBufferSize": 0, "maxResourceBufferSize": 0}
+# Prendre chaque travailleur partagé à sa naissance, arrêté, le temps de lui poser ses limites.
+_WORKER_ATTACH = {
+    "autoAttach": True, "waitForDebuggerOnStart": True, "flatten": True, "filter": [{"type": "shared_worker"}, {"exclude": True}]
+}
 # Rattacher chaque cadre d'un autre site (et les autres cibles filles de la page) en l'arrêtant au démarrage, le temps d'y poser la suspension.
 _FRAME_ATTACH: dict[str, Any] = {"autoAttach": True, "waitForDebuggerOnStart": True, "flatten": True}
 
@@ -452,6 +458,10 @@ class Tab:
     frame_sessions: set[str] = field(default_factory=set, repr=False)
     # Un cadre d'un autre site a refusé la suspension en cours : ses envois ont pu partir sans être vus.
     unheld_frame: bool = field(default=False, repr=False)
+    # Les voies, vues pendant la suspension en cours, par où un envoi a pu partir sans être retenu : ``websocket``, ``new_window``.
+    unseen_ways: set[str] = field(default_factory=set, repr=False)
+    # Les WebSocket ouverts par le document : identifiant du navigateur et origine (``None`` : illisible).
+    sockets: dict[str, Origin | None] = field(default_factory=dict, repr=False)
     closed: bool = False
 
 
@@ -562,6 +572,12 @@ class TabRegistry:
         self._handovers: dict[str, int] = {}
         self._adopting: set[str] = set()
         self._adoptions_in_flight = 0
+        # Les travailleurs partagés du navigateur : leur adresse seule. Leurs envois ne passent par aucune suspension (mesuré).
+        self._shared_workers: dict[str, str] = {}
+        # Les documents qui portent un identifiant, par onglet : leur origine et celles du fichier ; et les travailleurs partagés
+        # tenus pour eux : session, (cible, origines permises).
+        self._confining: dict[str, tuple[Origin, frozenset[Origin]]] = {}
+        self._confined: dict[str, tuple[str, frozenset[Origin]]] = {}
         self._notices: list[str] = []
         self._lost: set[str] = set()
         connection.add_event_handler(self._on_event)
@@ -889,6 +905,7 @@ class TabRegistry:
         ouverte a passé à l'arrière-plan ; l'émulation du focus, posée sur la même session, le lui fait retenir comme un onglet
         de premier plan sans rien changer pour l'opérateur (le focus du poste reste où il est)."""
         tab.unheld_frame = False
+        tab.unseen_ways.clear()
         await self._tab_call(tab, "Fetch.enable", {"patterns": [{"urlPattern": "*", "requestStage": "Request"}]})
         await self._set_frame_attach(tab, _FRAME_ATTACH)
         if tab.dialog is None:
@@ -921,10 +938,13 @@ class TabRegistry:
         if tab.dialog is None:
             await self._tab_call(tab, "Target.setAutoAttach", params, timeout=timeout)
             return
-        sent = asyncio.ensure_future(self._connection.send("Target.setAutoAttach", params, session_id=tab.session_id, timeout=timeout))
+        self._send_unanswered("Target.setAutoAttach", params, tab.session_id, timeout)
+        await asyncio.sleep(0)
+
+    def _send_unanswered(self, method: str, params: dict[str, Any], session: str, timeout: float) -> None:
+        sent = asyncio.ensure_future(self._connection.send(method, params, session_id=session, timeout=timeout))
         self._unanswered.add(sent)
         sent.add_done_callback(self._answered)
-        await asyncio.sleep(0)
 
     def _answered(self, sent: asyncio.Future[Any]) -> None:
         self._unanswered.discard(sent)
@@ -1149,6 +1169,7 @@ class TabRegistry:
         tab.closed = True
         tab.dialog = None
         tab.dialog_url = None
+        self._connection.end_session(tab.session_id)
         if self._tabs.get(tab.tab_id) is tab:
             del self._tabs[tab.tab_id]
             self._persist(dropped=[tab.target_id])
@@ -1193,6 +1214,8 @@ class TabRegistry:
                 await self._connection.send(
                     "Fetch.enable", {"patterns": [{"urlPattern": "*", "requestStage": "Request"}]}, session_id=child, timeout=timeout
                 )
+                # Non attendu : un cadre encore arrêté n'y répond qu'une fois relâché, et l'ordre est pris avant son premier script.
+                self._send_unanswered("Network.enable", _NO_BODIES, child, timeout)
                 await self._connection.send("Target.setAutoAttach", _FRAME_ATTACH, session_id=child, timeout=timeout)
                 if tab.dialog is None:
                     await self._connection.send("Emulation.setFocusEmulationEnabled", {"enabled": True}, session_id=child, timeout=timeout)
@@ -1209,6 +1232,10 @@ class TabRegistry:
     async def _prepare(self, tab: Tab) -> None:
         await self._tab_call(tab, "Page.enable")
         await self._tab_call(tab, "Inspector.enable")
+        # Dès la naissance de l'onglet : le navigateur ne dit pas les WebSocket ouverts avant. Non attendu, une page arrêtée sur une
+        # boîte de dialogue n'y répondrait pas.
+        self._send_unanswered("Network.enable", _NO_BODIES, tab.session_id, REQUEST_CALL_TIMEOUT_S)
+        await asyncio.sleep(0)
         info = await self.main_frame_info(tab)
         tab.main_frame_id = info.frame_id
 
@@ -1240,8 +1267,13 @@ class TabRegistry:
             if method == "Target.targetCreated":
                 return self._on_target_created(params)
             if method in ("Target.targetDestroyed", "Target.targetCrashed"):
+                self._shared_workers.pop(str(params.get("targetId")), None)
                 self._on_target_gone(params.get("targetId"))
+            elif method == "Target.attachedToTarget":
+                if (params.get("targetInfo") or {}).get("type") == "shared_worker" and params.get("waitingForDebugger"):
+                    return self._take_worker(params)
             elif method == "Target.detachedFromTarget":
+                self._confined.pop(str(params.get("sessionId")), None)
                 tab = self._tab_by_session(params.get("sessionId"))
                 if tab is not None:
                     self._forget(tab)
@@ -1249,6 +1281,12 @@ class TabRegistry:
                 if previous is not None:
                     self._forget_previous(previous)
             return None
+        if session_id in self._confined:
+            if method != "Network.webSocketCreated":
+                return None
+            # Le blocage d'adresses ne vaut pas pour un WebSocket : le travailleur qui en ouvre un ailleurs est fermé.
+            target, allowed = self._confined[session_id]
+            return None if self._note_socket({}, method, params) in allowed else self._close_target_quietly(target)
         tab = self._tab_by_session(session_id) or self._tab_by_frame_session(session_id)
         if tab is None:
             return None
@@ -1257,10 +1295,19 @@ class TabRegistry:
         if method == "Target.detachedFromTarget":
             tab.frame_sessions.discard(str(params.get("sessionId")))
             return None
+        if method in ("Network.webSocketCreated", "Network.webSocketClosed"):
+            self._note_socket(tab.sockets if session_id == tab.session_id else {}, method, params)
+            return None
+        if method == "Network.webSocketFrameSent":
+            tab.unseen_ways.add("websocket")
+            return None
         if session_id != tab.session_id:
             return None
         if method == "Inspector.targetCrashed":
             self._forget(tab)
+        elif method == "Page.frameNavigated":
+            if not (params.get("frame") or {}).get("parentId"):
+                tab.sockets.clear()
         elif method == "Page.javascriptDialogOpening":
             kind = params.get("type")
             message = params.get("message")
@@ -1282,6 +1329,9 @@ class TabRegistry:
         # Seule une page ouverte par la page d'un onglet possédé est regardée plus avant ;
         # toute autre cible est écartée ici sans rien en garder.
         info = params.get("targetInfo")
+        if isinstance(info, dict) and info.get("type") == "shared_worker":
+            self._shared_workers[str(info.get("targetId"))] = str(info.get("url", ""))
+            return None
         if not isinstance(info, dict) or info.get("type") != "page":
             return None
         opener = self._tab_by_target(info.get("openerId"))
@@ -1290,6 +1340,10 @@ class TabRegistry:
             return None
         if target_id in self._adopting or self._tab_by_target(target_id) is not None:
             return None
+        # Une page qui garde la main sur la fenêtre qu'elle ouvre peut y envoyer avant que la suspension y soit posée ; les autres
+        # fenêtres se jugent à leur première navigation.
+        if info.get("canAccessOpener") is not False:
+            opener.unseen_ways.add("new_window")
         self._adopting.add(target_id)
         self._adoptions_in_flight += 1
         return self._adopt(target_id, opener.tab_id)
@@ -1303,6 +1357,78 @@ class TabRegistry:
             self._forget_previous(previous)
         elif isinstance(target_id, str):
             self._adopting.discard(target_id)
+
+    def owns_frame(self, frame_id: str) -> bool:
+        """Vrai pour le cadre principal d'un onglet que le serveur possède."""
+        return bool(frame_id) and any(frame_id in (tab.main_frame_id, tab.target_id) for tab in self._tabs.values())
+
+    def _note_socket(self, sockets: dict[str, Origin | None], method: str, params: dict[str, Any]) -> Origin | None:
+        key = str(params.get("requestId"))
+        if method == "Network.webSocketClosed":
+            sockets.pop(key, None)
+            return None
+        address = str(params.get("url", ""))
+        sockets[key] = _origin_or_none(f"http{address[2:]}" if address[:2].lower() == "ws" else address)
+        return sockets[key]
+
+    async def confine_workers(self, tab: Tab, page: Origin, allowed: frozenset[Origin]) -> None:
+        """Tant que le document de l'onglet porte un identifiant, les travailleurs partagés de son site n'atteignent que ``allowed``.
+
+        Leurs requêtes ne passent par aucune suspension, mais leur propre session sait les empêcher de joindre une adresse. Ceux qui
+        vivent sont pris maintenant ; ceux à naître sont pris arrêtés, avant leur première ligne."""
+        self._confining[tab.tab_id] = (page, allowed)
+        await self._connection.send("Target.setAutoAttach", _WORKER_ATTACH)
+        held = {target for target, _origins in self._confined.values()}
+        for target, address in list(self._shared_workers.items()):
+            if target not in held and self._worker_origin(address) in (page, None):
+                await self._confine(await self._connection.attach(target), target, allowed)
+
+    async def release_workers(self, tab: Tab) -> None:
+        """Le document qui portait l'identifiant n'est plus : ses travailleurs partagés retrouvent leurs accès."""
+        if self._confining.pop(tab.tab_id, None) is None or self._confining:
+            return
+        sessions = list(self._confined)
+        self._confined.clear()
+        with contextlib.suppress(CdpError, ToolError):
+            await self._connection.send("Target.setAutoAttach", {**_WORKER_ATTACH, "autoAttach": False, "waitForDebuggerOnStart": False})
+        for session in sessions:
+            with contextlib.suppress(CdpError, ToolError):
+                await self._connection.send("Target.detachFromTarget", {"sessionId": session})
+
+    async def _confine(self, session: str, target: str, allowed: frozenset[Origin]) -> None:
+        rules = [{"urlPattern": f"{origin.canonical}/*", "block": False} for origin in sorted(allowed, key=lambda origin: origin.canonical)]
+        self._confined[session] = (target, allowed)
+        # Envoyés avant que le travailleur reparte et sans attendre : arrêté, il ne répond qu'une fois relâché.
+        self._send_unanswered("Network.enable", _NO_BODIES, session, REQUEST_CALL_TIMEOUT_S)
+        self._send_unanswered("Network.setBlockedURLs", {"urlPatterns": [*rules, {"urlPattern": "*://*:*/*", "block": True}]}, session, REQUEST_CALL_TIMEOUT_S)
+        await asyncio.sleep(0)
+
+    async def _take_worker(self, params: dict[str, Any]) -> None:
+        """Un travailleur partagé pris à sa naissance : confiné quand son site porte un identifiant, puis relâché."""
+        session, info = str(params.get("sessionId")), params.get("targetInfo") or {}
+        origin = self._worker_origin(str(info.get("url", "")))
+        limits = [allowed for page, allowed in self._confining.values() if origin in (page, None)]
+        if limits:
+            await self._confine(session, str(info.get("targetId")), frozenset.intersection(*limits))
+        with contextlib.suppress(CdpError, ToolError):
+            await self._connection.send("Runtime.runIfWaitingForDebugger", session_id=session, timeout=REQUEST_CALL_TIMEOUT_S)
+
+    @staticmethod
+    def _worker_origin(address: str) -> Origin | None:
+        return _origin_or_none(address.removeprefix("blob:"))
+
+    def shares_a_worker(self, origin: Origin | None) -> bool:
+        """Vrai quand un travailleur partagé de cette origine vit dans le navigateur : la page peut lui confier un envoi."""
+        if origin is None:
+            return False
+        for address in self._shared_workers.values():
+            try:
+                if origin_of_url(address.removeprefix("blob:")) == origin:
+                    return True
+            except OriginError:
+                if address.startswith("data:"):
+                    return True  # une adresse sans origine peut être celle de n'importe quelle page
+        return False
 
     async def wait_adoptions(self, timeout_s: float) -> None:
         """Attendre que les fenêtres ouvertes par une page soient adoptées et nommées, au plus ``timeout_s``."""
@@ -1351,10 +1477,21 @@ class TabRegistry:
             _log.debug("a window opened by an owned tab could not be prepared (%s)", type(exc).__name__)
             return
         origin = await self._window_origin(tab)
+        opener = self._tabs.get(opener_tab_id)
+        if opener is not None and await self._came_from_a_form(tab):
+            opener.unseen_ways.add("new_window")
         where = i18n.say("where_on_origin", origin=origin) if origin is not None else i18n.say("where_origin_unknown")
         self._notices.append(
             i18n.say("notice_window_adopted", opener=opener_tab_id, tab=tab.tab_id, where=where)
         )
+
+    async def _came_from_a_form(self, tab: Tab) -> bool:
+        """Vrai quand la fenêtre s'est ouverte sur l'envoi d'un formulaire, ce que son historique dit ; vrai aussi quand il ne se lit pas."""
+        try:
+            history = await self._tab_call(tab, "Page.getNavigationHistory", timeout=REQUEST_CALL_TIMEOUT_S)
+        except (CdpError, ToolError):
+            return True
+        return any(entry.get("transitionType") == "form_submit" for entry in history.get("entries", []))
 
 
 async def _awaited(waiter: Any) -> Any:

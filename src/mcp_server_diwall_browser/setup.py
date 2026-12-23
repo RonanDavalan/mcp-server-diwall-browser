@@ -64,6 +64,8 @@ PORT_POLL_S = 0.25
 CPU_FLAG_LINES = frozenset({"flags", "features"})
 # Sans service de secrets qui réponde, le navigateur attend le bus 25 s avant sa première page ; son profil est dans le volume chiffré, qui garde les clés au repos.
 PASSWORD_STORE_FLAG = "--password-store=basic"
+# `fetchLater` confie un envoi au navigateur lui-même : il part hors de la page, sans que la garde des envois puisse le retenir (mesuré sur Chrome 159).
+DEFERRED_FETCH_FLAG = "--disable-features=FetchLaterAPI"
 # Opera lance en s'arrêtant un assistant de mise à jour qui écrit dans le profil (mesuré sur Opera 140) : `close` l'attend ce temps au plus.
 UPDATER_NAMES = frozenset({"opera_autoupdate"})
 UPDATER_WAIT_S = 6.0
@@ -1164,7 +1166,7 @@ def _browser(env: Environment, out: TextIO) -> None:
     first_start = profile.browser.family == "chrome" and not (profile_dir / CHROME_STATE_FILE).exists()
     profile_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     port = profile.browser.debug_port
-    pid = env.spawn_detached([executable, f"--user-data-dir={profile_dir}", f"--remote-debugging-port={port}", PASSWORD_STORE_FLAG])
+    pid = env.spawn_detached([executable, f"--user-data-dir={profile_dir}", f"--remote-debugging-port={port}", PASSWORD_STORE_FLAG, DEFERRED_FETCH_FLAG])
     _say(out, i18n.say("done_browser_launched", pid=pid))
     if first_start:
         _say(out, i18n.say("notice_chrome_first_launch"))

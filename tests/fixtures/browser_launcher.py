@@ -119,6 +119,8 @@ def launch_browser(
         # Ni le trousseau de clés du poste : sans service de trousseau qui réponde, le premier chargement attendait 25 s
         # un appel du bus de session, et le navigateur d'essai ne doit de toute façon pas y toucher.
         "--password-store=basic",
+        # Ce que `setup browser` donne aussi.
+        "--disable-features=FetchLaterAPI",
         "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
     ]
     if os.geteuid() == 0:

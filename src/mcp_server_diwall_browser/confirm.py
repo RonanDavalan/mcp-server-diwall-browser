@@ -35,6 +35,8 @@ PROGRESS_INTERVAL_S = 10.0
 NAME_LIMIT = 120
 # Le nom que la page donne à la cible n'occupe que ce qu'il faut pour la reconnaître dans la première ligne de la fenêtre.
 HEADLINE_NAME_LIMIT = 60
+# Une question de page se lit entière jusque-là : une boîte de dialogue ordinaire tient dans quelques lignes.
+QUESTION_LIMIT = 600
 # Les guillemets qu'un texte de la page ne doit pas pouvoir écrire : ceux dont le serveur borne sa citation, dans chaque langue, et ceux que
 # les langues d'Asie de l'Est et la pleine chasse font lire comme des guillemets.
 _QUOTE_MARKS = str.maketrans("", "", "".join(i18n.QUOTE_MARKS))
@@ -316,6 +318,16 @@ def _headline_name(name: object) -> str:
     return i18n.cut_to_width(page_text(name, None if most is None else max(10 * NAME_LIMIT, 10 * most)), most)
 
 
+def _whole_question(message: object) -> str:
+    """La question d'une page, entière : sa conséquence peut être dite à la fin. Au-delà de ``QUESTION_LIMIT``, le début et la fin."""
+    half = QUESTION_LIMIT // 2
+    raw = message if isinstance(message, str) else ""
+    text = page_text(raw, None)
+    if i18n.cut_to_width(text, QUESTION_LIMIT) == text:
+        return text
+    return f"{i18n.cut_to_width(text, half)} […] {text[-half:]}"
+
+
 def _host(origin: str) -> str:
     """L'adresse d'un site sans son schéma : ce que l'opérateur lit dans la barre de son navigateur."""
     return origin.split("://", 1)[-1].rstrip("/")
@@ -334,17 +346,23 @@ def _headline(origin: str, language: str) -> str:
 
 def build_window(request: ConfirmRequest, language: str | None = None, *, lasting: bool = True) -> WindowText:
     """La fenêtre construite d'après l'état lu dans le navigateur à cet instant : une question, le site nommé, puis le geste et sa
-    conséquence en phrases simples. Aucune adresse d'un autre site : la fenêtre dit seulement que la page lui envoie quelque chose.
+    conséquence en phrases simples. Un autre site qui reçoit quelque chose est nommé par son hôte seul.
     ``lasting`` : les réponses durables sont offertes, et la fenêtre dit ce qu'elles couvrent."""
     language = language or ambient_language()
     category = primary_category(request)
     lines = [
-        i18n.text(f"target_{request.gesture}", language, name=_headline_name(request.element_name)),
+        i18n.text(
+            f"target_{request.gesture}",
+            language,
+            name=_whole_question(request.element_name) if request.gesture == "dialog_accept" else _headline_name(request.element_name),
+        ),
         _consequence(category, request, language),
     ]
     named = destinations_of(places_of(request.writes, request.form_target_origin, request.form_target_unlisted))
     if named is not None and (named["unlisted"] or named["more"] or any(origin != request.origin for origin in named["listed"])):
-        lines.append(i18n.text("line_sends_elsewhere", language))
+        others = [origin for origin in (*named["unlisted"], *named["listed"]) if origin != request.origin]
+        sites = ", ".join(page_text(_host(origin), HEADLINE_NAME_LIMIT) for origin in others)
+        lines.append(i18n.text("line_sends_elsewhere", language, sites=f"{sites} (+{named['more']})" if named["more"] else sites))
     if request.gesture == "upload_file":
         lines.append(i18n.text("line_file", language, name=page_text(request.file_name, bounds.of("max_window_file_chars", NAME_LIMIT))))
     if request.amounts:

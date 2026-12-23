@@ -27,7 +27,7 @@ from . import bounds, i18n
 from . import credentials
 from .browser import DialogBlocking, Tab, TabRegistry
 from .cdp import CdpError
-from .gate import MAX_BODY_BYTES, NETWORK_ERROR, WRITE_FAILED, WRITE_INTERRUPTED, WRITE_SENT, WriteRequest, is_write_request, read_verdict
+from .gate import MAX_BODY_BYTES, NETWORK_ERROR, WRITE_FAILED, WRITE_INTERRUPTED, WRITE_SENT, WriteRequest, is_meta_site, is_write_request, read_verdict
 from .origin import Origin, OriginError, origin_of_url
 from .output import ToolError
 
@@ -59,11 +59,13 @@ class WriteWatch:
         bound: frozenset[Origin] | None = None,
         guard: DocumentGuard | None = None,
         document: Origin | None = None,
+        read_only: bool = False,
     ) -> None:
         self._registry = registry
         self._tab = tab
         # L'origine du document de l'onglet : une interrogation en ``POST`` qui déclare une lecture n'est retenue que vers elle.
         self._document = document
+        self._read_only = read_only
         # Les origines que l'identifiant du document nomme : une écriture vers une autre échoue, quelle que soit la décision.
         self._bound = bound
         self._guard = guard
@@ -204,6 +206,7 @@ class WriteWatch:
         if "responseStatusCode" in params or "responseErrorReason" in params:
             return self._track(self._note_answer(request_id, params))
         self._last_request = self._clock()
+        before = self._redirected_from(request_id, params)
         method = request.get("method") if isinstance(request.get("method"), str) else "GET"
         resource_type = params.get("resourceType") if isinstance(params.get("resourceType"), str) else ""
         if not is_write_request(method, resource_type):
@@ -215,11 +218,16 @@ class WriteWatch:
             same_origin=destination is not None and destination == self._document,
             headers=request.get("headers") if isinstance(request.get("headers"), dict) else None,
             body=_body_of(request),
+            meta=is_meta_site(self._document),
+            read_only=self._read_only,
         )
         if why == "read" and self._bound is None:
             return self._track(self._continue(request_id))
         write = WriteRequest(request_id, method, resource_type, destination, "bound_document" if why == "read" else why)
         self._seen[request_id] = write
+        if before is not None and before.destination == destination:
+            # Le site renvoie l'écriture chez lui : elle suit la décision déjà prise. Vers un autre site, elle se juge à part.
+            self._decided |= {request_id}
         if self._verdict is None:
             self._held[request_id] = write
             return None
@@ -231,10 +239,27 @@ class WriteWatch:
         answer = _answer_of(params)
         if write is not None and answer:
             self._seen[request_id] = replace(write, answer=answer)
+        # Une redirection qui garde la méthode et le corps fait repartir l'écriture : la retenue reste posée jusqu'à la voir passer.
+        repeated = write is not None and _repeats(params, write.method)
         await self._continue(request_id)
+        if not repeated:
+            self._no_longer_awaited(request_id)
+
+    def _no_longer_awaited(self, request_id: str) -> None:
         self._awaiting.discard(request_id)
         if not self._awaiting:
             self._answered.set()
+
+    def _redirected_from(self, request_id: str, params: dict[str, Any]) -> WriteRequest | None:
+        """L'écriture dont cette requête est la suite, quand le site a répondu par une redirection."""
+        earlier = params.get("redirectedRequestId")
+        if not isinstance(earlier, str) or not earlier:
+            return None
+        session, bar, _real = request_id.partition("|")
+        earlier = f"{session}|{earlier}" if bar else earlier
+        # La réponse n'est plus attendue une fois la suite jugée : sa propre attente a pris le relais.
+        asyncio.get_running_loop().call_later(0, self._no_longer_awaited, earlier)
+        return self._seen.get(earlier)
 
     def _track(self, work: Any) -> Any:
         future = asyncio.ensure_future(work)
@@ -287,6 +312,12 @@ class WriteWatch:
         if self._remove is not None:
             self._remove()
             self._remove = None
+
+
+def _repeats(params: dict[str, Any], method: str) -> bool:
+    """Cette réponse fait-elle repartir la même écriture ailleurs ? 307 et 308 toujours, 301 et 302 sauf pour un ``POST``, qui devient un ``GET``."""
+    status = params.get("responseStatusCode")
+    return status in (307, 308) or (status in (301, 302) and method.upper() != "POST")
 
 
 def _answer_of(params: dict[str, Any]) -> str:
@@ -387,6 +418,7 @@ class DocumentGuard:
             return
         self._active = False
         self._unwatch()
+        await self._registry.release_workers(self._tab)
         others = [future for future in self._pending if future is not asyncio.current_task()]
         if others:
             await asyncio.gather(*others, return_exceptions=True)

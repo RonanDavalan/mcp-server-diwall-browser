@@ -10,6 +10,13 @@ Generated from the changelog of the packages. Do not edit by hand.
 - A send says what the site answered (server.answer, the status code of each write), and not_sent is said only when no other way could have sent.
 - Seventeenth tool, hand_over: give a tab to the operator for a step that is theirs.
 - mcp-server-diwall-browser-setup permissions --example account-that-matters: the named sites only, a window before each send, no bound lifted. A new installation is unchanged.
+- Security: a credential is not typed when a form, one of its buttons or an open WebSocket of the page leads to a site its file does not name, whatever the writing of the address; while the document lasts, its forms, new windows included, its new WebSockets and the shared workers of the site reach only the sites of the file.
+- Security: a form sent to a new window is decided before the gesture; a write that a site sends on to another site (307, 308) is decided for that site; a form that changes while the window is open does not go out.
+- Security: a POST passes as a read only with the keys of GraphQL and nothing else, the keys of Meta count on the sites of Meta only, and read_only has no such tolerance elsewhere. The browser that setup starts has no fetchLater.
+- effect says unknown, with the notice unseen_send, when something may have left by a WebSocket, a shared worker or a window opened by a script.
+- The confirmation window names the other sites that receive something, and shows the whole question of a page.
+- A field is masked when its label alone says it is sensitive, in five languages; a token inside an address carried by another address is redacted; a word cut by an invisible character or written letter by letter locks the action like the word itself.
+- A file that you download yourself between two gestures is not told to the model, and downloads close when the encrypted directory does. upload_dir refuses the saved pages and any directory that holds those of the server.
 - A launch of the server no longer writes a warning of a dependency on the error output.
 
 ## 0.0.3 — 18 Dec 2026 12:00:00 +0100

@@ -18,7 +18,7 @@ import itertools
 import math
 import re
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -60,6 +60,7 @@ from .gate import (
     classify,
     destinations_of,
     effect_of,
+    EFFECT_NONE_SEEN,
     EFFECT_NOT_SENT,
     EFFECT_UNKNOWN,
     another_way_for,
@@ -73,7 +74,7 @@ from .journal import Journal, JournalEntry, call_fields
 from .mount import Volume, VolumeFileError, safe_name
 from . import permissions
 from .operator_profile import Profile
-from .origin import Origin, OriginError, form_target_origin, origin_of_url
+from .origin import Origin, OriginError, origin_of_url
 from .origin_policy import OriginPolicy, origin_not_allowed
 from .output import ToolError, bounded_text, current_operation_id, new_operation_id
 from . import page_saver
@@ -484,6 +485,42 @@ def _attributes_of(node: dict[str, Any]) -> dict[str, str]:
 
 def _target_changed(message: str) -> ToolError:
     return ToolError("element_stale", message, extra_server={"cause": "target_changed"})
+
+
+@dataclass(frozen=True)
+class _FormWay:
+    """Un envoi possible d'un formulaire, tel que le navigateur le résout."""
+
+    destination: Origin | None
+    writes: bool
+    new_window: bool
+
+    @property
+    def label(self) -> str:
+        return self.destination.canonical if self.destination is not None else "adresse illisible"
+
+
+# La lecture d'un formulaire dans la page ; au-delà, elle ne répond pas et la réponse la plus prudente vaut.
+FORM_READ_S = 5.0
+UNREADABLE_WAY = _FormWay(destination=None, writes=True, new_window=False)
+
+
+def _form_way(way: object) -> _FormWay:
+    if not isinstance(way, dict):
+        return UNREADABLE_WAY
+    try:
+        destination: Origin | None = origin_of_url(str(way.get("action") or ""))
+    except OriginError:
+        destination = None
+    return _FormWay(destination, way.get("method") == "post", way.get("target") not in ("", "_self", "_parent", "_top"))
+
+
+def document_policy(origins: Iterable[Origin]) -> str:
+    """La politique d'un document qui porte un identifiant : les formulaires vont aux origines du fichier, un WebSocket aussi ; les
+    autres requêtes restent permises, la garde du document juge celles qui écrivent."""
+    named = sorted(origin.canonical for origin in origins)
+    sockets = [f"ws{address.removeprefix('http')}" for address in named]
+    return f"form-action {' '.join(named) or chr(39) + 'none' + chr(39)}; connect-src http: https: data: blob: {' '.join(sockets)}".rstrip()
 
 
 def one_gesture_per_tab(method: Callable[..., Awaitable[ActionOutcome]]) -> Callable[..., Awaitable[ActionOutcome]]:
@@ -902,7 +939,8 @@ class Actions:
             frame_now = await self._frame(tab)
             secret = self._resolve(frame_now, key, name)
             # Le document porte l'identifiant : ses écritures ne partent plus que vers les origines du fichier, saisie comprise.
-            await context.guards.link(tab, frame_now.loader_id, secret.origins)
+            self._refuse_a_foreign_socket(tab, frozenset(secret.origins))
+            await self._bind_document(tab, frame_now, ref, await context.guards.link(tab, frame_now.loader_id, secret.origins))
 
             async def type_the_secret() -> None:
                 async with self._typing(run, tab, ref, verified.object_id, select=clear, expects_input=1):
@@ -1843,13 +1881,20 @@ class Actions:
         """Soumettre un clic, une touche Entrée, une saisie ou un choix à ce que l'opérateur a réglé."""
         origin = verified.frame.origin
         await self._refuse_a_form_the_credential_is_not_bound_to(tab, verified, ref, gesture)
+        elsewhere = await self._sends_to_another_window(tab, ref, gesture)
+        if elsewhere is not None and not decision.submits:
+            decision = replace(decision, submits=True)
+        seal: str | None = None
+        shown: tuple[str, ...] = ()
         held = permissions.uncategorised(profile.permissions, profile.confirm_each_change, origin)
         categories = [*decision.categories, *(["submit"] if decision.submits else []), *(["edit"] if gesture in ("fill", "select_option") else [])]
         if not categories and held is None:
             return
 
         async def make(ceiling: int | None, with_context: bool) -> ConfirmRequest:
+            nonlocal seal, shown
             target, amounts = await self._form_context(tab, verified.frame, ref) if with_context else (None, ())
+            seal, shown = await self._seal_form(tab, ref), amounts
             unlisted = self._announce_unlisted(run, target)
             return ConfirmRequest(
                 origin=origin.canonical if origin else "",
@@ -1868,7 +1913,10 @@ class Actions:
                 ceiling=ceiling,
             )
 
-        await self._submit(run, tab, profile, origin, tuple(categories), red_list=decision.armed, held=held, make_request=make)
+        outside = elsewhere is not None and not self._lets_leave(origin)(elsewhere.destination)
+        await self._submit(run, tab, profile, origin, tuple(categories), red_list=decision.armed, held=held, make_request=make, floor_window=outside)
+        if seal is not None and run.gate["confirmation"] in WINDOW_GRANTS:
+            await self._require_same_form(tab, verified.frame, ref, seal, shown)
 
     async def _refuse_a_form_the_credential_is_not_bound_to(self, tab: Tab, verified: Verified, ref: ElementRef, gesture: str) -> None:
         """Un document qui porte un identifiant n'envoie que vers les origines de son fichier : le geste qui enverrait son formulaire
@@ -1879,9 +1927,9 @@ class Actions:
         guard = await guards.of(tab)
         if guard is None:
             return
-        target, _amounts = await self._form_context(tab, verified.frame, ref)
-        if target is not None and target not in {origin.canonical for origin in guard.origins}:
-            raise credentials.mismatch(target, typing=False)
+        for way in await self._form_ways(tab, ref):
+            if way.destination not in guard.origins:
+                raise credentials.mismatch(way.label, typing=False)
 
     async def _guard_dialog(
         self, run: _Run, tab: Tab, profile: Profile, origin: Origin, dialog: dict[str, str], decision: GateDecision
@@ -2093,6 +2141,7 @@ class Actions:
             bound=guard.origins if guard is not None else None,
             guard=guard,
             document=origin,
+            read_only=permissions.decide(profile.permissions, profile.confirm_each_change, origin, "submit").mode == "read_only",
         )
         await watch.start()
         self._watch = watch
@@ -2131,14 +2180,14 @@ class Actions:
                 raise
             await watch.stop()
             self._record_fates(run, watch, typing=typing)
-            await self._doubt_not_sent(run, tab)
+            await self._doubt_not_sent(run, tab, origin)
             self._report_refused_writes(run, watch, alone=typing or not others, typing=typing)
             return result
         except ToolError as error:
             # Ce que la garde a fait des écritures retenues (refusées avec le geste) se lit sur le refus lui-même.
             await watch.stop()
             self._record_fates(run, watch, typing=typing)
-            await self._doubt_not_sent(run, tab)
+            await self._doubt_not_sent(run, tab, origin)
             gate = error.extra_server.get("gate")
             if isinstance(gate, dict) and run.signals:
                 error.extra_server["gate"] = {**gate, **{key: value for key, value in run.gate_report().items() if key in _WRITE_KEYS}}
@@ -2165,10 +2214,19 @@ class Actions:
             if run.request_entry is not None:
                 self._context.requests.destinations(run.request_entry, run.destinations())
 
-    async def _doubt_not_sent(self, run: _Run, tab: Tab) -> None:
+    async def _doubt_not_sent(self, run: _Run, tab: Tab, origin: Origin | None) -> None:
         """« Non parti » ne tient pas quand un envoi a pu prendre un chemin que la retenue ne voit pas : un service worker qui
-        tient la page, un cadre qui a refusé la suspension. Lu après la levée, et seulement quand le mot allait être dit."""
-        if run.tool not in GESTURE_TOOLS or call_fields().get("effect") != EFFECT_NOT_SENT:
+        tient la page, un cadre qui a refusé la suspension. « Rien vu » ne tient pas non plus quand une trame WebSocket est partie, qu'une
+        fenêtre s'est ouverte ou qu'un travailleur partagé sert ce site. Lu après la levée, et seulement quand le mot allait être dit."""
+        effect = call_fields().get("effect")
+        if run.tool not in GESTURE_TOOLS or effect not in (EFFECT_NOT_SENT, EFFECT_NONE_SEEN):
+            return
+        ways = sorted(tab.unseen_ways | ({"shared_worker"} if self._context.registry.shares_a_worker(origin) else set()))
+        if ways:
+            call_fields()["effect"] = EFFECT_UNKNOWN
+            run.notices.append(i18n.say("notice_unseen_ways", ways=", ".join(ways)))
+            return
+        if effect == EFFECT_NONE_SEEN:
             return
         if tab.unheld_frame or await self._context.registry.controlled_by_worker(tab):
             call_fields()["effect"] = EFFECT_UNKNOWN
@@ -2417,9 +2475,76 @@ class Actions:
         """Refuser la saisie d'un identifiant dans un formulaire qui l'enverrait à une origine que son fichier ne nomme pas.
 
         Sans formulaire il n'y a rien à comparer : la garde des écritures du document tient la destination au moment où elle part."""
-        target, _amounts = await self._form_context(tab, frame, ref)
-        if target is not None and target not in {origin.canonical for origin in secret.origins}:
-            raise credentials.mismatch(target, typing=True)
+        for way in await self._form_ways(tab, ref):
+            if way.destination not in secret.origins:
+                raise credentials.mismatch(way.label, typing=True)
+
+    async def _on_form(self, tab: Tab, ref: ElementRef, name: str, *arguments: dict[str, Any]) -> dict[str, Any]:
+        """Un script constant appelé sur l'élément, en ``FORM_READ_S`` secondes au plus : une page plantée ne fait pas durer l'appel."""
+
+        async def call() -> dict[str, Any]:
+            node = await self._context.registry.resolve_object(tab, ref.backend_node_id)
+            return await self._script(tab, name, object_id=node["object"]["objectId"], arguments=list(arguments) or None)
+
+        return await asyncio.wait_for(call(), FORM_READ_S)
+
+    async def _form_ways(self, tab: Tab, ref: ElementRef) -> tuple[_FormWay, ...]:
+        """Les envois que le formulaire de l'élément peut faire, lus dans le navigateur : celui du bouton quand l'élément en est un,
+        sinon celui du formulaire et de chacun de ses boutons. Vide sans formulaire ; illisible, la destination est inconnue et
+        n'est jamais prise pour celle de la page."""
+        try:
+            found = _script_value(await self._on_form(tab, ref, "form_submission"))
+        except (DialogBlocking, CdpError, ToolError, KeyError, TimeoutError):
+            return (UNREADABLE_WAY,)
+        if found is None:
+            return ()
+        ways = found.get("ways") if isinstance(found, dict) else None
+        if not isinstance(ways, list) or not ways:
+            return (UNREADABLE_WAY,)
+        return tuple(_form_way(way) for way in ways)
+
+    async def _sends_to_another_window(self, tab: Tab, ref: ElementRef, gesture: str) -> _FormWay | None:
+        """L'envoi qui partirait vers une fenêtre neuve, sinon ``None``. Sa première requête part avant que le serveur connaisse la
+        fenêtre : rien ne la retiendra, la décision se prend donc avant le geste."""
+        if not (ref.is_submit_like or gesture == "enter_key"):
+            return None
+        return next((way for way in await self._form_ways(tab, ref) if way.writes and way.new_window), None)
+
+    async def _seal_form(self, tab: Tab, ref: ElementRef) -> str | None:
+        """Garder dans la page ce que le formulaire enverrait au moment où la fenêtre s'ouvre ; ``None`` quand la page ne répond pas."""
+        try:
+            return str((await self._on_form(tab, ref, "seal_form"))["result"]["objectId"])
+        except (DialogBlocking, CdpError, ToolError, KeyError, TimeoutError):
+            return None
+
+    async def _require_same_form(self, tab: Tab, frame: FrameInfo, ref: ElementRef, seal: str, amounts: tuple[str, ...]) -> None:
+        """L'accord vaut pour ce que la fenêtre a montré : champs cachés, destination ou montants changés depuis, le geste ne part pas."""
+        try:
+            same = _script_value(await asyncio.wait_for(self._script(tab, "form_unchanged", object_id=seal), FORM_READ_S)) is True
+        except (DialogBlocking, CdpError, ToolError, TimeoutError):
+            same = False
+        if not same or (await self._form_context(tab, frame, ref))[1] != amounts:
+            raise ToolError("element_stale", i18n.say("err_form_changed"), extra_server={"cause": "form_changed"})
+
+    @staticmethod
+    def _refuse_a_foreign_socket(tab: Tab, origins: frozenset[Origin]) -> None:
+        """Un WebSocket déjà ouvert ne se coupe pas et ses trames ne se retiennent pas : la saisie n'a pas lieu quand il mène ailleurs."""
+        for origin in tab.sockets.values():
+            if origin not in origins:
+                raise credentials.mismatch(origin.canonical if origin is not None else "adresse illisible", typing=True)
+
+    async def _bind_document(self, tab: Tab, frame: FrameInfo, ref: ElementRef, origins: frozenset[Origin]) -> None:
+        """Poser dans le document la politique de l'identifiant et confiner les travailleurs partagés du site ; sans l'une ou
+        l'autre, la saisie n'a pas lieu."""
+        try:
+            if frame.origin is not None:
+                await self._context.registry.confine_workers(tab, frame.origin, origins)
+            bound = _script_value(await self._on_form(tab, ref, "bind_document", {"value": document_policy(origins)})) is True
+        except (DialogBlocking, CdpError, ToolError, KeyError, TimeoutError):
+            bound = False
+        if not bound:
+            raise ToolError("write_guard_unavailable", i18n.say("err_write_guard_credential"))
+        self._refuse_a_foreign_socket(tab, origins)
 
     def _announce_unlisted(self, run: _Run, target: str | None) -> bool:
         """La destination du formulaire est-elle hors de la liste ? Si oui, la fenêtre qui part la nomme et la retient dans ``run`` :
@@ -2448,10 +2573,8 @@ class Actions:
             return None, ()
         form = dom.enclosing(node, "form")
         scope = form if form is not None else dom.parent(node)
-        target = None
-        if form is not None:
-            origin = form_target_origin(frame.url, form.attributes.get("action"))
-            target = origin.canonical if origin is not None else "adresse illisible"
+        ways = await self._form_ways(tab, ref)
+        target = ways[0].label if ways else None
         amounts = find_amounts(dom.text_content(scope, bounds.of("max_string_chars", FORM_TEXT_LIMIT))) if scope is not None else ()
         return target, amounts
 
