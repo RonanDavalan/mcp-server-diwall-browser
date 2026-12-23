@@ -1599,7 +1599,7 @@ def _tell_example_changes(before: dict[str, Any], sites: list[str], out: TextIO)
     out.write(i18n.say("example_change_limits", **_default_limit_fields()))
 
 
-def _permissions_example(env: Environment, profile: operator_profile.Profile, out: TextIO) -> None:
+def _permissions_example(env: Environment, out: TextIO) -> None:
     _require_terminal(env, i18n.say("err_profile_is_security_config"))
     target = _profile_target(env)
     try:
@@ -1628,7 +1628,7 @@ def _permissions_example(env: Environment, profile: operator_profile.Profile, ou
 def _permissions(options: argparse.Namespace, env: Environment, out: TextIO) -> None:
     profile = _load_profile(env)
     if options.example:
-        _permissions_example(env, profile, out)
+        _permissions_example(env, out)
     elif options.show:
         _permissions_show(env, profile, out)
     elif options.site:

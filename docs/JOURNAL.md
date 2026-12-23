@@ -2894,3 +2894,10 @@ list of delivered files for the four families), and the Spanish README and manua
 - Cause. The guard set in the page compared the name of the field with the one read just before. A prompt that turned between that reading and the press made another name.
 - Decision. For a field that its prompt named at the observation, the guard no longer reads the prompt. It still refuses when the tag, the role, the type or the title changes, or when a label appears.
 - Control. `tests/test_right_control_integration.py`: a prompt that turns every 2 ms (seen failing on the code before), seven changes under the guard. Ninety-six passes in a loop on four processes, no refusal.
+
+## 2026-12-24 — The limits of a shared worker end with the tab, and a refused limit closes the worker
+
+- Found by reading the code before the release. The shared workers held for a credential stayed held when its tab was closed, in the tabs of the operator too, or while a tab of another site carried a credential. A second credential with fewer sites did not narrow a worker already held. When the browser refused the limit, the worker kept its access without a word.
+- Found too. A download of the operator that was cancelled, too large or not settled was still told to the model. After an abandoned `hand_over`, or one whose window could not open, `status` said that a request was waiting.
+- Decision. The limits of a worker are worked out again from the documents still open; a worker the browser does not limit is closed.
+- Control. `tests/test_shared_workers.py` (5 seen failing on the code before), `tests/test_download_window.py` (3 seen failing), `tests/test_hand_over.py` (2 seen failing); `tests/test_send_ways_integration.py`, 40 passed on Google Chrome 159.0.8154.112.

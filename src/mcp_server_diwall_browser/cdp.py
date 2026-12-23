@@ -106,8 +106,6 @@ ALLOWED_METHODS = frozenset(
 
 ScriptKind = Literal["evaluate", "call_function_on"]
 
-# Méthode qui exécute un script, sorte de script qu'elle prend, paramètre qui porte le texte du script,
-# et chaque paramètre que call_internal peut poser.
 # Le formulaire d'un contrôle, trouvé par la propriété du navigateur (``form="id"`` compris), et ses boutons d'envoi ; ``elements``
 # ne liste pas les boutons à image.
 _FORM_HELPERS = (
@@ -121,6 +119,8 @@ _FORM_HELPERS = (
     ".filter(e => e instanceof HTMLButtonElement || e instanceof HTMLInputElement).filter(e => e.type === 'submit' || e.type === 'image'); "
 )
 
+# Méthode qui exécute un script, sorte de script qu'elle prend, paramètre qui porte le texte du script,
+# et chaque paramètre que call_internal peut poser.
 _SCRIPT_METHODS: dict[str, tuple[str, str, frozenset[str]]] = {
     "Runtime.evaluate": ("evaluate", "expression", frozenset({"expression", "returnByValue", "contextId"})),
     "Runtime.callFunctionOn": (
@@ -259,7 +259,6 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "const selection = this.ownerDocument.defaultView.getSelection(); selection.removeAllRanges(); "
             "selection.addRange(range); return true; } return false; }",
         ),
-        # Le nom de la liste est relu dans la même tâche que le choix : renommée depuis l'observation, elle ne reçoit rien.
         # Un service worker tient-il la page ? Ses envois échappent à la retenue des requêtes de l'onglet.
         "worker_controlled": InternalScript("evaluate", "!!(navigator.serviceWorker && navigator.serviceWorker.controller)"),
         # Où l'élément envoie son formulaire, dit par le navigateur : l'adresse résolue (base du document, ``formaction``, barres
@@ -302,6 +301,7 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "for (let i = 0; i < view.frames.length; i++) { bind(view.frames[i]); } if (view.parent !== view) { bind(view.parent); } }; "
             "bind(this.ownerDocument.defaultView); return bound; }",
         ),
+        # Le nom de la liste est relu dans la même tâche que le choix : renommée depuis l'observation, elle ne reçoit rien.
         "set_select_option": InternalScript(
             "call_function_on",
             "function(wanted, name, most, width) { " + _NAME_HELPERS + "if (!named(this, name)) { return 'changed'; } "

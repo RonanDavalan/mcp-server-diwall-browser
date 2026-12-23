@@ -942,9 +942,12 @@ class TabRegistry:
         await asyncio.sleep(0)
 
     def _send_unanswered(self, method: str, params: dict[str, Any], session: str, timeout: float) -> None:
-        sent = asyncio.ensure_future(self._connection.send(method, params, session_id=session, timeout=timeout))
-        self._unanswered.add(sent)
-        sent.add_done_callback(self._answered)
+        self._run_apart(self._connection.send(method, params, session_id=session, timeout=timeout))
+
+    def _run_apart(self, work: Awaitable[Any]) -> None:
+        started = asyncio.ensure_future(work)
+        self._unanswered.add(started)
+        started.add_done_callback(self._answered)
 
     def _answered(self, sent: asyncio.Future[Any]) -> None:
         self._unanswered.discard(sent)
@@ -1170,6 +1173,9 @@ class TabRegistry:
         tab.dialog = None
         tab.dialog_url = None
         self._connection.end_session(tab.session_id)
+        if tab.tab_id in self._confining:
+            # Personne ne relit la garde d'un onglet parti : ses travailleurs, que l'opérateur peut partager, se libèrent ici.
+            self._run_apart(self.release_workers(tab))
         if self._tabs.get(tab.tab_id) is tab:
             del self._tabs[tab.tab_id]
             self._persist(dropped=[tab.target_id])
@@ -1378,38 +1384,61 @@ class TabRegistry:
         vivent sont pris maintenant ; ceux à naître sont pris arrêtés, avant leur première ligne."""
         self._confining[tab.tab_id] = (page, allowed)
         await self._connection.send("Target.setAutoAttach", _WORKER_ATTACH)
-        held = {target for target, _origins in self._confined.values()}
+        held = {target: session for session, (target, _origins) in self._confined.items()}
         for target, address in list(self._shared_workers.items()):
-            if target not in held and self._worker_origin(address) in (page, None):
-                await self._confine(await self._connection.attach(target), target, allowed)
+            limits = self._limits_of(address)
+            if limits is None or (target in held and self._confined[held[target]][1] == limits):
+                continue
+            await self._confine(held.get(target) or await self._connection.attach(target), target, limits)
 
     async def release_workers(self, tab: Tab) -> None:
-        """Le document qui portait l'identifiant n'est plus : ses travailleurs partagés retrouvent leurs accès."""
-        if self._confining.pop(tab.tab_id, None) is None or self._confining:
+        """Le document qui portait l'identifiant n'est plus : ses travailleurs partagés retrouvent leurs accès, sauf ce qu'un
+        autre document leur interdit encore."""
+        if self._confining.pop(tab.tab_id, None) is None:
             return
-        sessions = list(self._confined)
-        self._confined.clear()
-        with contextlib.suppress(CdpError, ToolError):
-            await self._connection.send("Target.setAutoAttach", {**_WORKER_ATTACH, "autoAttach": False, "waitForDebuggerOnStart": False})
-        for session in sessions:
+        freed = []
+        for session, (target, allowed) in list(self._confined.items()):
+            limits = self._limits_of(self._shared_workers.get(target, ""))
+            if limits is None or not self._confining:
+                del self._confined[session]
+                freed.append(session)
+            elif limits != allowed:
+                await self._confine(session, target, limits)
+        if not self._confining:
+            with contextlib.suppress(CdpError, ToolError):
+                await self._connection.send("Target.setAutoAttach", {**_WORKER_ATTACH, "autoAttach": False, "waitForDebuggerOnStart": False})
+        for session in freed:
             with contextlib.suppress(CdpError, ToolError):
                 await self._connection.send("Target.detachFromTarget", {"sessionId": session})
+
+    def _limits_of(self, address: str) -> frozenset[Origin] | None:
+        """Les origines qu'un travailleur de cette adresse peut joindre, tous les documents qui le tiennent compris ; ``None`` : aucun ne le tient."""
+        origin = self._worker_origin(address)
+        limits = [allowed for page, allowed in self._confining.values() if origin in (page, None)]
+        return frozenset.intersection(*limits) if limits else None
 
     async def _confine(self, session: str, target: str, allowed: frozenset[Origin]) -> None:
         rules = [{"urlPattern": f"{origin.canonical}/*", "block": False} for origin in sorted(allowed, key=lambda origin: origin.canonical)]
         self._confined[session] = (target, allowed)
         # Envoyés avant que le travailleur reparte et sans attendre : arrêté, il ne répond qu'une fois relâché.
-        self._send_unanswered("Network.enable", _NO_BODIES, session, REQUEST_CALL_TIMEOUT_S)
-        self._send_unanswered("Network.setBlockedURLs", {"urlPatterns": [*rules, {"urlPattern": "*://*:*/*", "block": True}]}, session, REQUEST_CALL_TIMEOUT_S)
+        self._run_apart(self._limit_or_close(session, target, "Network.enable", _NO_BODIES))
+        self._run_apart(self._limit_or_close(session, target, "Network.setBlockedURLs", {"urlPatterns": [*rules, {"urlPattern": "*://*:*/*", "block": True}]}))
         await asyncio.sleep(0)
+
+    async def _limit_or_close(self, session: str, target: str, method: str, params: dict[str, Any]) -> None:
+        """Un travailleur que le navigateur ne limite pas (une version qui ignore cet appel) est fermé : il ne garde pas ses accès."""
+        try:
+            await self._connection.send(method, params, session_id=session, timeout=REQUEST_CALL_TIMEOUT_S)
+        except (CdpError, ToolError):
+            if session in self._confined:
+                await self._close_target_quietly(target)
 
     async def _take_worker(self, params: dict[str, Any]) -> None:
         """Un travailleur partagé pris à sa naissance : confiné quand son site porte un identifiant, puis relâché."""
         session, info = str(params.get("sessionId")), params.get("targetInfo") or {}
-        origin = self._worker_origin(str(info.get("url", "")))
-        limits = [allowed for page, allowed in self._confining.values() if origin in (page, None)]
-        if limits:
-            await self._confine(session, str(info.get("targetId")), frozenset.intersection(*limits))
+        limits = self._limits_of(str(info.get("url", "")))
+        if limits is not None:
+            await self._confine(session, str(info.get("targetId")), limits)
         with contextlib.suppress(CdpError, ToolError):
             await self._connection.send("Runtime.runIfWaitingForDebugger", session_id=session, timeout=REQUEST_CALL_TIMEOUT_S)
 

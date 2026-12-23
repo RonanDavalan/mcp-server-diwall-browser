@@ -67,8 +67,13 @@ async def run(ctx: ToolContext, *, tab_id: str, reason: str) -> ToolOutput:
     unlisted = not ctx.origin_policy.listed(frame.origin)
     entry = ctx.requests.requested(category="handover", origin=before)
     started = time.monotonic()
-    with registry.handed_over(tab_id):
-        ending, shown = await _ask(session, window, tab_id, before, reason, unlisted)
+    try:
+        with registry.handed_over(tab_id):
+            ending, shown = await _ask(session, window, tab_id, before, reason, unlisted)
+    except BaseException as error:
+        # ``status`` ne laisse pas croire qu'une fenêtre attend encore.
+        ctx.requests.decided(entry, "unavailable" if isinstance(error, ToolError) else "abandoned")
+        raise
     ctx.requests.decided(entry, ending)
     call_fields().update(handover=ending, wait_ms=int((time.monotonic() - started) * 1000))
     # Ce que la personne a changé n'est connu d'aucun instantané : le modèle observe avant d'agir.

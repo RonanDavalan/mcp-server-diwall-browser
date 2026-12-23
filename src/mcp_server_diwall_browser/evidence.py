@@ -312,7 +312,7 @@ class DownloadManager:
                 if self._reports[guid]["state"] == TOO_LARGE:
                     return
                 self._reports[guid]["state"] = CANCELED
-                self._notices.append(i18n.say("notice_download_cancelled"))
+                self._say_of(guid, "notice_download_cancelled")
                 return
             self._settle(directory, guid, suggested)
 
@@ -326,9 +326,7 @@ class DownloadManager:
         if self._reports[guid]["state"] == TOO_LARGE:
             return
         self._reports[guid]["state"] = TOO_LARGE
-        self._notices.append(
-            i18n.say("notice_download_too_large", number=self._reports[guid]["number"], limit=self._limit)
-        )
+        self._say_of(guid, "notice_download_too_large", number=self._reports[guid]["number"], limit=self._limit)
         task = asyncio.ensure_future(self._cancel(guid))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
@@ -346,19 +344,17 @@ class DownloadManager:
         except (ToolError, OSError, ValueError) as exc:
             _log.warning("a downloaded file could not be settled (%s)", type(exc).__name__)
             self._reports[guid]["state"] = CANCELED
-            self._notices.append(i18n.say("notice_download_not_settled"))
+            self._say_of(guid, "notice_download_not_settled")
             return
         self._reports[guid].update(state=COMPLETED, file=final.name)
         # Le nom est un texte de la page : il ne se dit jamais dans ``server`` (``page_content`` le porte, étiqueté).
-        if guid in self._foreign:
-            return
-        number = self._reports[guid]["number"]
-        if self._reports[guid]["listed"] == "yes":
-            self._notices.append(i18n.say("notice_download_saved", number=number))
-        else:
-            self._notices.append(
-                i18n.say("notice_download_saved_unlisted", number=number)
-            )
+        key = "notice_download_saved" if self._reports[guid]["listed"] == "yes" else "notice_download_saved_unlisted"
+        self._say_of(guid, key, number=self._reports[guid]["number"])
+
+    def _say_of(self, guid: str, key: str, **values: Any) -> None:
+        """Dire au modèle ce qu'un téléchargement devient ; celui de l'opérateur ne lui est jamais dit, même manqué."""
+        if guid not in self._foreign:
+            self._notices.append(i18n.say(key, **values))
 
 
 def _origin_of(url: object) -> Origin | None:

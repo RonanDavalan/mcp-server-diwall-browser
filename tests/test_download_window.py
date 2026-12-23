@@ -89,6 +89,25 @@ async def test_a_file_that_no_tab_of_the_server_started_is_kept_and_never_said(
     await manager.forbid()
 
 
+@pytest.mark.parametrize("ending", ["canceled", "too_large", "not_settled"])
+async def test_a_file_of_the_operator_that_fails_is_never_said_either(
+    tmp_path: Path, fake: FakeCdp, connection: CdpConnection, ending: str
+) -> None:
+    _paths, _mount, volume = mounted_volume(tmp_path)
+    ChoosingBrowser(fake)
+    fake.on("Browser.cancelDownload", {})
+    manager = DownloadManager(volume, connection, ceiling=lambda: 1000, window_ms=lambda: -1, owned=lambda _frame: False)
+    await manager.prepare("op1")
+    await manager.forbid_after_gesture()
+    await fake.emit("Browser.downloadWillBegin", {"guid": "g1", "url": "https://bank.example.test/x", "suggestedFilename": "x.pdf", "frameId": "F"})
+    size, state = {"canceled": (10, "canceled"), "too_large": (2000, "inProgress"), "not_settled": (10, "completed")}[ending]
+    await fake.emit("Browser.downloadProgress", {"guid": "g1", "receivedBytes": size, "totalBytes": size, "state": state})
+    await settle()
+    assert manager._reports["g1"]["state"] == ("too_large" if ending == "too_large" else "canceled")
+    assert manager.drain_notices() == [] and manager.recent() == []
+    await manager.forbid()
+
+
 @pytest.mark.parametrize("window_ms", [30000, -1])
 async def test_the_window_closes_when_the_volume_does(tmp_path: Path, fake: FakeCdp, connection: CdpConnection, window_ms: int) -> None:
     _paths, mount, volume = mounted_volume(tmp_path)

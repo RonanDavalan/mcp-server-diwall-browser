@@ -209,7 +209,22 @@ async def test_an_abandoned_call_closes_the_window_and_frees_the_tab(rig: Rig) -
             await handing
         await asyncio.sleep(0.5)
         after = await client.call("observe", tab_id=tab)
+        status = await client.call("status")
     assert after["ok"], after
+    assert status["server"]["permissions"]["last_request"]["decision"] == "abandoned"
+
+
+async def test_a_window_that_cannot_open_after_all_leaves_no_request_waiting(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def nothing_opens(*_args: Any, **_kwargs: Any) -> str:
+        return "unavailable"
+
+    monkeypatch.setattr(confirm.NativeDialogChannel, "ask_handover", nothing_opens)
+    async with connected(rig) as client:
+        tab, _ = await open_and_observe(client, URL)
+        answered = await client.call("hand_over", tab_id=tab, reason=REASON)
+        status = await client.call("status")
+    assert code_of(answered) == "handover_unavailable"
+    assert status["server"]["permissions"]["last_request"]["decision"] == "unavailable"
 
 
 # --- the window itself, in every language and with every program ------------------------------------

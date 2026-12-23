@@ -396,7 +396,7 @@ class ServerState:
                 origin_policy=self._origin_policy_name(),
                 executed=fields.get("executed") is True if name in GESTURE_TOOLS else None,
                 effect=fields.get("effect") if isinstance(fields.get("effect"), str) else None,
-            answer=fields.get("answer") if isinstance(fields.get("answer"), str) else None,
+                answer=fields.get("answer") if isinstance(fields.get("answer"), str) else None,
                 key=fields.get("key") if isinstance(fields.get("key"), str) else None,
                 target_role=fields.get("target_role") if isinstance(fields.get("target_role"), str) else None,
                 target_digest=fields.get("target_digest") if isinstance(fields.get("target_digest"), str) else None,
