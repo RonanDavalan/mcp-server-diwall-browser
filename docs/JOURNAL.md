@@ -2901,3 +2901,14 @@ list of delivered files for the four families), and the Spanish README and manua
 - Found too. A download of the operator that was cancelled, too large or not settled was still told to the model. After an abandoned `hand_over`, or one whose window could not open, `status` said that a request was waiting.
 - Decision. The limits of a worker are worked out again from the documents still open; a worker the browser does not limit is closed.
 - Control. `tests/test_shared_workers.py` (5 seen failing on the code before), `tests/test_download_window.py` (3 seen failing), `tests/test_hand_over.py` (2 seen failing); `tests/test_send_ways_integration.py`, 40 passed on Google Chrome 159.0.8154.112.
+
+## 2026-12-24 — Nine defects of the code review before the release
+
+- Found by a review of the changes since `v0.0.3`; each one has a test seen failing on the code before (`365f668`).
+- A secret. A sensitive editable area inside `pre` or `code` was written in clear by `save_page`. A token in a fragment placed before a question mark, alone in a fragment, or in an address encoded twice, was not redacted.
+- A destination. For Enter, the window named the action of the form, not the site its default button sends to. It names the site the browser really sends to, a new window included.
+- Refused for nothing. A help text that speaks of a password closed an e-mail, address or date field. A security code said received by message made a payment page. A clickable card with its own text beside its button had no mark.
+- A download. One started by a frame of the page, or by a window the server had not taken yet, was held for the operator's. Limit measured, written in the guide: a frame inside a frame of another site is not announced between two gestures, its file is kept without being told.
+- A saved page. A line that changes in place (a timer) was written once per reading. A container that opens at its end (`column-reverse`) was not read from its start.
+- Control. `tests/test_send_ways_integration.py`, `tests/test_download_owner_integration.py`, `tests/test_save_page.py`, `tests/test_save_page_complete_integration.py`, `tests/test_hidden_words_and_labels.py`, `tests/test_perception.py`. The two groups written again after their first failure were played again on the code before: the two tests of the default button and four tests of the downloads fail there, the two that hold on both codes are the nested frame of another site and the tab of the operator.
+- The test of the window a page opens showed nothing at first: the server had taken the window before the download began. It now holds the taking until the download starts, and fails on the code before.

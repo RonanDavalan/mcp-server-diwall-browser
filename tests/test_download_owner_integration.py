@@ -51,8 +51,16 @@ async def test_a_frame_inside_a_frame_is_of_the_page_as_far_as_the_browser_annou
     assert [said for _frame, said in seen] == [own]
 
 
-async def test_a_window_the_page_opens_on_a_file_is_of_the_page(rig: Rig) -> None:  # noqa: F811
+async def test_a_window_the_page_opens_on_a_file_is_of_the_page_before_the_server_takes_it(rig: Rig, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    adopt, begun = rig.registry._adopt, asyncio.Event()
+
+    async def late(*args: object) -> None:
+        await begun.wait()
+        await adopt(*args)
+
+    monkeypatch.setattr(rig.registry, "_adopt", late)
     seen = await downloads_of(rig, f"window.open('{rig.pages.url('late.bin')}'); 1", 1)
+    begun.set()
     assert [own for _frame, own in seen] == [True]
 
 
