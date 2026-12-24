@@ -2,7 +2,7 @@
 
 **English** | [Français](docs/fr-FR/README.md) | [Deutsch](docs/de-DE/README.md) | [Español](docs/es-ES/README.md) | [简体中文](docs/zh-CN/README.md)
 
-[![Version](https://img.shields.io/badge/version-0.0.3-blue)](https://github.com/RonanDavalan/mcp-server-diwall-browser/releases)
+[![Version](https://img.shields.io/badge/version-0.0.4-blue)](https://github.com/RonanDavalan/mcp-server-diwall-browser/releases)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux-black)](https://mcp-diwall.davalan.fr/guides/install/)
 [![RonanDavalan/mcp-server-diwall-browser MCP server](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser/badges/score.svg)](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser)
@@ -102,10 +102,10 @@ folder that holds it:
 
 | System | Command |
 |---|---|
-| Debian 12, 13 and 14, Ubuntu 24.04 and 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb` |
-| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.0.3-1.fc44.noarch.rpm` |
-| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.3-1.leap160.noarch.rpm` |
-| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.3-1-any.pkg.tar.zst` |
+| Debian 12, 13 and 14, Ubuntu 24.04 and 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.0.4-1_all.deb` |
+| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.0.4-1.fc44.noarch.rpm` |
+| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.4-1.leap160.noarch.rpm` |
+| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.4-1-any.pkg.tar.zst` |
 
 The package of this version was installed and tried in a virtual machine with its desktop on Debian 12, 13 and 14,
 Fedora 44, openSUSE Leap 16.0 and Arch Linux, and on a Raspberry Pi 4 (64-bit ARM, Debian 13); on Ubuntu 24.04 and

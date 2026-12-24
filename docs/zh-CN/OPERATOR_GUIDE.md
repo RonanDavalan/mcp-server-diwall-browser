@@ -160,7 +160,7 @@ sudo apt install ./google-chrome-stable_current_amd64.deb
 
 ## 2. 安装
 
-**从软件包安装。** 在 Debian、Ubuntu、Fedora、openSUSE Leap 和 Arch Linux 上，原生软件包取代下面的克隆、虚拟环境和安装步骤（在 Debian 13 和 Ubuntu 24.04 上，安装命令是 `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb`，在存放该文件的目录中运行；其他发行版的命令见 `README.md`）。它把服务器安装到 `/usr/lib/mcp-server-diwall-browser`，带自己的虚拟环境，并把三条命令放进 `PATH`：`mcp-server-diwall-browser`（服务器）、第 6 节的命令 `mcp-server-diwall-browser-credential-import`，以及首次启动的命令 `mcp-server-diwall-browser-setup`。在 `README.md` 和第 2.1 节的连接配置块中，命令相应地是不带参数的 `mcp-server-diwall-browser`；在第 6 节中，`mcp-server-diwall-browser-credential-import` 取代 `.venv/bin/python -m mcp_server_diwall_browser.credential_import`，安装助手命令取代 `.venv/bin/python -m mcp_server_diwall_browser.setup`。软件包在安装结束时打印达到“正常”级别的两种方式（菜单条目和 `mcp-server-diwall-browser-setup normal`）以及试用服务器的第一条命令。测试和冒烟测试属于克隆版本：软件包不附带它们。第 3 节起的内容完全相同。
+**从软件包安装。** 在 Debian、Ubuntu、Fedora、openSUSE Leap 和 Arch Linux 上，原生软件包取代下面的克隆、虚拟环境和安装步骤（在 Debian 13 和 Ubuntu 24.04 上，安装命令是 `sudo apt install ./mcp-server-diwall-browser_0.0.4-1_all.deb`，在存放该文件的目录中运行；其他发行版的命令见 `README.md`）。它把服务器安装到 `/usr/lib/mcp-server-diwall-browser`，带自己的虚拟环境，并把三条命令放进 `PATH`：`mcp-server-diwall-browser`（服务器）、第 6 节的命令 `mcp-server-diwall-browser-credential-import`，以及首次启动的命令 `mcp-server-diwall-browser-setup`。在 `README.md` 和第 2.1 节的连接配置块中，命令相应地是不带参数的 `mcp-server-diwall-browser`；在第 6 节中，`mcp-server-diwall-browser-credential-import` 取代 `.venv/bin/python -m mcp_server_diwall_browser.credential_import`，安装助手命令取代 `.venv/bin/python -m mcp_server_diwall_browser.setup`。软件包在安装结束时打印达到“正常”级别的两种方式（菜单条目和 `mcp-server-diwall-browser-setup normal`）以及试用服务器的第一条命令。测试和冒烟测试属于克隆版本：软件包不附带它们。第 3 节起的内容完全相同。
 
 本节余下部分是从克隆安装。
 
@@ -205,7 +205,7 @@ python3 -m venv .venv
 
 ```
 browser executable: google-chrome (Chrome/158.0.8127.88)
-server                        0.0.3, configured: True
+server                        0.0.4, configured: True
 browser                       Chrome/158.0.8127.88, attached: True
 encrypted directory           mounted (no code), action expected: none
 tab origin                    http://127.0.0.1:34407
@@ -1153,7 +1153,7 @@ File: cv-example.pdf. The site will be able to read it and pass it on.
 
 `profile_invalid`：操作者配置文件按现状无法使用；消息说明何处有问题。例如 `profile refused: upload_dir must lie inside the encrypted volume (secrets_dir), links resolved`、`the profile ~/.config/mcp-server-diwall-browser/profile.json is readable by others: fix with: chmod 600 ~/.config/mcp-server-diwall-browser/profile.json`、`the profile directory ~/.config/mcp-server-diwall-browser is not private: fix with: chmod 700 ~/.config/mcp-server-diwall-browser`、`the profile is not a valid JSON document (duplicate keys included)`、`profile refused: browser.debug_port (…)`、`profile refused: allowed_origins[0] (…)`、`the variable MCP_DIWALL_BROWSER_PROFILE must designate an absolute path`。运行消息给出的命令，或改正它指出的键。
 
-本版本不认识的键被拒绝，绝不忽略：`profile refused: permissions.clef (key unknown to version 0.0.3 of the server: it may come from a newer version, update the server or remove the key; keys read here: mode, rules, wait_s, notify_command; mcp-server-diwall-browser-setup check gives the full schema of the profile)`。较新服务器写的配置文件，或从较新指南复制的配置文件，可能含有一个会关闭本服务器本应放开内容的键，因此服务器不绕过它读取。更新服务器或删除该键；随后 `mcp-server-diwall-browser-setup check` 打印本版本读取的结构定义：第一层键、`declarations`、`browser`、`limits`、`permissions` 和按网站规则的键，以及各列表中来源的形式（是否允许通配符）。
+本版本不认识的键被拒绝，绝不忽略：`profile refused: permissions.clef (key unknown to version 0.0.4 of the server: it may come from a newer version, update the server or remove the key; keys read here: mode, rules, wait_s, notify_command; mcp-server-diwall-browser-setup check gives the full schema of the profile)`。较新服务器写的配置文件，或从较新指南复制的配置文件，可能含有一个会关闭本服务器本应放开内容的键，因此服务器不绕过它读取。更新服务器或删除该键；随后 `mcp-server-diwall-browser-setup check` 打印本版本读取的结构定义：第一层键、`declarations`、`browser`、`limits`、`permissions` 和按网站规则的键，以及各列表中来源的形式（是否允许通配符）。
 
 `redlist_in_profile`：`the profile contains the key “payment”: the red list is not configurable, remove this key`。从操作者配置文件中删除该键。
 

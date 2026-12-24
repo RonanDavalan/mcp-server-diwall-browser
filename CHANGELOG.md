@@ -2,20 +2,21 @@
 
 Generated from the changelog of the packages. Do not edit by hand.
 
-## 0.0.4 — 23 Dec 2026 15:00:00 +0100
+## 0.0.4 — 24 Dec 2026 01:24:10 +0100
 
 - Fewer refusals that nothing justified: a name that grows under the pointer, a prompt that turns, a label projected through a slot, an editable area without a role and a name made by an icon are accepted; a name that changes into another action is still refused.
 - observe returns a page whose body has no height, costs less on long pages and takes a role filter; an editor whose label makes it sensitive is masked everywhere.
-- save_page says incomplete when a line it read is missing from the file, keeps the spaces around links, takes a region, and says why a wheel goes unanswered.
+- A clickable card that holds its own text and one button has its own mark.
+- save_page says incomplete when a line it read is missing from the file, keeps a counter that runs on the page once, reads a conversation that opens at its end, masks a sensitive editable area inside a block of code, keeps the spaces around links, takes a region, and says why a wheel goes unanswered.
 - A send says what the site answered (server.answer, the status code of each write), and not_sent is said only when no other way could have sent.
 - Seventeenth tool, hand_over: give a tab to the operator for a step that is theirs.
 - mcp-server-diwall-browser-setup permissions --example account-that-matters: the named sites only, a window before each send, no bound lifted. A new installation is unchanged.
-- Security: a credential is not typed when a form, one of its buttons or an open WebSocket of the page leads to a site its file does not name, whatever the writing of the address; while the document lasts, its forms, new windows included, its new WebSockets and the shared workers of the site reach only the sites of the file.
+- Security: a credential is not typed when a form, one of its buttons or an open WebSocket of the page leads to a site its file does not name, whatever the writing of the address; while the document lasts, its forms, new windows included, its new WebSockets and the shared workers of the site reach only the sites of the file. A shared worker that the browser refuses to limit is closed.
 - Security: a form sent to a new window is decided before the gesture; a write that a site sends on to another site (307, 308) is decided for that site; a form that changes while the window is open does not go out.
 - Security: a POST passes as a read only with the keys of GraphQL and nothing else, the keys of Meta count on the sites of Meta only, and read_only has no such tolerance elsewhere. The browser that setup starts has no fetchLater.
 - effect says unknown, with the notice unseen_send, when something may have left by a WebSocket, a shared worker or a window opened by a script.
-- The confirmation window names the other sites that receive something, and shows the whole question of a page.
-- A field is masked when its label alone says it is sensitive, in five languages; a token inside an address carried by another address is redacted; a word cut by an invisible character or written letter by letter locks the action like the word itself.
+- The confirmation window names the other sites that receive something, and shows the whole question of a page. For the Enter key, it names the site that the default button of the form sends to.
+- A field is masked when its label alone says it is sensitive, in five languages, unless its type says that it holds something else, such as an e-mail address; a security code that a site sends you no longer passes for the one of a card; a token inside an address carried by another address is redacted, encoded twice too; a word cut by an invisible character or written letter by letter locks the action like the word itself.
 - A file that you download yourself between two gestures is not told to the model, and downloads close when the encrypted directory does. upload_dir refuses the saved pages and any directory that holds those of the server.
 - A launch of the server no longer writes a warning of a dependency on the error output.
 

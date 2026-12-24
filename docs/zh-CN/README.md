@@ -2,7 +2,7 @@
 
 [English](../../README.md) | [Français](../fr-FR/README.md) | [Deutsch](../de-DE/README.md) | [Español](../es-ES/README.md) | **简体中文**
 
-[![版本](https://img.shields.io/badge/version-0.0.3-blue)](https://github.com/RonanDavalan/mcp-server-diwall-browser/releases)
+[![版本](https://img.shields.io/badge/version-0.0.4-blue)](https://github.com/RonanDavalan/mcp-server-diwall-browser/releases)
 [![许可证](https://img.shields.io/badge/license-MIT-green)](../../LICENSE)
 [![平台](https://img.shields.io/badge/platform-Linux-black)](https://mcp-diwall.davalan.fr/zh-cn/guides/install/)
 [![RonanDavalan/mcp-server-diwall-browser MCP server](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser/badges/score.svg)](https://glama.ai/mcp/servers/RonanDavalan/mcp-server-diwall-browser)
@@ -65,10 +65,10 @@ https://github.com/user-attachments/assets/2e7f579f-5466-4bb2-b78d-9c617ebdbfc9
 
 | 系统 | 命令 |
 |---|---|
-| Debian 12、13、14，Ubuntu 24.04 和 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb` |
-| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.0.3-1.fc44.noarch.rpm` |
-| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.3-1.leap160.noarch.rpm` |
-| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.3-1-any.pkg.tar.zst` |
+| Debian 12、13、14，Ubuntu 24.04 和 26.04 | `sudo apt install ./mcp-server-diwall-browser_0.0.4-1_all.deb` |
+| Fedora 44 | `sudo dnf install ./mcp-server-diwall-browser-0.0.4-1.fc44.noarch.rpm` |
+| openSUSE Leap 16.0 | `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.4-1.leap160.noarch.rpm` |
+| Arch Linux | `sudo pacman -U ./mcp-server-diwall-browser-0.0.4-1-any.pkg.tar.zst` |
 
 本版本的软件包已在带桌面的虚拟机中安装并试用过：Debian 12、13、14，Fedora 44，openSUSE Leap 16.0 和 Arch Linux；另外也在 Raspberry Pi 4（64 位 ARM，Debian 13）上试用过。在 Ubuntu 24.04 和 26.04 上，安装和卸载在容器中检查。不支持 Ubuntu 22.04：它的 Python 版本低于 3.11。安装需要网络连接：软件包会创建一个 Python 虚拟环境，并按本项目测试过的版本安装依赖。手册页为 `man mcp-server-diwall-browser`。若要改为从仓库克隆安装，请按 [docs/zh-CN/OPERATOR_GUIDE.md](OPERATOR_GUIDE.md) 操作。
 

@@ -278,16 +278,16 @@ le mot de passe sont repris ; un second facteur ne l'est pas. Elle n'écrase r
 Le serveur est livré en paquets natifs, installés depuis le dossier qui contient le fichier téléchargé :
 
 Debian 12, 13 et 14, Ubuntu 24.04 et 26.04
-: `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb`
+: `sudo apt install ./mcp-server-diwall-browser_0.0.4-1_all.deb`
 
 Fedora 44
-: `sudo dnf install ./mcp-server-diwall-browser-0.0.3-1.fc44.noarch.rpm`
+: `sudo dnf install ./mcp-server-diwall-browser-0.0.4-1.fc44.noarch.rpm`
 
 openSUSE Leap 16.0
-: `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.3-1.leap160.noarch.rpm`
+: `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.4-1.leap160.noarch.rpm`
 
 Arch Linux
-: `sudo pacman -U ./mcp-server-diwall-browser-0.0.3-1-any.pkg.tar.zst`
+: `sudo pacman -U ./mcp-server-diwall-browser-0.0.4-1-any.pkg.tar.zst`
 
 Le paquet de cette version a été installé et essayé dans une machine virtuelle avec son bureau sous Debian 12, 13 et 14, Fedora 44, openSUSE Leap 16.0 et Arch Linux, et sur un Raspberry Pi 4 (ARM 64 bits, Debian 13) ; sous Ubuntu 24.04 et 26.04, l'installation et le retrait sont contrôlés en conteneur. Ubuntu 22.04 n'est pas pris en charge : son Python est plus ancien que 3.11.
 

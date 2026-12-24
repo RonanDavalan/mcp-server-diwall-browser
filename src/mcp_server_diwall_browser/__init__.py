@@ -4,4 +4,4 @@ Pourquoi ce module existe :
     Le paquet a besoin d'un endroit qui énonce sa version ; tout le reste vit dans les modules qu'il contient.
 """
 
-__version__ = "0.0.3"
+__version__ = "0.0.4"

@@ -242,16 +242,16 @@ mcp-server-diwall-browser - 一个 MCP 服务器，让语言模型在操作者�
 服务器以原生软件包发布，从存放下载文件的目录安装：
 
 Debian 12、13、14，Ubuntu 24.04 和 26.04
-:   `sudo apt install ./mcp-server-diwall-browser_0.0.3-1_all.deb`
+:   `sudo apt install ./mcp-server-diwall-browser_0.0.4-1_all.deb`
 
 Fedora 44
-:   `sudo dnf install ./mcp-server-diwall-browser-0.0.3-1.fc44.noarch.rpm`
+:   `sudo dnf install ./mcp-server-diwall-browser-0.0.4-1.fc44.noarch.rpm`
 
 openSUSE Leap 16.0
-:   `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.3-1.leap160.noarch.rpm`
+:   `sudo zypper install --allow-unsigned-rpm ./mcp-server-diwall-browser-0.0.4-1.leap160.noarch.rpm`
 
 Arch Linux
-:   `sudo pacman -U ./mcp-server-diwall-browser-0.0.3-1-any.pkg.tar.zst`
+:   `sudo pacman -U ./mcp-server-diwall-browser-0.0.4-1-any.pkg.tar.zst`
 
 本版本的软件包已在带桌面的虚拟机中安装并试用过：Debian 12、13、14，Fedora 44，openSUSE Leap 16.0 和 Arch Linux；另外也在 Raspberry Pi 4（64 位 ARM，Debian 13）上试用过。在 Ubuntu 24.04 和 26.04 上，安装和卸载在容器中检查。不支持 Ubuntu 22.04：它的 Python 版本低于 3.11。
 
