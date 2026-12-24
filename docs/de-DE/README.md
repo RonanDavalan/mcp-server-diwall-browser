@@ -216,7 +216,7 @@ Diwall MCP leiht einem Modell Ihren eigenen Browser für die Aufgaben, die Sie s
 Getestet:
 
 - Die vollständige Suite unter Debian 13 mit Python 3.12.11 und den Abhängigkeiten aus `requirements.lock`: ohne
-  Browser bestehen 4822 Tests, 1 wird übersprungen (ein Test, der nur als root läuft) und die 928, die einen Browser brauchen, sind abgewählt; mit Google Chrome 159.0.8154.112 (ohne Oberfläche, leeres temporäres Profil) bestehen 5750 Tests und 1 wird übersprungen (der Test, der nur als root läuft), ohne erwarteten Fehlschlag.
+  Browser bestehen 5056 Tests, 1 wird übersprungen (ein Test, der nur als root läuft) und die 1057, die einen Browser brauchen, sind abgewählt; mit Google Chrome 159.0.8154.112 (ohne Oberfläche, leeres temporäres Profil) bestehen 6113 Tests und 1 wird übersprungen (der Test, der nur als root läuft), ohne erwarteten Fehlschlag.
 - Download-Tests: Zwei scheiterten zufällig, 7- und 8-mal in je 30 Einzelläufen, weil der Server die
   Download-Einstellung schloss, bevor der Browser entschieden hatte, was er mit dem Download tut. Nach der
   Änderung scheiterten sie 3- und 1-mal in je 130 Einzelläufen; die 3 waren ein Lesen, im Test selbst, einer

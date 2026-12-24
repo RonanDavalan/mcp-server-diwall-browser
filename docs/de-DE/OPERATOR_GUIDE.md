@@ -127,7 +127,7 @@ Der Server legt `journal/`, `evidence/` und `downloads/` selbst an, im Modus 700
   Standardprofil des Browsers, was ein Grund dafür ist, dass der Server ein eigenes Profil braucht
   (dieses Verhalten hat das Projekt nicht gemessen; der Server lehnt ein Standardprofil in jedem Fall
   ab). Die Tests liefen unter Chromium 141 in der Umgebung des Projekts und unter Chrome 154 auf dem
-  Rechner des Bedieners; die vollständige Suite, die 928 Browser-Tests eingeschlossen, bestand unter Google Chrome 159.0.8154.112, und die 536 Browser-Tests einer früheren Revision bestanden ebenfalls
+  Rechner des Bedieners; die vollständige Suite, die 1057 Browser-Tests eingeschlossen, bestand unter Google Chrome 159.0.8154.112, und die 536 Browser-Tests einer früheren Revision bestanden ebenfalls
   unter Chromium 155.0.8059.39 (Debian 13), jeweils einzeln. Chromium 154 war dort nicht verfügbar.
   Mit Brave 157.1.99.57 und Chromium 156.0.8078.79 lief die Prüfbank des Projekts vollständig durch: ihre 17 Prüfungen des Lesens einer Seite, ihre 84 Sicherheitsprüfungen und ihre sieben Betriebsszenarien.
 - Auf einer 64-Bit-ARM-Maschine gelten dasselbe Paket und dieselben Befehle, mit dem Browser der Distribution (`chromium` unter Raspberry Pi OS, dort 155.0.8059.79). Gemessen wurde auf einem Raspberry Pi 4 Model B mit 8 GB: Installation, erster Start, Smoke-Test und die vollständige Suite, von der 2694 Tests bestanden und 1 übersprungen wurde (fünf dieser Tests sind Messungen dieser Maschine, die das Repository nicht enthält). Der Prozessor eines Raspberry Pi 4 hat keine AES-Befehle, und `gocryptfs` sagt das beim Anlegen eines Volumes: Es schlägt seine Option `-xchacha` vor. Auf einem Prozessor ohne AES-Befehle fügt der Einrichtungsassistent diese Option selbst hinzu und sagt es, bevor er nach dem Passwort fragt; mit AES-Befehlen bleiben die Standardeinstellungen von `gocryptfs`, denn dort sind sie mindestens ebenso schnell. In einem Volume im Arbeitsspeicher auf dem Raspberry Pi 4 schrieb `-xchacha` 4000 kleine Dateien (106 MB, die Größe eines Browserprofils) in 5,0 statt 6,7 Sekunden und las sie in 3,0 statt 4,4 zurück, schrieb eine Datei von 200 MiB mit 104 statt 59 MB/s und las sie mit 135 statt 67 zurück, und `gocryptfs` brauchte für dieselbe Arbeit 12 statt 21 Sekunden Prozessorzeit. Das Öffnen des Chromium-Profils im Volume dauerte in beiden Fällen gleich lang (0,6 bis 0,7 Sekunden): Der Gewinn liegt bei den Dateien, die der Server schreibt und liest, und bei der Last, die er den anderen Diensten einer kleinen Maschine lässt. Das Passwort und der Hauptschlüssel funktionieren auf dieselbe Weise. Ein mit `-xchacha` angelegtes Volume lässt sich nur mit `gocryptfs` 2.x öffnen, und ein bereits bestehendes Volume wird nicht verändert.
@@ -154,7 +154,7 @@ iproute2:
 git:
   Candidate: 1:2.47.3-0+deb13u1
 chromium:
-  Candidate: 156.0.8078.149-1~deb13u1
+  Candidate: 156.0.8078.159-1~deb13u1
 ```
 
 Der Installationsbefehl, in einem sauberen Debian-13-Container und in einem sauberen Ubuntu-24.04-Container wiederholt:
@@ -227,10 +227,10 @@ Verzeichnis oder Ihr Bedienerprofil.
 .venv/bin/python scripts/smoke_test.py
 ```
 
-Ausgabe auf dem Code dieser Revision, mit Python 3.12.11 (928 Tests brauchen einen Browser):
+Ausgabe auf dem Code dieser Revision, mit Python 3.12.11 (1057 Tests brauchen einen Browser):
 
 ```
-4822 passed, 1 skipped, 928 deselected, 1 warning in 731.37s (0:12:11)
+5056 passed, 1 skipped, 1057 deselected in 846.80s (0:14:06)
 ```
 
 Die Warnung ist eine `IncompleteFieldDefinitionWarning` von `pydantic_settings`, einer Bibliothek,
@@ -261,10 +261,10 @@ aus und liefert 3 (und 4 mit eigener Meldung, wenn `gocryptfs` oder `fusermount3
 abweichende Zeile endet auf `<- not as expected`). Die Zeile des verschlüsselten Verzeichnisses lautet
 `mounted`: Der Server handelt auf keiner Seite ohne ein verschlüsseltes Verzeichnis für sein Journal, daher legt der Smoke-Test mit `gocryptfs` ein eigenes an, hängt es für die Dauer des Tests ein und am Ende wieder aus; Ihres bleibt unberührt. `--save-image ~/observe.png` schreibt das Bild, das das Modell erhalten hat.
 
-Mit einem Browser auf Ihrem `PATH` führt `.venv/bin/python -m pytest -q` auch die 928 Browser-Tests aus; jeder startet den Browser ohne Oberfläche auf einem leeren temporären Profil. Mit Google Chrome 159.0.8154.112 auf dem `PATH`:
+Mit einem Browser auf Ihrem `PATH` führt `.venv/bin/python -m pytest -q` auch die 1057 Browser-Tests aus; jeder startet den Browser ohne Oberfläche auf einem leeren temporären Profil. Mit Google Chrome 159.0.8154.112 auf dem `PATH`:
 
 ```
-5750 passed, 1 skipped, 1 warning in 2124.81s (0:35:24)
+6113 passed, 1 skipped in 2472.91s (0:41:12)
 ```
 
 Verbinden Sie den Server dann mit Ihrem MCP-Client, wie der nächste Teil beschreibt.
