@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -63,6 +64,11 @@ INCOMPLETE_REASONS = (
 )
 # La marge, en pixels CSS, dont le premier tour peut dépasser le haut de la vue et le dernier le bas pour que le bout soit atteint.
 EDGE_SLACK_PX = 16
+# Deux versions d'un même bloc : ses voisins à la même distance, à l'arrondi près, et quatre cinquièmes du texte en commun, chiffres exclus.
+SAME_PLACE_PX = 2
+NEARLY_SAME = 0.8
+COMPARED_CHARS = 2000
+_DIGITS = re.compile(r"\d+")
 Format = Literal["markdown", "html"]
 
 
@@ -173,6 +179,48 @@ def merge(kept: list[Unit], window: list[Unit]) -> MergeOutcome:
     return MergeOutcome(added=added)
 
 
+def _steady(before: list[Unit], window: list[Unit]) -> list[str]:
+    """Reconnaître, d'une lecture à la suivante, le bloc dont le texte change sur place (un minuteur, un compteur) : il garde la clé
+    qu'il avait, et n'est donc gardé qu'une fois. Rend les lignes de ses versions, qui ne manqueront pas au fichier.
+
+    Un bloc seul, entre des voisins inchangés, à la même distance d'eux, et presque le même texte : une ligne nouvelle qu'une
+    liste rend à la place d'une autre ne remplit pas ces conditions et reste un bloc à part.
+    """
+    old_keys, new_keys = {unit.key for unit in before}, {unit.key for unit in window}
+    places: dict[str, list[int]] = {}
+    for index, unit in enumerate(before):
+        places.setdefault(unit.key, []).append(index)
+    versions: list[str] = []
+
+    def beside(i: int, j: int, step: int) -> bool | None:
+        """Le même voisin à la même distance ; ``None`` quand les deux lectures s'arrêtent là."""
+        a, b = i + step, j + step
+        if not 0 <= a < len(before) and not 0 <= b < len(window):
+            return None
+        if not (0 <= a < len(before) and 0 <= b < len(window)):
+            return False
+        return before[a].key == window[b].key and abs((before[a].pos - before[i].pos) - (window[b].pos - window[j].pos)) <= SAME_PLACE_PX
+
+    for j, unit in enumerate(window):
+        if unit.keyed or unit.key in old_keys:
+            continue
+        for i in [0] if j == 0 else [index + 1 for index in places.get(window[j - 1].key, [])]:
+            if i >= len(before) or before[i].keyed or before[i].key in new_keys:
+                continue
+            sides = (beside(i, j, -1), beside(i, j, 1))
+            if False in sides or True not in sides or not _nearly_same(before[i], unit):
+                continue
+            versions += [*_lines(before[i]), *_lines(unit)]
+            unit.key = before[i].key
+            break
+    return versions
+
+
+def _nearly_same(one: Unit, other: Unit) -> bool:
+    texts = [_DIGITS.sub("", plain_text(unit.blocks)) for unit in (one, other)]
+    return texts[0] == texts[1] or max(map(len, texts)) <= COMPARED_CHARS and SequenceMatcher(None, *texts).ratio() >= NEARLY_SAME
+
+
 def _insert_missed(kept: list[Unit], seen: list[Unit]) -> int:
     """Mettre à leur place les blocs qu'une page a rendus entre des blocs déjà gardés ; rend leur nombre."""
     # La fin de ce qui est gardé suffit : une lecture ne montre rien de plus ancien que quelques fois sa taille.
@@ -217,6 +265,7 @@ class _Walk:
         self.stuck: set[str] = set()
         self.phase: Literal["top", "down"] = "top"
         self.seen: set[str] = set()
+        self.last: list[Unit] = []
         self.tab_state: str | None = None
 
     async def run(self) -> None:
@@ -263,8 +312,11 @@ class _Walk:
             window = turn_units(reading.dom, reading.origin, self.extractor, reading.within)
         else:
             window = page_units(reading.dom, reading.origin, reading.within)
+        versions = _steady(self.last, window)
+        self.last = window
         for unit in window:
             self.seen.update(_lines(unit))
+        self.seen.difference_update(versions)
         return reading, window
 
     async def _wheel(self, dy: int) -> None:

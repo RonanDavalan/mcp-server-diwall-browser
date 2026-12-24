@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Discussion qui bouge</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 16px/1.4 sans-serif; }
+  #scroller { height: 100%; overflow-y: auto; }
+  .reverse { display: flex; flex-direction: column-reverse; }
+  section { min-height: 420px; }
+</style>
+<div id="scroller"><article id="answer"></article></div>
+<script>
+  // ?forme=minuteur : une ligne au milieu de la page change sans arrêt ; inverse : le conteneur s'ouvre en bas, position 0,
+  // et remonte dans les positions négatives ; inverse-paresseux : en plus, une section se remplit quand elle approche de la vue.
+  const mode = new URLSearchParams(location.search).get("forme");
+  const scroller = document.getElementById("scroller"), answer = document.getElementById("answer"), boxes = [];
+  const fill = box => { box.innerHTML = "<h2>Partie " + box.dataset.n + "</h2><p>Texte de la partie " + box.dataset.n + ".</p>"; };
+  if (mode.startsWith("inverse")) { scroller.className = "reverse"; }
+  for (let n = 1; n <= 14; n++) {
+    const box = document.createElement("section");
+    box.dataset.n = n;
+    answer.append(box);
+    boxes.push(box);
+    if (mode !== "inverse-paresseux") { fill(box); }
+  }
+  if (mode === "minuteur") {
+    const line = document.createElement("p");
+    boxes[1].after(line);
+    let count = 0;
+    const tick = () => { line.textContent = "Temps écoulé : " + (++count) + " s"; };
+    tick(); setInterval(tick, 20);
+  }
+  if (mode === "inverse-paresseux") {
+    const render = () => { for (const box of boxes) { const r = box.getBoundingClientRect(); if (!box.firstChild && r.bottom > -200 && r.top < innerHeight + 200) { fill(box); } } };
+    scroller.addEventListener("scroll", () => requestAnimationFrame(render));
+    render();
+  }
+</script>

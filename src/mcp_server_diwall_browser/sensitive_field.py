@@ -9,7 +9,7 @@ Pourquoi ce module existe :
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 
 from .confusables import fold
@@ -79,16 +79,36 @@ CARD_SUBSTRINGS = (
     "numcarte",
     "cardno",
     "cryptogramme",
-    "securitycode",
-    "codedesecurite", "sicherheitscode", "codigodeseguridad", "kartennummer", "kreditkarte", "numerodetarjeta", "numerotarjeta", "prufnummer",
+    "kartennummer", "kreditkarte", "numerodetarjeta", "numerotarjeta", "prufnummer",
+)
+# Le « code de sécurité » est celui d'une carte ou celui qu'un site envoie pour se connecter : il compte pour une carte, sauf quand
+# le champ dit lui-même que le code a été reçu, ou en attend plus de chiffres qu'une carte n'en porte.
+SECURITY_CODE_SUBSTRINGS = ("securitycode", "codedesecurite", "sicherheitscode", "codigodeseguridad")
+CJK_SECURITY_CODE_SUBSTRINGS = ("安全码", "安全碼")
+RECEIVED_WORDS = frozenset(
+    {"sms", "otp", "totp", "mail", "email", "sent", "received", "recu", "envoye", "erhalten", "gesendet", "recibido", "enviado", "correo"}
+)
+CJK_RECEIVED_SUBSTRINGS = ("短信", "简讯", "簡訊", "邮件", "郵件", "收到")
+CARD_CODE_DIGITS = 4
+
+# Ce qu'un champ dit contenir par son type ou par ``autocomplete`` : une aide qui parle d'un mot de passe dans son libellé (« nous ne
+# demandons jamais votre mot de passe ») n'en fait pas un secret. ``text``, ``tel`` et ``search`` n'y sont pas : des sites y font
+# saisir un code ou un mot de passe.
+ORDINARY_TYPES = frozenset({"email", "url", "date", "month", "week", "time", "datetime-local"})
+ORDINARY_AUTOCOMPLETE = frozenset(
+    {
+        "email", "username", "url", "name", "given-name", "additional-name", "family-name", "nickname", "organization",
+        "organization-title", "street-address", "address-line1", "address-line2", "address-line3", "address-level1",
+        "address-level2", "postal-code", "country", "country-name", "bday",
+    }
 )
 
 # Le chinois s'écrit sans espaces et ne passe pas par le découpage en lettres latines : chaque expression (caractères simplifiés
 # et traditionnels) se cherche comme sous-chaîne du texte plié, réduit à ses lettres et à ses chiffres.
-CJK_CARD_SUBSTRINGS = ("卡号", "卡號", "安全码", "安全碼", "银行账号", "銀行帳號", "银行账户", "銀行帳戶")
+CJK_CARD_SUBSTRINGS = ("卡号", "卡號", "银行账号", "銀行帳號", "银行账户", "銀行帳戶")
 CJK_SENSITIVE_SUBSTRINGS = (
     "密码", "密碼", "口令", "验证码", "驗證碼", "动态码", "動態碼", "动态密码", "動態密碼", "密钥", "金鑰", "令牌", "权杖", "權杖",
-    "身份证", "身分證", *CJK_CARD_SUBSTRINGS,
+    "身份证", "身分證", *CJK_CARD_SUBSTRINGS, *CJK_SECURITY_CODE_SUBSTRINGS,
 )
 
 _WORD_SPLIT_RE = re.compile(r"[^a-z0-9]+")
@@ -102,6 +122,7 @@ ATTRIBUTE_ARGUMENTS = {
     "autocomplete": "autocomplete",
     "aria-label": "aria_label",
     "placeholder": "placeholder",
+    "maxlength": "max_length",
 }
 
 
@@ -121,9 +142,13 @@ def is_sensitive(
     autocomplete: str | None = None,
     aria_label: str | None = None,
     placeholder: str | None = None,
+    max_length: str | None = None,
+    labels: Iterable[str] = (),
     role: str | None = None,
 ) -> SensitiveVerdict:
     """Rendre si le champ est sensible, pourquoi, et s'il s'agit d'un champ de carte.
+
+    ``labels`` : ce que la personne lit devant le champ, son libellé et son nom accessible.
 
     ``tag`` et ``role`` sont acceptés pour que chaque appelant passe la même description d'un élément ;
     aucune règle n'en dépend aujourd'hui.
@@ -141,9 +166,12 @@ def is_sensitive(
     if tokens & CARD_AUTOCOMPLETE:
         card = True
 
+    ordinary = ((input_type or "").strip().lower() in ORDINARY_TYPES or bool(tokens & ORDINARY_AUTOCOMPLETE)) and not tokens & SENSITIVE_AUTOCOMPLETE
     word_hit = False
     substring_hit = False
-    for text in (name, element_id, aria_label, placeholder):
+    security_code = False
+    received = "one-time-code" in tokens or (max_length or "").isdecimal() and int(max_length or 0) > CARD_CODE_DIGITS
+    for text in (name, element_id, placeholder, *(() if ordinary else (aria_label, *labels))):
         if not text:
             continue
         words, compact = _normalize(text)
@@ -156,6 +184,9 @@ def is_sensitive(
         substring_hit = substring_hit or bool(matched_substrings)
         if matched_words & CARD_WORDS or any(s in compact for s in CARD_SUBSTRINGS) or any(s in letters for s in CJK_CARD_SUBSTRINGS):
             card = True
+        security_code = security_code or any(s in compact for s in SECURITY_CODE_SUBSTRINGS) or any(s in letters for s in CJK_SECURITY_CODE_SUBSTRINGS)
+        received = received or bool(words & RECEIVED_WORDS) or any(s in letters for s in CJK_RECEIVED_SUBSTRINGS)
+    card = card or security_code and not received
     if word_hit:
         reasons.append("name_token")
     if substring_hit:

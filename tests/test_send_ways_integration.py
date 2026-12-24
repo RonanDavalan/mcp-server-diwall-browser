@@ -243,3 +243,15 @@ async def test_a_form_left_as_it_was_goes_out_after_the_window(rig: Rig, other_p
     tab, snapshot = await opened(rig, other_pages, "plain")
     await click(rig, tab, snapshot, "Payer")
     assert len(rig.channel.texts) >= 1 and rig.pages.posted("pay") == 1
+
+
+@pytest.mark.parametrize("blank", [False, True], ids=["same window", "new window"])
+async def test_enter_names_the_site_the_default_button_sends_to(rig: Rig, other_pages: PageServer, blank: bool) -> None:  # noqa: F811
+    set_mode(rig, "manual")
+    rig.channel.decision = ConfirmationDecision.DENIED
+    tab, snapshot = await opened(rig, other_pages, "defaultaway" + ("+blank" if blank else ""))
+    with pytest.raises(ToolError) as caught:
+        await rig.actions.press_key(tab.tab_id, "Enter", snapshot_id=snapshot.snapshot_id, mark=mark_of(snapshot, "Recherche"), intent="test", intent_category="submit")
+    assert caught.value.code == "confirmation_denied"
+    assert other_pages.origin.removeprefix("http://") in rig.channel.texts[0], rig.channel.texts[0]
+    assert rig.pages.posts == other_pages.posts == []

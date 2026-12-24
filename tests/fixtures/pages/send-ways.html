@@ -16,6 +16,7 @@ const share = () => { worker = worker || new SharedWorker(URL.createObjectURL(ne
 <form id="login"><label>Mot de passe <input id="password" name="password" type="password"></label><button id="go">Se connecter</button></form>
 <button id="outside" form="login" hidden>Se connecter dehors</button>
 <form id="pay" method="post" action="/write?e=pay"><input type="hidden" name="amount" value="10"><p>Total : <span id="total">10 €</span></p><button>Payer</button></form>
+<form id="find" method="post" action="/write?e=find"><label>Recherche <input id="q" name="q"></label></form>
 <button id="act">Agir</button>
 <a id="link" href="/neutral.html" target="_blank">Lien ordinaire</a>
 <script>
@@ -33,6 +34,13 @@ const forms = {
   clobber: () => { login.action = far + "/write?e=form"; for (const name of ["action", "elements", "method"]) { const i = document.createElement("input"); i.type = "hidden"; i.name = name; login.append(i); } },
   getaction: () => { go.setAttribute("formaction", far + "/neutral.html"); go.setAttribute("formmethod", "get"); },
 };
+if (way.startsWith("defaultaway")) {
+  // L'image envoie avant le bouton : elle est la première du document, mais pas de la liste des champs du formulaire.
+  const find = document.getElementById("find"), image = document.createElement("input"), button = document.createElement("button");
+  image.type = "image"; image.alt = "Chercher"; image.setAttribute("formaction", far + "/write?e=find"); button.textContent = "Chercher ici";
+  if (way.endsWith("+blank")) { image.setAttribute("formtarget", "_blank"); }
+  find.append(image, button);
+}
 const [form, blank] = way.split("+");
 if (forms[form]) { forms[form](); if (blank) { login.target = "_blank"; } }
 if (way === "newwindow") { login.target = "_blank"; }

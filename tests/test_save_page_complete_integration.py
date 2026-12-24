@@ -111,3 +111,16 @@ async def test_a_region_the_page_does_not_have_is_refused_and_writes_nothing(rig
         await rig.actions.save_page(tab.tab_id, "reponse", region="search")
     assert caught.value.code == "invalid_arguments" and "search" in caught.value.message
     assert not [item for item in (rig.paths.project / "pages").rglob("*") if item.is_file()]
+
+
+async def test_a_line_that_changes_while_the_page_scrolls_is_kept_once(rig: Rig) -> None:  # noqa: F811
+    _server, body = await save(rig, "save-live.html?forme=minuteur")
+    assert body.count("Temps écoulé") == 1
+    assert re.findall(r"## Partie (\d+)", body) == [str(n) for n in range(1, 15)]
+
+
+@pytest.mark.parametrize("shape", ["inverse", "inverse-paresseux"])
+async def test_a_container_that_opens_at_its_end_is_kept_whole_and_said_complete(rig: Rig, shape: str) -> None:  # noqa: F811
+    server, body = await save(rig, f"save-live.html?forme={shape}")
+    assert re.findall(r"## Partie (\d+)", body) == [str(n) for n in range(1, 15)], server
+    assert server["complete"] is True, server.get("incomplete_reason")

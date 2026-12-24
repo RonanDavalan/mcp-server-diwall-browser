@@ -116,7 +116,8 @@ _FORM_HELPERS = (
     "const formOf = e => get(e, 'form') || (e.nodeType === 1 ? e : e.parentElement).closest('form'); "
     "const submitters = form => [...Array.from(get(form, 'elements')), "
     "...Array.from(form.getRootNode().querySelectorAll('input[type=image i]')).filter(e => formOf(e) === form)]"
-    ".filter(e => e instanceof HTMLButtonElement || e instanceof HTMLInputElement).filter(e => e.type === 'submit' || e.type === 'image'); "
+    ".filter(e => e instanceof HTMLButtonElement || e instanceof HTMLInputElement).filter(e => e.type === 'submit' || e.type === 'image')"
+    ".sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)); "
 )
 
 # Méthode qui exécute un script, sorte de script qu'elle prend, paramètre qui porte le texte du script,
@@ -263,7 +264,8 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
         "worker_controlled": InternalScript("evaluate", "!!(navigator.serviceWorker && navigator.serviceWorker.controller)"),
         # Où l'élément envoie son formulaire, dit par le navigateur : l'adresse résolue (base du document, ``formaction``, barres
         # inverses, tabulations), la méthode et la fenêtre visée. Les accesseurs se prennent sur les prototypes : un champ nommé
-        # « action » masque la propriété du formulaire. ``null`` : l'élément n'a pas de formulaire.
+        # « action » masque la propriété du formulaire. ``null`` : l'élément n'a pas de formulaire. La première voie est celle que le
+        # navigateur prend de lui-même : la touche Entrée envoie par le premier bouton d'envoi du document, et par le formulaire sans bouton.
         "form_submission": InternalScript(
             "call_function_on",
             "function() { " + _FORM_HELPERS + "const own = control(this), form = formOf(own); if (!form) { return null; } "
@@ -274,7 +276,7 @@ INTERNAL_SCRIPTS: Mapping[str, InternalScript] = MappingProxyType(
             "target: String(has('formtarget') ? b.getAttribute('formtarget') : form.hasAttribute('target') ? form.getAttribute('target') "
             ": base ? base.getAttribute('target') : '').trim().toLowerCase() }; }; "
             "const all = submitters(form), submits = all.includes(own); "
-            "return { submits: submits, ways: submits ? [of(own)] : [of(null), ...all.map(of)] }; }",
+            "return { submits: submits, ways: submits ? [of(own)] : [...all.map(of), of(null)] }; }",
         ),
         # Ce que le formulaire enverrait, gardé dans la page le temps de la fenêtre : l'appel de la fonction rendue dit s'il n'a pas
         # changé. Aucune valeur ne sort du navigateur.

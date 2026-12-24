@@ -1330,6 +1330,18 @@ def test_a_nameless_wrapper_that_is_not_a_double_stays_listed(wrapper: Any) -> N
     assert ("generic", "") in roles_and_names(built(Page("Kept", [wrapper()])))
 
 
+def test_a_clickable_card_with_its_own_text_and_one_named_button_stays_listed() -> None:
+    card = clickable(text("Studio in Brest, 2 rooms", (12, 102, 180, 16)), button("Add to favourites", (12, 120, 100, 18)))
+    assert ("generic", "") in roles_and_names(built(Page("Card", [card])))
+
+
+@pytest.mark.parametrize("words", ["Standard delivery", "★ · ", "delivery"])
+def test_a_wrapper_whose_text_only_repeats_the_name_of_its_control_is_not_listed_twice(words: str) -> None:
+    choice = El("INPUT", {"type": "radio"}, role="radio", name="Standard delivery", box=(12, 102, 16, 16), clickable=True)
+    row = clickable(choice, text(words, (40, 102, 120, 16)))
+    assert roles_and_names(built(Page("Choice", [row]))) == [("radio", "Standard delivery")]
+
+
 def editor(content: str, *extra: El) -> Page:
     paragraph = El("P", role="paragraph", box=(12, 12, 390, 60), children=[text(content, (12, 12, 390, 20)), *extra])
     return Page("Editor", [El("DIV", role="textbox", name="Message", attrs={"contenteditable": "true"}, box=(10, 10, 400, 100), children=[paragraph])])

@@ -308,21 +308,29 @@ def _sanitize_query(query: str, depth: int = 0) -> str:
 
 
 def _sanitize_nested(value: str, depth: int) -> str:
-    """La valeur d'un paramètre, telle quelle, sauf quand l'adresse qu'elle porte cache un secret dans sa requête ou son fragment."""
+    """La valeur d'un paramètre, telle quelle, sauf quand l'adresse qu'elle porte cache un secret dans sa requête ou son fragment.
+
+    Chaque encodage se défait à son tour : une adresse encodée deux fois se lit au second. Le fragment se sépare avant la
+    requête, comme dans un navigateur : un « ? » placé après un « # » est dans le fragment.
+    """
     decoded = urllib.parse.unquote(value)
-    head, mark, rest = decoded.partition("?")
-    if not mark:
-        head, mark, rest = decoded.partition("#")
-        return f"{urllib.parse.quote(head, safe='')}%23{REDACTED}" if mark and rest and "/" in head else value
+    if decoded == value and "?" not in value and "#" not in value:
+        return value
     if depth >= _NESTED_ADDRESSES:
         return REDACTED
-    query, fragment, tail = rest.partition("#")
-    cleaned = _sanitize_query(query, depth + 1)
-    if cleaned == query and not tail:
+    body, hash_mark, tail = decoded.partition("#")
+    head, mark, query = body.partition("?")
+    cleaned = _sanitize_nested(head, depth + 1)
+    if mark:
+        cleaned += "?" + _sanitize_query(query, depth + 1)
+    fields = "&".join(tail.split("?"))
+    if tail and (mark or "/" in head or _sanitize_query(fields, depth + 1) != fields):
+        cleaned += f"#{REDACTED}"
+    else:
+        cleaned += hash_mark + tail
+    if cleaned == decoded:
         return value
-    ending = f"%23{REDACTED}" if tail else ""
-    parts = [urllib.parse.quote(part, safe="") for part in cleaned.split(REDACTED)]
-    return f"{urllib.parse.quote(head, safe='')}%3F{REDACTED.join(parts)}{ending}"
+    return REDACTED.join(urllib.parse.quote(part, safe="") for part in cleaned.split(REDACTED))
 
 
 # --- Erreurs et sorties d'outils ------------------------------------------------

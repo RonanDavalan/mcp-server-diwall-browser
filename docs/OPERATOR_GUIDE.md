@@ -414,7 +414,7 @@ works in these authenticated sessions; it types a password only from a credentia
 
 While the server is attached, a download is accepted only from one of the server's clicks or Enter keys until the end of
 `limits.download_window_ms`: a new installation sets no end, so a file that you download yourself in this browser after such
-a gesture lands in the encrypted directory, under `downloads/`, and the model is told neither its name nor its site. With a bounded window, or `0`, a download outside it is refused,
+a gesture lands in the encrypted directory, under `downloads/`, and the model is told neither its name nor its site. The same silence covers a file that a page starts late from a frame placed inside a frame of another site: the browser does not say which tab it comes from. With a bounded window, or `0`, a download outside it is refused,
 in your own tabs too. The window also closes when the encrypted directory does. To download to your usual directory, stop
 the server or the MCP client: downloads work again as soon as the server's connection ends.
 
@@ -931,7 +931,7 @@ and in the image. A user name goes into any field.
 
 A credential also leaves only toward its origin. `fill` with `credential_ref` is refused
 (`credential_origin_mismatch`; no window can allow it) when the form of the field, or one of its buttons, sends to an origin that the
-file does not name, as the browser itself resolves the address, or when the page holds a WebSocket open to such an origin (a chat window of another company on the login page, for example: close it, or type the value yourself). Before anything is typed, the document also receives a content policy that lasts as long as it does: its forms, in a new window too, and its new WebSockets reach only the origins of the file. The shared workers of the site reach only those origins as well, in your own tabs too, until that document is gone. And as long as the document of the tab lasts, every write that this document makes toward an
+file does not name, as the browser itself resolves the address, or when the page holds a WebSocket open to such an origin (a chat window of another company on the login page, for example: close it, or type the value yourself). Before anything is typed, the document also receives a content policy that lasts as long as it does: its forms, in a new window too, and its new WebSockets reach only the origins of the file. The shared workers of the site reach only those origins as well, in your own tabs too, until that document is gone. A shared worker that the browser refuses to limit is closed. And as long as the document of the tab lasts, every write that this document makes toward an
 origin that the file does not name fails in the browser, with a gesture or without, in every mode, declared or
 not: a page that changes the action of its form after the fill, or that sends the field when it changes, reaches nothing. A click or an Enter key that would send the form of such a document to an origin that the file does not name is refused with the same code before any window, and nothing is pressed. When the page sends a measure to a third party together with the login, only that write fails and the
 result says so; when it has nothing else to send, the gesture is refused with the same code. A request that only

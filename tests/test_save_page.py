@@ -378,6 +378,18 @@ def test_the_value_of_a_field_is_never_in_the_turn_and_a_sensitive_field_leaves_
     assert i18n.say("mark_masked") in body and unit_.tally.masked == 1
 
 
+@pytest.mark.parametrize("tag", ["PRE", "CODE"])
+def test_a_sensitive_editor_inside_a_code_block_leaves_a_mark_and_never_its_text(tag: str) -> None:
+    def zone(name: str, value: str) -> El:
+        return El("SPAN", {"contenteditable": "true", "aria-label": name}, role="textbox", name=name, box=(0, 0, 200, 20), children=[text(value)])
+
+    block = El(tag, box=(0, 0, 400, 60), children=[text("avant "), zone("Password", "hunter2-secret"), zone("Remarque", " note")])
+    unit_ = read_turn(paragraph(block) if tag == "CODE" else block)
+    body = plain_text(unit_.blocks)
+    assert "hunter2-secret" not in body
+    assert "avant" in body and "note" in body and i18n.say("mark_masked") in body and unit_.tally.masked == 1
+
+
 def test_a_text_that_repeats_a_registered_secret_is_masked_and_counted() -> None:
     register_secret("echo-secret-7Q")
     unit_ = read_turn(paragraph(text("Voici votre jeton echo-secret-7Q à garder")), paragraph(text("Autre")))

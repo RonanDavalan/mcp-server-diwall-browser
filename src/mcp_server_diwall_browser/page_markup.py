@@ -349,6 +349,10 @@ class Reader:
                 if current.tag == "br":
                     pieces.append("\n")
                     continue
+                if current.index in self.sensitive:
+                    self.tally.masked += 1
+                    pieces.append(i18n.say("mark_masked"))
+                    continue
                 if (
                     current.tag.startswith(":")
                     or current.tag in NON_TEXT_TAGS

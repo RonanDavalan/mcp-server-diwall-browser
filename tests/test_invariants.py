@@ -1314,6 +1314,7 @@ CDP_EVENTS = frozenset(
         "Network.webSocketFrameSent",
         "Network.webSocketCreated",
         "Network.webSocketClosed",
+        "Page.frameAttached",
         "Page.frameNavigated",
         "Page.fileChooserOpened",
         "Page.frameStartedLoading",

@@ -473,9 +473,7 @@ def _verdict_of_a_click(ref: ElementRef) -> GateDecision:
 def _sensitive_field(tag: str, role: str, name: str, attributes: dict[str, str]) -> bool:
     """Le champ est-il sensible, d'après ses attributs et son nom tels qu'ils sont maintenant ?"""
     arguments = {keyword: attributes.get(attribute) for attribute, keyword in ATTRIBUTE_ARGUMENTS.items()}
-    return is_sensitive(tag=tag, role=role, **arguments).sensitive or (
-        bool(name) and is_sensitive(tag=tag, role=role, aria_label=name).sensitive
-    )
+    return is_sensitive(tag=tag, role=role, labels=(name,), **arguments).sensitive
 
 
 def _named_by_its_prompt(ref: ElementRef) -> bool:
@@ -1899,6 +1897,8 @@ class Actions:
         async def make(ceiling: int | None, with_context: bool) -> ConfirmRequest:
             nonlocal seal, shown
             target, amounts = await self._form_context(tab, verified.frame, ref) if with_context else (None, ())
+            if with_context and elsewhere is not None:
+                target = elsewhere.label
             seal, shown = await self._seal_form(tab, ref), amounts
             unlisted = self._announce_unlisted(run, target)
             return ConfirmRequest(

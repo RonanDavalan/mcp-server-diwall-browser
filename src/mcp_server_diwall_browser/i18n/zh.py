@@ -675,7 +675,7 @@ TEXTS = {
     "example_changes_title": "将要改变的内容：\n",
     "example_change_sites": "- 网站：只允许 {sites}；其他网站一律拒绝。\n",
     "example_change_removed_sites": "- 不再允许：{sites}。\n",
-    "example_change_windows": "- 窗口：每次发送、页面提问、发送文件、付款、删除或更改密钥之前都会弹出窗口，只有两个回答：“仅这一次”和“不允许”。\n",
+    "example_change_windows": "- 窗口：每次发送、页面提问、发送文件、付款、删除、更改密码或密钥之前都会弹出窗口，只有两个回答：“仅这一次”和“不允许”。\n",
     "example_change_rules": "- 此前写入的各网站设置将被移除。\n",
     "example_change_other_sites": "- 其他网站：允许的页面向您未指定的网站发送内容时，也会弹出窗口。\n",
     "example_change_local": "- 本机及其网络：关闭。\n",

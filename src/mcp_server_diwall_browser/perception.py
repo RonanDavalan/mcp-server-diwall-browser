@@ -34,6 +34,7 @@ from . import i18n, observation_filter
 from . import reading as reading_module
 from .browser import DialogBlocking, FrameInfo, Tab, TabRegistry, origin_label
 from .cdp import CdpError
+from .confusables import fold
 from .origin import Origin, OriginError, origin_of_url
 from .origin_policy import origin_not_allowed
 from .output import ToolError, ToolOutput, bounded_text, needs_redaction, redact_text, redaction_active
@@ -109,6 +110,7 @@ COMPUTED_STYLES = (
     "clip",
     "clip-path",
     "contain",
+    "flex-direction",
 )
 SCROLLING_OVERFLOWS = ("auto", "scroll", "overlay")
 SNAPSHOT_PARAMS = {"computedStyles": list(COMPUTED_STYLES), "includeDOMRects": True, "includePaintOrder": True}
@@ -359,6 +361,10 @@ class Dom:
             top, height = float(scroll[position][1]) / self.device_scale, float(scroll[position][3]) / self.device_scale
             seen = float(client[position][3]) / self.device_scale
             if seen > 0 and height > seen + 2:
+                # Une colonne inversée s'ouvre en bas, à la position 0, et remonte dans les positions négatives : la position rendue
+                # ici se compte toujours depuis le haut du contenu.
+                if node.styles.get("flex-direction") == "column-reverse" and node.styles.get("display") in ("flex", "inline-flex"):
+                    top += height - seen
                 found[index] = (top, height, seen)
         return found
 
@@ -1308,24 +1314,45 @@ def _is_candidate(item: _Shown) -> bool:
 def _doubles(walk: _Walk, dom: Dom) -> set[int]:
     """Les conteneurs sans rôle ni nom qui redisent un contrôle nommé : ils l'enveloppent seul, ou il les enveloppe.
 
-    Ceux que la page met dans l'ordre de la touche Tab restent : ils sont une cible à part.
+    Restent ceux que la page met dans l'ordre de la touche Tab, et ceux qui portent leur propre texte à côté du contrôle (la
+    carte d'une annonce et son bouton « Ajouter aux favoris ») : ils sont une cible à part.
     """
     candidates = [item for item in walk.shown if _is_candidate(item)]
     nameless = [item for item in candidates if item.role == "generic" and not (item.name or item.label)]
     if not nameless:
         return set()
     skipped = {item.dom.index for item in nameless}
-    named = {item.dom.index: bool(item.name or item.label) for item in candidates if item.dom.index not in skipped}
-    inside: dict[int, list[bool]] = collections.defaultdict(list)
-    for index, has_name in named.items():
+    named = {item.dom.index: item.name or item.label or "" for item in candidates if item.dom.index not in skipped}
+    inside: dict[int, list[int]] = collections.defaultdict(list)
+    for index in named:
         for ancestor in dom.ancestors(dom.nodes[index]):
-            inside[ancestor.index].append(has_name)
+            inside[ancestor.index].append(index)
+
+    def wraps_it_alone(wrapper: DomNode) -> bool:
+        held = inside.get(wrapper.index, [])
+        return len(held) == 1 and bool(named[held[0]]) and not _says_more(dom, wrapper, held[0], named[held[0]])
+
     return {
         item.dom.index
         for item in nameless
         if not _tab_stop(item.dom)
-        and (inside.get(item.dom.index) == [True] or any(named.get(ancestor.index) for ancestor in dom.ancestors(item.dom)))
+        and (wraps_it_alone(item.dom) or any(named.get(ancestor.index) for ancestor in dom.ancestors(item.dom)))
     }
+
+
+def _says_more(dom: Dom, wrapper: DomNode, control: int, name: str) -> bool:
+    """Le conteneur montre-t-il, hors du contrôle qu'il enveloppe, un texte que le nom de ce contrôle ne dit pas ?"""
+    pieces: list[str] = []
+    stack = [wrapper]
+    while stack:
+        node = stack.pop()
+        if node.index == control:
+            continue
+        if node.node_type == 3 and node.box is not None:
+            pieces.append(node.text)
+        stack.extend(reversed(dom.children(node)))
+    own, said = ("".join(char for char in fold(text) if char.isalnum()) for text in ("".join(pieces), name))
+    return bool(own) and own not in said
 
 
 def _without_repeated_drafts(walk: _Walk, dom: Dom, elements: list[ElementRef], kept: list[_Shown]) -> tuple[list[_Shown], list[int]]:
@@ -1395,9 +1422,9 @@ def _keep(items: list[Any], limit: int, *, key: Callable[[Any], int], rank: Call
     return sorted(ordered[:limit], key=key), True
 
 
-def _field_verdict(node: DomNode, *, ax_role: str | None) -> _Field:
+def _field_verdict(node: DomNode, *, ax_role: str | None, labels: Iterable[str] = ()) -> _Field:
     arguments = {keyword: node.attributes.get(attribute) for attribute, keyword in ATTRIBUTE_ARGUMENTS.items()}
-    verdict = is_sensitive(tag=node.tag, role=ax_role, **arguments)
+    verdict = is_sensitive(tag=node.tag, role=ax_role, labels=labels, **arguments)
     return _Field(sensitive=verdict.sensitive, card=verdict.card)
 
 
@@ -1407,16 +1434,14 @@ _VALUELESS_TYPES = frozenset({"submit", "button", "reset", "image", "checkbox", 
 
 def _labelled_verdict(dom: Dom, node: DomNode, *, ax_role: str | None, ax_name: str) -> _Field:
     """Le prédicat sur les attributs du champ, puis sur ce que la personne lit devant lui : son ``label`` et son nom accessible."""
-    verdict = _field_verdict(node, ax_role=ax_role)
-    if verdict.sensitive and verdict.card or node.attributes.get("type", "").lower() in _VALUELESS_TYPES:
-        return verdict
+    if node.attributes.get("type", "").lower() in _VALUELESS_TYPES:
+        return _field_verdict(node, ax_role=ax_role)
     labels = list(dom.labels_for(node.attributes["id"])) if node.attributes.get("id") else []
     enclosing = dom.enclosing(node, "label")
     if enclosing is not None:
         labels.append(enclosing)
     texts = [ax_name, *(dom.text_content(label, NAME_LIMIT) for label in labels)]
-    found = [verdict, *(is_sensitive(aria_label=text) for text in texts if text)]
-    return _Field(sensitive=any(item.sensitive for item in found), card=any(item.card for item in found))
+    return _field_verdict(node, ax_role=ax_role, labels=texts)
 
 
 def _element(

@@ -45,6 +45,8 @@ MAX_PROC_NET_BYTES = 32 * 1024 * 1024
 DEFAULT_NAVIGATION_TIMEOUT_S = 15.0
 MAX_NAVIGATION_TIMEOUT_S = 60.0
 BLANK = "about:blank"
+# Une page qui crée des cadres sans fin ne remplit pas la mémoire : les plus anciens sont oubliés.
+PAGE_FRAMES_KEPT = 10_000
 WINDOW_ORIGIN_WAIT_S = 1.0
 
 # Répertoire de données utilisateur par défaut de chaque famille, sous le répertoire de configuration.
@@ -571,6 +573,9 @@ class TabRegistry:
         self._handed: dict[str, str] = {}
         self._handovers: dict[str, int] = {}
         self._adopting: set[str] = set()
+        # Les cadres des onglets du serveur et les fenêtres que leurs pages ouvrent, gardés après leur départ : un téléchargement peut
+        # commencer dans un cadre que la page retire aussitôt.
+        self._page_frames: dict[str, None] = {}
         self._adoptions_in_flight = 0
         # Les travailleurs partagés du navigateur : leur adresse seule. Leurs envois ne passent par aucune suspension (mesuré).
         self._shared_workers: dict[str, str] = {}
@@ -1211,6 +1216,7 @@ class TabRegistry:
         framed = info.get("type") == "iframe"
         if framed:
             tab.frame_sessions.add(child)
+            self._note_page_frame(info.get("targetId"))
         return self._start_frame(tab, child, framed, bool(params.get("waitingForDebugger")))
 
     async def _start_frame(self, tab: Tab, child: str, framed: bool, waiting: bool) -> None:
@@ -1307,6 +1313,9 @@ class TabRegistry:
         if method == "Network.webSocketFrameSent":
             tab.unseen_ways.add("websocket")
             return None
+        if method == "Page.frameAttached":
+            self._note_page_frame(params.get("frameId"))
+            return None
         if session_id != tab.session_id:
             return None
         if method == "Inspector.targetCrashed":
@@ -1338,6 +1347,8 @@ class TabRegistry:
         if isinstance(info, dict) and info.get("type") == "shared_worker":
             self._shared_workers[str(info.get("targetId"))] = str(info.get("url", ""))
             return None
+        if isinstance(info, dict) and info.get("type") == "iframe" and self.owns_frame(str(info.get("parentFrameId", ""))):
+            self._note_page_frame(info.get("targetId"))
         if not isinstance(info, dict) or info.get("type") != "page":
             return None
         opener = self._tab_by_target(info.get("openerId"))
@@ -1351,6 +1362,7 @@ class TabRegistry:
         if info.get("canAccessOpener") is not False:
             opener.unseen_ways.add("new_window")
         self._adopting.add(target_id)
+        self._note_page_frame(target_id)
         self._adoptions_in_flight += 1
         return self._adopt(target_id, opener.tab_id)
 
@@ -1365,8 +1377,20 @@ class TabRegistry:
             self._adopting.discard(target_id)
 
     def owns_frame(self, frame_id: str) -> bool:
-        """Vrai pour le cadre principal d'un onglet que le serveur possède."""
-        return bool(frame_id) and any(frame_id in (tab.main_frame_id, tab.target_id) for tab in self._tabs.values())
+        """Vrai pour un cadre d'un onglet que le serveur possède, et pour une fenêtre que sa page a ouverte, adoptée ou pas encore.
+
+        Entre deux gestes, un cadre niché dans celui d'un autre site ne s'annonce pas : il est inconnu, comme ceux des onglets de
+        l'opérateur, et la réponse est non.
+        """
+        return frame_id in self._page_frames or (
+            bool(frame_id) and any(frame_id in (tab.main_frame_id, tab.target_id) for tab in self._tabs.values())
+        )
+
+    def _note_page_frame(self, frame_id: object) -> None:
+        if isinstance(frame_id, str) and frame_id:
+            self._page_frames[frame_id] = None
+            if len(self._page_frames) > PAGE_FRAMES_KEPT:
+                del self._page_frames[next(iter(self._page_frames))]
 
     def _note_socket(self, sockets: dict[str, Origin | None], method: str, params: dict[str, Any]) -> Origin | None:
         key = str(params.get("requestId"))
